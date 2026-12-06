@@ -1,0 +1,66 @@
+import { PackageOpen } from 'lucide-react';
+import { useOutletContext } from 'react-router-dom';
+import { api } from '../api/client.js';
+import BrandStrip from '../components/home/BrandStrip.jsx';
+import CategorySection from '../components/home/CategorySection.jsx';
+import FlashDeals from '../components/home/FlashDeals.jsx';
+import HeroSection from '../components/home/HeroSection.jsx';
+import Newsletter from '../components/home/Newsletter.jsx';
+import ProductTabs from '../components/home/ProductTabs.jsx';
+import PromoBanners from '../components/home/PromoBanners.jsx';
+import ServiceStrip from '../components/home/ServiceStrip.jsx';
+import Testimonials from '../components/home/Testimonials.jsx';
+import WideBanner from '../components/home/WideBanner.jsx';
+import useApi from '../hooks/useApi.js';
+
+export default function HomePage() {
+  const { categories } = useOutletContext();
+  const banners = useApi(() => api.getBanners(), []);
+  const flash = useApi(() => api.getProducts({ flashSale: true, limit: 5, sort: 'popular' }), []);
+  const brands = useApi(() => api.getBrands(), []);
+  const testimonials = useApi(() => api.getTestimonials(), []);
+
+  if (banners.error) {
+    return (
+      <div className="container empty-state empty-state--error">
+        <strong>Couldn’t reach the ShopSphere server.</strong>
+        <span>{banners.error}</span>
+        <span>Make sure the backend is running on http://localhost:3000.</span>
+      </div>
+    );
+  }
+
+  const byPlacement = (p) => (banners.data || []).filter((b) => b.placement === p);
+
+  // Nothing in the database yet: say so instead of rendering empty sections.
+  const storeIsEmpty =
+    !banners.loading && !brands.loading && !banners.data?.length && !brands.data?.length;
+
+  if (storeIsEmpty) {
+    return (
+      <div className="container empty-state store-empty">
+        <PackageOpen size={56} strokeWidth={1.4} />
+        <strong>The store has no products yet</strong>
+        <span>
+          Restart the backend (it adds demo data to an empty database automatically) or run{' '}
+          <code>npm run seed</code> in the <code>backend</code> folder, then refresh this page.
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <HeroSection slides={byPlacement('hero')} sideBanners={byPlacement('side')} loading={banners.loading} />
+      <ServiceStrip />
+      {categories.length > 0 && <CategorySection categories={categories} />}
+      <FlashDeals products={flash.data?.products} loading={flash.loading} />
+      <PromoBanners banners={byPlacement('promo')} />
+      <ProductTabs />
+      <WideBanner banner={byPlacement('wide')[0]} />
+      <BrandStrip brands={brands.data || []} />
+      <Testimonials items={testimonials.data || []} />
+      <Newsletter />
+    </>
+  );
+}
