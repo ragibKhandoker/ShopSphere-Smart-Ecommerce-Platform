@@ -19,7 +19,7 @@ done
 
 git diff --cached --quiet && exit 0
 
-files=$(git diff --cached --name-only | head -n 5 | sed 's#.*/##' | paste -sd ', ' -)
+files=$(git diff --cached --name-only | head -n 5 | sed 's#.*/##' | paste -sd, - | sed 's/,/, /g')
 count=$(git diff --cached --name-only | wc -l | tr -d ' ')
 git commit -q -m "Auto-commit: update ${files}$([ "$count" -gt 5 ] && echo " and $((count - 5)) more")" \
   -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" || exit 0
