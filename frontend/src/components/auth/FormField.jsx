@@ -2,7 +2,8 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useId, useState } from 'react';
 
 // Labelled input with an inline error and an optional show/hide toggle for passwords.
-export default function FormField({ label, error, type = 'text', hint, aside, ...inputProps }) {
+// `icon`: optional lucide icon shown inside the input on the left.
+export default function FormField({ label, error, type = 'text', hint, aside, icon: Icon, ...inputProps }) {
   const id = useId();
   const [visible, setVisible] = useState(false);
   const isPassword = type === 'password';
@@ -14,7 +15,8 @@ export default function FormField({ label, error, type = 'text', hint, aside, ..
         <label htmlFor={id}>{label}</label>
         {aside}
       </div>
-      <div className="field__control">
+      <div className={`field__control ${Icon ? 'field__control--icon' : ''}`}>
+        {Icon && <Icon size={18} className="field__icon" aria-hidden="true" />}
         <input
           id={id}
           type={isPassword && visible ? 'text' : type}

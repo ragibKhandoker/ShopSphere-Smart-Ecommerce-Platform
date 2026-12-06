@@ -1,15 +1,29 @@
-import { Loader2 } from 'lucide-react';
+import { ArrowRight, Loader2, LockKeyhole, Mail, Phone, ShieldCheck, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import AuthLayout from '../components/auth/AuthLayout.jsx';
 import FormField from '../components/auth/FormField.jsx';
 import PasswordStrength, { isStrongPassword } from '../components/auth/PasswordStrength.jsx';
+import SignupProgress from '../components/auth/SignupProgress.tsx';
+import WelcomeCoupon from '../components/auth/WelcomeCoupon.tsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useShop } from '../context/ShopContext.tsx';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_RE = /^(?:\+?88)?01[3-9]\d{8}$/;
 const IMAGE = 'https://images.unsplash.com/photo-1555529669-e69e7aa0ba9a?w=1000&h=1400&fit=crop&auto=format&q=80';
+const PERKS = ['Free delivery over ৳999', 'bKash, Nagad & cards', '100% genuine brands'];
+
+// Checklist shown above the form: which parts of the sign-up are already valid.
+const progressSteps = ({ name, email, password, confirm, terms }) => {
+  const n = name.trim();
+  return [
+    { label: 'Name', done: n.length >= 2 && n.length <= 60 },
+    { label: 'Email', done: EMAIL_RE.test(email.trim()) },
+    { label: 'Password', done: isStrongPassword(password) && confirm === password },
+    { label: 'Terms', done: terms },
+  ];
+};
 
 // Same rules as the backend validator, checked here first for instant feedback.
 const validate = ({ name, email, phone, password, confirm, terms }) => {
@@ -79,11 +93,21 @@ export default function RegisterPage() {
 
   return (
     <AuthLayout
-      compact
+      variant="signup"
       image={IMAGE}
-      eyebrow="Join ShopSphere"
-      heading="Create an account and start saving today."
-      text="Members get ৳500 off their first order with code SPHERE500, early access to sales and faster checkout."
+      eyebrow="Welcome gift inside"
+      heading="Join ShopSphere and save on your very first order."
+      text="Members also get early access to sales, saved addresses and one-tap checkout."
+      asideExtra={
+        <>
+          <WelcomeCoupon code="SPHERE500" amount="৳500" note="On your first order, for new members" />
+          <ul className="auth__chips">
+            {PERKS.map((perk) => (
+              <li key={perk}>{perk}</li>
+            ))}
+          </ul>
+        </>
+      }
     >
       <div className="auth__form-head">
         <h1>Create your account</h1>
@@ -91,6 +115,8 @@ export default function RegisterPage() {
           Already have an account? <Link to="/login" state={location.state}>Sign in</Link>
         </p>
       </div>
+
+      <SignupProgress steps={progressSteps(form)} />
 
       {formError && (
         <div className="form-alert" role="alert">
@@ -104,6 +130,7 @@ export default function RegisterPage() {
           name="name"
           autoComplete="name"
           placeholder="John Doe"
+          icon={UserRound}
           value={form.name}
           onChange={update('name')}
           error={errors.name}
@@ -117,6 +144,7 @@ export default function RegisterPage() {
             name="email"
             autoComplete="email"
             placeholder="you@example.com"
+          icon={Mail}
             value={form.email}
             onChange={update('email')}
             error={errors.email}
@@ -132,6 +160,7 @@ export default function RegisterPage() {
             name="phone"
             autoComplete="tel"
             placeholder="017XXXXXXXX"
+          icon={Phone}
             value={form.phone}
             onChange={update('phone')}
             error={errors.phone}
@@ -145,6 +174,7 @@ export default function RegisterPage() {
             name="password"
             autoComplete="new-password"
             placeholder="Create a password"
+          icon={LockKeyhole}
             value={form.password}
             onChange={update('password')}
             error={errors.password}
@@ -156,6 +186,7 @@ export default function RegisterPage() {
             name="confirm"
             autoComplete="new-password"
             placeholder="Re-enter password"
+          icon={LockKeyhole}
             value={form.confirm}
             onChange={update('confirm')}
             error={errors.confirm}
@@ -184,10 +215,13 @@ export default function RegisterPage() {
             </>
           ) : (
             <>
-              Create Account
+              Create my account <ArrowRight size={18} className="auth__submit-arrow" />
             </>
           )}
         </button>
+        <p className="auth__trust">
+          <ShieldCheck size={15} aria-hidden="true" /> Your details are encrypted and never shared.
+        </p>
       </form>
     </AuthLayout>
   );

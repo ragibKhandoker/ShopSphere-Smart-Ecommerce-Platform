@@ -10,10 +10,11 @@ const PERKS = [
 ];
 
 // Split layout for the login / register pages: real-photo brand panel + form card.
-// `compact`: tighter spacing so a longer form (register) fits on one screen.
-export default function AuthLayout({ image, eyebrow, heading, text, compact = false, children }) {
+// `variant="signup"`: the register look (decorated page, roomier card, sized to fit one screen).
+// `asideExtra`: shown on the photo panel in place of the perks list.
+export default function AuthLayout({ image, eyebrow, heading, text, variant = 'default', asideExtra, children }) {
   return (
-    <div className={`container auth ${compact ? 'auth--compact' : ''}`}>
+    <div className={`container auth ${variant === 'signup' ? 'auth--signup' : ''}`}>
       <div className="auth__card">
         <aside className="auth__aside">
           {/* The photo panel is hidden on small phones, so pick a modest size. */}
@@ -22,11 +23,13 @@ export default function AuthLayout({ image, eyebrow, heading, text, compact = fa
             <span className="auth__eyebrow">{eyebrow}</span>
             <h2>{heading}</h2>
             <p>{text}</p>
-            <ul className="auth__perks">
-              {PERKS.map((perk) => (
-                <li key={perk}>{perk}</li>
-              ))}
-            </ul>
+            {asideExtra ?? (
+              <ul className="auth__perks">
+                {PERKS.map((perk) => (
+                  <li key={perk}>{perk}</li>
+                ))}
+              </ul>
+            )}
           </div>
         </aside>
         <section className="auth__main">

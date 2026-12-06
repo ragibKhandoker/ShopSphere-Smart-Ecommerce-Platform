@@ -735,133 +735,517 @@
   }
 }
 
-/* ---------- Compact layout (register): the whole form fits on one screen ---------- */
-.auth--compact {
-  padding-top: 20px;
-  padding-bottom: 20px;
+/* ---------- Input with a leading icon ---------- */
+.field__icon {
+  position: absolute;
+  left: 14px;
+  color: var(--light);
+  pointer-events: none;
+  transition: color 0.2s;
 }
 
-.auth--compact .auth__card {
-  min-height: 0;
+.field__control--icon input {
+  padding-left: 42px;
 }
 
-.auth--compact .auth__main {
-  padding: 28px 44px 30px;
+.field__control--icon:focus-within .field__icon {
+  color: var(--primary);
 }
 
-.auth--compact .auth__topbar {
-  margin-bottom: 20px;
+.field--error .field__icon {
+  color: var(--danger);
 }
 
-.auth--compact .auth__form-head h1 {
+/* ---------- Sign-up layout (register page) ---------- */
+.auth--signup {
+  position: relative;
+  isolation: isolate;
+  padding-top: 24px;
+  padding-bottom: 24px;
+}
+
+/* Soft colour glows and a faint dot grid behind the card. */
+.auth--signup::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(circle at 12% 18%, rgba(91, 61, 245, 0.16), transparent 34%),
+    radial-gradient(circle at 88% 85%, rgba(255, 107, 53, 0.14), transparent 32%),
+    radial-gradient(rgba(91, 61, 245, 0.13) 1px, transparent 1.5px) 0 0 / 22px 22px;
+  pointer-events: none;
+}
+
+:root[data-theme='dark'] .auth--signup::before {
+  background:
+    radial-gradient(circle at 12% 18%, rgba(124, 102, 255, 0.2), transparent 36%),
+    radial-gradient(circle at 88% 85%, rgba(255, 107, 53, 0.1), transparent 32%),
+    radial-gradient(rgba(148, 163, 184, 0.09) 1px, transparent 1.5px) 0 0 / 22px 22px;
+}
+
+.auth--signup .auth__card {
+  grid-template-columns: 0.92fr 1.08fr;
+  min-height: min(740px, calc(100dvh - 48px));
+  border-radius: 28px;
+  box-shadow: 0 30px 80px rgba(49, 28, 160, 0.14), 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+
+/* The photo sits inset in the card like a framed print. */
+.auth--signup .auth__aside {
+  margin: 12px;
+  border-radius: 20px;
+}
+
+.auth--signup .auth__aside-content {
+  padding: 36px;
+}
+
+.auth--signup .auth__aside h2 {
+  max-width: 440px;
+  font-size: 30px;
+}
+
+.auth--signup .auth__aside p {
+  font-size: 15px;
+}
+
+.auth__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.auth__chips li {
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(6px);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #f1f5f9;
+}
+
+/* ---------- Welcome coupon (ticket with punched notches) ---------- */
+.coupon {
+  --cut: 108px;
+  display: flex;
+  max-width: 380px;
+  margin-top: 22px;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.3);
+  transform: rotate(-2deg);
+  transition: transform 0.35s var(--ease);
+  /* Two half-circle notches where the stub meets the body. */
+  -webkit-mask:
+    radial-gradient(circle 9px at var(--cut) 0, transparent 98%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle 9px at var(--cut) 100%, transparent 98%, #000) bottom / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle 9px at var(--cut) 0, transparent 98%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle 9px at var(--cut) 100%, transparent 98%, #000) bottom / 100% 51% no-repeat;
+}
+
+.coupon:hover {
+  transform: rotate(0deg) translateY(-2px);
+}
+
+.coupon__value {
+  display: flex;
+  flex: 0 0 var(--cut);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 14px 8px;
+  border-right: 2px dashed rgba(255, 255, 255, 0.45);
+  border-radius: 16px 0 0 16px;
+  background: linear-gradient(150deg, var(--primary), #8b5cf6 60%, var(--accent));
+  color: #fff;
+}
+
+.coupon__value strong {
   font-size: 24px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.5px;
 }
 
-.auth--compact .auth__form-head p {
-  margin-top: 4px;
-  font-size: 14px;
+.coupon__value span {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
 }
 
-.auth--compact .form-alert {
+.coupon__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px 16px 14px 20px;
+}
+
+.coupon__note {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.coupon__code {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  align-self: flex-start;
+  padding: 7px 10px 7px 12px;
+  border: 1.5px dashed var(--primary);
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.coupon__code code {
+  font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+.coupon__code:hover {
+  background: var(--primary);
+  color: #fff;
+}
+
+.coupon__code.is-copied {
+  border-color: var(--success);
+  background: var(--success);
+  color: #fff;
+}
+
+/* ---------- Sign-up progress checklist ---------- */
+.signup-progress {
+  margin-top: 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.signup-progress__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.signup-progress__head strong {
+  font-size: 13px;
+  color: var(--primary);
+}
+
+.signup-progress__track {
+  height: 6px;
+  margin: 8px 0 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.signup-progress__track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--primary), #8b5cf6, var(--accent));
+  transition: width 0.45s var(--ease);
+}
+
+.signup-progress__steps {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.signup-progress__steps li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted);
+  transition: color 0.2s;
+}
+
+.signup-progress__dot {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--light);
+  border-radius: 50%;
+  color: #fff;
+  transition: background 0.25s, border-color 0.25s, transform 0.25s var(--ease);
+}
+
+.signup-progress__steps li.is-done {
+  color: var(--ink);
+}
+
+.signup-progress__steps li.is-done .signup-progress__dot {
+  border-color: var(--success);
+  background: var(--success);
+  transform: scale(1.08);
+}
+
+/* ---------- Form side ---------- */
+.auth--signup .auth__main {
+  padding: 30px 48px 28px;
+}
+
+.auth--signup .auth__topbar {
+  margin-bottom: 22px;
+}
+
+.auth--signup .auth__form-head h1 {
+  font-size: 27px;
+}
+
+.auth--signup .form-alert {
   margin-top: 14px;
 }
 
-.auth--compact .auth__form {
-  gap: 12px;
+.auth--signup .auth__form {
+  gap: 14px;
   margin-top: 18px;
 }
 
-.auth--compact .auth__row {
-  gap: 12px;
+.auth--signup .auth__row {
+  gap: 14px;
 }
 
-.auth--compact .field__label-row {
-  margin-bottom: 5px;
+.auth--signup .field__label-row {
+  margin-bottom: 6px;
 }
 
-.auth--compact .field label {
-  font-size: 13px;
+.auth--signup .field label {
+  font-size: 13.5px;
 }
 
-.auth--compact .field__control input {
-  height: 42px;
-  font-size: 14px;
+.auth--signup .field__control input {
+  height: 46px;
+  font-size: 14.5px;
 }
 
-.auth--compact .field__error {
+.auth--signup .field__error {
   margin-top: 4px;
   font-size: 12px;
 }
 
-/* Strength meter: bar and rules on two short lines. */
-.auth--compact .strength {
+.auth--signup .strength {
   margin-top: -4px;
 }
 
-.auth--compact .strength__rules {
+.auth--signup .strength__rules {
   gap: 4px 12px;
   margin-top: 6px;
 }
 
-.auth--compact .strength__rules li {
+.auth--signup .strength__rules li {
   font-size: 12px;
 }
 
-.auth--compact .checkbox {
-  font-size: 13px;
+.auth--signup .checkbox {
+  font-size: 13.5px;
 }
 
-.auth--compact .auth__submit {
-  height: 46px;
+.auth--signup .auth__submit {
+  height: 50px;
   margin-top: 2px;
+  border: 0;
+  background: linear-gradient(120deg, var(--primary), #8b5cf6);
+  font-size: 15.5px;
+  box-shadow: 0 12px 26px rgba(91, 61, 245, 0.3);
 }
 
-.auth--compact .auth__aside-content {
-  padding: 36px;
+.auth--signup .auth__submit:hover:not(:disabled) {
+  background: linear-gradient(120deg, var(--primary-dark), #7c3aed);
 }
 
-.auth--compact .auth__aside h2 {
-  font-size: 28px;
+.auth__submit-arrow {
+  transition: transform 0.25s var(--ease);
 }
 
-.auth--compact .auth__perks {
-  margin-top: 20px;
+.auth__submit:hover .auth__submit-arrow {
+  transform: translateX(4px);
 }
 
-/* Short laptop screens: trim a little more. */
-@media (max-height: 760px) and (min-width: 641px) {
-  .auth--compact {
+.auth__trust {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: -2px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.auth__trust svg {
+  color: var(--success);
+}
+
+/* Short laptop screens: trim spacing so the form still fits without scrolling. */
+@media (max-height: 800px) and (min-width: 641px) {
+  .auth--signup {
     padding-top: 12px;
     padding-bottom: 12px;
   }
 
-  .auth--compact .auth__main {
+  .auth--signup .auth__card {
+    min-height: calc(100dvh - 24px);
+  }
+
+  .auth--signup .auth__main {
     padding-top: 20px;
-    padding-bottom: 22px;
+    padding-bottom: 18px;
   }
 
-  .auth--compact .auth__topbar {
-    margin-bottom: 14px;
+  .auth--signup .auth__topbar {
+    margin-bottom: 12px;
   }
 
-  .auth--compact .auth__form {
+  .auth--signup .auth__form-head h1 {
+    font-size: 24px;
+  }
+
+  .signup-progress {
+    margin-top: 12px;
+    padding: 9px 12px;
+  }
+
+  .signup-progress__track {
+    margin: 6px 0 8px;
+  }
+
+  .auth--signup .auth__form {
     gap: 10px;
-    margin-top: 14px;
+    margin-top: 12px;
+  }
+
+  .auth--signup .field__control input {
+    height: 42px;
+  }
+
+  .auth--signup .auth__submit {
+    height: 46px;
+  }
+}
+
+@media (max-height: 700px) and (min-width: 641px) {
+  .auth__trust {
+    display: none;
+  }
+}
+
+@media (max-width: 1024px) {
+  .auth--signup .auth__card {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .auth--signup .auth__aside {
+    min-height: 340px;
   }
 }
 
 @media (max-width: 640px) {
-  .auth--compact .auth__main {
+  .auth--signup .auth__main {
     padding: 22px 18px;
   }
 
-  /* Phones: skip the photo banner so the whole form fits on the screen. */
-  .auth--compact .auth__aside {
+  /* Phones: skip the photo panel so the whole form fits on the screen. */
+  .auth--signup .auth__aside {
     display: none;
   }
 
-  /* Phones: one field per line, side by side would be too narrow. */
-  .auth--compact .auth__row {
+  .auth--signup .auth__row {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .auth--signup .auth__topbar {
+    margin-bottom: 16px;
+  }
+
+  .auth--signup .auth__form-head h1 {
+    font-size: 23px;
+  }
+
+  .auth--signup .auth__form-head p {
+    margin-top: 2px;
+    font-size: 14px;
+  }
+
+  .signup-progress {
+    margin-top: 12px;
+    padding: 9px 12px;
+  }
+
+  .signup-progress__track {
+    margin: 6px 0 8px;
+  }
+
+  .signup-progress__steps {
+    gap: 4px;
+  }
+
+  .signup-progress__steps li {
+    gap: 4px;
+    font-size: 11.5px;
+  }
+
+  .signup-progress__dot {
+    width: 15px;
+    height: 15px;
+  }
+
+  .auth--signup .auth__form {
+    gap: 10px;
+    margin-top: 12px;
+  }
+
+  .auth--signup .field__label-row {
+    margin-bottom: 4px;
+  }
+
+  .auth--signup .field__control input {
+    height: 42px;
+  }
+
+  .auth--signup .auth__submit {
+    height: 46px;
+  }
+
+  .auth--signup {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .auth--signup .strength__rules li {
+    font-size: 11.5px;
+  }
+
+  .auth__trust {
+    display: none;
   }
 }
