@@ -1,4 +1,3 @@
-import { Zap } from 'lucide-react';
 import useCountdown from '../../hooks/useCountdown.js';
 import { pad2 } from '../../utils/format.js';
 import SectionTitle from '../common/SectionTitle.jsx';
@@ -28,11 +27,7 @@ export default function FlashDeals({ products, loading }) {
     <section className="section container">
       <div className="flash">
         <SectionTitle
-          eyebrow={
-            <>
-              <Zap size={14} fill="currentColor" /> Today’s Deals
-            </>
-          }
+          eyebrow="Today’s deals"
           title="Flash Sale"
           linkTo="/shop?deal=flash"
         >

@@ -1,0 +1,262 @@
+import { Heart, Minus, Plus } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { api } from '../api/client.js';
+import ProductCard from '../components/product/ProductCard.jsx';
+import ProductGallery from '../components/product/ProductGallery.jsx';
+import Rating from '../components/product/Rating.jsx';
+import { useShop } from '../context/ShopContext.jsx';
+import useApi from '../hooks/useApi.js';
+import { formatPrice } from '../utils/format.js';
+
+const MAX_QTY = 10;
+
+const CATEGORY_NAMES = {
+  phones: 'Smartphones',
+  laptops: 'Laptops',
+  audio: 'Audio',
+  watches: 'Watches',
+  fashion: 'Fashion',
+  shoes: 'Shoes',
+  bags: 'Bags',
+  beauty: 'Beauty',
+  home: 'Home & Living',
+  electronics: 'Electronics',
+};
+const categoryName = (slug) => CATEGORY_NAMES[slug] || slug.charAt(0).toUpperCase() + slug.slice(1);
+
+// One product: photo, price, add to cart, description and highlights, then related items.
+// Data comes from GET /api/products/:id.
+export default function ProductPage() {
+  const { id } = useParams();
+  const { addToCart, isWishlisted, toggleWishlist, setCartOpen } = useShop();
+  const [qty, setQty] = useState(1);
+
+  const { data: product, loading, error } = useApi(() => api.getProduct(id), [id]);
+  const { data: related } = useApi(
+    () => (product ? api.getProducts({ category: product.category, limit: 5 }) : Promise.resolve(null)),
+    [product?.category],
+  );
+
+  useEffect(() => {
+    setQty(1);
+  }, [id]);
+
+  useEffect(() => {
+    if (product) document.title = `${product.title} | ShopSphere`;
+    return () => {
+      document.title = 'ShopSphere | Online Shopping in Bangladesh';
+    };
+  }, [product]);
+
+  // Also covers moving from one product to another: never show the previous one.
+  if (loading && product?.id !== id) return <ProductSkeleton />;
+
+  if (error || !product) {
+    return (
+      <div className="container empty-state not-found">
+        <h1>Product not found</h1>
+        <p>This product may have been removed or the link is incorrect.</p>
+        <Link to="/shop" className="btn btn--primary">
+          Back to shop
+        </Link>
+      </div>
+    );
+  }
+
+  const liked = isWishlisted(product.id);
+  const inStock = product.stock > 0;
+  const lowStock = inStock && product.stock <= 10;
+  const saving = product.oldPrice > product.price ? product.oldPrice - product.price : 0;
+  const maxQty = Math.min(MAX_QTY, product.stock || 1);
+  const others = (related?.products || []).filter((p) => p.id !== product.id).slice(0, 4);
+
+  const onAdd = () => {
+    addToCart(product, qty);
+  };
+  const onBuyNow = () => {
+    addToCart(product, qty);
+    setCartOpen(true);
+  };
+
+  return (
+    <div className="container pdp">
+      <nav className="breadcrumb" aria-label="Breadcrumb">
+        <Link to="/">Home</Link>
+        <span aria-hidden="true">/</span>
+        <Link to="/shop">Shop</Link>
+        <span aria-hidden="true">/</span>
+        <Link to={`/shop?category=${product.category}`}>{categoryName(product.category)}</Link>
+        <span aria-hidden="true">/</span>
+        <span className="pdp__crumb">{product.title}</span>
+      </nav>
+
+      <div className="pdp__main">
+        <ProductGallery image={product.image} title={product.title}>
+          <div className="product-card__badges">
+            {product.discount > 0 && <span className="tag tag--sale">-{product.discount}%</span>}
+            {product.isNewArrival && <span className="tag tag--new">New</span>}
+            {product.isBestSeller && <span className="tag tag--hot">Best Seller</span>}
+          </div>
+        </ProductGallery>
+
+        <div className="pdp__info">
+          <Link to={`/shop?q=${encodeURIComponent(product.brand)}`} className="pdp__brand">
+            {product.brand}
+          </Link>
+          <h1 className="pdp__title">{product.title}</h1>
+
+          <div className="pdp__meta">
+            <Rating value={product.rating} />
+            <span>{product.rating.toFixed(1)}</span>
+            <span aria-hidden="true">·</span>
+            <span>{product.reviews.toLocaleString('en-IN')} reviews</span>
+            <span aria-hidden="true">·</span>
+            <span>{product.sold.toLocaleString('en-IN')} sold</span>
+          </div>
+
+          <div className="pdp__price">
+            <strong>{formatPrice(product.price)}</strong>
+            {saving > 0 && (
+              <>
+                <del>{formatPrice(product.oldPrice)}</del>
+                <span className="pdp__save">You save {formatPrice(saving)}</span>
+              </>
+            )}
+          </div>
+
+          <p className={`pdp__stock ${inStock ? (lowStock ? 'is-low' : 'is-in') : 'is-out'}`}>
+            {inStock ? (lowStock ? `Only ${product.stock} left in stock` : 'In stock') : 'Out of stock'}
+          </p>
+
+          {product.description && <p className="pdp__lead">{product.description}</p>}
+
+          <div className="pdp__buy">
+            <div className="qty" role="group" aria-label="Quantity">
+              <button
+                type="button"
+                onClick={() => setQty((q) => Math.max(1, q - 1))}
+                disabled={qty <= 1}
+                aria-label="Decrease quantity"
+              >
+                <Minus size={16} />
+              </button>
+              <span aria-live="polite">{qty}</span>
+              <button
+                type="button"
+                onClick={() => setQty((q) => Math.min(maxQty, q + 1))}
+                disabled={qty >= maxQty}
+                aria-label="Increase quantity"
+              >
+                <Plus size={16} />
+              </button>
+            </div>
+            <button type="button" className="btn btn--primary btn--lg" onClick={onAdd} disabled={!inStock}>
+              Add to cart
+            </button>
+            <button type="button" className="btn btn--accent btn--lg" onClick={onBuyNow} disabled={!inStock}>
+              Buy now
+            </button>
+            <button
+              type="button"
+              className={`pdp__wish ${liked ? 'is-active' : ''}`}
+              onClick={() => toggleWishlist(product)}
+              aria-label={liked ? 'Remove from wishlist' : 'Add to wishlist'}
+              aria-pressed={liked}
+              title={liked ? 'Saved to wishlist' : 'Save to wishlist'}
+            >
+              <Heart size={20} fill={liked ? 'currentColor' : 'none'} />
+            </button>
+          </div>
+
+          <ul className="pdp__service">
+            <li>
+              <strong>Delivery</strong>
+              <span>1 to 2 days inside Dhaka, 3 to 5 days elsewhere in Bangladesh.</span>
+            </li>
+            <li>
+              <strong>Payment</strong>
+              <span>Cash on delivery, bKash, Nagad or card. 0% EMI on major cards.</span>
+            </li>
+            <li>
+              <strong>Returns</strong>
+              <span>Return within 7 days if the item is unused and in its original box.</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <section className={`pdp__details ${product.highlights?.length ? '' : 'pdp__details--single'}`}>
+        {product.highlights?.length > 0 && (
+          <div className="pdp__about">
+            <h2>Highlights</h2>
+            <ul className="pdp__highlights">
+              {product.highlights.map((h) => (
+                <li key={h}>{h}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <div className="pdp__specs">
+          <h2>Product information</h2>
+          <dl>
+            <div>
+              <dt>Brand</dt>
+              <dd>{product.brand}</dd>
+            </div>
+            <div>
+              <dt>Category</dt>
+              <dd>{categoryName(product.category)}</dd>
+            </div>
+            <div>
+              <dt>Availability</dt>
+              <dd>{inStock ? `${product.stock} in stock` : 'Out of stock'}</dd>
+            </div>
+            <div>
+              <dt>Rating</dt>
+              <dd>
+                {product.rating.toFixed(1)} out of 5 ({product.reviews.toLocaleString('en-IN')})
+              </dd>
+            </div>
+            <div>
+              <dt>Product code</dt>
+              <dd className="pdp__sku">{product.id.slice(-8).toUpperCase()}</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      {others.length > 0 && (
+        <section className="pdp__related" aria-labelledby="pdp-related">
+          <div className="pdp__related-head">
+            <h2 id="pdp-related">More in {categoryName(product.category)}</h2>
+            <Link to={`/shop?category=${product.category}`}>See all</Link>
+          </div>
+          <div className="product-grid">
+            {others.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function ProductSkeleton() {
+  return (
+    <div className="container pdp" aria-busy="true" aria-label="Loading product">
+      <div className="pdp__main">
+        <div className="pdp__gallery skeleton" />
+        <div className="pdp__info">
+          <span className="skeleton pdp__sk pdp__sk--sm" />
+          <span className="skeleton pdp__sk pdp__sk--lg" />
+          <span className="skeleton pdp__sk" />
+          <span className="skeleton pdp__sk pdp__sk--md" />
+          <span className="skeleton pdp__sk pdp__sk--block" />
+        </div>
+      </div>
+    </div>
+  );
+}

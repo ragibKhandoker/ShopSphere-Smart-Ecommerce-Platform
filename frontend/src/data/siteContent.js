@@ -15,16 +15,17 @@ export const announcements = [
 export const navLinks = [
   { label: 'Home', to: '/' },
   { label: 'Shop', to: '/shop' },
-  { label: 'Flash Deals', to: '/shop?deal=flash' },
-  { label: 'New Arrivals', to: '/shop?deal=new' },
+  { label: 'Flash Deals', to: '/shop?deal=flash', badge: { text: 'HOT', tone: 'hot' } },
+  { label: 'New Arrivals', to: '/shop?deal=new', badge: { text: 'NEW', tone: 'new' } },
   { label: 'Best Sellers', to: '/shop?deal=best' },
+  { label: 'Top Rated', to: '/shop?sort=rating' },
 ];
 
 export const services = [
-  { icon: 'Truck', title: 'Free Delivery', text: 'On all orders over ৳999' },
-  { icon: 'RotateCcw', title: '7-Day Easy Returns', text: 'Hassle-free return policy' },
-  { icon: 'ShieldCheck', title: '100% Secure Payment', text: 'bKash, Nagad, Cards & COD' },
-  { icon: 'Headphones', title: '24/7 Customer Support', text: 'Dedicated help, any time' },
+  { title: 'Free delivery', text: 'On orders over ৳999' },
+  { title: '7-day returns', text: 'Changed your mind? Send it back' },
+  { title: 'Pay your way', text: 'bKash, Nagad, card or cash on delivery' },
+  { title: 'Real people on support', text: 'Call or chat, 9 am to 11 pm' },
 ];
 
 export const footerColumns = [

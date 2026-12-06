@@ -15,6 +15,17 @@
   --border: #e5e7eb;
   --bg: #f6f7fb;
   --surface: #ffffff;
+  --surface-2: #f3f4f8;
+  --night: #0f172a; /* deep panels: top bar, footer, dark buttons */
+  --accent-soft-hover: #ffe2d4;
+  --danger-soft: #fef2f2;
+  --danger-border: #fecaca;
+  --danger-ink: #b91c1c;
+  --skeleton-a: #eceef4;
+  --skeleton-b: #f6f7fb;
+  --promo-a: #fff7f2;
+  --promo-b: #f3efff;
+  --promo-border: #ffe3d6;
   --radius: 14px;
   --radius-lg: 20px;
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
@@ -22,11 +33,86 @@
   --shadow-lg: 0 18px 40px rgba(15, 23, 42, 0.14);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: light;
+  /* The device's own UI font: nothing to download, and it looks native on every platform.
+     Bengali fonts are listed so the ৳ sign renders on systems whose main font lacks it. */
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Nirmala UI',
+    'Noto Sans Bengali', 'Noto Sans', sans-serif;
   color: var(--text);
   background: var(--bg);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Night mode ---------- */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --primary: #7c66ff;
+  --primary-dark: #6a52ff;
+  --primary-soft: rgba(124, 102, 255, 0.16);
+  --accent-soft: rgba(255, 107, 53, 0.14);
+  --accent-soft-hover: rgba(255, 107, 53, 0.24);
+  --ink: #f1f5f9;
+  --text: #cbd5e1;
+  --muted: #94a3b8;
+  --light: #64748b;
+  --border: #253047;
+  --bg: #0b1120;
+  --surface: #121a2b;
+  --surface-2: #1a2336;
+  --night: #060a14;
+  --danger-soft: rgba(239, 68, 68, 0.12);
+  --danger-border: rgba(239, 68, 68, 0.35);
+  --danger-ink: #fca5a5;
+  --skeleton-a: #172033;
+  --skeleton-b: #222d44;
+  --promo-a: #1c1730;
+  --promo-b: #171a35;
+  --promo-border: #2c2650;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 18px 40px rgba(0, 0, 0, 0.55);
+}
+
+/* Smooth colour change while switching themes (class added for ~400ms by ThemeContext). */
+.theme-switching,
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease, fill 0.35s ease,
+    box-shadow 0.35s ease !important;
+}
+
+/* ---------- Theme toggle button ---------- */
+.theme-toggle {
+  position: relative;
+  overflow: hidden;
+}
+
+.theme-toggle svg {
+  position: absolute;
+  transition: transform 0.45s var(--ease), opacity 0.3s ease;
+}
+
+.theme-toggle__sun {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.4);
+}
+
+.theme-toggle__moon {
+  opacity: 1;
+  transform: rotate(0) scale(1);
+}
+
+:root[data-theme='dark'] .theme-toggle__sun {
+  opacity: 1;
+  transform: rotate(0) scale(1);
+  color: #fbbf24;
+}
+
+:root[data-theme='dark'] .theme-toggle__moon {
+  opacity: 0;
+  transform: rotate(90deg) scale(0.4);
 }
 
 *,
@@ -126,6 +212,13 @@ button {
   font-size: 16px;
 }
 
+.btn--sm {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+
 .btn--block {
   width: 100%;
 }
@@ -196,7 +289,7 @@ button {
 }
 
 .tag--hot {
-  background: var(--ink);
+  background: var(--night);
 }
 
 .progress {
@@ -242,7 +335,7 @@ button {
 
 /* ---------- Skeleton & empty states ---------- */
 .skeleton {
-  background: linear-gradient(90deg, #eef0f5 25%, #f7f8fb 50%, #eef0f5 75%);
+  background: linear-gradient(90deg, var(--skeleton-a) 25%, var(--skeleton-b) 50%, var(--skeleton-a) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.4s infinite;
 }
@@ -277,7 +370,7 @@ button {
 
 .not-found h1 {
   font-size: 96px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
   color: var(--primary);
 }
@@ -298,7 +391,7 @@ button {
   max-width: calc(100% - 32px);
   padding: 12px 20px;
   border-radius: 12px;
-  background: var(--ink);
+  background: var(--night);
   color: #fff;
   font-size: 14px;
   box-shadow: var(--shadow-lg);
@@ -316,4 +409,9 @@ button {
     opacity: 0;
     transform: translate(-50%, 16px);
   }
+}
+
+/* Shown for the split second a page's code is downloading. */
+.page-loading {
+  min-height: 60vh;
 }

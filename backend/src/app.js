@@ -3,6 +3,7 @@ import express from 'express';
 import mongoose from 'mongoose';
 import morgan from 'morgan';
 import { errorHandler, notFound } from './middleware/errorMiddleware.js';
+import authRoutes from './routes/authRoutes.js';
 import bannerRoutes from './routes/bannerRoutes.js';
 import categoryRoutes from './routes/categoryRoutes.js';
 import newsletterRoutes from './routes/newsletterRoutes.js';
@@ -12,7 +13,7 @@ import testimonialRoutes from './routes/testimonialRoutes.js';
 const app = express();
 
 app.use(cors({ origin: process.env.CLIENT_URL || true }));
-app.use(express.json());
+app.use(express.json({ limit: '100kb' }));
 if (process.env.NODE_ENV !== 'production') app.use(morgan('dev'));
 
 app.get('/api', (req, res) => {
@@ -27,6 +28,7 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/banners', bannerRoutes);

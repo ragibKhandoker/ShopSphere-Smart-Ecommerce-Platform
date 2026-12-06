@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import Product from '../models/Product.js';
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -11,10 +12,16 @@ const SORTS = {
 };
 
 // GET /api/products
-// Query: search, category, flashSale, bestSeller, newArrival (=true), sort, page, limit
+// Query: search, category, flashSale, bestSeller, newArrival (=true), ids (comma-separated), sort, page, limit
 export const getProducts = async (req, res) => {
-  const { search, category, flashSale, bestSeller, newArrival, sort } = req.query;
+  const { search, category, flashSale, bestSeller, newArrival, sort, ids } = req.query;
   const filter = {};
+
+  // A specific set of products, e.g. the items saved in a wishlist. Invalid ids are ignored.
+  if (typeof ids === 'string') {
+    const valid = ids.split(',').map((s) => s.trim()).filter((s) => mongoose.isValidObjectId(s)).slice(0, 100);
+    filter._id = { $in: valid };
+  }
 
   if (search) {
     const re = new RegExp(escapeRegex(search.trim()), 'i');

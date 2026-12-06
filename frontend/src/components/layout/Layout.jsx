@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Suspense, useState } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import useApi from '../../hooks/useApi.js';
 import Toast from '../common/Toast.jsx';
@@ -9,22 +9,34 @@ import Header from './Header.jsx';
 import NavBar from './NavBar.jsx';
 import TopBar from './TopBar.jsx';
 
+// Sign-in / register pages show no store header or footer: the card carries the logo and a way back.
+const AUTH_PATHS = ['/login', '/register'];
+
 export default function Layout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { data: categories } = useApi(() => api.getCategories(), []);
   const cats = categories || [];
+  const { pathname } = useLocation();
+  const isAuthPage = AUTH_PATHS.includes(pathname.replace(/\/+$/, ''));
 
   return (
     <div className="app">
-      <TopBar />
-      <div className="sticky-head">
-        <Header categories={cats} onOpenMenu={() => setMenuOpen(true)} />
-        <NavBar categories={cats} menuOpen={menuOpen} onCloseMenu={() => setMenuOpen(false)} />
-      </div>
+      {!isAuthPage && (
+        <>
+          <TopBar />
+          <div className="sticky-head">
+            <Header categories={cats} onOpenMenu={() => setMenuOpen(true)} />
+            <NavBar categories={cats} menuOpen={menuOpen} onCloseMenu={() => setMenuOpen(false)} />
+          </div>
+        </>
+      )}
       <main>
-        <Outlet context={{ categories: cats }} />
+        {/* Pages other than home are loaded on demand; keep header and footer up meanwhile. */}
+        <Suspense fallback={<div className="page-loading" aria-busy="true" />}>
+          <Outlet context={{ categories: cats }} />
+        </Suspense>
       </main>
-      <Footer />
+      {!isAuthPage && <Footer />}
       <CartDrawer />
       <Toast />
     </div>

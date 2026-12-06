@@ -7,6 +7,10 @@ const PORT = process.env.PORT || 3000;
 
 const start = async () => {
   try {
+    if (!process.env.JWT_SECRET) {
+      throw new Error('JWT_SECRET is not set. Add it to backend/.env (see .env.example).');
+    }
+
     const conn = await connectDB();
 
     if (process.env.AUTO_SEED !== 'false') {

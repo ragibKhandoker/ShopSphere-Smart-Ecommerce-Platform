@@ -1,0 +1,101 @@
+import { ChevronDown, User } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { useShop } from '../../context/ShopContext.jsx';
+import { initials } from '../../utils/format.js';
+
+// Header account area: "Sign in / Register" for guests, avatar + dropdown for signed-in users.
+export default function AccountMenu() {
+  const { user, isAuthenticated, logout } = useAuth();
+  const { notify } = useShop();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    setOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onClick = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false);
+    const onKey = (e) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', onClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  if (!isAuthenticated) {
+    return (
+      <>
+        {/* Wide screens: two separate buttons */}
+        <div className="auth-buttons">
+          <Link to="/login" state={{ from: location }} className="auth-btn auth-btn--outline">
+            Sign in
+          </Link>
+          <Link to="/register" state={{ from: location }} className="auth-btn auth-btn--solid">
+            Register
+          </Link>
+        </div>
+        {/* Narrower screens: a single icon (the login page links to registration) */}
+        <Link to="/login" state={{ from: location }} className="header__circle header__icon-btn auth-icon" aria-label="Sign in or register">
+          <User size={20} />
+        </Link>
+      </>
+    );
+  }
+
+  const onLogout = async () => {
+    setOpen(false);
+    await logout();
+    notify('You have been signed out.');
+    navigate('/', { replace: true });
+  };
+
+  return (
+    <div className="account-menu" ref={ref}>
+      <button
+        className={`account-trigger ${open ? 'is-open' : ''}`}
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label={`Account menu for ${user.name}`}
+      >
+        <span className="account-trigger__avatar" aria-hidden="true">
+          {initials(user.name)}
+        </span>
+        <span className="account-trigger__name">{user.name.split(' ')[0]}</span>
+        <ChevronDown size={16} className="account-trigger__chevron" aria-hidden="true" />
+      </button>
+
+      {open && (
+        <div className="account-menu__panel" role="menu">
+          <div className="account-menu__head">
+            <span className="account-trigger__avatar account-menu__avatar">{initials(user.name)}</span>
+            <div>
+              <strong>{user.name}</strong>
+              <small>{user.email}</small>
+            </div>
+          </div>
+          <Link to="/account" role="menuitem">
+            My account
+          </Link>
+          <Link to="/account" role="menuitem">
+            My orders
+          </Link>
+          <Link to="/shop" role="menuitem">
+            Wishlist
+          </Link>
+          <button role="menuitem" className="account-menu__logout" onClick={onLogout}>
+            Sign out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

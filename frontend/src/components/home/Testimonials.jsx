@@ -1,4 +1,3 @@
-import { BadgeCheck, Quote } from 'lucide-react';
 import { initials } from '../../utils/format.js';
 import SectionTitle from '../common/SectionTitle.jsx';
 import Rating from '../product/Rating.jsx';
@@ -11,7 +10,6 @@ export default function Testimonials({ items }) {
       <div className="testimonials">
         {items.map((t) => (
           <figure key={t._id} className="testimonial">
-            <Quote size={32} className="testimonial__quote" />
             <Rating value={t.rating} size={16} />
             <blockquote>{t.text}</blockquote>
             <figcaption>
@@ -19,7 +17,7 @@ export default function Testimonials({ items }) {
               <span>
                 <strong>{t.name}</strong>
                 <small>
-                  {t.location} · <BadgeCheck size={13} /> Verified buyer
+                  {t.location}, verified buyer
                 </small>
               </span>
             </figcaption>

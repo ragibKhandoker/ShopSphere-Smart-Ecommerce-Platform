@@ -1,49 +1,61 @@
-import { ChevronDown, LayoutGrid, Phone, X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
-import { navLinks, store } from '../../data/siteContent.js';
+import { Link, useLocation } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { navLinks } from '../../data/siteContent.js';
+import { fixedImg } from '../../utils/image.js';
 import Logo from '../common/Logo.jsx';
 
 export default function NavBar({ categories, menuOpen, onCloseMenu }) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
   const location = useLocation();
+  const current = `${location.pathname}${location.search}`;
+  const { user } = useAuth();
 
   // Close menus after navigating.
   useEffect(() => {
     setDropdownOpen(false);
     onCloseMenu();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname, location.search]);
+  }, [current]);
 
   useEffect(() => {
     const onClick = (e) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) setDropdownOpen(false);
     };
+    const onKey = (e) => e.key === 'Escape' && setDropdownOpen(false);
     document.addEventListener('mousedown', onClick);
-    return () => document.removeEventListener('mousedown', onClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onClick);
+      document.removeEventListener('keydown', onKey);
+    };
   }, []);
-
-  const isLinkActive = (to) => `${location.pathname}${location.search}` === to;
 
   return (
     <>
-      <nav className="navbar">
+      <nav className="navbar" aria-label="Main">
         <div className="container navbar__inner">
           <div className="cat-dropdown" ref={dropdownRef}>
-            <button className="cat-dropdown__btn" onClick={() => setDropdownOpen((o) => !o)}>
-              <LayoutGrid size={18} />
-              Browse Categories
-              <ChevronDown size={16} className={dropdownOpen ? 'rotate' : ''} />
+            <button
+              className={`cat-dropdown__btn ${dropdownOpen ? 'is-open' : ''}`}
+              onClick={() => setDropdownOpen((o) => !o)}
+              aria-expanded={dropdownOpen}
+            >
+              <span>Shop by Category</span>
+              <ChevronDown size={16} className="cat-dropdown__chevron" />
             </button>
             {dropdownOpen && (
               <ul className="cat-dropdown__menu">
                 {categories.map((c) => (
                   <li key={c.slug}>
                     <Link to={`/shop?category=${c.slug}`}>
-                      <img src={c.image} alt="" />
-                      <span>{c.name}</span>
-                      <small>{c.productCount}</small>
+                      <img {...fixedImg(c.image, 48)} alt="" loading="lazy" decoding="async" />
+                      <span>
+                        {c.name}
+                        <small>{c.productCount} products</small>
+                      </span>
                     </Link>
                   </li>
                 ))}
@@ -54,20 +66,19 @@ export default function NavBar({ categories, menuOpen, onCloseMenu }) {
           <ul className="navbar__links">
             {navLinks.map((l) => (
               <li key={l.label}>
-                <NavLink to={l.to} className={() => (isLinkActive(l.to) ? 'active' : '')} end>
+                <Link to={l.to} className={current === l.to ? 'is-active' : ''}>
                   {l.label}
-                </NavLink>
+                  {l.badge && <span className={`nav-badge nav-badge--${l.badge.tone}`}>{l.badge.text}</span>}
+                </Link>
               </li>
             ))}
           </ul>
 
-          <a className="navbar__hotline" href={`tel:${store.hotline.replace(/[^+\d]/g, '')}`}>
-            <Phone size={18} />
-            <span>
-              <small>24/7 Hotline</small>
-              <strong>{store.hotline}</strong>
-            </span>
-          </a>
+          <div className="navbar__extras">
+            <Link to="/shop?deal=flash" className="navbar__deal">
+              Up to 50% off today
+            </Link>
+          </div>
         </div>
       </nav>
 
@@ -80,10 +91,27 @@ export default function NavBar({ categories, menuOpen, onCloseMenu }) {
             <X size={22} />
           </button>
         </div>
+        {user ? (
+          <Link to="/account" className="mobile-menu__account">
+            Hello, {user.name.split(' ')[0]}. Go to my account
+          </Link>
+        ) : (
+          <div className="auth-buttons auth-buttons--block">
+            <Link to="/login" className="auth-btn auth-btn--outline">
+              Sign in
+            </Link>
+            <Link to="/register" className="auth-btn auth-btn--solid">
+              Register
+            </Link>
+          </div>
+        )}
         <ul className="mobile-menu__links">
           {navLinks.map((l) => (
             <li key={l.label}>
-              <Link to={l.to}>{l.label}</Link>
+              <Link to={l.to}>
+                {l.label}
+                {l.badge && <span className={`nav-badge nav-badge--${l.badge.tone}`}>{l.badge.text}</span>}
+              </Link>
             </li>
           ))}
         </ul>
@@ -92,7 +120,7 @@ export default function NavBar({ categories, menuOpen, onCloseMenu }) {
           {categories.map((c) => (
             <li key={c.slug}>
               <Link to={`/shop?category=${c.slug}`}>
-                <img src={c.image} alt="" />
+                <img {...fixedImg(c.image, 40)} alt="" loading="lazy" decoding="async" />
                 {c.name}
               </Link>
             </li>

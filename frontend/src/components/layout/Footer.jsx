@@ -1,4 +1,3 @@
-import { Mail, MapPin, Phone } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { footerColumns, paymentMethods, store } from '../../data/siteContent.js';
 import Logo from '../common/Logo.jsx';
@@ -11,18 +10,16 @@ export default function Footer() {
         <div className="footer__about">
           <Logo light />
           <p>
-            Bangladesh’s destination for genuine products — electronics, fashion, beauty and home
-            essentials, delivered fast to your door.
+            Genuine electronics, fashion, beauty and home products, delivered across Bangladesh.
+            Shopping online since 2021.
           </p>
           <ul className="footer__contact">
+            <li>{store.address}</li>
             <li>
-              <MapPin size={16} /> {store.address}
+              <a href={`tel:${store.hotline.replace(/[^+\d]/g, '')}`}>{store.hotline}</a>
             </li>
             <li>
-              <Phone size={16} /> {store.hotline}
-            </li>
-            <li>
-              <Mail size={16} /> {store.email}
+              <a href={`mailto:${store.email}`}>{store.email}</a>
             </li>
           </ul>
           <SocialIcons />

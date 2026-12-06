@@ -1,4 +1,3 @@
-import { ChevronRight } from 'lucide-react';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import ProductGrid from '../components/product/ProductGrid.jsx';
@@ -47,11 +46,11 @@ export default function ShopPage() {
     <div className="container shop">
       <nav className="breadcrumb" aria-label="Breadcrumb">
         <Link to="/">Home</Link>
-        <ChevronRight size={14} />
+        <span aria-hidden="true">/</span>
         <Link to="/shop">Shop</Link>
         {(categoryName || deal) && (
           <>
-            <ChevronRight size={14} />
+            <span aria-hidden="true">/</span>
             <span>{categoryName || deal.label}</span>
           </>
         )}

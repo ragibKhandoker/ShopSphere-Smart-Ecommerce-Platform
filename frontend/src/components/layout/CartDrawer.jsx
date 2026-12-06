@@ -1,7 +1,8 @@
-import { Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
+import { Minus, Plus, Trash2, X } from 'lucide-react';
 import { useEffect } from 'react';
 import { useShop } from '../../context/ShopContext.jsx';
 import { formatPrice } from '../../utils/format.js';
+import { fixedImg } from '../../utils/image.js';
 
 const FREE_SHIPPING_MIN = 999;
 
@@ -33,8 +34,8 @@ export default function CartDrawer() {
 
         {cart.length === 0 ? (
           <div className="cart-drawer__empty">
-            <ShoppingBag size={56} strokeWidth={1.2} />
             <p>Your cart is empty</p>
+            <small>Items you add will show up here.</small>
             <button className="btn btn--primary" onClick={() => setCartOpen(false)}>
               Continue Shopping
             </button>
@@ -44,10 +45,12 @@ export default function CartDrawer() {
             <div className="cart-drawer__shipping">
               {remaining > 0 ? (
                 <p>
-                  Add <strong>{formatPrice(remaining)}</strong> more for <strong>FREE delivery</strong>
+                  Add <strong>{formatPrice(remaining)}</strong> more for <strong>free delivery</strong>
                 </p>
               ) : (
-                <p>🎉 You’ve unlocked <strong>FREE delivery</strong></p>
+                <p>
+                  You’ve got <strong>free delivery</strong> on this order
+                </p>
               )}
               <div className="progress">
                 <span style={{ width: `${progress}%` }} />
@@ -57,7 +60,7 @@ export default function CartDrawer() {
             <ul className="cart-drawer__items">
               {cart.map((item) => (
                 <li key={item.id} className="cart-item">
-                  <img src={item.image} alt={item.title} />
+                  <img {...fixedImg(item.image, 80)} alt={item.title} loading="lazy" decoding="async" />
                   <div className="cart-item__info">
                     <span className="cart-item__brand">{item.brand}</span>
                     <p className="cart-item__title">{item.title}</p>

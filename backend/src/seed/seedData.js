@@ -1,3 +1,5 @@
+import { productDetails } from './productDetails.js';
+
 // Demo store data. Every image is a real photograph from Unsplash (https://unsplash.com),
 // served from the Unsplash CDN under the Unsplash License.
 const photo = (id, w, h) =>
@@ -120,7 +122,7 @@ export const banners = [
   },
 ];
 
-export const products = [
+const baseProducts = [
   // ---------- Smartphones ----------
   {
     title: 'Apple iPhone 14 Pro 128GB',
@@ -596,6 +598,9 @@ export const products = [
     image: productImg('1587829741301-dc798b83add3'),
   },
 ];
+
+// Each product gets its description and highlights from productDetails.js.
+export const products = baseProducts.map((p) => ({ ...p, ...productDetails[p.title] }));
 
 export const testimonials = [
   {

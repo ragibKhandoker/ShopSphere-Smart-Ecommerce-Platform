@@ -1,3 +1,9 @@
+@media (max-width: 1360px) {
+  .topbar__links a:not(.topbar__hotline):nth-child(3) {
+    display: none;
+  }
+}
+
 @media (max-width: 1200px) {
   .product-grid,
   .flash .product-grid {
@@ -16,17 +22,59 @@
     grid-template-columns: repeat(2, 1fr);
   }
 
-  .navbar__hotline {
+  .navbar__deal {
     display: none;
   }
 
-  .header__action--account {
+  /* Tighter header: the account pill keeps just the avatar and chevron. */
+  .account-trigger__name {
     display: none;
+  }
+
+  .account-trigger {
+    padding-right: 8px;
+    gap: 4px;
+  }
+
+  .header__inner {
+    gap: 28px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .header__inner {
+    gap: 20px;
+  }
+
+  .search-bar__category {
+    display: none;
+  }
+
+  .search-bar__btn {
+    padding: 0 18px;
+  }
+
+  .header__cart .header__action-text {
+    display: none;
+  }
+
+  .header__cart {
+    padding: 0 4px;
   }
 }
 
 @media (max-width: 1024px) {
-  .topbar__contact {
+  .navbar__links a {
+    padding: 0 10px;
+    font-size: 14px;
+  }
+
+  .navbar__links a::after {
+    left: 10px;
+    right: 10px;
+  }
+
+  .navbar__links li:last-child {
     display: none;
   }
 
@@ -49,7 +97,8 @@
   }
 
   .category-grid {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
+    gap: 14px;
   }
 
   .product-grid,
@@ -78,7 +127,7 @@
   }
 
   .shop__layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .shop__sidebar {
@@ -131,8 +180,17 @@
     height: 44px;
   }
 
-  .search-bar__select {
+  .search-bar__category {
     display: none;
+  }
+
+  .search-bar__btn {
+    padding: 0 16px;
+  }
+
+  .header__cart {
+    padding: 0 6px;
+    height: 46px;
   }
 
   .header__action-text {
@@ -149,8 +207,11 @@
 }
 
 @media (max-width: 640px) {
+  /* Only the side gutters: a shorthand here would also wipe the vertical padding of
+     elements that share the class (footer grid, 404 page, auth and shop pages). */
   .container {
-    padding: 0 14px;
+    padding-left: 14px;
+    padding-right: 14px;
   }
 
   .section {
@@ -165,9 +226,32 @@
     font-size: 20px;
   }
 
-  .logo__mark {
-    width: 34px;
-    height: 34px;
+  /* Phones reach the account from the menu drawer instead. */
+  .account-menu {
+    display: none;
+  }
+
+  .header__actions {
+    gap: 8px;
+  }
+
+  .header__circle {
+    width: 40px;
+    height: 40px;
+  }
+
+  .header__cart {
+    height: 42px;
+    padding: 0 3px;
+  }
+
+  .header__cart-icon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .topbar__announcement {
+    font-size: 12px;
   }
 
   .hero {
@@ -240,9 +324,27 @@
     height: 48px;
   }
 
+  /* Phones: two rows that swipe sideways (app-style) instead of a long stack with orphans. */
   .category-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: none;
+    grid-template-rows: repeat(2, auto);
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - 24px) / 3.3);
     gap: 12px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    margin-right: -14px;
+    padding-right: 14px;
+    padding-bottom: 4px;
+  }
+
+  .category-grid::-webkit-scrollbar {
+    display: none;
+  }
+
+  .category-grid > * {
+    scroll-snap-align: start;
   }
 
   .category-tile {
@@ -346,6 +448,13 @@
     max-width: none;
   }
 
+  /* In a column, flex: 1 would squash the input's height to nothing. */
+  .newsletter__form input,
+  .newsletter__form .btn {
+    flex: none;
+    width: 100%;
+  }
+
   .newsletter__status {
     position: static;
   }
@@ -359,5 +468,50 @@
   .footer__bottom-inner {
     justify-content: center;
     text-align: center;
+  }
+}
+
+/* Small phones (360px-wide Androids like the Realme C25s): keep logo + action buttons on one row. */
+@media (max-width: 400px) {
+  .header__inner {
+    column-gap: 10px;
+  }
+
+  .logo {
+    gap: 8px;
+  }
+
+  .logo__text {
+    font-size: 18px;
+  }
+
+  .header__actions {
+    gap: 6px;
+  }
+
+  .header__circle {
+    width: 38px;
+    height: 38px;
+  }
+
+  .header__cart {
+    height: 38px;
+    padding: 0 2px;
+  }
+
+  .header__cart-icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  /* Product tabs share the full width as three equal segments. */
+  .tabs {
+    width: 100%;
+  }
+
+  .tabs button {
+    flex: 1;
+    padding: 8px 6px;
+    font-size: 13px;
   }
 }

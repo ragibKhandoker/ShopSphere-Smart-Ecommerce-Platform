@@ -25,7 +25,7 @@
   position: relative;
   aspect-ratio: 1;
   overflow: hidden;
-  background: #f3f4f8;
+  background: var(--surface-2);
 }
 
 .product-card__media img {
@@ -64,7 +64,7 @@
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow);
   transition: background 0.2s, color 0.2s, transform 0.3s var(--ease), opacity 0.3s;
@@ -84,15 +84,6 @@
 }
 
 /* The quick-view button only shows on hover (wishlist always stays visible). */
-.product-card__actions button + button {
-  opacity: 0;
-  transform: translateX(12px);
-}
-
-.product-card:hover .product-card__actions button + button {
-  opacity: 1;
-  transform: none;
-}
 
 .product-card__add {
   position: absolute;
@@ -105,7 +96,7 @@
   gap: 8px;
   height: 42px;
   border-radius: 10px;
-  background: var(--ink);
+  background: var(--night);
   color: #fff;
   font-size: 14px;
   font-weight: 600;
@@ -162,7 +153,7 @@
 
 .product-card__price strong {
   font-size: 18px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--primary);
 }
 
@@ -197,8 +188,32 @@
     opacity: 1;
     transform: none;
   }
+}
 
-  .product-card__actions button + button {
-    display: none;
-  }
+/* ---------- Links to the product page ---------- */
+.product-card__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.product-card__title a:hover {
+  color: var(--primary);
+}
+
+.product-card__details {
+  align-self: flex-start;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.2s;
+}
+
+.product-card__details:hover,
+.product-card__details:focus-visible {
+  text-decoration-color: currentColor;
 }

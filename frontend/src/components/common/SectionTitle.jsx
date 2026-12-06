@@ -1,4 +1,3 @@
-import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export default function SectionTitle({ eyebrow, title, linkTo, linkLabel = 'View all', children }) {
@@ -12,7 +11,7 @@ export default function SectionTitle({ eyebrow, title, linkTo, linkLabel = 'View
         {children}
         {linkTo && (
           <Link to={linkTo} className="section-title__link">
-            {linkLabel} <ArrowRight size={16} />
+            {linkLabel}
           </Link>
         )}
       </div>

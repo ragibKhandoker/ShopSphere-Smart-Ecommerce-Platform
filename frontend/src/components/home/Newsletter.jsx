@@ -1,4 +1,3 @@
-import { Mail, Send } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../../api/client.js';
 
@@ -26,12 +25,9 @@ export default function Newsletter() {
     <section className="section container">
       <div className="newsletter">
         <div className="newsletter__text">
-          <span className="newsletter__icon">
-            <Mail size={28} />
-          </span>
           <div>
             <h2>Join Our Newsletter</h2>
-            <p>Get exclusive deals, new arrivals and ৳500 off your first order — straight to your inbox.</p>
+            <p>Deals, new arrivals and ৳500 off your first order, sent to your inbox.</p>
           </div>
         </div>
         <form className="newsletter__form" onSubmit={onSubmit}>
@@ -44,7 +40,7 @@ export default function Newsletter() {
             aria-label="Email address"
           />
           <button className="btn btn--accent" disabled={sending}>
-            {sending ? 'Subscribing…' : 'Subscribe'} <Send size={16} />
+            {sending ? 'Subscribing…' : 'Subscribe'}
           </button>
           {status.message && <p className={`newsletter__status is-${status.type}`}>{status.message}</p>}
         </form>

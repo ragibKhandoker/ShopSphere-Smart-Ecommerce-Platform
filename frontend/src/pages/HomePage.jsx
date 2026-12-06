@@ -1,4 +1,3 @@
-import { PackageOpen } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
 import { api } from '../api/client.js';
 import BrandStrip from '../components/home/BrandStrip.jsx';
@@ -39,7 +38,6 @@ export default function HomePage() {
   if (storeIsEmpty) {
     return (
       <div className="container empty-state store-empty">
-        <PackageOpen size={56} strokeWidth={1.4} />
         <strong>The store has no products yet</strong>
         <span>
           Restart the backend (it adds demo data to an empty database automatically) or run{' '}

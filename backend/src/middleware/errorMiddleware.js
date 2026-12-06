@@ -20,9 +20,13 @@ export const errorHandler = (err, req, res, next) => {
   } else if (err.code === 11000) {
     status = 409;
     message = `${Object.keys(err.keyValue || {}).join(', ') || 'Value'} already exists`;
+  } else if (err.type === 'entity.parse.failed') {
+    status = 400;
+    message = 'Request body is not valid JSON';
   }
 
   res.status(status).json({
+    success: false,
     message,
     ...(process.env.NODE_ENV !== 'production' && status === 500 && { stack: err.stack }),
   });

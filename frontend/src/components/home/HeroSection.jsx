@@ -1,13 +1,29 @@
-import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { fluidImg } from '../../utils/image.js';
+
+const SLIDE_WIDTHS = [480, 720, 960, 1280, 1600];
+const SLIDE_SIZES = '(max-width: 1024px) 100vw, 66vw';
+const SIDE_WIDTHS = [320, 480, 640, 960];
+const SIDE_SIZES = '(max-width: 1024px) 50vw, 30vw';
 
 const shopLink = (b) => (b.category ? `/shop?category=${b.category}` : '/shop?deal=flash');
 
 export default function HeroSection({ slides = [], sideBanners = [], loading = false }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  // Only download a slide's photo once it is shown or about to be (the next one).
+  const [loaded, setLoaded] = useState(() => new Set([0, 1]));
   const count = slides.length;
+
+  useEffect(() => {
+    setLoaded((prev) => {
+      const next = (index + 1) % Math.max(count, 1);
+      if (prev.has(index) && prev.has(next)) return prev;
+      return new Set([...prev, index, next]);
+    });
+  }, [index, count]);
 
   useEffect(() => {
     if (paused || count < 2) return;
@@ -40,13 +56,21 @@ export default function HeroSection({ slides = [], sideBanners = [], loading = f
             className={`hero__slide hero__slide--${s.theme} ${i === index ? 'is-active' : ''}`}
             aria-hidden={i !== index}
           >
-            <img src={s.image} alt="" className="hero__image" fetchPriority={i === 0 ? 'high' : 'low'} />
+            {loaded.has(i) && (
+              <img
+                {...fluidImg(s.image, SLIDE_WIDTHS, SLIDE_SIZES)}
+                alt=""
+                className="hero__image"
+                fetchPriority={i === 0 ? 'high' : 'low'}
+                decoding="async"
+              />
+            )}
             <div className="hero__content">
               <span className="hero__tag">{s.tag}</span>
               <h1 className="hero__title">{s.title}</h1>
               <p className="hero__subtitle">{s.subtitle}</p>
               <Link to={shopLink(s)} className="btn btn--primary btn--lg" tabIndex={i === index ? 0 : -1}>
-                {s.cta} <ArrowRight size={18} />
+                {s.cta}
               </Link>
             </div>
           </div>
@@ -77,12 +101,12 @@ export default function HeroSection({ slides = [], sideBanners = [], loading = f
       <div className="hero__side">
         {sideBanners.map((b) => (
           <Link key={b._id} to={shopLink(b)} className="side-banner">
-            <img src={b.image} alt="" />
+            <img {...fluidImg(b.image, SIDE_WIDTHS, SIDE_SIZES)} alt="" decoding="async" />
             <div className="side-banner__content">
               <span className="side-banner__tag">{b.tag}</span>
               <h3>{b.title}</h3>
               <span className="side-banner__cta">
-                {b.cta} <ArrowRight size={15} />
+                {b.cta}
               </span>
             </div>
           </Link>

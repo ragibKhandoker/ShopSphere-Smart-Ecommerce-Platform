@@ -35,18 +35,22 @@ backend/                       # Model + Controller
   src/
     app.js                     # Express app, middleware, route mounting
     config/db.js               # MongoDB Atlas connection
-    models/                    # M: Product, Category, Banner, Testimonial, Subscriber
+    models/                    # M: User, Product, Category, Banner, Testimonial, Subscriber
     controllers/               # C: request handling / business logic
     routes/                    # URL -> controller mapping only
-    middleware/                # 404 + error handler
+    middleware/                # authMiddleware (JWT) + 404 / error handler
+    validators/                # request validation (auth)
+    utils/                     # JWT helpers
     seed/                      # demo data (real Unsplash photos) + seed script
 frontend/src/                  # View
   api/client.js                # every backend call goes through here
+  context/AuthContext.jsx      # signed-in user, login / register / logout
   context/ShopContext.jsx      # cart, wishlist, toasts (saved in localStorage)
   hooks/                       # useApi (data fetching), useCountdown
-  pages/                       # HomePage, ShopPage, NotFoundPage
+  pages/                       # Home, Shop, Login, Register, Account, NotFound
   components/
-    layout/                    # TopBar, Header, NavBar, Footer, CartDrawer, Layout
+    layout/                    # TopBar, Header, AccountMenu, NavBar, Footer, CartDrawer, Layout
+    auth/                      # AuthLayout, FormField, PasswordStrength, route guards
     home/                      # Hero, services, categories, flash sale, promos, tabs, brands, testimonials, newsletter
     product/                   # ProductCard, ProductGrid, Rating
     common/                    # Logo, SectionTitle, SocialIcons, Toast
@@ -61,6 +65,10 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | Method | Endpoint                 | Notes                                                                 |
 | ------ | ------------------------ | --------------------------------------------------------------------- |
 | GET    | `/api/health`            | Server + database status                                              |
+| POST   | `/api/auth/register`     | Body: `name`, `email`, `password`, `phone` (optional) → `{ token, user }` |
+| POST   | `/api/auth/login`        | Body: `email`, `password` → `{ token, user }`                         |
+| GET    | `/api/auth/me`           | 🔒 `Authorization: Bearer <token>` → current user                     |
+| POST   | `/api/auth/logout`       | 🔒 Stateless JWT: the client deletes its token (no server revocation) |
 | GET    | `/api/products`          | Query: `search`, `category`, `flashSale`, `bestSeller`, `newArrival` (`=true`), `sort` (`price_asc`, `price_desc`, `rating`, `newest`, `popular`), `page`, `limit` |
 | GET    | `/api/products/brands`   | Brands with product counts                                            |
 | GET    | `/api/products/:id`      |                                                                       |
@@ -75,7 +83,8 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | POST   | `/api/testimonials`      |                                                                       |
 | POST   | `/api/newsletter`        | Body: `{ "email": "..." }`                                            |
 
-> The write endpoints (POST/PUT/DELETE) have no authentication yet — add auth before deploying.
+> `authMiddleware` and `authorize('admin')` exist (`backend/src/middleware/authMiddleware.js`), but the
+> product/category/banner write endpoints are not protected with them yet (Sprint 2, feature #7).
 
 ## Scripts
 

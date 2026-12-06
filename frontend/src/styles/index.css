@@ -3,4 +3,7 @@
 @import './home.css';
 @import './product.css';
 @import './shop.css';
+@import './auth.css';
+@import './account.css';
+@import './product-page.css';
 @import './responsive.css';

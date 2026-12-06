@@ -1,5 +1,5 @@
-import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { fluidImg } from '../../utils/image.js';
 
 export default function PromoBanners({ banners }) {
   if (!banners.length) return null;
@@ -12,12 +12,17 @@ export default function PromoBanners({ banners }) {
             to={b.category ? `/shop?category=${b.category}` : '/shop?deal=flash'}
             className={`promo-card promo-card--${b.theme}`}
           >
-            <img src={b.image} alt="" loading="lazy" />
+            <img
+              {...fluidImg(b.image, [400, 600, 800, 1000], '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw')}
+              alt=""
+              loading="lazy"
+              decoding="async"
+            />
             <div className="promo-card__content">
               <span className="promo-card__tag">{b.tag}</span>
               <h3>{b.title}</h3>
               <span className="promo-card__cta">
-                {b.cta} <ArrowRight size={16} />
+                {b.cta}
               </span>
             </div>
           </Link>

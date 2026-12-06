@@ -1,0 +1,64 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { api } from '../api/client.js';
+import { tokenStorage } from '../utils/tokenStorage.js';
+
+// Authenticated user state. On load, a stored token is checked with GET /api/auth/me.
+const AuthContext = createContext(null);
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
+  // True until we know whether a stored token is still valid.
+  const [initializing, setInitializing] = useState(() => Boolean(tokenStorage.get()));
+
+  useEffect(() => {
+    if (!tokenStorage.get()) return;
+    let cancelled = false;
+    api.auth
+      .me()
+      .then((res) => !cancelled && setUser(res.user))
+      .catch(() => {
+        // Expired / invalid token or deleted account: forget it.
+        tokenStorage.clear();
+      })
+      .finally(() => !cancelled && setInitializing(false));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const startSession = useCallback((res, remember) => {
+    tokenStorage.set(res.token, remember);
+    setUser(res.user);
+    return res.user;
+  }, []);
+
+  const login = useCallback(
+    async ({ email, password, remember = true }) => startSession(await api.auth.login({ email, password }), remember),
+    [startSession],
+  );
+
+  const register = useCallback(
+    async ({ name, email, password, phone }) => startSession(await api.auth.register({ name, email, password, phone }), true),
+    [startSession],
+  );
+
+  const logout = useCallback(async () => {
+    // Stateless JWT: the server can't revoke it, so the real logout is deleting the token here.
+    api.auth.logout().catch(() => {});
+    tokenStorage.clear();
+    setUser(null);
+  }, []);
+
+  const value = useMemo(
+    () => ({ user, isAuthenticated: Boolean(user), initializing, login, register, logout }),
+    [user, initializing, login, register, logout],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export const useAuth = () => {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>');
+  return ctx;
+};
