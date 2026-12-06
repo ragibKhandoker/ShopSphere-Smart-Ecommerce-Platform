@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import AuthLayout from '../components/auth/AuthLayout.jsx';
 import FormField from '../components/auth/FormField.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import { useShop } from '../context/ShopContext.jsx';
+import { useShop } from '../context/ShopContext.tsx';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const IMAGE = 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1000&h=1400&fit=crop&auto=format&q=80';

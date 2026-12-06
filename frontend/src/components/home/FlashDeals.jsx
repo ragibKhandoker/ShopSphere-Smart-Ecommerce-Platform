@@ -1,6 +1,6 @@
 import useCountdown from '../../hooks/useCountdown.js';
 import { pad2 } from '../../utils/format.js';
-import SectionTitle from '../common/SectionTitle.jsx';
+import SectionTitle from '../common/SectionTitle.tsx';
 import ProductGrid from '../product/ProductGrid.jsx';
 
 function Countdown() {

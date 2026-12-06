@@ -1,6 +1,6 @@
 import { Minus, Plus, Trash2, X } from 'lucide-react';
 import { useEffect } from 'react';
-import { useShop } from '../../context/ShopContext.jsx';
+import { useShop } from '../../context/ShopContext.tsx';
 import { formatPrice } from '../../utils/format.js';
 import { fixedImg } from '../../utils/image.js';
 

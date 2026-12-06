@@ -1,4 +1,4 @@
-import ProductCard from './ProductCard.jsx';
+import ProductCard from './ProductCard.tsx';
 
 function SkeletonCard() {
   return (

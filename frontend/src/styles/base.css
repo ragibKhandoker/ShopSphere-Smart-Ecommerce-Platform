@@ -12,10 +12,10 @@
   --text: #1f2937;
   --muted: #64748b;
   --light: #94a3b8;
-  --border: #e5e7eb;
-  --bg: #f6f7fb;
+  --border: #dde2ea;
+  --bg: #eef1f6; /* page: a clear step darker than the white cards */
   --surface: #ffffff;
-  --surface-2: #f3f4f8;
+  --surface-2: #f3f5f9;
   --night: #0f172a; /* deep panels: top bar, footer, dark buttons */
   --accent-soft-hover: #ffe2d4;
   --danger-soft: #fef2f2;
@@ -28,8 +28,8 @@
   --promo-border: #ffe3d6;
   --radius: 14px;
   --radius-lg: 20px;
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
-  --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 2px 8px rgba(15, 23, 42, 0.05);
+  --shadow: 0 2px 4px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.07);
   --shadow-lg: 0 18px 40px rgba(15, 23, 42, 0.14);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 
@@ -56,10 +56,10 @@
   --text: #cbd5e1;
   --muted: #94a3b8;
   --light: #64748b;
-  --border: #253047;
-  --bg: #0b1120;
-  --surface: #121a2b;
-  --surface-2: #1a2336;
+  --border: #2a3650;
+  --bg: #070b14; /* page: darker than the cards so they stand out */
+  --surface: #121b2d;
+  --surface-2: #1b263b;
   --night: #060a14;
   --danger-soft: rgba(239, 68, 68, 0.12);
   --danger-border: rgba(239, 68, 68, 0.35);
@@ -69,7 +69,7 @@
   --promo-a: #1c1730;
   --promo-b: #171a35;
   --promo-border: #2c2650;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
   --shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
   --shadow-lg: 0 18px 40px rgba(0, 0, 0, 0.55);
 }

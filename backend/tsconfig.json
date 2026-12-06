@@ -1,0 +1,23 @@
+{
+  // New backend code is TypeScript (.ts). Node 22.18+ runs .ts files directly by removing
+  // the types, so there is no build step: import with the .ts extension and use only
+  // syntax that can simply be erased (no enums or namespaces).
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": ["node"],
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "allowJs": true,
+    "checkJs": false,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["server.js", "src"]
+}

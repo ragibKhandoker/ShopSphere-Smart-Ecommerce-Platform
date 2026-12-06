@@ -1,4 +1,4 @@
-import { useShop } from '../../context/ShopContext.jsx';
+import { useShop } from '../../context/ShopContext.tsx';
 
 export default function Toast() {
   const { toast } = useShop();

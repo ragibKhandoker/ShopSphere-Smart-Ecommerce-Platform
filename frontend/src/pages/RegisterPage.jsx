@@ -5,7 +5,7 @@ import AuthLayout from '../components/auth/AuthLayout.jsx';
 import FormField from '../components/auth/FormField.jsx';
 import PasswordStrength, { isStrongPassword } from '../components/auth/PasswordStrength.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import { useShop } from '../context/ShopContext.jsx';
+import { useShop } from '../context/ShopContext.tsx';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_RE = /^(?:\+?88)?01[3-9]\d{8}$/;
@@ -79,6 +79,7 @@ export default function RegisterPage() {
 
   return (
     <AuthLayout
+      compact
       image={IMAGE}
       eyebrow="Join ShopSphere"
       heading="Create an account and start saving today."
@@ -137,30 +138,31 @@ export default function RegisterPage() {
             disabled={submitting}
           />
         </div>
-        <FormField
-          label="Password"
-          type="password"
-          name="password"
-          autoComplete="new-password"
-          placeholder="Create a strong password"
-          value={form.password}
-          onChange={update('password')}
-          error={errors.password}
-          disabled={submitting}
-        />
+        <div className="auth__row">
+          <FormField
+            label="Password"
+            type="password"
+            name="password"
+            autoComplete="new-password"
+            placeholder="Create a password"
+            value={form.password}
+            onChange={update('password')}
+            error={errors.password}
+            disabled={submitting}
+          />
+          <FormField
+            label="Confirm password"
+            type="password"
+            name="confirm"
+            autoComplete="new-password"
+            placeholder="Re-enter password"
+            value={form.confirm}
+            onChange={update('confirm')}
+            error={errors.confirm}
+            disabled={submitting}
+          />
+        </div>
         <PasswordStrength password={form.password} />
-        <FormField
-          label="Confirm password"
-          type="password"
-          name="confirm"
-          autoComplete="new-password"
-          placeholder="Re-enter your password"
-          value={form.confirm}
-          onChange={update('confirm')}
-          error={errors.confirm}
-          disabled={submitting}
-        />
-
         <div>
           <label className={`checkbox ${errors.terms ? 'checkbox--error' : ''}`}>
             <input type="checkbox" checked={form.terms} onChange={update('terms')} disabled={submitting} />
@@ -175,7 +177,7 @@ export default function RegisterPage() {
           )}
         </div>
 
-        <button type="submit" className="btn btn--primary btn--lg btn--block" disabled={submitting}>
+        <button type="submit" className="btn btn--primary btn--block auth__submit" disabled={submitting}>
           {submitting ? (
             <>
               <Loader2 size={18} className="spin" /> Creating account…

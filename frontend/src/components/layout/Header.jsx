@@ -1,7 +1,7 @@
 import { ChevronDown, Heart, Menu, ShoppingBag } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useShop } from '../../context/ShopContext.jsx';
+import { useShop } from '../../context/ShopContext.tsx';
 import { formatPrice } from '../../utils/format.js';
 import Logo from '../common/Logo.jsx';
 import ThemeToggle from '../common/ThemeToggle.jsx';

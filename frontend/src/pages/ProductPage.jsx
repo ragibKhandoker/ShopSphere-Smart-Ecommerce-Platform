@@ -2,10 +2,10 @@ import { Heart, Minus, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api/client.js';
-import ProductCard from '../components/product/ProductCard.jsx';
+import ProductCard from '../components/product/ProductCard.tsx';
 import ProductGallery from '../components/product/ProductGallery.jsx';
 import Rating from '../components/product/Rating.jsx';
-import { useShop } from '../context/ShopContext.jsx';
+import { useShop } from '../context/ShopContext.tsx';
 import useApi from '../hooks/useApi.js';
 import { formatPrice } from '../utils/format.js';
 

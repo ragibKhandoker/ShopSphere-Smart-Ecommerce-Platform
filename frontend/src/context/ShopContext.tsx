@@ -1,18 +1,43 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { Dispatch, ReactNode, SetStateAction } from 'react';
+import type { CartItem, Product } from '../types/catalog.ts';
+
+type CartProduct = Pick<Product, 'id' | 'title' | 'brand' | 'price' | 'image'>;
+
+interface Toast {
+  message: string;
+  key: number;
+}
+
+export interface ShopContextValue {
+  cart: CartItem[];
+  cartCount: number;
+  subtotal: number;
+  cartOpen: boolean;
+  setCartOpen: Dispatch<SetStateAction<boolean>>;
+  addToCart: (product: CartProduct, qty?: number) => void;
+  updateQty: (id: string, qty: number) => void;
+  removeFromCart: (id: string) => void;
+  wishlist: string[];
+  isWishlisted: (id: string) => boolean;
+  toggleWishlist: (product: Pick<Product, 'id' | 'title'>) => void;
+  toast: Toast | null;
+  notify: (message: string) => void;
+}
 
 // Cart, wishlist and toast state, shared across the app and saved in localStorage.
-const ShopContext = createContext(null);
+const ShopContext = createContext<ShopContextValue | null>(null);
 
-const load = (key, fallback) => {
+function load<T>(key: string, fallback: T): T {
   try {
-    return JSON.parse(localStorage.getItem(key)) ?? fallback;
+    return (JSON.parse(localStorage.getItem(key) ?? 'null') as T | null) ?? fallback;
   } catch {
     return fallback;
   }
-};
+}
 
 // Storage can be unavailable (private mode, blocked third-party storage): never crash on it.
-const save = (key, value) => {
+const save = (key: string, value: unknown) => {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
@@ -20,12 +45,12 @@ const save = (key, value) => {
   }
 };
 
-export function ShopProvider({ children }) {
-  const [cart, setCart] = useState(() => load('ss_cart', []));
-  const [wishlist, setWishlist] = useState(() => load('ss_wishlist', []));
+export function ShopProvider({ children }: { children: ReactNode }) {
+  const [cart, setCart] = useState<CartItem[]>(() => load<CartItem[]>('ss_cart', []));
+  const [wishlist, setWishlist] = useState<string[]>(() => load<string[]>('ss_wishlist', []));
   const [cartOpen, setCartOpen] = useState(false);
-  const [toast, setToast] = useState(null);
-  const toastTimer = useRef();
+  const [toast, setToast] = useState<Toast | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     save('ss_cart', cart);
@@ -35,14 +60,14 @@ export function ShopProvider({ children }) {
   }, [wishlist]);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
-  const notify = useCallback((message) => {
+  const notify = useCallback((message: string) => {
     setToast({ message, key: Date.now() });
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), 2500);
   }, []);
 
   const addToCart = useCallback(
-    (product, qty = 1) => {
+    (product: CartProduct, qty = 1) => {
       setCart((items) => {
         const existing = items.find((i) => i.id === product.id);
         if (existing) {
@@ -56,16 +81,16 @@ export function ShopProvider({ children }) {
     [notify],
   );
 
-  const updateQty = useCallback((id, qty) => {
+  const updateQty = useCallback((id: string, qty: number) => {
     setCart((items) =>
       qty <= 0 ? items.filter((i) => i.id !== id) : items.map((i) => (i.id === id ? { ...i, qty } : i)),
     );
   }, []);
 
-  const removeFromCart = useCallback((id) => setCart((items) => items.filter((i) => i.id !== id)), []);
+  const removeFromCart = useCallback((id: string) => setCart((items) => items.filter((i) => i.id !== id)), []);
 
   const toggleWishlist = useCallback(
-    (product) => {
+    (product: Pick<Product, 'id' | 'title'>) => {
       const has = wishlist.includes(product.id);
       setWishlist((ids) => (has ? ids.filter((x) => x !== product.id) : [...ids, product.id]));
       notify(has ? 'Removed from wishlist' : `Saved to wishlist: ${product.title}`);
@@ -73,7 +98,7 @@ export function ShopProvider({ children }) {
     [wishlist, notify],
   );
 
-  const value = useMemo(() => {
+  const value = useMemo<ShopContextValue>(() => {
     const cartCount = cart.reduce((n, i) => n + i.qty, 0);
     const subtotal = cart.reduce((sum, i) => sum + i.qty * i.price, 0);
     return {
@@ -86,7 +111,7 @@ export function ShopProvider({ children }) {
       updateQty,
       removeFromCart,
       wishlist,
-      isWishlisted: (id) => wishlist.includes(id),
+      isWishlisted: (id: string) => wishlist.includes(id),
       toggleWishlist,
       toast,
       notify,
@@ -96,7 +121,7 @@ export function ShopProvider({ children }) {
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
 }
 
-export const useShop = () => {
+export const useShop = (): ShopContextValue => {
   const ctx = useContext(ShopContext);
   if (!ctx) throw new Error('useShop must be used inside <ShopProvider>');
   return ctx;

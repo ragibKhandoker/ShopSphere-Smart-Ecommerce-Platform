@@ -18,6 +18,7 @@
   grid-template-columns: 1fr 1.05fr;
   min-height: 640px;
   overflow: hidden;
+  border: 1px solid var(--border);
   border-radius: 24px;
   background: var(--surface);
   box-shadow: 0 24px 60px rgba(15, 23, 42, 0.1);
@@ -731,5 +732,136 @@
   .auth__back {
     padding: 0 12px;
     font-size: 13px;
+  }
+}
+
+/* ---------- Compact layout (register): the whole form fits on one screen ---------- */
+.auth--compact {
+  padding-top: 20px;
+  padding-bottom: 20px;
+}
+
+.auth--compact .auth__card {
+  min-height: 0;
+}
+
+.auth--compact .auth__main {
+  padding: 28px 44px 30px;
+}
+
+.auth--compact .auth__topbar {
+  margin-bottom: 20px;
+}
+
+.auth--compact .auth__form-head h1 {
+  font-size: 24px;
+}
+
+.auth--compact .auth__form-head p {
+  margin-top: 4px;
+  font-size: 14px;
+}
+
+.auth--compact .form-alert {
+  margin-top: 14px;
+}
+
+.auth--compact .auth__form {
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.auth--compact .auth__row {
+  gap: 12px;
+}
+
+.auth--compact .field__label-row {
+  margin-bottom: 5px;
+}
+
+.auth--compact .field label {
+  font-size: 13px;
+}
+
+.auth--compact .field__control input {
+  height: 42px;
+  font-size: 14px;
+}
+
+.auth--compact .field__error {
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+/* Strength meter: bar and rules on two short lines. */
+.auth--compact .strength {
+  margin-top: -4px;
+}
+
+.auth--compact .strength__rules {
+  gap: 4px 12px;
+  margin-top: 6px;
+}
+
+.auth--compact .strength__rules li {
+  font-size: 12px;
+}
+
+.auth--compact .checkbox {
+  font-size: 13px;
+}
+
+.auth--compact .auth__submit {
+  height: 46px;
+  margin-top: 2px;
+}
+
+.auth--compact .auth__aside-content {
+  padding: 36px;
+}
+
+.auth--compact .auth__aside h2 {
+  font-size: 28px;
+}
+
+.auth--compact .auth__perks {
+  margin-top: 20px;
+}
+
+/* Short laptop screens: trim a little more. */
+@media (max-height: 760px) and (min-width: 641px) {
+  .auth--compact {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  .auth--compact .auth__main {
+    padding-top: 20px;
+    padding-bottom: 22px;
+  }
+
+  .auth--compact .auth__topbar {
+    margin-bottom: 14px;
+  }
+
+  .auth--compact .auth__form {
+    gap: 10px;
+    margin-top: 14px;
+  }
+}
+
+@media (max-width: 640px) {
+  .auth--compact .auth__main {
+    padding: 22px 18px;
+  }
+
+  /* Phones: skip the photo banner so the whole form fits on the screen. */
+  .auth--compact .auth__aside {
+    display: none;
+  }
+
+  /* Phones: one field per line, side by side would be too narrow. */
+  .auth--compact .auth__row {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

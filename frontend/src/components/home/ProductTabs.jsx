@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../../api/client.js';
 import useApi from '../../hooks/useApi.js';
-import SectionTitle from '../common/SectionTitle.jsx';
+import SectionTitle from '../common/SectionTitle.tsx';
 import ProductGrid from '../product/ProductGrid.jsx';
 
 const TABS = [

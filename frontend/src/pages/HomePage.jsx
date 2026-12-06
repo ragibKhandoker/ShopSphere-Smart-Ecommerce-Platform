@@ -1,7 +1,7 @@
 import { useOutletContext } from 'react-router-dom';
 import { api } from '../api/client.js';
 import BrandStrip from '../components/home/BrandStrip.jsx';
-import CategorySection from '../components/home/CategorySection.jsx';
+import CategorySection from '../components/home/CategorySection.tsx';
 import FlashDeals from '../components/home/FlashDeals.jsx';
 import HeroSection from '../components/home/HeroSection.jsx';
 import Newsletter from '../components/home/Newsletter.jsx';

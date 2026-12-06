@@ -97,8 +97,22 @@
   }
 
   .category-grid {
-    grid-template-columns: repeat(5, 1fr);
-    gap: 14px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .category-tile__text {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+  }
+
+  .category-tile__text strong {
+    font-size: 15px;
+  }
+
+  .category-tile__go {
+    display: none;
   }
 
   .product-grid,
@@ -348,14 +362,20 @@
   }
 
   .category-tile {
-    padding: 8px 8px 12px;
+    border-radius: var(--radius);
   }
 
-  .category-tile h3 {
-    font-size: 13px;
+  .category-tile__text {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
   }
 
-  .category-tile span {
+  .category-tile__text strong {
+    font-size: 14px;
+  }
+
+  .category-tile__text small {
     font-size: 11px;
   }
 
@@ -378,29 +398,73 @@
     display: flex;
   }
 
+  .product-card {
+    border-radius: 12px;
+  }
+
   .product-card__body {
-    padding: 10px 12px 14px;
+    padding: 10px 10px 12px;
   }
 
   .product-card__title {
+    min-height: 35px;
     font-size: 13px;
-    min-height: 36px;
+  }
+
+  .product-card__rating {
+    margin-top: 6px;
+    font-size: 12px;
+  }
+
+  .product-card__price {
+    margin-top: 6px;
+    column-gap: 6px;
   }
 
   .product-card__price strong {
-    font-size: 15px;
+    font-size: 16px;
+  }
+
+  .product-card__price del {
+    font-size: 12px;
+  }
+
+  .product-card__off {
+    font-size: 11px;
+  }
+
+  .product-card__label {
+    top: 8px;
+    left: 8px;
+    padding: 3px 8px;
+    font-size: 10px;
+  }
+
+  .product-card__wish {
+    top: 6px;
+    right: 6px;
+    width: 32px;
+    height: 32px;
+  }
+
+  .product-card__footer {
+    gap: 6px;
+    padding-top: 10px;
+  }
+
+  .product-card__details {
+    height: 36px;
+    padding: 0 8px;
+    font-size: 12px;
   }
 
   .product-card__add {
     left: 8px;
     right: 8px;
     bottom: 8px;
-    height: 36px;
-    font-size: 13px;
-  }
-
-  .stock__text {
-    flex-direction: column;
+    height: 34px;
+    border-radius: 10px;
+    font-size: 12px;
   }
 
   .promo-grid {

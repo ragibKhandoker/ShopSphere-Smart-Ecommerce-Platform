@@ -1,6 +1,15 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
-export default function SectionTitle({ eyebrow, title, linkTo, linkLabel = 'View all', children }) {
+interface SectionTitleProps {
+  title: string;
+  eyebrow?: string;
+  linkTo?: string;
+  linkLabel?: string;
+  children?: ReactNode;
+}
+
+export default function SectionTitle({ eyebrow, title, linkTo, linkLabel = 'View all', children }: SectionTitleProps) {
   return (
     <div className="section-title">
       <div>

@@ -10,9 +10,10 @@ const PERKS = [
 ];
 
 // Split layout for the login / register pages: real-photo brand panel + form card.
-export default function AuthLayout({ image, eyebrow, heading, text, children }) {
+// `compact`: tighter spacing so a longer form (register) fits on one screen.
+export default function AuthLayout({ image, eyebrow, heading, text, compact = false, children }) {
   return (
-    <div className="container auth">
+    <div className={`container auth ${compact ? 'auth--compact' : ''}`}>
       <div className="auth__card">
         <aside className="auth__aside">
           {/* The photo panel is hidden on small phones, so pick a modest size. */}

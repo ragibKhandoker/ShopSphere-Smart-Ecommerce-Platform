@@ -9,7 +9,8 @@
     "start": "node server.js",
     "dev": "nodemon server.js",
     "seed": "node src/seed/seed.js",
-    "seed:destroy": "node src/seed/seed.js --destroy"
+    "seed:destroy": "node src/seed/seed.js --destroy",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
@@ -21,7 +22,10 @@
     "morgan": "^1.12.1"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "nodemon": "^3.1.14",
+    "typescript": "^7.0.2"
   },
   "engines": {
     "node": ">=20"

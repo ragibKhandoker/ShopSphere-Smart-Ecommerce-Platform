@@ -1,5 +1,5 @@
 import { initials } from '../../utils/format.js';
-import SectionTitle from '../common/SectionTitle.jsx';
+import SectionTitle from '../common/SectionTitle.tsx';
 import Rating from '../product/Rating.jsx';
 
 export default function Testimonials({ items }) {

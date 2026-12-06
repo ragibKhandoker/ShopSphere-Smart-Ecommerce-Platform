@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import { useShop } from '../context/ShopContext.jsx';
+import { useShop } from '../context/ShopContext.tsx';
 import useApi from '../hooks/useApi.js';
 import { formatPrice, initials } from '../utils/format.js';
 import { fixedImg } from '../utils/image.js';
