@@ -1,4 +1,14 @@
 {
-  "name": "frontend",
-  "displayName": "frontend"
+  "expo": {
+    "name": "ShopSphere",
+    "slug": "shopsphere",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F5F6FA",
+    "android": {
+      "predictiveBackGestureEnabled": false,
+      "package": "com.anonymous.shopsphere"
+    }
+  }
 }
