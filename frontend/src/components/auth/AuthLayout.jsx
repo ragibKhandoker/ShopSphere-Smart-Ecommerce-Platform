@@ -9,16 +9,26 @@ const PERKS = [
   'Genuine products from official brands',
 ];
 
+// The sign-up card's soft spotlight follows the pointer: store its position as CSS variables.
+const trackPointer = (e) => {
+  const rect = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+  e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
+};
+
 // Split layout for the login / register pages: real-photo brand panel + form card.
-// `variant="signup"`: the register look (decorated page, roomier card, sized to fit one screen).
+// `variant="signup"`: the register look (aurora page, glass card, pointer spotlight).
 // `asideExtra`: shown on the photo panel in place of the perks list.
-export default function AuthLayout({ image, eyebrow, heading, text, variant = 'default', asideExtra, children }) {
+// `asideDecor`: free-floating pieces drawn over the photo (e.g. notification cards).
+export default function AuthLayout({ image, eyebrow, heading, text, variant = 'default', asideExtra, asideDecor, children }) {
+  const signup = variant === 'signup';
   return (
-    <div className={`container auth ${variant === 'signup' ? 'auth--signup' : ''}`}>
+    <div className={`container auth ${signup ? 'auth--signup' : ''}`}>
       <div className="auth__card">
         <aside className="auth__aside">
           {/* The photo panel is hidden on small phones, so pick a modest size. */}
           <img src={sized(image, 720)} alt="" className="auth__image" decoding="async" />
+          {asideDecor}
           <div className="auth__aside-content">
             <span className="auth__eyebrow">{eyebrow}</span>
             <h2>{heading}</h2>
@@ -32,7 +42,7 @@ export default function AuthLayout({ image, eyebrow, heading, text, variant = 'd
             )}
           </div>
         </aside>
-        <section className="auth__main">
+        <section className="auth__main" onPointerMove={signup ? trackPointer : undefined}>
           <div className="auth__topbar">
             <Logo />
             <div className="auth__topbar-actions">

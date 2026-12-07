@@ -3,8 +3,10 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import AuthLayout from '../components/auth/AuthLayout.jsx';
 import FormField from '../components/auth/FormField.jsx';
+import Preloader, { usePreloader } from '../components/common/Preloader.tsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useShop } from '../context/ShopContext.tsx';
+import { sized } from '../utils/image.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const IMAGE = 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1000&h=1400&fit=crop&auto=format&q=80';
@@ -26,6 +28,9 @@ export default function LoginPage() {
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // Short brand preloader before the form appears; it also fetches the side photo (same size
+  // AuthLayout asks for) so the card opens complete.
+  const ready = usePreloader(1100, sized(IMAGE, 720));
 
   const update = (field) => (e) => {
     const value = field === 'remember' ? e.target.checked : e.target.value;
@@ -54,6 +59,8 @@ export default function LoginPage() {
       setSubmitting(false);
     }
   };
+
+  if (!ready) return <Preloader message="Getting your sign-in ready…" />;
 
   return (
     <AuthLayout

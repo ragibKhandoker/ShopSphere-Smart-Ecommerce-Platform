@@ -1,18 +1,20 @@
-import { ArrowRight, Loader2, LockKeyhole, Mail, Phone, ShieldCheck, UserRound } from 'lucide-react';
+import { ArrowRight, Loader2, LockKeyhole, Mail, MailCheck, Phone, RotateCcw, ShieldCheck, Sparkles, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import AuthLayout from '../components/auth/AuthLayout.jsx';
 import FormField from '../components/auth/FormField.jsx';
 import PasswordStrength, { isStrongPassword } from '../components/auth/PasswordStrength.jsx';
 import SignupProgress from '../components/auth/SignupProgress.tsx';
+import { SignupFloatCards, SignupPerks, SignupProof } from '../components/auth/SignupShowcase.tsx';
 import WelcomeCoupon from '../components/auth/WelcomeCoupon.tsx';
+import Preloader, { usePreloader } from '../components/common/Preloader.tsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useShop } from '../context/ShopContext.tsx';
+import { sized } from '../utils/image.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_RE = /^(?:\+?88)?01[3-9]\d{8}$/;
 const IMAGE = 'https://images.unsplash.com/photo-1555529669-e69e7aa0ba9a?w=1000&h=1400&fit=crop&auto=format&q=80';
-const PERKS = ['Free delivery over ৳999', 'bKash, Nagad & cards', '100% genuine brands'];
 
 // Checklist shown above the form: which parts of the sign-up are already valid.
 const progressSteps = ({ name, email, password, confirm, terms }) => {
@@ -57,6 +59,9 @@ export default function RegisterPage() {
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // Short brand preloader before the form appears; it also fetches the side photo (same size
+  // AuthLayout asks for) so the card opens complete.
+  const ready = usePreloader(1100, sized(IMAGE, 720));
 
   const update = (field) => (e) => {
     const value = field === 'terms' ? e.target.checked : e.target.value;
@@ -91,25 +96,32 @@ export default function RegisterPage() {
     }
   };
 
+  if (!ready) return <Preloader message="Preparing your sign-up…" />;
+
   return (
     <AuthLayout
       variant="signup"
       image={IMAGE}
       eyebrow="Welcome gift inside"
-      heading="Join ShopSphere and save on your very first order."
-      text="Members also get early access to sales, saved addresses and one-tap checkout."
+      heading={
+        <>
+          Shop smarter. <span className="auth__highlight">Save from day one.</span>
+        </>
+      }
+      text="Members get early access to sales, saved addresses and one-tap checkout."
+      asideDecor={<SignupFloatCards />}
       asideExtra={
         <>
           <WelcomeCoupon code="SPHERE500" amount="৳500" note="On your first order, for new members" />
-          <ul className="auth__chips">
-            {PERKS.map((perk) => (
-              <li key={perk}>{perk}</li>
-            ))}
-          </ul>
+          <SignupProof />
+          <SignupPerks />
         </>
       }
     >
       <div className="auth__form-head">
+        <span className="auth__badge">
+          <Sparkles size={14} aria-hidden="true" /> Free forever · takes 30 seconds
+        </span>
         <h1>Create your account</h1>
         <p>
           Already have an account? <Link to="/login" state={location.state}>Sign in</Link>
@@ -219,9 +231,17 @@ export default function RegisterPage() {
             </>
           )}
         </button>
-        <p className="auth__trust">
-          <ShieldCheck size={15} aria-hidden="true" /> Your details are encrypted and never shared.
-        </p>
+        <ul className="auth__trust">
+          <li>
+            <ShieldCheck size={15} aria-hidden="true" /> Encrypted &amp; private
+          </li>
+          <li>
+            <MailCheck size={15} aria-hidden="true" /> No spam, ever
+          </li>
+          <li>
+            <RotateCcw size={15} aria-hidden="true" /> 7-day easy returns
+          </li>
+        </ul>
       </form>
     </AuthLayout>
   );

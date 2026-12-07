@@ -764,68 +764,329 @@
   padding-bottom: 24px;
 }
 
-/* Soft colour glows and a faint dot grid behind the card. */
+/* Aurora: large soft colour blobs drifting slowly behind the card. */
 .auth--signup::before {
+  content: '';
+  position: fixed;
+  inset: -20%;
+  z-index: -2;
+  background:
+    radial-gradient(closest-side at 22% 28%, rgba(91, 61, 245, 0.28), transparent),
+    radial-gradient(closest-side at 78% 22%, rgba(139, 92, 246, 0.2), transparent),
+    radial-gradient(closest-side at 70% 80%, rgba(255, 107, 53, 0.2), transparent),
+    radial-gradient(closest-side at 18% 82%, rgba(56, 189, 248, 0.14), transparent);
+  filter: blur(20px);
+  animation: aurora 22s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+/* Fine grid that fades out from the centre. */
+.auth--signup::after {
   content: '';
   position: fixed;
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(circle at 12% 18%, rgba(91, 61, 245, 0.16), transparent 34%),
-    radial-gradient(circle at 88% 85%, rgba(255, 107, 53, 0.14), transparent 32%),
-    radial-gradient(rgba(91, 61, 245, 0.13) 1px, transparent 1.5px) 0 0 / 22px 22px;
+    linear-gradient(rgba(91, 61, 245, 0.07) 1px, transparent 1px) 0 0 / 44px 44px,
+    linear-gradient(90deg, rgba(91, 61, 245, 0.07) 1px, transparent 1px) 0 0 / 44px 44px;
+  -webkit-mask: radial-gradient(ellipse 70% 60% at 50% 50%, #000, transparent 75%);
+  mask: radial-gradient(ellipse 70% 60% at 50% 50%, #000, transparent 75%);
   pointer-events: none;
 }
 
 :root[data-theme='dark'] .auth--signup::before {
   background:
-    radial-gradient(circle at 12% 18%, rgba(124, 102, 255, 0.2), transparent 36%),
-    radial-gradient(circle at 88% 85%, rgba(255, 107, 53, 0.1), transparent 32%),
-    radial-gradient(rgba(148, 163, 184, 0.09) 1px, transparent 1.5px) 0 0 / 22px 22px;
+    radial-gradient(closest-side at 22% 28%, rgba(124, 102, 255, 0.3), transparent),
+    radial-gradient(closest-side at 78% 22%, rgba(139, 92, 246, 0.18), transparent),
+    radial-gradient(closest-side at 70% 80%, rgba(255, 107, 53, 0.14), transparent),
+    radial-gradient(closest-side at 18% 82%, rgba(56, 189, 248, 0.1), transparent);
 }
 
+:root[data-theme='dark'] .auth--signup::after {
+  background:
+    linear-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px) 0 0 / 44px 44px,
+    linear-gradient(90deg, rgba(148, 163, 184, 0.06) 1px, transparent 1px) 0 0 / 44px 44px;
+}
+
+@keyframes aurora {
+  0% {
+    transform: translate(0, 0) rotate(0deg) scale(1);
+  }
+  50% {
+    transform: translate(3%, -2%) rotate(8deg) scale(1.06);
+  }
+  100% {
+    transform: translate(-3%, 3%) rotate(-6deg) scale(1);
+  }
+}
+
+/* Glass card with a thin gradient border (two backgrounds: padding-box fill, border-box gradient). */
 .auth--signup .auth__card {
-  grid-template-columns: 0.92fr 1.08fr;
-  min-height: min(740px, calc(100dvh - 48px));
-  border-radius: 28px;
-  box-shadow: 0 30px 80px rgba(49, 28, 160, 0.14), 0 2px 6px rgba(15, 23, 42, 0.05);
+  grid-template-columns: 0.94fr 1.06fr;
+  min-height: min(760px, calc(100dvh - 48px));
+  border: 1px solid transparent;
+  border-radius: 30px;
+  background:
+    linear-gradient(color-mix(in srgb, var(--surface) 86%, transparent), color-mix(in srgb, var(--surface) 86%, transparent)) padding-box,
+    linear-gradient(140deg, rgba(91, 61, 245, 0.45), rgba(255, 255, 255, 0.6) 40%, rgba(255, 107, 53, 0.4)) border-box;
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow:
+    0 40px 100px -20px rgba(49, 28, 160, 0.28),
+    0 12px 30px -10px rgba(15, 23, 42, 0.12);
 }
 
-/* The photo sits inset in the card like a framed print. */
+:root[data-theme='dark'] .auth--signup .auth__card {
+  background:
+    linear-gradient(color-mix(in srgb, var(--surface) 82%, transparent), color-mix(in srgb, var(--surface) 82%, transparent)) padding-box,
+    linear-gradient(140deg, rgba(124, 102, 255, 0.6), rgba(255, 255, 255, 0.08) 45%, rgba(255, 107, 53, 0.45)) border-box;
+  box-shadow: 0 40px 100px -20px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.02) inset;
+}
+
+/* The photo sits inset in the card like a framed print, with a slow zoom. */
 .auth--signup .auth__aside {
   margin: 12px;
-  border-radius: 20px;
+  border-radius: 22px;
+  isolation: isolate;
+}
+
+.auth--signup .auth__image {
+  animation: ken-burns 24s ease-in-out infinite alternate;
+}
+
+@keyframes ken-burns {
+  from {
+    transform: scale(1.12) translate(1.5%, 1%);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.auth--signup .auth__aside::after {
+  z-index: 0;
+  background:
+    radial-gradient(circle at 85% 10%, rgba(255, 107, 53, 0.35), transparent 40%),
+    linear-gradient(170deg, rgba(76, 45, 230, 0.55) 0%, rgba(15, 23, 42, 0.35) 35%, rgba(10, 8, 30, 0.94) 72%);
 }
 
 .auth--signup .auth__aside-content {
   padding: 36px;
 }
 
+.auth--signup .auth__eyebrow {
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.12);
+}
+
 .auth--signup .auth__aside h2 {
-  max-width: 440px;
-  font-size: 30px;
+  max-width: 460px;
+  font-size: 34px;
+  line-height: 1.1;
+  letter-spacing: -0.8px;
+  text-wrap: balance;
+}
+
+.auth__highlight {
+  background: linear-gradient(90deg, #c4b5fd, #f0abfc 45%, #fdba74);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .auth--signup .auth__aside p {
   font-size: 15px;
+  color: rgba(226, 232, 240, 0.9);
 }
 
 .auth__chips {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 16px;
+  margin-top: 18px;
 }
 
 .auth__chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 6px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
   font-size: 12.5px;
   font-weight: 500;
   color: #f1f5f9;
+}
+
+.auth__chips svg {
+  color: #c4b5fd;
+}
+
+/* ---------- Floating notification cards on the photo ---------- */
+.float-cards {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.float-card {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px 11px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.82);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.45);
+  color: #0f172a;
+  animation: float-card 7s ease-in-out infinite;
+}
+
+.float-card div {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.float-card strong {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.float-card small {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.float-card__icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  color: #fff;
+}
+
+.float-card__icon--green {
+  background: linear-gradient(135deg, #22c55e, #15803d);
+  box-shadow: 0 6px 14px rgba(22, 163, 74, 0.35);
+}
+
+.float-card__icon--orange {
+  background: linear-gradient(135deg, #fb923c, #ea580c);
+  box-shadow: 0 6px 14px rgba(234, 88, 12, 0.35);
+}
+
+.float-card--a {
+  top: 30px;
+  right: 26px;
+}
+
+.float-card--b {
+  top: 120px;
+  left: 26px;
+  animation-delay: -3.5s;
+}
+
+:root[data-theme='dark'] .float-card {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(15, 23, 42, 0.72);
+  color: #f1f5f9;
+}
+
+:root[data-theme='dark'] .float-card small {
+  color: #94a3b8;
+}
+
+@keyframes float-card {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+/* ---------- Social proof (avatars + rating) ---------- */
+.signup-proof {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.signup-proof__avatars {
+  display: flex;
+}
+
+.signup-proof__avatar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-left: -7px;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  color: #fff;
+}
+
+.signup-proof__avatar:first-child {
+  margin-left: 0;
+}
+
+.signup-proof__avatar.tone-a {
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+}
+
+.signup-proof__avatar.tone-b {
+  background: linear-gradient(135deg, #f97316, #ec4899);
+}
+
+.signup-proof__avatar.tone-c {
+  background: linear-gradient(135deg, #14b8a6, #0ea5e9);
+}
+
+.signup-proof__avatar.tone-d {
+  background: linear-gradient(135deg, #eab308, #f97316);
+}
+
+.signup-proof__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.3;
+}
+
+.signup-proof__text strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.signup-proof__stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  color: #fbbf24;
+}
+
+.signup-proof__stars em {
+  margin-left: 6px;
+  font-size: 12px;
+  font-style: normal;
+  color: rgba(226, 232, 240, 0.85);
 }
 
 /* ---------- Welcome coupon (ticket with punched notches) ---------- */
@@ -1011,15 +1272,38 @@
 
 /* ---------- Form side ---------- */
 .auth--signup .auth__main {
+  position: relative;
   padding: 30px 48px 28px;
+  /* Soft spotlight that follows the pointer (position set by AuthLayout). */
+  background: radial-gradient(
+    520px circle at var(--mx, 70%) var(--my, -10%),
+    color-mix(in srgb, var(--primary) 9%, transparent),
+    transparent 60%
+  );
 }
 
 .auth--signup .auth__topbar {
   margin-bottom: 22px;
 }
 
+.auth__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 5px 12px 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--primary) 25%, transparent);
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
 .auth--signup .auth__form-head h1 {
-  font-size: 27px;
+  font-size: 32px;
+  line-height: 1.1;
+  letter-spacing: -0.8px;
 }
 
 .auth--signup .form-alert {
@@ -1044,8 +1328,28 @@
 }
 
 .auth--signup .field__control input {
-  height: 46px;
+  height: 48px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-2) 80%, transparent);
   font-size: 14.5px;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.25s, transform 0.2s;
+}
+
+.auth--signup .field__control input:focus {
+  border-color: var(--primary);
+  background: var(--surface);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--primary) 14%, transparent),
+    0 10px 24px -8px color-mix(in srgb, var(--primary) 35%, transparent);
+}
+
+:root[data-theme='dark'] .auth--signup .field__control input:hover:not(:focus) {
+  border-color: #3b4a6b;
+}
+
+.auth--signup .field--error .field__control input {
+  border-color: var(--danger);
+  background: var(--danger-soft);
 }
 
 .auth--signup .field__error {
@@ -1070,17 +1374,57 @@
   font-size: 13.5px;
 }
 
+/* Gradient button: the colours glide on hover and a light sheen sweeps across. */
 .auth--signup .auth__submit {
-  height: 50px;
+  position: relative;
+  height: 52px;
   margin-top: 2px;
+  overflow: hidden;
   border: 0;
-  background: linear-gradient(120deg, var(--primary), #8b5cf6);
+  border-radius: 14px;
+  background: linear-gradient(110deg, var(--primary), #8b5cf6 45%, #ec4899 75%, var(--accent)) 0 0 / 220% 100%;
   font-size: 15.5px;
-  box-shadow: 0 12px 26px rgba(91, 61, 245, 0.3);
+  font-weight: 700;
+  letter-spacing: 0.1px;
+  box-shadow: 0 14px 30px -8px rgba(91, 61, 245, 0.55);
+  transition: background-position 0.6s var(--ease), box-shadow 0.3s, transform 0.2s;
+}
+
+.auth--signup .auth__submit::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -60%;
+  width: 40%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  transform: skewX(-20deg);
+  animation: sheen 3.2s ease-in-out infinite;
+  pointer-events: none;
 }
 
 .auth--signup .auth__submit:hover:not(:disabled) {
-  background: linear-gradient(120deg, var(--primary-dark), #7c3aed);
+  background-position: 100% 0;
+  box-shadow: 0 18px 36px -8px rgba(236, 72, 153, 0.5);
+  transform: translateY(-1px);
+}
+
+.auth--signup .auth__submit:active:not(:disabled) {
+  transform: translateY(0) scale(0.99);
+}
+
+.auth--signup .auth__submit:disabled::after {
+  display: none;
+}
+
+@keyframes sheen {
+  0%,
+  55% {
+    left: -60%;
+  }
+  100% {
+    left: 130%;
+  }
 }
 
 .auth__submit-arrow {
@@ -1093,16 +1437,103 @@
 
 .auth__trust {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 6px 18px;
   margin-top: -2px;
   font-size: 12.5px;
   color: var(--muted);
 }
 
+.auth__trust li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
 .auth__trust svg {
   color: var(--success);
+}
+
+/* Entrance: the form pieces rise in one after another. */
+.auth--signup .auth__form-head,
+.auth--signup .signup-progress,
+.auth--signup .auth__form > *,
+.auth--signup .auth__aside-content > * {
+  animation: rise-in 0.6s var(--ease) both;
+}
+
+.auth--signup .signup-progress {
+  animation-delay: 0.08s;
+}
+
+.auth--signup .auth__form > :nth-child(1) {
+  animation-delay: 0.14s;
+}
+
+.auth--signup .auth__form > :nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.auth--signup .auth__form > :nth-child(3) {
+  animation-delay: 0.26s;
+}
+
+.auth--signup .auth__form > :nth-child(n + 4) {
+  animation-delay: 0.32s;
+}
+
+.auth--signup .auth__aside-content > :nth-child(2) {
+  animation-delay: 0.1s;
+}
+
+.auth--signup .auth__aside-content > :nth-child(3) {
+  animation-delay: 0.18s;
+}
+
+.auth--signup .auth__aside-content > :nth-child(n + 4) {
+  animation-delay: 0.26s;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+/* The coupon keeps its tilt: animate it with opacity only. */
+.auth--signup .auth__aside-content > .coupon {
+  animation-name: fade-up-tilt;
+}
+
+@keyframes fade-up-tilt {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Short screens: the second floating card would crowd the heading. */
+@media (max-height: 860px) and (min-width: 1025px) {
+  .float-card--b {
+    display: none;
+  }
+}
+
+@media (max-width: 1024px) {
+  .float-cards {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth--signup::before,
+  .auth--signup .auth__image,
+  .float-card,
+  .auth--signup .auth__submit::after {
+    animation: none;
+  }
 }
 
 /* Short laptop screens: trim spacing so the form still fits without scrolling. */
@@ -1247,5 +1678,150 @@
 
   .auth__trust {
     display: none;
+  }
+}
+
+/* ---------- Preloader (shown briefly before the sign-up form) ---------- */
+.preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background:
+    radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 45%),
+    radial-gradient(circle at 70% 75%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 45%),
+    var(--bg);
+  animation: preloader-in 0.3s ease both;
+}
+
+.preloader__mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  margin-bottom: 8px;
+}
+
+/* Gradient ring with a gap, spinning around the letter. */
+.preloader__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0deg 40deg, var(--primary) 160deg, var(--accent) 320deg, transparent 360deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+  animation: preloader-spin 1s linear infinite;
+}
+
+.preloader__letter {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--primary), var(--accent));
+  color: #fff;
+  font-size: 28px;
+  font-weight: 700;
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--primary) 40%, transparent);
+  animation: preloader-pulse 1.4s ease-in-out infinite;
+}
+
+.preloader__brand {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.preloader__brand span {
+  color: var(--primary);
+}
+
+.preloader__message {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.preloader__dots {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.preloader__dots span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+  animation: preloader-bounce 1s ease-in-out infinite;
+}
+
+.preloader__dots span:nth-child(2) {
+  animation-delay: 0.15s;
+  background: color-mix(in srgb, var(--primary) 50%, var(--accent));
+}
+
+.preloader__dots span:nth-child(3) {
+  animation-delay: 0.3s;
+  background: var(--accent);
+}
+
+@keyframes preloader-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes preloader-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes preloader-pulse {
+  50% {
+    transform: scale(0.92);
+  }
+}
+
+@keyframes preloader-bounce {
+  0%,
+  80%,
+  100% {
+    opacity: 0.4;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-8px);
+  }
+}
+
+/* The sign-in / sign-up card rises in once the preloader is done. */
+.auth .auth__card {
+  animation: signup-open 0.6s var(--ease) both;
+}
+
+@keyframes signup-open {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preloader,
+  .preloader__ring,
+  .preloader__letter,
+  .preloader__dots span,
+  .auth .auth__card {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
   }
 }
