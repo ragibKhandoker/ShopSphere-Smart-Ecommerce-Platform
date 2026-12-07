@@ -34,9 +34,9 @@
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   color-scheme: light;
-  /* The device's own UI font: nothing to download, and it looks native on every platform.
+  /* Ubuntu (loaded in index.html) is the site-wide font; the system fonts are fallbacks.
      Bengali fonts are listed so the ৳ sign renders on systems whose main font lacks it. */
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Nirmala UI',
+  font-family: 'Ubuntu', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Nirmala UI',
     'Noto Sans Bengali', 'Noto Sans', sans-serif;
   color: var(--text);
   background: var(--bg);
