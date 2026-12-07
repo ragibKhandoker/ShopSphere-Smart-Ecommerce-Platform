@@ -48,20 +48,37 @@
   transform: scale(1.05);
 }
 
-/* Small label (New / Best seller) top-left: quiet, so the photo stays the hero. */
-.product-card__label {
+/* Discount + label (New / Best seller) top-left on the photo. */
+.product-card__tags {
   position: absolute;
   top: 12px;
   left: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.product-card__off,
+.product-card__label {
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.94);
-  color: #0f172a;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.02em;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
-  pointer-events: none;
+  line-height: 1.3;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
+}
+
+.product-card__off {
+  background: var(--accent);
+  color: #fff;
+}
+
+.product-card__label {
+  background: rgba(255, 255, 255, 0.94);
+  color: #0f172a;
 }
 
 .product-card__label.is-new {
@@ -149,24 +166,54 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  padding: 14px 16px 16px;
+  gap: 8px;
+  padding: 16px 18px 18px;
+}
+
+/* Brand left, rating right: one quiet line above the title. */
+.product-card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
 }
 
 .product-card__brand {
+  overflow: hidden;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--primary);
+}
+
+.product-card__rating {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--light);
+}
+
+.product-card__rating svg {
+  color: var(--star);
+}
+
+.product-card__rating strong {
+  font-weight: 600;
+  color: var(--text);
 }
 
 .product-card__title {
   display: -webkit-box;
-  min-height: 40px;
-  margin-top: 4px;
+  min-height: 2.7em; /* always two lines, so every card lines up */
   overflow: hidden;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.35;
   color: var(--ink);
   -webkit-line-clamp: 2;
@@ -181,34 +228,15 @@
   color: var(--primary);
 }
 
-.product-card__rating {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 8px;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.product-card__rating svg {
-  color: var(--star);
-}
-
-.product-card__rating strong {
-  font-weight: 600;
-  color: var(--ink);
-}
-
 .product-card__price {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 8px;
-  margin-top: 8px;
+  gap: 2px 8px;
 }
 
 .product-card__price strong {
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--ink);
@@ -219,46 +247,47 @@
   color: var(--light);
 }
 
-.product-card__off {
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: var(--danger-soft);
-  color: var(--danger-ink);
-  font-size: 12px;
-  font-weight: 700;
-}
-
 /* ----- Flash deal stock ----- */
 .product-card__stock {
-  margin-top: 12px;
-}
-
-.product-card__bar {
-  height: 4px;
-  overflow: hidden;
-  border-radius: 999px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
   background: var(--surface-2);
-}
-
-.product-card__bar span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--accent), #f59e0b);
 }
 
 .product-card__stock-text {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 6px;
   font-size: 12px;
   color: var(--muted);
 }
 
+.product-card__stock-text strong {
+  font-weight: 700;
+  color: var(--text);
+}
+
 .product-card__stock-text .is-low {
-  font-weight: 600;
-  color: var(--danger-ink);
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.product-card__bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+.product-card__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #f59e0b, var(--accent));
 }
 
 /* ----- Actions ----- */
@@ -266,7 +295,7 @@
   display: flex;
   gap: 8px;
   margin-top: auto;
-  padding-top: 14px;
+  padding-top: 6px;
 }
 
 .product-card__details {
@@ -277,19 +306,19 @@
   min-width: 0;
   height: 40px;
   padding: 0 12px;
-  border: 1px solid var(--border);
   border-radius: 10px;
-  color: var(--ink);
+  background: var(--primary-soft);
+  color: var(--primary);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
-  transition: border-color 0.2s, color 0.2s, background 0.2s;
+  transition: background 0.2s, color 0.2s, box-shadow 0.2s;
 }
 
 .product-card__details:hover {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--primary) 35%, transparent);
 }
 
 .product-card a:focus-visible,
@@ -300,4 +329,42 @@
 
 .product-card--skeleton .product-card__media {
   aspect-ratio: 1;
+}
+
+/* ----- Night mode -----
+   The cards are lifted a clear step above the page and the Flash Deals panel, and the parts
+   inside them (stock box, button) get enough contrast to read as separate pieces. */
+:root[data-theme='dark'] .product-card {
+  border-color: #2e3b5a;
+  background: linear-gradient(180deg, #1c2742 0%, #18223a 100%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-theme='dark'] .product-card:hover {
+  border-color: rgba(124, 102, 255, 0.55);
+}
+
+:root[data-theme='dark'] .product-card__brand {
+  color: #a898ff;
+}
+
+:root[data-theme='dark'] .product-card__stock {
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(7, 11, 20, 0.45);
+}
+
+:root[data-theme='dark'] .product-card__bar {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+:root[data-theme='dark'] .product-card__details {
+  border: 1px solid rgba(124, 102, 255, 0.4);
+  background: rgba(124, 102, 255, 0.18);
+  color: #c4b9ff;
+}
+
+:root[data-theme='dark'] .product-card__details:hover {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
 }

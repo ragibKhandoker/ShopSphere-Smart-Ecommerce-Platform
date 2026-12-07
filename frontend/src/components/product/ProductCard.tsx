@@ -44,7 +44,13 @@ export default function ProductCard({ product, showStock = false }: ProductCardP
           <img {...fluidImg(product.image, [200, 300, 400, 600], CARD_SIZES)} alt="" loading="lazy" decoding="async" />
         </Link>
 
-        {label && <span className={`product-card__label ${label === 'New' ? 'is-new' : ''}`}>{label}</span>}
+        {/* Discount and label sit on the photo, so the text below stays calm. */}
+        {(onSale || label) && (
+          <div className="product-card__tags">
+            {onSale && <span className="product-card__off">-{product.discount}%</span>}
+            {label && <span className={`product-card__label ${label === 'New' ? 'is-new' : ''}`}>{label}</span>}
+          </div>
+        )}
 
         <button
           type="button"
@@ -70,37 +76,46 @@ export default function ProductCard({ product, showStock = false }: ProductCardP
       </div>
 
       <div className="product-card__body">
-        <span className="product-card__brand">{product.brand}</span>
+        <div className="product-card__meta">
+          <span className="product-card__brand">{product.brand}</span>
+          <span
+            className="product-card__rating"
+            aria-label={`Rated ${product.rating.toFixed(1)} out of 5 from ${product.reviews} reviews`}
+          >
+            <Star size={13} fill="currentColor" strokeWidth={0} aria-hidden="true" />
+            <strong>{product.rating.toFixed(1)}</strong>
+            <span>({product.reviews.toLocaleString('en-IN')})</span>
+          </span>
+        </div>
+
         <h3 className="product-card__title" title={product.title}>
           <Link to={url}>{product.title}</Link>
         </h3>
 
-        <div className="product-card__rating" aria-label={`Rated ${product.rating.toFixed(1)} out of 5 from ${product.reviews} reviews`}>
-          <Star size={14} fill="currentColor" strokeWidth={0} aria-hidden="true" />
-          <strong>{product.rating.toFixed(1)}</strong>
-          <span>({product.reviews.toLocaleString('en-IN')})</span>
-        </div>
-
         <div className="product-card__price">
           <strong>{formatPrice(product.price)}</strong>
-          {onSale && (
-            <>
-              <del>{formatPrice(product.oldPrice)}</del>
-              <span className="product-card__off">-{product.discount}%</span>
-            </>
-          )}
+          {onSale && <del>{formatPrice(product.oldPrice)}</del>}
         </div>
 
         {showStock && (
           <div className="product-card__stock">
-            <div className="product-card__bar" role="progressbar" aria-valuenow={soldPct} aria-valuemin={0} aria-valuemax={100} aria-label="Sold">
-              <span style={{ width: `${soldPct}%` }} />
-            </div>
             <div className="product-card__stock-text">
-              <span>{product.sold.toLocaleString('en-IN')} sold</span>
-              <span className={product.stock <= LOW_STOCK ? 'is-low' : ''}>
-                {product.stock > 0 ? `${product.stock} left` : 'Sold out'}
+              <span>
+                <strong>{soldPct}%</strong> sold
               </span>
+              <span className={product.stock <= LOW_STOCK ? 'is-low' : ''}>
+                {product.stock > 0 ? `Only ${product.stock} left` : 'Sold out'}
+              </span>
+            </div>
+            <div
+              className="product-card__bar"
+              role="progressbar"
+              aria-valuenow={soldPct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={`${product.sold.toLocaleString('en-IN')} sold`}
+            >
+              <span style={{ width: `${soldPct}%` }} />
             </div>
           </div>
         )}

@@ -403,6 +403,7 @@
   }
 
   .product-card__body {
+    gap: 6px;
     padding: 10px 10px 12px;
   }
 
@@ -412,12 +413,18 @@
   }
 
   .product-card__rating {
-    margin-top: 6px;
-    font-size: 12px;
+    font-size: 11px;
+  }
+
+  .product-card__stock {
+    padding: 8px;
+  }
+
+  .product-card__stock-text {
+    font-size: 11px;
   }
 
   .product-card__price {
-    margin-top: 6px;
     column-gap: 6px;
   }
 
@@ -430,12 +437,16 @@
   }
 
   .product-card__off {
-    font-size: 11px;
+    padding: 3px 8px;
+    font-size: 10px;
+  }
+
+  .product-card__tags {
+    top: 8px;
+    left: 8px;
   }
 
   .product-card__label {
-    top: 8px;
-    left: 8px;
     padding: 3px 8px;
     font-size: 10px;
   }

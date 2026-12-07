@@ -98,7 +98,7 @@
 }
 
 .hero__slide--light::after {
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.6) 48%, rgba(255, 255, 255, 0) 78%);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.75) 50%, rgba(255, 255, 255, 0) 80%);
 }
 
 .hero__content {
@@ -114,8 +114,10 @@
   color: #fff;
 }
 
+/* The photo and its white overlay stay light in night mode too, so the text colour is fixed
+   rather than var(--ink), which turns near-white in night mode. */
 .hero__slide--light .hero__content {
-  color: var(--ink);
+  color: #0f172a;
 }
 
 .hero__slide.is-active .hero__content > * {
