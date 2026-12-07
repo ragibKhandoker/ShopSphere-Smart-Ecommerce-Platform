@@ -21,6 +21,14 @@ async function request(path, options = {}) {
       ...options.headers,
     },
   });
+  // Anything but JSON (e.g. a host's HTML page when the API isn't reachable at this URL)
+  // is a failed call, never data: callers would otherwise get {} where they expect a list.
+  if (!(res.headers.get('content-type') || '').includes('application/json')) {
+    throw new ApiError(
+      res.ok ? 'The server sent an unexpected response. Please try again later.' : `Request failed (${res.status})`,
+      res.status,
+    );
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(data.message || `Request failed (${res.status})`, res.status, data.errors);
   return data;

@@ -51,7 +51,7 @@ export default function LoginPage() {
     setFormError('');
     try {
       const user = await login({ email: form.email.trim(), password: form.password, remember: form.remember });
-      notify(`Welcome back, ${user.name.split(' ')[0]}!`);
+      notify(`Welcome back, ${user.name.split(' ')[0]}! Good to see you again.`, { title: 'Signed in successfully' });
       // GuestRoute redirects back to where the user came from as soon as they're signed in.
     } catch (err) {
       setErrors(err.errors || {});

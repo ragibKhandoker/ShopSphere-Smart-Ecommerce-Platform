@@ -1,0 +1,28 @@
+# Render Blueprint: the ShopSphere API (Express + MongoDB Atlas).
+# Render dashboard > New > Blueprint > pick this repository.
+services:
+  - type: web
+    name: shopsphere-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22
+      # Atlas connection string: entered by hand in the dashboard, never committed.
+      - key: MONGODB_URI
+        sync: false
+      # Render generates a long random secret on first deploy.
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      # The Vercel site URL(s), comma-separated, e.g. https://shopsphere.vercel.app
+      - key: CLIENT_URL
+        sync: false

@@ -82,7 +82,10 @@ export default function AccountPage() {
 
   const onLogout = async () => {
     await logout();
-    notify('You have been signed out.');
+    notify('See you soon! Your cart and wishlist are saved on this device.', {
+      title: 'Signed out successfully',
+      variant: 'info',
+    });
     navigate('/', { replace: true });
   };
 

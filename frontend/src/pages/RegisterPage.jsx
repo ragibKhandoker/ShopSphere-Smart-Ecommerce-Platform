@@ -87,7 +87,9 @@ export default function RegisterPage() {
         phone: form.phone.replace(/[\s-]/g, ''),
         password: form.password,
       });
-      notify(`Welcome to ShopSphere, ${user.name.split(' ')[0]}! Your account is ready.`);
+      notify(`Welcome to ShopSphere, ${user.name.split(' ')[0]}! Your account is ready.`, {
+        title: 'Signed up successfully',
+      });
       // GuestRoute redirects back to where the user came from as soon as they're signed in.
     } catch (err) {
       setErrors(err.errors || {});

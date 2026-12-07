@@ -24,7 +24,11 @@ export default function HomePage() {
       <div className="container empty-state empty-state--error">
         <strong>Couldn’t reach the ShopSphere server.</strong>
         <span>{banners.error}</span>
-        <span>Make sure the backend is running on http://localhost:3000.</span>
+        <span>
+          {import.meta.env.DEV
+            ? 'Make sure the backend is running on http://localhost:3000.'
+            : 'Please refresh the page in a moment.'}
+        </span>
       </div>
     );
   }

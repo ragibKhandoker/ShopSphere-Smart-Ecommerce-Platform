@@ -4,9 +4,18 @@ import type { CartItem, Product } from '../types/catalog.ts';
 
 type CartProduct = Pick<Product, 'id' | 'title' | 'brand' | 'price' | 'image'>;
 
-interface Toast {
+/** With a `title`, the toast is a larger notice at the top of the screen (sign in / out / up). */
+export interface ToastOptions {
+  title?: string;
+  variant?: 'success' | 'info';
+  /** How long it stays, in ms. Default: 2.5 s for a plain toast, 4.5 s for a titled notice. */
+  duration?: number;
+}
+
+export interface Toast extends ToastOptions {
   message: string;
   key: number;
+  duration: number;
 }
 
 export interface ShopContextValue {
@@ -22,7 +31,8 @@ export interface ShopContextValue {
   isWishlisted: (id: string) => boolean;
   toggleWishlist: (product: Pick<Product, 'id' | 'title'>) => void;
   toast: Toast | null;
-  notify: (message: string) => void;
+  notify: (message: string, options?: ToastOptions) => void;
+  dismissToast: () => void;
 }
 
 // Cart, wishlist and toast state, shared across the app and saved in localStorage.
@@ -60,10 +70,16 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }, [wishlist]);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
-  const notify = useCallback((message: string) => {
-    setToast({ message, key: Date.now() });
+  const notify = useCallback((message: string, options: ToastOptions = {}) => {
+    const duration = options.duration ?? (options.title ? 4500 : 2500);
+    setToast({ ...options, message, duration, key: Date.now() });
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 2500);
+    toastTimer.current = setTimeout(() => setToast(null), duration);
+  }, []);
+
+  const dismissToast = useCallback(() => {
+    clearTimeout(toastTimer.current);
+    setToast(null);
   }, []);
 
   const addToCart = useCallback(
@@ -115,8 +131,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       toggleWishlist,
       toast,
       notify,
+      dismissToast,
     };
-  }, [cart, cartOpen, wishlist, toast, addToCart, updateQty, removeFromCart, toggleWishlist, notify]);
+  }, [cart, cartOpen, wishlist, toast, addToCart, updateQty, removeFromCart, toggleWishlist, notify, dismissToast]);
 
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
 }

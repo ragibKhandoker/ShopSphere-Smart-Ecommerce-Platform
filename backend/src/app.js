@@ -12,7 +12,13 @@ import testimonialRoutes from './routes/testimonialRoutes.js';
 
 const app = express();
 
-app.use(cors({ origin: process.env.CLIENT_URL || true }));
+// CLIENT_URL: the frontend origin(s) allowed to call the API, comma-separated
+// (e.g. "https://shopsphere.vercel.app,https://www.example.com"). Unset: any origin.
+const allowedOrigins = (process.env.CLIENT_URL || '')
+  .split(',')
+  .map((url) => url.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+app.use(cors({ origin: allowedOrigins.length ? allowedOrigins : true }));
 app.use(express.json({ limit: '100kb' }));
 if (process.env.NODE_ENV !== 'production') app.use(morgan('dev'));
 
