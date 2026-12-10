@@ -2,9 +2,9 @@
 // Each validator returns { data, errors }: `data` holds only the allowed, cleaned fields,
 // `errors` maps field name -> message (empty when the input is valid).
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 // Bangladeshi mobile numbers: 01XXXXXXXXX, optionally prefixed with +88 / 88.
-const PHONE_RE = /^(?:\+?88)?01[3-9]\d{8}$/;
+export const PHONE_RE = /^(?:\+?88)?01[3-9]\d{8}$/;
 
 const str = (v) => (typeof v === 'string' ? v : '');
 

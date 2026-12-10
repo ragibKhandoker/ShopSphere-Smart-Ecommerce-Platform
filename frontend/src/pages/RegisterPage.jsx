@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import AuthLayout from '../components/auth/AuthLayout.jsx';
 import FormField from '../components/auth/FormField.jsx';
+import GoogleButton from '../components/auth/GoogleButton.tsx';
 import PasswordStrength, { isStrongPassword } from '../components/auth/PasswordStrength.jsx';
 import SignupProgress from '../components/auth/SignupProgress.tsx';
 import { SignupFloatCards, SignupPerks, SignupProof } from '../components/auth/SignupShowcase.tsx';
@@ -51,7 +52,7 @@ const validate = ({ name, email, phone, password, confirm, terms }) => {
 };
 
 export default function RegisterPage() {
-  const { register } = useAuth();
+  const { register, loginWithGoogle } = useAuth();
   const { notify } = useShop();
   const location = useLocation();
 
@@ -59,6 +60,8 @@ export default function RegisterPage() {
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const busy = submitting || googleBusy;
   // Short brand preloader before the form appears; it also fetches the side photo (same size
   // AuthLayout asks for) so the card opens complete.
   const ready = usePreloader(1100, sized(IMAGE, 720));
@@ -72,7 +75,7 @@ export default function RegisterPage() {
 
   const onSubmit = async (e) => {
     e.preventDefault();
-    if (submitting) return;
+    if (busy) return;
 
     const found = validate(form);
     setErrors(found);
@@ -95,6 +98,24 @@ export default function RegisterPage() {
       setErrors(err.errors || {});
       setFormError(err.status ? err.message : 'Can’t reach the server. Check your connection and try again.');
       setSubmitting(false);
+    }
+  };
+
+  const onGoogle = async (credential) => {
+    if (busy) return;
+    setGoogleBusy(true);
+    setFormError('');
+    try {
+      const { user, isNewUser } = await loginWithGoogle(credential);
+      const first = user.name.split(' ')[0];
+      notify(
+        isNewUser ? `Welcome to ShopSphere, ${first}! Your account is ready.` : `Welcome back, ${first}! You already had an account, so we signed you in.`,
+        { title: isNewUser ? 'Signed up with Google' : 'Signed in with Google' },
+      );
+      // GuestRoute redirects once the user is signed in.
+    } catch (err) {
+      setFormError(err.status ? err.message : 'Can’t reach the server. Check your connection and try again.');
+      setGoogleBusy(false);
     }
   };
 
@@ -148,7 +169,7 @@ export default function RegisterPage() {
           value={form.name}
           onChange={update('name')}
           error={errors.name}
-          disabled={submitting}
+          disabled={busy}
           autoFocus
         />
         <div className="auth__row">
@@ -162,7 +183,7 @@ export default function RegisterPage() {
             value={form.email}
             onChange={update('email')}
             error={errors.email}
-            disabled={submitting}
+            disabled={busy}
           />
           <FormField
             label={
@@ -178,7 +199,7 @@ export default function RegisterPage() {
             value={form.phone}
             onChange={update('phone')}
             error={errors.phone}
-            disabled={submitting}
+            disabled={busy}
           />
         </div>
         <div className="auth__row">
@@ -192,7 +213,7 @@ export default function RegisterPage() {
             value={form.password}
             onChange={update('password')}
             error={errors.password}
-            disabled={submitting}
+            disabled={busy}
           />
           <FormField
             label="Confirm password"
@@ -204,13 +225,13 @@ export default function RegisterPage() {
             value={form.confirm}
             onChange={update('confirm')}
             error={errors.confirm}
-            disabled={submitting}
+            disabled={busy}
           />
         </div>
         <PasswordStrength password={form.password} />
         <div>
           <label className={`checkbox ${errors.terms ? 'checkbox--error' : ''}`}>
-            <input type="checkbox" checked={form.terms} onChange={update('terms')} disabled={submitting} />
+            <input type="checkbox" checked={form.terms} onChange={update('terms')} disabled={busy} />
             <span>
               I agree to the <a href="#">Terms of Use</a> and <a href="#">Privacy Policy</a>
             </span>
@@ -222,7 +243,7 @@ export default function RegisterPage() {
           )}
         </div>
 
-        <button type="submit" className="btn btn--primary btn--block auth__submit" disabled={submitting}>
+        <button type="submit" className="btn btn--primary btn--block auth__submit" disabled={busy}>
           {submitting ? (
             <>
               <Loader2 size={18} className="spin" /> Creating account…
@@ -233,6 +254,20 @@ export default function RegisterPage() {
             </>
           )}
         </button>
+
+        <div className="auth__divider" role="separator">
+          <span>or</span>
+        </div>
+        <GoogleButton onCredential={onGoogle} onError={setFormError} disabled={busy} />
+        {googleBusy && (
+          <p className="auth__google-status" role="status">
+            <Loader2 size={15} className="spin" /> Signing you in with Google…
+          </p>
+        )}
+        <p className="auth__google-note">
+          By continuing with Google, you agree to our <a href="#">Terms of Use</a> and <a href="#">Privacy Policy</a>.
+        </p>
+
         <ul className="auth__trust">
           <li>
             <ShieldCheck size={15} aria-hidden="true" /> Encrypted &amp; private

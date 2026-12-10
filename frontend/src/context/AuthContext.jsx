@@ -3,6 +3,7 @@ import { api } from '../api/client.js';
 import { tokenStorage } from '../utils/tokenStorage.js';
 
 // Authenticated user state. On load, a stored token is checked with GET /api/auth/me.
+/** @type {import('react').Context<import('../types/account.ts').AuthContextValue | null>} */
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
@@ -42,6 +43,15 @@ export function AuthProvider({ children }) {
     [startSession],
   );
 
+  // `credential` is the ID token from the Google button. Returns whether the account is new.
+  const loginWithGoogle = useCallback(
+    async (credential) => {
+      const res = await api.auth.google(credential);
+      return { user: startSession(res, true), isNewUser: Boolean(res.isNewUser) };
+    },
+    [startSession],
+  );
+
   const logout = useCallback(async () => {
     // Stateless JWT: the server can't revoke it, so the real logout is deleting the token here.
     api.auth.logout().catch(() => {});
@@ -49,9 +59,12 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
+  // After the profile is edited on the account page: show the saved details everywhere at once.
+  const updateUser = useCallback((next) => setUser(next), []);
+
   const value = useMemo(
-    () => ({ user, isAuthenticated: Boolean(user), initializing, login, register, logout }),
-    [user, initializing, login, register, logout],
+    () => ({ user, isAuthenticated: Boolean(user), initializing, login, register, loginWithGoogle, logout, updateUser }),
+    [user, initializing, login, register, loginWithGoogle, logout, updateUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

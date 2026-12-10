@@ -88,12 +88,25 @@ export default function AccountMenu() {
           <Link to="/account" role="menuitem">
             My account
           </Link>
-          <Link to="/account" role="menuitem">
+          <Link to="/my-orders" role="menuitem">
             My orders
           </Link>
-          <Link to="/shop" role="menuitem">
+          <Link to="/account/wishlist" role="menuitem">
             Wishlist
           </Link>
+          <Link to="/account/addresses" role="menuitem">
+            Saved addresses
+          </Link>
+          {user.role === 'admin' && (
+            <>
+              <Link to="/admin/dashboard" role="menuitem">
+                Admin dashboard
+              </Link>
+              <Link to="/admin/orders" role="menuitem">
+                Manage orders
+              </Link>
+            </>
+          )}
           <button role="menuitem" className="account-menu__logout" onClick={onLogout}>
             Sign out
           </button>

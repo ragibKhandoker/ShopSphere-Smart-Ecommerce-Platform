@@ -11,7 +11,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path, options = {}) {
+export async function request(path, options = {}) {
   const token = tokenStorage.get();
   const res = await fetch(`${BASE_URL}${path}`, {
     ...options,
@@ -55,6 +55,7 @@ export const api = {
   auth: {
     register: (data) => post('/auth/register', data),
     login: (data) => post('/auth/login', data),
+    google: (credential) => post('/auth/google', { credential }),
     me: () => request('/auth/me'),
     logout: () => post('/auth/logout'),
   },

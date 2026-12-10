@@ -1,0 +1,272 @@
+import { AlertCircle, Banknote, Loader2, Lock, MapPin, Plus, ShoppingBag } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { accountApi } from '../api/accountApi.ts';
+import { ordersApi } from '../api/ordersApi.ts';
+import AddressForm, { emptyAddress } from '../components/account/AddressForm.tsx';
+import { useAuth } from '../context/AuthContext.jsx';
+import { useShop } from '../context/ShopContext.tsx';
+import type { Address, AddressInput } from '../types/account.ts';
+import { readApiError } from '../utils/accountValidation.ts';
+import { formatPrice } from '../utils/format.js';
+import { fixedImg } from '../utils/image.js';
+
+// Same rules as the backend (models/Order.ts); the server recalculates everything anyway.
+const FREE_SHIPPING_MIN = 999;
+const SHIPPING_FEE = 60;
+const MAX_ITEM_QTY = 10;
+
+// /checkout: pick a saved delivery address, pay with cash on delivery, place the order
+// (POST /api/orders). Prices and stock are checked again by the server.
+export default function CheckoutPage() {
+  const { user } = useAuth();
+  const { cart, cartCount, subtotal, clearCart, setCartOpen } = useShop();
+  const navigate = useNavigate();
+
+  const [addresses, setAddresses] = useState<Address[] | null>(null);
+  const [addressId, setAddressId] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [placing, setPlacing] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    document.title = 'Checkout | ShopSphere';
+    setCartOpen(false);
+    accountApi
+      .getAddresses()
+      .then((res) => {
+        setAddresses(res.addresses);
+        setAddressId(res.addresses.find((a) => a.isDefault)?.id ?? res.addresses[0]?.id ?? '');
+        if (res.addresses.length === 0) setAdding(true);
+      })
+      .catch((err) => setLoadError(readApiError(err).message));
+  }, [setCartOpen]);
+
+  const shipping = subtotal >= FREE_SHIPPING_MIN ? 0 : SHIPPING_FEE;
+  const tooMany = cart.find((i) => i.qty > MAX_ITEM_QTY);
+
+  const saveAddress = async (data: AddressInput) => {
+    try {
+      const res = await accountApi.addAddress(data);
+      setAddresses(res.addresses);
+      setAddressId(res.address.id);
+      setAdding(false);
+      return null;
+    } catch (err) {
+      return readApiError(err);
+    }
+  };
+
+  const placeOrder = async () => {
+    setError('');
+    if (!addressId) return setError('Please choose a delivery address.');
+    if (tooMany) return setError(`You can order up to ${MAX_ITEM_QTY} of “${tooMany.title}”. Please lower the quantity.`);
+
+    setPlacing(true);
+    try {
+      const res = await ordersApi.place({
+        items: cart.map((i) => ({ productId: i.id, quantity: i.qty })),
+        addressId,
+        paymentMethod: 'cod',
+      });
+      clearCart();
+      navigate(`/my-orders/${res.order.id}`, { replace: true, state: { justPlaced: true } });
+    } catch (err) {
+      setError(readApiError(err).message);
+      setPlacing(false);
+    }
+  };
+
+  if (cart.length === 0) {
+    return (
+      <div className="container checkout">
+        <div className="acc-panel checkout-empty">
+          <div className="acc-empty">
+            <span className="acc-empty__icon" aria-hidden="true">
+              <ShoppingBag size={26} />
+            </span>
+            <strong>Your cart is empty</strong>
+            <p>Add a few products to your cart, then come back here to check out.</p>
+            <Link to="/shop" className="btn btn--primary">
+              Continue shopping
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container checkout">
+      <nav className="breadcrumb" aria-label="Breadcrumb">
+        <Link to="/">Home</Link>
+        <span aria-hidden="true">/</span>
+        <button type="button" className="breadcrumb__btn" onClick={() => setCartOpen(true)}>
+          Cart
+        </button>
+        <span aria-hidden="true">/</span>
+        <span>Checkout</span>
+      </nav>
+
+      <h1 className="checkout__title">Checkout</h1>
+
+      <div className="checkout__layout">
+        <div className="acc-stack">
+          {/* ---------- 1. Address ---------- */}
+          <section className="acc-panel">
+            <header className="acc-panel__head">
+              <div>
+                <h2>
+                  <span className="checkout__step">1</span> Delivery address
+                </h2>
+                <p>Where should we deliver your order?</p>
+              </div>
+            </header>
+            <div className="acc-panel__body">
+              {loadError ? (
+                <p className="form-alert form-alert--tight" role="alert">
+                  <AlertCircle size={18} /> {loadError}
+                </p>
+              ) : addresses === null ? (
+                <div className="acc-loading">
+                  <Loader2 size={18} className="spin" /> Loading your addresses…
+                </div>
+              ) : (
+                <>
+                  {addresses.length > 0 && (
+                    <div className="checkout-addresses" role="radiogroup" aria-label="Delivery address">
+                      {addresses.map((a) => (
+                        <label key={a.id} className={`checkout-address ${addressId === a.id ? 'is-selected' : ''}`}>
+                          <input
+                            type="radio"
+                            name="address"
+                            value={a.id}
+                            checked={addressId === a.id}
+                            onChange={() => setAddressId(a.id)}
+                          />
+                          <span className="checkout-address__body">
+                            <strong>
+                              {a.fullName}
+                              <em>{a.type}</em>
+                              {a.isDefault && <em className="is-default">Default</em>}
+                            </strong>
+                            <span>
+                              {a.street}, {a.city}, {a.state} {a.postalCode}, {a.country}
+                            </span>
+                            <small>{a.phone}</small>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+
+                  {adding ? (
+                    <AddressForm
+                      initial={{ ...emptyAddress(user?.name ?? '', user?.phone ?? ''), isDefault: addresses.length === 0 }}
+                      isEdit={false}
+                      lockedDefault={addresses.length === 0}
+                      onSave={saveAddress}
+                      onCancel={() => setAdding(false)}
+                    />
+                  ) : (
+                    <button type="button" className="checkout__add" onClick={() => setAdding(true)}>
+                      <Plus size={16} /> Add a new address
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </section>
+
+          {/* ---------- 2. Payment ---------- */}
+          <section className="acc-panel">
+            <header className="acc-panel__head">
+              <div>
+                <h2>
+                  <span className="checkout__step">2</span> Payment method
+                </h2>
+                <p>Choose how you’d like to pay.</p>
+              </div>
+            </header>
+            <div className="acc-panel__body">
+              <label className="checkout-address is-selected checkout-pay">
+                <input type="radio" name="payment" value="cod" checked readOnly />
+                <span className="checkout-pay__icon" aria-hidden="true">
+                  <Banknote size={20} />
+                </span>
+                <span className="checkout-address__body">
+                  <strong>Cash on Delivery</strong>
+                  <small>Pay in cash when your order arrives.</small>
+                </span>
+              </label>
+            </div>
+          </section>
+        </div>
+
+        {/* ---------- Summary ---------- */}
+        <aside className="acc-panel checkout-summary" aria-label="Order summary">
+          <header className="acc-panel__head">
+            <div>
+              <h2>Order summary</h2>
+              <p>
+                {cartCount} {cartCount === 1 ? 'item' : 'items'}
+              </p>
+            </div>
+          </header>
+          <div className="acc-panel__body">
+            <ul className="checkout-items">
+              {cart.map((i) => (
+                <li key={i.id}>
+                  <span className="checkout-items__img">
+                    <img {...fixedImg(i.image, 56)} alt="" />
+                    <em>{i.qty}</em>
+                  </span>
+                  <span className="checkout-items__title">{i.title}</span>
+                  <strong>{formatPrice(i.price * i.qty)}</strong>
+                </li>
+              ))}
+            </ul>
+
+            <dl className="order-sum">
+              <div>
+                <dt>Subtotal</dt>
+                <dd>{formatPrice(subtotal)}</dd>
+              </div>
+              <div>
+                <dt>Delivery</dt>
+                <dd className={shipping ? '' : 'is-free'}>{shipping ? formatPrice(shipping) : 'Free'}</dd>
+              </div>
+              {shipping > 0 && (
+                <p className="checkout__hint">Add {formatPrice(FREE_SHIPPING_MIN - subtotal)} more for free delivery.</p>
+              )}
+              <div className="order-sum__total">
+                <dt>Total</dt>
+                <dd>{formatPrice(subtotal + shipping)}</dd>
+              </div>
+            </dl>
+
+            {error && (
+              <p className="form-alert" role="alert">
+                <AlertCircle size={18} /> {error}
+              </p>
+            )}
+
+            <button
+              type="button"
+              className="btn btn--primary btn--lg btn--block checkout__place"
+              onClick={placeOrder}
+              disabled={placing || !addressId || adding}
+            >
+              {placing ? <Loader2 size={18} className="spin" /> : <Lock size={16} />}
+              {placing ? 'Placing your order…' : `Place order · ${formatPrice(subtotal + shipping)}`}
+            </button>
+            <p className="checkout__note">
+              <MapPin size={13} aria-hidden="true" /> Prices and stock are confirmed when you place the order.
+            </p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

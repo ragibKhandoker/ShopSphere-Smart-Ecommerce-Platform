@@ -1,0 +1,258 @@
+import { AlertCircle, ArrowLeft, CheckCircle2, MapPin, PackageSearch, RefreshCw, Wallet } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
+import { ordersApi } from '../../api/ordersApi.ts';
+import { ApiError } from '../../api/client.js';
+import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
+import OrderStatusBadge from '../../components/orders/OrderStatusBadge.tsx';
+import OrderTimeline from '../../components/orders/OrderTimeline.tsx';
+import type { Order } from '../../types/order.ts';
+import { readApiError } from '../../utils/accountValidation.ts';
+import { formatPrice } from '../../utils/format.js';
+import { fixedImg } from '../../utils/image.js';
+import {
+  PAYMENT_LABELS,
+  PAYMENT_STATUS_LABELS,
+  formatDateTime,
+  itemCount,
+  statusMessage,
+} from '../../utils/orderStatus.ts';
+
+/** While an order is still moving, check for a new status this often. */
+const REFRESH_MS = 30_000;
+
+// /my-orders/:id: one order with its tracking timeline, items, address and payment.
+// Data comes from GET /api/orders/:id, which only returns the signed-in customer's own orders.
+export default function OrderDetailsPage() {
+  const { id = '' } = useParams();
+  const location = useLocation();
+  const justPlaced = Boolean((location.state as { justPlaced?: boolean } | null)?.justPlaced);
+  const [order, setOrder] = useState<Order | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  const [notFound, setNotFound] = useState(false);
+
+  const load = useCallback(
+    async (quiet = false) => {
+      if (quiet) setRefreshing(true);
+      try {
+        const res = await ordersApi.get(id);
+        setOrder(res.order);
+        setError('');
+        setNotFound(false);
+      } catch (err) {
+        if (err instanceof ApiError && (err as ApiError & { status: number }).status === 404) setNotFound(true);
+        else setError(readApiError(err).message);
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [id],
+  );
+
+  useEffect(() => {
+    setLoading(true);
+    setOrder(null);
+    load();
+  }, [load]);
+
+  useEffect(() => {
+    if (order) document.title = `Order #${order.orderNumber} | ShopSphere`;
+  }, [order]);
+
+  // Keep the timeline current while the order is still on its way (only when the tab is visible).
+  const final = order?.status === 'delivered' || order?.status === 'cancelled';
+  useEffect(() => {
+    if (!order || final) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') load(true);
+    }, REFRESH_MS);
+    const onVisible = () => document.visibilityState === 'visible' && load(true);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [order, final, load]);
+
+  const back = (
+    <Link to="/my-orders" className="order-back">
+      <ArrowLeft size={16} /> All orders
+    </Link>
+  );
+
+  if (loading) {
+    return (
+      <div className="acc-stack">
+        {back}
+        <div className="acc-panel order-skeleton" aria-busy="true" aria-label="Loading order">
+          <span className="skeleton" />
+          <span className="skeleton" />
+        </div>
+      </div>
+    );
+  }
+
+  if (notFound || !order) {
+    return (
+      <div className="acc-stack">
+        {back}
+        <AccountPanel title="Order details">
+          {notFound ? (
+            <EmptyState
+              icon={<PackageSearch size={26} />}
+              title="Order not found"
+              action={
+                <Link to="/my-orders" className="btn btn--primary">
+                  View my orders
+                </Link>
+              }
+            >
+              We couldn’t find this order in your account. Check the link, or open it from your order list.
+            </EmptyState>
+          ) : (
+            <EmptyState
+              icon={<AlertCircle size={26} />}
+              title="Couldn’t load this order"
+              action={
+                <button type="button" className="btn btn--ghost" onClick={() => load()}>
+                  Try again
+                </button>
+              }
+            >
+              {error}
+            </EmptyState>
+          )}
+        </AccountPanel>
+      </div>
+    );
+  }
+
+  const count = itemCount(order);
+  const a = order.shippingAddress;
+
+  return (
+    <div className="acc-stack">
+      {back}
+
+      {justPlaced && order.status === 'placed' && (
+        <div className="order-success" role="status">
+          <CheckCircle2 size={22} aria-hidden="true" />
+          <div>
+            <strong>Thank you! Your order has been placed.</strong>
+            <span>
+              Order #{order.orderNumber}. You’ll pay {formatPrice(order.total)} in cash when it’s delivered.
+            </span>
+          </div>
+        </div>
+      )}
+
+      <section className="acc-panel order-track">
+        <header className="order-track__head">
+          <div>
+            <h1>Order #{order.orderNumber}</h1>
+            <p>
+              Placed on {formatDateTime(order.createdAt)} · {count} {count === 1 ? 'item' : 'items'}
+            </p>
+          </div>
+          <div className="order-track__status">
+            <OrderStatusBadge status={order.status} />
+            {!final && (
+              <button
+                type="button"
+                className="order-refresh"
+                onClick={() => load(true)}
+                disabled={refreshing}
+                title="Check for updates"
+              >
+                <RefreshCw size={14} className={refreshing ? 'spin' : ''} /> {refreshing ? 'Updating…' : 'Refresh'}
+              </button>
+            )}
+          </div>
+        </header>
+        <div className="order-track__body">
+          <p className={`order-track__msg order-track__msg--${order.status}`}>{statusMessage(order)}</p>
+          <OrderTimeline order={order} />
+          {error && (
+            <p className="form-alert" role="alert">
+              <AlertCircle size={18} /> Couldn’t check for updates: {error}
+            </p>
+          )}
+        </div>
+      </section>
+
+      <div className="order-detail-grid">
+        <AccountPanel title={`Items (${count})`}>
+          <ul className="order-items">
+            {order.items.map((item) => (
+              <li key={item.product} className="order-item">
+                <Link to={`/product/${item.product}`} className="order-item__img">
+                  <img {...fixedImg(item.image, 80)} alt="" loading="lazy" decoding="async" />
+                </Link>
+                <div className="order-item__info">
+                  <small>{item.brand}</small>
+                  <Link to={`/product/${item.product}`}>{item.title}</Link>
+                  <span>
+                    {formatPrice(item.price)} × {item.quantity}
+                  </span>
+                </div>
+                <strong className="order-item__total">{formatPrice(item.price * item.quantity)}</strong>
+              </li>
+            ))}
+          </ul>
+        </AccountPanel>
+
+        <div className="acc-stack">
+          <AccountPanel title="Order summary">
+            <dl className="order-sum">
+              <div>
+                <dt>Items ({count})</dt>
+                <dd>{formatPrice(order.itemsTotal)}</dd>
+              </div>
+              <div>
+                <dt>Delivery</dt>
+                <dd className={order.shippingFee ? '' : 'is-free'}>{order.shippingFee ? formatPrice(order.shippingFee) : 'Free'}</dd>
+              </div>
+              <div className="order-sum__total">
+                <dt>Total</dt>
+                <dd>{formatPrice(order.total)}</dd>
+              </div>
+            </dl>
+            <div className="order-pay">
+              <span className="order-pay__icon" aria-hidden="true">
+                <Wallet size={18} />
+              </span>
+              <div>
+                <strong>{PAYMENT_LABELS[order.paymentMethod]}</strong>
+                <small className={`is-${order.paymentStatus}`}>
+                  {order.status === 'cancelled' && order.paymentStatus === 'pending'
+                    ? 'Nothing to pay'
+                    : PAYMENT_STATUS_LABELS[order.paymentStatus]}
+                </small>
+              </div>
+            </div>
+          </AccountPanel>
+
+          <AccountPanel title="Delivery address">
+            <div className="order-address">
+              <MapPin size={18} aria-hidden="true" />
+              <div>
+                <strong>{a.fullName}</strong>
+                <address>
+                  {a.street}
+                  <br />
+                  {a.city}, {a.state} {a.postalCode}
+                  <br />
+                  {a.country}
+                </address>
+                <small>{a.phone}</small>
+              </div>
+            </div>
+          </AccountPanel>
+        </div>
+      </div>
+    </div>
+  );
+}

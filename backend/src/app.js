@@ -7,8 +7,11 @@ import authRoutes from './routes/authRoutes.js';
 import bannerRoutes from './routes/bannerRoutes.js';
 import categoryRoutes from './routes/categoryRoutes.js';
 import newsletterRoutes from './routes/newsletterRoutes.js';
+import orderRoutes from './routes/orderRoutes.ts';
+import adminRoutes from './routes/adminRoutes.ts';
 import productRoutes from './routes/productRoutes.js';
 import testimonialRoutes from './routes/testimonialRoutes.js';
+import userRoutes from './routes/userRoutes.ts';
 
 const app = express();
 
@@ -35,6 +38,9 @@ app.get('/api/health', (req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/orders', orderRoutes);
+app.use('/api/admin', adminRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/banners', bannerRoutes);

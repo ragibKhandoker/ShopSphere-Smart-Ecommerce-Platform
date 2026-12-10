@@ -1,5 +1,6 @@
 import { lazy, useEffect } from 'react';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import AdminRoute from './components/auth/AdminRoute.tsx';
 import { GuestRoute, ProtectedRoute } from './components/auth/RouteGuards.jsx';
 import Layout from './components/layout/Layout.jsx';
 import HomePage from './pages/HomePage.jsx';
@@ -9,7 +10,17 @@ const ShopPage = lazy(() => import('./pages/ShopPage.jsx'));
 const LoginPage = lazy(() => import('./pages/LoginPage.jsx'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage.jsx'));
 const ProductPage = lazy(() => import('./pages/ProductPage.jsx'));
-const AccountPage = lazy(() => import('./pages/AccountPage.jsx'));
+const AccountLayout = lazy(() => import('./pages/account/AccountLayout.tsx'));
+const AccountOverview = lazy(() => import('./pages/account/AccountOverview.tsx'));
+const AccountWishlist = lazy(() => import('./pages/account/AccountWishlist.tsx'));
+const AccountSecurity = lazy(() => import('./pages/account/AccountSecurity.tsx'));
+const ProfileForm = lazy(() => import('./components/account/ProfileForm.tsx'));
+const AddressBook = lazy(() => import('./components/account/AddressBook.tsx'));
+const MyOrdersPage = lazy(() => import('./pages/orders/MyOrdersPage.tsx'));
+const OrderDetailsPage = lazy(() => import('./pages/orders/OrderDetailsPage.tsx'));
+const CheckoutPage = lazy(() => import('./pages/CheckoutPage.tsx'));
+const AdminOrdersPage = lazy(() => import('./pages/admin/AdminOrdersPage.tsx'));
+const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage.tsx'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'));
 
 function ScrollToTop() {
@@ -36,7 +47,25 @@ export default function App() {
             <Route path="register" element={<RegisterPage />} />
           </Route>
           <Route element={<ProtectedRoute />}>
-            <Route path="account" element={<AccountPage />} />
+            <Route path="checkout" element={<CheckoutPage />} />
+            {/* Account area: one sidebar layout for the account, orders and admin pages. */}
+            <Route element={<AccountLayout />}>
+              <Route path="account">
+                <Route index element={<AccountOverview />} />
+                <Route path="orders" element={<Navigate to="/my-orders" replace />} />
+                <Route path="wishlist" element={<AccountWishlist />} />
+                <Route path="profile" element={<ProfileForm />} />
+                <Route path="addresses" element={<AddressBook />} />
+                <Route path="security" element={<AccountSecurity />} />
+              </Route>
+              <Route path="my-orders" element={<MyOrdersPage />} />
+              <Route path="my-orders/:id" element={<OrderDetailsPage />} />
+              <Route element={<AdminRoute />}>
+                <Route path="admin" element={<Navigate to="/admin/dashboard" replace />} />
+                <Route path="admin/dashboard" element={<AdminDashboardPage />} />
+                <Route path="admin/orders" element={<AdminOrdersPage />} />
+              </Route>
+            </Route>
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Route>

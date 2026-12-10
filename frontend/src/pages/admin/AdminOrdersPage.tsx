@@ -1,0 +1,236 @@
+import { AlertCircle, ChevronLeft, ChevronRight, ClipboardList, Loader2, RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ordersApi } from '../../api/ordersApi.ts';
+import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
+import ConfirmDialog from '../../components/common/ConfirmDialog.tsx';
+import OrderStatusBadge from '../../components/orders/OrderStatusBadge.tsx';
+import { useShop } from '../../context/ShopContext.tsx';
+import type { Order, OrderStatus } from '../../types/order.ts';
+import { readApiError } from '../../utils/accountValidation.ts';
+import { formatPrice } from '../../utils/format.js';
+import { NEXT_STATUSES, STATUS_LABELS, formatDateTime, itemCount } from '../../utils/orderStatus.ts';
+
+const PAGE_SIZE = 20;
+const FILTERS: (OrderStatus | 'all')[] = ['all', 'placed', 'shipped', 'delivered', 'cancelled'];
+const ACTION_LABELS: Record<OrderStatus, string> = {
+  placed: 'Mark placed',
+  shipped: 'Mark shipped',
+  delivered: 'Mark delivered',
+  cancelled: 'Cancel',
+};
+
+const customerOf = (o: Order) => (typeof o.user === 'object' && o.user ? o.user : null);
+
+// /admin/orders: every order in the store, newest first, with buttons to move each one to
+// its next status (Placed → Shipped → Delivered, or Cancelled). Customers see the change
+// on their tracking page straight away.
+export default function AdminOrdersPage() {
+  const { notify } = useShop();
+  const [filter, setFilter] = useState<OrderStatus | 'all'>('all');
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState<{ orders: Order[]; pages: number; total: number; counts: Partial<Record<OrderStatus, number>> } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [busyId, setBusyId] = useState('');
+  const [toCancel, setToCancel] = useState<Order | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await ordersApi.all({ status: filter === 'all' ? undefined : filter, page, limit: PAGE_SIZE });
+      setData(res);
+    } catch (err) {
+      setError(readApiError(err).message);
+    } finally {
+      setLoading(false);
+    }
+  }, [filter, page]);
+
+  useEffect(() => {
+    document.title = 'Manage orders | ShopSphere';
+    load();
+  }, [load]);
+
+  const setStatus = async (order: Order, status: OrderStatus) => {
+    setBusyId(order.id);
+    try {
+      const res = await ordersApi.setStatus(order.id, status);
+      notify(`#${order.orderNumber} is now ${STATUS_LABELS[status].toLowerCase()}.`, { title: 'Order updated' });
+      // Refresh so counts and the current filter stay right.
+      setData((d) => d && { ...d, orders: d.orders.map((o) => (o.id === order.id ? res.order : o)) });
+      load();
+    } catch (err) {
+      notify(readApiError(err).message, { title: 'Could not update the order', variant: 'info' });
+      load();
+    } finally {
+      setBusyId('');
+      setToCancel(null);
+    }
+  };
+
+  const counts = data?.counts ?? {};
+  const all = Object.values(counts).reduce((a, b) => a + (b ?? 0), 0);
+
+  return (
+    <AccountPanel
+      title="Manage orders"
+      description="Move orders along as they ship. Customers see each change on their tracking page."
+      action={
+        <button type="button" className="btn btn--ghost btn--sm" onClick={load} disabled={loading}>
+          <RefreshCw size={15} className={loading ? 'spin' : ''} /> Refresh
+        </button>
+      }
+    >
+      <div className="admin-filters" role="tablist" aria-label="Filter by status">
+        {FILTERS.map((f) => (
+          <button
+            key={f}
+            type="button"
+            role="tab"
+            aria-selected={filter === f}
+            className={filter === f ? 'is-active' : ''}
+            onClick={() => {
+              setFilter(f);
+              setPage(1);
+            }}
+          >
+            {f === 'all' ? 'All' : STATUS_LABELS[f]}
+            <span>{f === 'all' ? all : (counts[f] ?? 0)}</span>
+          </button>
+        ))}
+      </div>
+
+      {error ? (
+        <EmptyState
+          icon={<AlertCircle size={26} />}
+          title="Couldn’t load orders"
+          action={
+            <button type="button" className="btn btn--ghost" onClick={load}>
+              Try again
+            </button>
+          }
+        >
+          {error}
+        </EmptyState>
+      ) : !data ? (
+        <div className="acc-loading">
+          <Loader2 size={18} className="spin" /> Loading orders…
+        </div>
+      ) : data.orders.length === 0 ? (
+        <EmptyState icon={<ClipboardList size={26} />} title="No orders here">
+          {filter === 'all' ? 'No one has placed an order yet.' : `There are no ${STATUS_LABELS[filter].toLowerCase()} orders.`}
+        </EmptyState>
+      ) : (
+        <>
+          <div className={`admin-table-wrap ${loading ? 'is-loading' : ''}`}>
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Order</th>
+                  <th>Customer</th>
+                  <th>Items</th>
+                  <th>Total</th>
+                  <th>Status</th>
+                  <th aria-label="Actions" />
+                </tr>
+              </thead>
+              <tbody>
+                {data.orders.map((o) => {
+                  const customer = customerOf(o);
+                  const next = NEXT_STATUSES[o.status];
+                  const busy = busyId === o.id;
+                  return (
+                    <tr key={o.id}>
+                      <td data-label="Order">
+                        <Link to={`/my-orders/${o.id}`} className="admin-table__order">
+                          #{o.orderNumber}
+                        </Link>
+                        <small>{formatDateTime(o.createdAt)}</small>
+                      </td>
+                      <td data-label="Customer">
+                        <span className="admin-table__name">{customer?.name ?? 'Deleted account'}</span>
+                        <small>{customer?.email ?? '—'}</small>
+                      </td>
+                      <td data-label="Items">{itemCount(o)}</td>
+                      <td data-label="Total">
+                        <strong>{formatPrice(o.total)}</strong>
+                      </td>
+                      <td data-label="Status">
+                        <OrderStatusBadge status={o.status} />
+                      </td>
+                      <td className="admin-table__actions">
+                        {next.length === 0 ? (
+                          <small className="admin-table__final">No further steps</small>
+                        ) : (
+                          next.map((s) =>
+                            s === 'cancelled' ? (
+                              <button
+                                key={s}
+                                type="button"
+                                className="btn btn--ghost btn--sm admin-table__cancel"
+                                onClick={() => setToCancel(o)}
+                                disabled={Boolean(busyId)}
+                              >
+                                Cancel
+                              </button>
+                            ) : (
+                              <button
+                                key={s}
+                                type="button"
+                                className="btn btn--primary btn--sm"
+                                onClick={() => setStatus(o, s)}
+                                disabled={Boolean(busyId)}
+                              >
+                                {busy && <Loader2 size={14} className="spin" />}
+                                {ACTION_LABELS[s]}
+                              </button>
+                            ),
+                          )
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {data.pages > 1 && (
+            <div className="admin-pager">
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setPage((p) => p - 1)} disabled={page <= 1 || loading}>
+                <ChevronLeft size={15} /> Previous
+              </button>
+              <span>
+                Page {page} of {data.pages}
+              </span>
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                onClick={() => setPage((p) => p + 1)}
+                disabled={page >= data.pages || loading}
+              >
+                Next <ChevronRight size={15} />
+              </button>
+            </div>
+          )}
+        </>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(toCancel)}
+        title="Cancel this order?"
+        message={
+          toCancel
+            ? `Order #${toCancel.orderNumber} will be cancelled and its items put back in stock. The customer will see it as cancelled. This can’t be undone.`
+            : ''
+        }
+        confirmLabel="Cancel order"
+        busy={Boolean(toCancel && busyId === toCancel.id)}
+        onConfirm={() => toCancel && setStatus(toCancel, 'cancelled')}
+        onCancel={() => setToCancel(null)}
+      />
+    </AccountPanel>
+  );
+}

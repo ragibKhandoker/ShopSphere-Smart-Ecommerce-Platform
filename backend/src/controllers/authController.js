@@ -8,11 +8,12 @@ import { validateLogin, validateRegister } from '../validators/authValidator.js'
 let dummyHash;
 const getDummyHash = async () => (dummyHash ??= await bcrypt.hash('shopsphere-dummy-password', 12));
 
-const userResponse = (user) => ({
+export const userResponse = (user) => ({
   id: user._id.toString(),
   name: user.name,
   email: user.email,
   phone: user.phone,
+  avatar: user.avatar || '',
   role: user.role,
   createdAt: user.createdAt,
 });
@@ -54,7 +55,8 @@ export const login = async (req, res) => {
   if (Object.keys(errors).length) return validationError(res, errors);
 
   const user = await User.findOne({ email: data.email }).select('+password');
-  const passwordOk = user
+  // Google-only accounts have no password: they fail like a wrong password.
+  const passwordOk = user?.password
     ? await user.comparePassword(data.password)
     : await bcrypt.compare(data.password, await getDummyHash()).then(() => false);
 

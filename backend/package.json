@@ -10,6 +10,7 @@
     "dev": "nodemon server.js",
     "seed": "node src/seed/seed.js",
     "seed:destroy": "node src/seed/seed.js --destroy",
+    "make-admin": "node src/scripts/makeAdmin.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -17,6 +18,7 @@
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "google-auth-library": "^11.4.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.13.2",
     "morgan": "^1.12.1"

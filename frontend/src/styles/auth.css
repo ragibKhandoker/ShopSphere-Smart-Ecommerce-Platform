@@ -1825,3 +1825,86 @@
     animation-iteration-count: 1;
   }
 }
+
+/* ---------- Continue with Google ---------- */
+.auth__divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 2px 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.auth__divider::before,
+.auth__divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.google-btn {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  transition: opacity 0.2s var(--ease);
+}
+
+.google-btn--busy {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.google-btn__slot {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  /* GIS renders its iframe here; keep its light background off dark cards */
+  color-scheme: normal;
+}
+
+.google-btn__fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.google-btn__fallback:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.google-btn__fallback:disabled {
+  cursor: not-allowed;
+}
+
+.auth__google-status,
+.auth__google-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.auth__google-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}

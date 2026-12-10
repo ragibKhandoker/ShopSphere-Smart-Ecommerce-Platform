@@ -1,5 +1,6 @@
 import { Minus, Plus, Trash2, X } from 'lucide-react';
 import { useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useShop } from '../../context/ShopContext.tsx';
 import { formatPrice } from '../../utils/format.js';
 import { fixedImg } from '../../utils/image.js';
@@ -7,7 +8,8 @@ import { fixedImg } from '../../utils/image.js';
 const FREE_SHIPPING_MIN = 999;
 
 export default function CartDrawer() {
-  const { cart, cartCount, subtotal, cartOpen, setCartOpen, updateQty, removeFromCart, notify } = useShop();
+  const { cart, cartCount, subtotal, cartOpen, setCartOpen, updateQty, removeFromCart } = useShop();
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (!cartOpen) return;
@@ -90,7 +92,14 @@ export default function CartDrawer() {
                 <strong>{formatPrice(subtotal)}</strong>
               </div>
               <p className="cart-drawer__note">Shipping and discounts calculated at checkout.</p>
-              <button className="btn btn--primary btn--block" onClick={() => notify('Checkout is coming soon!')}>
+              <button
+                className="btn btn--primary btn--block"
+                onClick={() => {
+                  // Signed-out shoppers are sent to log in first, then come back to checkout.
+                  setCartOpen(false);
+                  navigate('/checkout');
+                }}
+              >
                 Proceed to Checkout
               </button>
               <button className="btn btn--ghost btn--block" onClick={() => setCartOpen(false)}>

@@ -3,6 +3,15 @@ import { useId, useState } from 'react';
 
 // Labelled input with an inline error and an optional show/hide toggle for passwords.
 // `icon`: optional lucide icon shown inside the input on the left.
+/**
+ * @param {{
+ *   label: string;
+ *   error?: string;
+ *   hint?: string;
+ *   aside?: import('react').ReactNode;
+ *   icon?: import('react').ElementType;
+ * } & import('react').InputHTMLAttributes<HTMLInputElement>} props
+ */
 export default function FormField({ label, error, type = 'text', hint, aside, icon: Icon, ...inputProps }) {
   const id = useId();
   const [visible, setVisible] = useState(false);

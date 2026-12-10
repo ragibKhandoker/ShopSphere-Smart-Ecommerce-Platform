@@ -1,0 +1,155 @@
+import {
+  BarChart3,
+  ClipboardList,
+  Heart,
+  LayoutDashboard,
+  Loader2,
+  LogOut,
+  MapPin,
+  Package,
+  ShieldCheck,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react';
+import { Suspense, useEffect, useRef } from 'react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import Avatar from '../../components/account/Avatar.tsx';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { useShop } from '../../context/ShopContext.tsx';
+import useSignOut from '../../hooks/useSignOut.ts';
+
+interface NavItem {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  end?: boolean;
+}
+
+const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
+  {
+    title: 'My activity',
+    items: [
+      { to: '/account', label: 'Overview', icon: LayoutDashboard, end: true },
+      { to: '/my-orders', label: 'My orders', icon: Package },
+      { to: '/account/wishlist', label: 'Wishlist', icon: Heart },
+    ],
+  },
+  {
+    title: 'Account settings',
+    items: [
+      { to: '/account/profile', label: 'Profile information', icon: UserRound },
+      { to: '/account/addresses', label: 'Saved addresses', icon: MapPin },
+      { to: '/account/security', label: 'Password & security', icon: ShieldCheck },
+    ],
+  },
+];
+
+const ADMIN_GROUP: { title: string; items: NavItem[] } = {
+  title: 'Store admin',
+  items: [
+    { to: '/admin/dashboard', label: 'Dashboard', icon: BarChart3 },
+    { to: '/admin/orders', label: 'Manage orders', icon: ClipboardList },
+  ],
+};
+
+const ALL_ITEMS = [...NAV_GROUPS, ADMIN_GROUP].flatMap((g) => g.items);
+
+// Shell of the signed-in account area: a sidebar of sections and the open section on the right.
+// Each section has its own URL (/account/profile, /my-orders, …).
+export default function AccountLayout() {
+  const { user } = useAuth();
+  const { wishlist } = useShop();
+  const onLogout = useSignOut();
+  const { pathname } = useLocation();
+  const navRef = useRef<HTMLElement>(null);
+
+  // On small screens the sections are a sideways-scrolling tab bar: keep the open one in view.
+  useEffect(() => {
+    const nav = navRef.current;
+    const active = nav?.querySelector<HTMLElement>('a.is-active');
+    if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return;
+    nav.scrollTo({ left: active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2, behavior: 'smooth' });
+  }, [pathname]);
+
+  if (!user) return null;
+
+  const current = ALL_ITEMS.find((i) => (i.end ? pathname === i.to : pathname.startsWith(i.to))) ?? ALL_ITEMS[0];
+  // One order (/my-orders/:id) adds a last crumb under "My orders".
+  const isOrderPage = /^\/my-orders\/[^/]+/.test(pathname);
+  const groups = user.role === 'admin' ? [...NAV_GROUPS, ADMIN_GROUP] : NAV_GROUPS;
+
+  return (
+    <div className="container acc">
+      <nav className="breadcrumb" aria-label="Breadcrumb">
+        <Link to="/">Home</Link>
+        <span aria-hidden="true">/</span>
+        {current.end ? (
+          <span>My account</span>
+        ) : (
+          <>
+            <Link to="/account">My account</Link>
+            <span aria-hidden="true">/</span>
+            {isOrderPage ? (
+              <>
+                <Link to={current.to}>{current.label}</Link>
+                <span aria-hidden="true">/</span>
+                <span>Order details</span>
+              </>
+            ) : (
+              <span>{current.label}</span>
+            )}
+          </>
+        )}
+      </nav>
+
+      <div className="acc__layout">
+        <aside className="acc-side" aria-label="My account">
+          <div className="acc-side__user">
+            <Avatar user={user} size={48} />
+            <div>
+              <small>Hello,</small>
+              <strong title={user.name}>{user.name}</strong>
+            </div>
+          </div>
+
+          <nav className="acc-side__nav" ref={navRef}>
+            {groups.map((group) => (
+              <div key={group.title} className="acc-side__group">
+                <p className="acc-side__title">{group.title}</p>
+                <ul>
+                  {group.items.map(({ to, label, icon: Icon, end }) => (
+                    <li key={to}>
+                      <NavLink to={to} end={end} className={({ isActive }) => (isActive ? 'is-active' : '')}>
+                        <Icon size={18} aria-hidden="true" />
+                        <span>{label}</span>
+                        {to === '/account/wishlist' && wishlist.length > 0 && (
+                          <em className="acc-side__badge">{wishlist.length}</em>
+                        )}
+                      </NavLink>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </nav>
+
+          <button type="button" className="acc-side__logout" onClick={onLogout}>
+            <LogOut size={18} aria-hidden="true" /> Sign out
+          </button>
+        </aside>
+
+        <div className="acc__main">
+          <Suspense
+            fallback={
+              <div className="acc-panel acc-loading" aria-busy="true">
+                <Loader2 size={20} className="spin" /> Loading…
+              </div>
+            }
+          >
+            <Outlet />
+          </Suspense>
+        </div>
+      </div>
+    </div>
+  );
+}

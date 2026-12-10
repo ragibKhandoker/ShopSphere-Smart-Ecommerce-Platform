@@ -27,6 +27,8 @@ export interface ShopContextValue {
   addToCart: (product: CartProduct, qty?: number) => void;
   updateQty: (id: string, qty: number) => void;
   removeFromCart: (id: string) => void;
+  /** Empties the cart, e.g. after an order is placed. */
+  clearCart: () => void;
   wishlist: string[];
   isWishlisted: (id: string) => boolean;
   toggleWishlist: (product: Pick<Product, 'id' | 'title'>) => void;
@@ -104,6 +106,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const removeFromCart = useCallback((id: string) => setCart((items) => items.filter((i) => i.id !== id)), []);
+  const clearCart = useCallback(() => setCart([]), []);
 
   const toggleWishlist = useCallback(
     (product: Pick<Product, 'id' | 'title'>) => {
@@ -126,6 +129,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       addToCart,
       updateQty,
       removeFromCart,
+      clearCart,
       wishlist,
       isWishlisted: (id: string) => wishlist.includes(id),
       toggleWishlist,
@@ -133,7 +137,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       notify,
       dismissToast,
     };
-  }, [cart, cartOpen, wishlist, toast, addToCart, updateQty, removeFromCart, toggleWishlist, notify, dismissToast]);
+  }, [cart, cartOpen, wishlist, toast, addToCart, updateQty, removeFromCart, clearCart, toggleWishlist, notify, dismissToast]);
 
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
 }

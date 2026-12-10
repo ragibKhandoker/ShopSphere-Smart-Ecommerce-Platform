@@ -3,6 +3,34 @@ import mongoose from 'mongoose';
 
 const SALT_ROUNDS = 12;
 export const USER_ROLES = ['customer', 'admin'];
+export const ADDRESS_TYPES = ['home', 'office', 'other'];
+export const MAX_ADDRESSES = 10;
+
+// A saved delivery address. Stored inside the user document, so it can only ever be
+// read or changed through its owner's account.
+const addressSchema = new mongoose.Schema(
+  {
+    fullName: { type: String, required: true, trim: true, maxlength: 60 },
+    phone: { type: String, required: true, trim: true },
+    street: { type: String, required: true, trim: true, maxlength: 200 },
+    city: { type: String, required: true, trim: true, maxlength: 60 },
+    state: { type: String, required: true, trim: true, maxlength: 60 },
+    postalCode: { type: String, required: true, trim: true, maxlength: 12 },
+    country: { type: String, required: true, trim: true, maxlength: 60, default: 'Bangladesh' },
+    type: { type: String, enum: ADDRESS_TYPES, default: 'home' },
+    isDefault: { type: Boolean, default: false },
+  },
+  {
+    timestamps: true,
+    toJSON: {
+      transform: (doc, ret) => {
+        ret.id = ret._id.toString();
+        delete ret._id;
+        return ret;
+      },
+    },
+  },
+);
 
 const userSchema = new mongoose.Schema(
   {
@@ -23,7 +51,13 @@ const userSchema = new mongoose.Schema(
     },
     password: {
       type: String,
-      required: [true, 'Password is required'],
+      // Accounts created with Google have no password until the user sets one.
+      required: [
+        function () {
+          return !this.googleId;
+        },
+        'Password is required',
+      ],
       minlength: [8, 'Password must be at least 8 characters'],
       // Never loaded unless explicitly requested with .select('+password').
       select: false,
@@ -38,6 +72,26 @@ const userSchema = new mongoose.Schema(
       enum: USER_ROLES,
       default: 'customer',
     },
+    // Google account id ("sub"), set when the user signs in with Google.
+    googleId: {
+      type: String,
+      unique: true,
+      sparse: true,
+      select: false,
+    },
+    avatar: {
+      type: String,
+      default: '',
+    },
+    addresses: {
+      type: [addressSchema],
+      default: [],
+    },
+    // Set whenever the password changes; useful for auditing and for invalidating old tokens later.
+    passwordChangedAt: {
+      type: Date,
+      select: false,
+    },
   },
   {
     timestamps: true,
@@ -48,6 +102,8 @@ const userSchema = new mongoose.Schema(
         delete ret._id;
         delete ret.__v;
         delete ret.password;
+        delete ret.googleId;
+        delete ret.passwordChangedAt;
         return ret;
       },
     },
@@ -59,6 +115,9 @@ userSchema.pre('save', async function () {
   if (!this.isModified('password')) return;
   this.password = await bcrypt.hash(this.password, SALT_ROUNDS);
 });
+
+// Admin dashboard: customer counts and sign-ups over time.
+userSchema.index({ role: 1, createdAt: -1 });
 
 userSchema.methods.comparePassword = function (candidate) {
   return bcrypt.compare(candidate, this.password);

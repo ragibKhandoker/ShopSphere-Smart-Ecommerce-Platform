@@ -1,0 +1,36 @@
+// My Account calls (/api/users). Every one is protected: `request` sends the stored JWT.
+import type { Address, AddressInput, PasswordInput, ProfileInput, User } from '../types/account.ts';
+import { request } from './client.js';
+
+interface ProfileResponse {
+  user: User;
+  /** False for Google accounts that have never set a password. */
+  hasPassword: boolean;
+}
+
+interface AddressesResponse {
+  /** Default address first, then newest first. */
+  addresses: Address[];
+}
+
+const send = <T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> =>
+  request(path, { method, ...(body !== undefined && { body: JSON.stringify(body) }) });
+
+export const accountApi = {
+  getProfile: (): Promise<ProfileResponse> => request('/users/profile'),
+  updateProfile: (data: ProfileInput) => send<{ user: User; message: string }>('PUT', '/users/profile', data),
+  /** Sends the image file itself as the request body (JPEG, PNG or WebP). */
+  uploadPhoto: (image: Blob): Promise<{ user: User; message: string }> =>
+    request('/users/profile/photo', { method: 'PUT', body: image, headers: { 'Content-Type': image.type } }),
+  removePhoto: () => send<{ user: User; message: string }>('DELETE', '/users/profile/photo'),
+
+  getAddresses: (): Promise<AddressesResponse> => request('/users/addresses'),
+  addAddress: (data: AddressInput) => send<AddressesResponse & { address: Address }>('POST', '/users/addresses', data),
+  updateAddress: (id: string, data: AddressInput) =>
+    send<AddressesResponse & { address: Address }>('PUT', `/users/addresses/${encodeURIComponent(id)}`, data),
+  deleteAddress: (id: string) => send<AddressesResponse>('DELETE', `/users/addresses/${encodeURIComponent(id)}`),
+  setDefaultAddress: (id: string) =>
+    send<AddressesResponse>('PATCH', `/users/addresses/${encodeURIComponent(id)}/default`),
+
+  changePassword: (data: PasswordInput) => send<{ message: string }>('PUT', '/users/change-password', data),
+};
