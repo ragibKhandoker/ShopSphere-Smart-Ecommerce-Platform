@@ -1,11 +1,17 @@
 import { Router } from 'express';
-import { getMe, login, logout, register } from '../controllers/authController.js';
+import { getMe, login, logout } from '../controllers/authController.js';
 import { googleAuth } from '../controllers/googleAuthController.ts';
+import { register, resendOtp, verifyOtp } from '../controllers/registrationController.ts';
 import { authMiddleware } from '../middleware/authMiddleware.js';
+import { registerLimiter, resendOtpLimiter, verifyOtpLimiter } from '../middleware/rateLimitMiddleware.ts';
 
 const router = Router();
 
-router.post('/register', register);
+// Email sign-up: register -> code emailed -> verify-otp creates the account.
+router.post('/register', registerLimiter, register);
+router.post('/verify-otp', verifyOtpLimiter, verifyOtp);
+router.post('/resend-otp', resendOtpLimiter, resendOtp);
+
 router.post('/login', login);
 router.post('/google', googleAuth);
 router.get('/me', authMiddleware, getMe);

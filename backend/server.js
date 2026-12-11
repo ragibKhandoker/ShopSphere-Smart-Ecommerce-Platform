@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import app from './src/app.js';
 import connectDB from './src/config/db.js';
+import { verifyMailer } from './src/config/mailer.ts';
 import seedIfEmpty from './src/seed/seedIfEmpty.js';
 
 const PORT = process.env.PORT || 3000;
@@ -25,6 +26,8 @@ const start = async () => {
       console.log(` ➜  API:         http://localhost:${PORT}/api`);
       console.log(` ➜  Database:    ✅ MongoDB Atlas (${conn.connection.name})`);
       console.log('======================================================\n');
+      // Sign-up codes go out by email: say right away if SMTP isn't usable.
+      verifyMailer();
     });
   } catch (err) {
     console.error('\n======================================================');

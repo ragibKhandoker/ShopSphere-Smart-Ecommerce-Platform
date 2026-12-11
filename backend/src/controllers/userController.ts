@@ -86,9 +86,15 @@ export const updateProfile = async (req: Request, res: Response) => {
 
   const user = await loadUser(req);
   if (!user) return userNotFound(res);
+  // Buyers contact sellers through the store, so a seller account must keep a phone number.
+  if ((user as unknown as { role: string }).role === 'seller' && !data.phone) {
+    return validationError(res, { phone: 'Phone number is required for seller accounts' });
+  }
 
   // Only the validated fields are copied; role and the rest stay as they are.
-  user.set(data);
+  // A new email address hasn't been verified (verified email change is a later feature).
+  const emailChanged = data.email !== (user as unknown as { email: string }).email;
+  user.set(emailChanged ? { ...data, isEmailVerified: false, emailVerifiedAt: undefined } : data);
   await user.save();
 
   res.json({ success: true, message: 'Profile updated', user: userResponse(user) });

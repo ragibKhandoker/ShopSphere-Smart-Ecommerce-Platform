@@ -7,8 +7,68 @@ export interface User {
   phone: string;
   /** Photo URL: an uploaded photo (/api/users/:id/photo?v=…), a Google photo, or '' for none. */
   avatar: string;
-  role: 'customer' | 'admin';
+  role: 'customer' | 'seller' | 'admin';
+  /** The email was confirmed with a sign-up code or by Google. */
+  emailVerified: boolean;
+  /** Shop details and review status: only on seller accounts, otherwise null. */
+  seller: SellerInfo | null;
   createdAt: string;
+}
+
+export type SellerStatus = 'pending' | 'approved' | 'rejected';
+export type BusinessType = 'individual' | 'company';
+
+export interface SellerInfo {
+  shopName: string;
+  slug: string;
+  businessType: BusinessType;
+  description: string;
+  status: SellerStatus;
+  /** Why the application was rejected (empty otherwise). */
+  statusReason: string;
+  appliedAt: string;
+  reviewedAt: string | null;
+}
+
+export type AccountType = 'buyer' | 'seller';
+
+export interface RegisterInput {
+  name: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+  phone?: string;
+  accountType: AccountType;
+  /** Seller accounts only. */
+  shopName?: string;
+  businessType?: BusinessType;
+}
+
+/**
+ * Returned by register / resend-otp (and by a sign-in before the email was verified):
+ * what the code page needs. Times are seconds from when the reply arrived.
+ */
+export interface VerificationInfo {
+  email: string;
+  /** Secret for this sign-up session; sent back with the code. */
+  ticket: string;
+  codeLength: number;
+  expiresIn: number;
+  resendIn: number;
+  maxAttempts: number;
+}
+
+/** The sign-up waiting for its code, kept in sessionStorage so a refresh doesn't lose it. */
+export interface PendingSignup {
+  email: string;
+  ticket: string;
+  name: string;
+  accountType: AccountType;
+  shopName?: string;
+  /** Epoch ms, in this browser's clock. */
+  expiresAt: number;
+  resendAt: number;
+  maxAttempts: number;
 }
 
 export interface ProfileInput {
@@ -52,7 +112,11 @@ export interface AuthContextValue {
   isAuthenticated: boolean;
   initializing: boolean;
   login: (data: { email: string; password: string; remember?: boolean }) => Promise<User>;
-  register: (data: { name: string; email: string; password: string; phone?: string }) => Promise<User>;
+  /** Sends the form; the account exists only after verifyEmail(). */
+  register: (data: RegisterInput) => Promise<{ message: string; verification: VerificationInfo }>;
+  /** Checks the emailed code, creates the account and signs in. */
+  verifyEmail: (data: { email: string; ticket: string; otp: string }) => Promise<User>;
+  resendCode: (data: { email: string; ticket: string }) => Promise<{ message: string; verification: VerificationInfo }>;
   loginWithGoogle: (credential: string) => Promise<{ user: User; isNewUser: boolean }>;
   logout: () => Promise<void>;
   /** Replace the signed-in user's details, e.g. after editing the profile. */

@@ -17,6 +17,10 @@ const productSchema = new mongoose.Schema(
     isFlashSale: { type: Boolean, default: false },
     isBestSeller: { type: Boolean, default: false },
     isNewArrival: { type: Boolean, default: false },
+    // The seller who listed it; empty for ShopSphere's own products.
+    seller: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
+    // false hides it from the shop (e.g. while its seller is not approved).
+    isActive: { type: Boolean, default: true },
   },
   {
     timestamps: true,

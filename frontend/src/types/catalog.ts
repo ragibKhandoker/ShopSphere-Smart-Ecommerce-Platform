@@ -26,6 +26,8 @@ export interface Product {
   isFlashSale?: boolean;
   isBestSeller?: boolean;
   isNewArrival?: boolean;
+  /** Product page: the shop selling it (null = ShopSphere's own). Lists send just the seller's id. */
+  seller?: { shopName: string; slug: string } | string | null;
 }
 
 // What the cart keeps for each line (a snapshot, so the cart still works offline).

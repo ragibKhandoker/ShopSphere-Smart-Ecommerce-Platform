@@ -255,12 +255,14 @@ export const getDashboardStats = async (req: Request, res: Response) => {
   const now = new Date();
   const w = buildWindow(range, now);
 
-  const [orders, customers, latest, pendingOrders] = await Promise.all([
+  const [orders, customers, latest, pendingOrders, pendingSellers] = await Promise.all([
     orderStats(w),
     customerStats(w, now),
     recentOrders(),
     // Waiting to be completed right now (not tied to the date range).
     Order.countDocuments({ status: { $in: ['placed', 'shipped'] } }),
+    // Seller applications waiting for a decision.
+    User.countDocuments({ role: 'seller', 'seller.status': 'pending' }),
   ]);
 
   const salesCur = pick(orders.sales, 'cur');
@@ -320,5 +322,6 @@ export const getDashboardStats = async (req: Request, res: Response) => {
       points: w.buckets.map((b, i) => ({ start: b.start, end: b.end, count: signupsByBucket.get(i) ?? 0 })),
     },
     recentOrders: latest,
+    pendingSellers,
   });
 };

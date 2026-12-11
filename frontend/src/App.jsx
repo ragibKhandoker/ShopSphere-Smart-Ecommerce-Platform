@@ -1,6 +1,7 @@
 import { lazy, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import AdminRoute from './components/auth/AdminRoute.tsx';
+import SellerRoute from './components/auth/SellerRoute.tsx';
 import { GuestRoute, ProtectedRoute } from './components/auth/RouteGuards.jsx';
 import Layout from './components/layout/Layout.jsx';
 import HomePage from './pages/HomePage.jsx';
@@ -8,7 +9,8 @@ import HomePage from './pages/HomePage.jsx';
 // The home page ships in the main bundle; other pages download only when visited.
 const ShopPage = lazy(() => import('./pages/ShopPage.jsx'));
 const LoginPage = lazy(() => import('./pages/LoginPage.jsx'));
-const RegisterPage = lazy(() => import('./pages/RegisterPage.jsx'));
+const RegisterPage = lazy(() => import('./pages/RegisterPage.tsx'));
+const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage.tsx'));
 const ProductPage = lazy(() => import('./pages/ProductPage.jsx'));
 const AccountLayout = lazy(() => import('./pages/account/AccountLayout.tsx'));
 const AccountOverview = lazy(() => import('./pages/account/AccountOverview.tsx'));
@@ -21,6 +23,12 @@ const OrderDetailsPage = lazy(() => import('./pages/orders/OrderDetailsPage.tsx'
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage.tsx'));
 const AdminOrdersPage = lazy(() => import('./pages/admin/AdminOrdersPage.tsx'));
 const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage.tsx'));
+const AdminSellersPage = lazy(() => import('./pages/admin/AdminSellersPage.tsx'));
+const SellerOverview = lazy(() => import('./pages/seller/SellerOverview.tsx'));
+const SellerProducts = lazy(() => import('./pages/seller/SellerProducts.tsx'));
+const SellerProductForm = lazy(() => import('./pages/seller/SellerProductForm.tsx'));
+const SellerOrders = lazy(() => import('./pages/seller/SellerOrders.tsx'));
+const SellerShop = lazy(() => import('./pages/seller/SellerShop.tsx'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'));
 
 function ScrollToTop() {
@@ -45,6 +53,7 @@ export default function App() {
           <Route element={<GuestRoute />}>
             <Route path="login" element={<LoginPage />} />
             <Route path="register" element={<RegisterPage />} />
+            <Route path="verify-email" element={<VerifyEmailPage />} />
           </Route>
           <Route element={<ProtectedRoute />}>
             <Route path="checkout" element={<CheckoutPage />} />
@@ -64,6 +73,16 @@ export default function App() {
                 <Route path="admin" element={<Navigate to="/admin/dashboard" replace />} />
                 <Route path="admin/dashboard" element={<AdminDashboardPage />} />
                 <Route path="admin/orders" element={<AdminOrdersPage />} />
+                <Route path="admin/sellers" element={<AdminSellersPage />} />
+              </Route>
+              {/* Seller Center: seller accounts only (the API checks again on every call). */}
+              <Route path="seller" element={<SellerRoute />}>
+                <Route index element={<SellerOverview />} />
+                <Route path="products" element={<SellerProducts />} />
+                <Route path="products/new" element={<SellerProductForm />} />
+                <Route path="products/:id/edit" element={<SellerProductForm />} />
+                <Route path="orders" element={<SellerOrders />} />
+                <Route path="shop" element={<SellerShop />} />
               </Route>
             </Route>
           </Route>

@@ -40,6 +40,7 @@ interface ReservedItem {
   image: string;
   price: number;
   quantity: number;
+  seller?: mongoose.Types.ObjectId;
 }
 
 const releaseStock = (items: { product: mongoose.Types.ObjectId | string; quantity: number }[]) =>
@@ -66,14 +67,14 @@ export const placeOrder = async (req: Request, res: Response) => {
   const reserved: ReservedItem[] = [];
   for (const { productId, quantity } of data.items) {
     const product = await Product.findOneAndUpdate(
-      { _id: productId, stock: { $gte: quantity } },
+      { _id: productId, stock: { $gte: quantity }, isActive: { $ne: false } },
       { $inc: { stock: -quantity, sold: quantity } },
       { returnDocument: 'after' },
     );
     if (!product) {
       await releaseStock(reserved);
-      const current = await Product.findById(productId).select('title stock').lean();
-      const message = !current
+      const current = await Product.findById(productId).select('title stock isActive').lean();
+      const message = !current || current.isActive === false
         ? 'A product in your cart is no longer available. Please remove it and try again.'
         : current.stock > 0
           ? `Only ${current.stock} left of “${current.title}”. Please lower the quantity.`
@@ -87,6 +88,7 @@ export const placeOrder = async (req: Request, res: Response) => {
       image: product.image,
       price: product.price,
       quantity,
+      ...(product.seller && { seller: product.seller }),
     });
   }
 

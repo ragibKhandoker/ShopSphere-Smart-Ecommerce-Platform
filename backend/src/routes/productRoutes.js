@@ -6,12 +6,17 @@ import {
   getProductById,
   getProducts,
   updateProduct,
-} from '../controllers/productController.js';
+} from '../controllers/productController.ts';
+import { authMiddleware, authorize } from '../middleware/authMiddleware.js';
+import { requireApprovedSeller } from '../middleware/sellerMiddleware.ts';
 
 const router = Router();
 
-router.route('/').get(getProducts).post(createProduct);
+// Changing products needs a signed-in admin, or a seller whose shop is approved.
+const canManage = [authMiddleware, authorize('admin', 'seller'), requireApprovedSeller];
+
+router.route('/').get(getProducts).post(...canManage, createProduct);
 router.get('/brands', getBrands);
-router.route('/:id').get(getProductById).put(updateProduct).delete(deleteProduct);
+router.route('/:id').get(getProductById).put(...canManage, updateProduct).delete(...canManage, deleteProduct);
 
 export default router;

@@ -26,8 +26,9 @@ export const authMiddleware = async (req, res, next) => {
   }
 
   // The account may have been deleted after the token was issued.
-  const user = await User.findById(payload.sub).select('_id role').lean();
+  const user = await User.findById(payload.sub).select('_id role isActive').lean();
   if (!user) return reject(res, 'Not authorized: user no longer exists');
+  if (user.isActive === false) return reject(res, 'This account has been deactivated');
 
   req.user = { id: user._id.toString(), role: user.role };
   next();

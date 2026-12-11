@@ -9,11 +9,17 @@ import categoryRoutes from './routes/categoryRoutes.js';
 import newsletterRoutes from './routes/newsletterRoutes.js';
 import orderRoutes from './routes/orderRoutes.ts';
 import adminRoutes from './routes/adminRoutes.ts';
+import sellerRoutes from './routes/sellerRoutes.ts';
 import productRoutes from './routes/productRoutes.js';
 import testimonialRoutes from './routes/testimonialRoutes.js';
 import userRoutes from './routes/userRoutes.ts';
 
 const app = express();
+
+// Behind a proxy (Render, etc.) the visitor's IP is in X-Forwarded-For: trust one hop so the
+// rate limits see real IPs. TRUST_PROXY overrides (number of proxy hops; 0 = none).
+const trustProxy = process.env.TRUST_PROXY ?? (process.env.NODE_ENV === 'production' ? '1' : '0');
+app.set('trust proxy', Number(trustProxy) || false);
 
 // CLIENT_URL: the frontend origin(s) allowed to call the API, comma-separated
 // (e.g. "https://shopsphere.vercel.app,https://www.example.com"). Unset: any origin.
@@ -41,6 +47,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/seller', sellerRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/banners', bannerRoutes);

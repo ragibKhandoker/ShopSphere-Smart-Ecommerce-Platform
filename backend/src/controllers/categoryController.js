@@ -5,7 +5,8 @@ import Product from '../models/Product.js';
 export const getCategories = async (req, res) => {
   const [categories, counts] = await Promise.all([
     Category.find().sort({ order: 1, name: 1 }).lean(),
-    Product.aggregate([{ $group: { _id: '$category', count: { $sum: 1 } } }]),
+    // Hidden products (e.g. from a seller who isn't approved) are not counted.
+    Product.aggregate([{ $match: { isActive: { $ne: false } } }, { $group: { _id: '$category', count: { $sum: 1 } } }]),
   ]);
 
   const countBySlug = Object.fromEntries(counts.map((c) => [c._id, c.count]));

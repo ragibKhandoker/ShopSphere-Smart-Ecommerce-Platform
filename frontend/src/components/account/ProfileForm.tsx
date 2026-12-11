@@ -66,7 +66,7 @@ export default function ProfileForm() {
     { label: 'Full name', value: user.name },
     { label: 'Email address', value: user.email },
     { label: 'Mobile number', value: user.phone, empty: 'Not added yet' },
-    { label: 'Account type', value: user.role === 'admin' ? 'Administrator' : 'Customer' },
+    { label: 'Account type', value: user.role === 'admin' ? 'Administrator' : user.role === 'seller' ? 'Seller' : 'Customer' },
     { label: 'Member since', value: memberSinceText(user) },
   ];
 

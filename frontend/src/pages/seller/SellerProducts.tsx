@@ -1,0 +1,294 @@
+import {
+  AlertCircle,
+  Boxes,
+  ChevronLeft,
+  ChevronRight,
+  EyeOff,
+  PackagePlus,
+  Pencil,
+  RefreshCw,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { sellerApi } from '../../api/sellerApi.ts';
+import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
+import ConfirmDialog from '../../components/common/ConfirmDialog.tsx';
+import SellerStatusBanner from '../../components/seller/SellerStatusBanner.tsx';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { useShop } from '../../context/ShopContext.tsx';
+import type { SellerProduct, StockFilter } from '../../types/seller.ts';
+import { readApiError } from '../../utils/accountValidation.ts';
+import { formatPrice } from '../../utils/format.js';
+
+const LOW_STOCK = 5;
+const FILTERS: { value: StockFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'in_stock', label: 'In stock' },
+  { value: 'low_stock', label: 'Low stock' },
+  { value: 'out_of_stock', label: 'Out of stock' },
+  { value: 'hidden', label: 'Hidden' },
+];
+
+export function StockChip({ stock }: { stock: number }) {
+  if (stock <= 0) return <span className="stock-chip stock-chip--out">Out of stock</span>;
+  if (stock <= LOW_STOCK) return <span className="stock-chip stock-chip--low">{stock} left</span>;
+  return <span className="stock-chip stock-chip--ok">{stock} in stock</span>;
+}
+
+// /seller/products: the seller's own products, with search, stock filters, edit and delete.
+export default function SellerProducts() {
+  const { user } = useAuth();
+  const { notify } = useShop();
+  const approved = user?.seller?.status === 'approved';
+
+  const [filter, setFilter] = useState<StockFilter>('all');
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState<{ products: SellerProduct[]; total: number; pages: number } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [toDelete, setToDelete] = useState<SellerProduct | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      setData(await sellerApi.products({ stock: filter, search: query, page, limit: 10 }));
+    } catch (err) {
+      setError(readApiError(err).message);
+    } finally {
+      setLoading(false);
+    }
+  }, [filter, query, page]);
+
+  useEffect(() => {
+    document.title = 'My products | Seller Center';
+    load();
+  }, [load]);
+
+  const onSearch = (e: FormEvent) => {
+    e.preventDefault();
+    setPage(1);
+    setQuery(search.trim());
+  };
+
+  const onDelete = async () => {
+    if (!toDelete) return;
+    setDeleting(true);
+    try {
+      await sellerApi.deleteProduct(toDelete.id);
+      notify(`“${toDelete.title}” was removed from your shop.`, { title: 'Product deleted' });
+      setToDelete(null);
+      // Step back a page if this was the last product on it.
+      if (data && data.products.length === 1 && page > 1) setPage((p) => p - 1);
+      else load();
+    } catch (err) {
+      notify(readApiError(err).message, { title: 'Couldn’t delete the product', variant: 'info' });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const addButton = approved ? (
+    <Link to="/seller/products/new" className="btn btn--primary btn--sm">
+      <PackagePlus size={16} aria-hidden="true" /> Add product
+    </Link>
+  ) : (
+    <button type="button" className="btn btn--primary btn--sm" disabled title="Available once your shop is approved">
+      <PackagePlus size={16} aria-hidden="true" /> Add product
+    </button>
+  );
+
+  return (
+    <div className="seller-page">
+      {user?.seller && <SellerStatusBanner seller={user.seller} />}
+
+      <AccountPanel title="My products" description="Everything you sell on ShopSphere. Keep prices and stock up to date." action={addButton}>
+        <div className="seller-toolbar">
+          <form className="seller-search" onSubmit={onSearch} role="search">
+            <Search size={16} aria-hidden="true" />
+            <input
+              type="search"
+              placeholder="Search by name or brand"
+              aria-label="Search your products"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              maxLength={80}
+            />
+            {query && (
+              <button
+                type="button"
+                className="seller-search__clear"
+                aria-label="Clear search"
+                onClick={() => {
+                  setSearch('');
+                  setQuery('');
+                  setPage(1);
+                }}
+              >
+                <X size={15} />
+              </button>
+            )}
+          </form>
+          <div className="admin-filters" role="tablist" aria-label="Filter by stock">
+            {FILTERS.map((f) => (
+              <button
+                key={f.value}
+                type="button"
+                role="tab"
+                aria-selected={filter === f.value}
+                className={filter === f.value ? 'is-active' : ''}
+                onClick={() => {
+                  setFilter(f.value);
+                  setPage(1);
+                }}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {error ? (
+          <EmptyState
+            icon={<AlertCircle size={26} />}
+            title="Couldn’t load your products"
+            action={
+              <button type="button" className="btn btn--ghost" onClick={load}>
+                <RefreshCw size={15} aria-hidden="true" /> Try again
+              </button>
+            }
+          >
+            {error}
+          </EmptyState>
+        ) : !data ? (
+          <div className="acc-skeleton-lines" aria-hidden="true">
+            <span className="skeleton" />
+            <span className="skeleton" />
+            <span className="skeleton" />
+            <span className="skeleton" />
+          </div>
+        ) : data.products.length === 0 ? (
+          query || filter !== 'all' ? (
+            <EmptyState icon={<Search size={26} />} title="No matching products">
+              Try another search or filter.
+            </EmptyState>
+          ) : (
+            <EmptyState
+              icon={<Boxes size={26} />}
+              title="No products yet"
+              action={approved ? addButton : undefined}
+            >
+              {approved
+                ? 'Add your first product: a name, price, stock and a photo link is all it takes.'
+                : 'You can add products as soon as your shop is approved.'}
+            </EmptyState>
+          )
+        ) : (
+          <>
+            <div className={`admin-table-wrap ${loading ? 'is-loading' : ''}`}>
+              <table className="admin-table seller-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Product</th>
+                    <th scope="col">Price</th>
+                    <th scope="col">Stock</th>
+                    <th scope="col">Sold</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.products.map((p) => (
+                    <tr key={p.id}>
+                      <td data-label="Product">
+                        <div className="seller-product">
+                          <img src={p.image} alt="" width={48} height={48} loading="lazy" />
+                          <div>
+                            <span className="admin-table__name" title={p.title}>
+                              {p.title}
+                            </span>
+                            <small>
+                              {p.brand} · {p.category}
+                            </small>
+                          </div>
+                        </div>
+                      </td>
+                      <td data-label="Price">
+                        <strong>{formatPrice(p.price)}</strong>
+                        {p.oldPrice ? <small className="seller-table__old">{formatPrice(p.oldPrice)}</small> : null}
+                      </td>
+                      <td data-label="Stock">
+                        <StockChip stock={p.stock} />
+                      </td>
+                      <td data-label="Sold">{p.sold}</td>
+                      <td data-label="Status">
+                        {p.isActive ? (
+                          <Link to={`/product/${p.id}`} className="live-chip">
+                            <span aria-hidden="true" /> Live
+                          </Link>
+                        ) : (
+                          <span className="live-chip live-chip--hidden">
+                            <EyeOff size={13} aria-hidden="true" /> Hidden
+                          </span>
+                        )}
+                      </td>
+                      <td className="admin-table__actions">
+                        {approved ? (
+                          <>
+                            <Link to={`/seller/products/${p.id}/edit`} className="btn btn--ghost btn--sm">
+                              <Pencil size={14} aria-hidden="true" /> Edit
+                            </Link>
+                            <button
+                              type="button"
+                              className="btn btn--ghost btn--sm admin-table__cancel"
+                              onClick={() => setToDelete(p)}
+                              aria-label={`Delete ${p.title}`}
+                            >
+                              <Trash2 size={14} aria-hidden="true" />
+                            </button>
+                          </>
+                        ) : (
+                          <small className="admin-table__final">Locked until approved</small>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="admin-pager">
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setPage((p) => p - 1)} disabled={page <= 1 || loading}>
+                <ChevronLeft size={15} /> Previous
+              </button>
+              <span>
+                Page {page} of {data.pages} · {data.total} product{data.total === 1 ? '' : 's'}
+              </span>
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setPage((p) => p + 1)} disabled={page >= data.pages || loading}>
+                Next <ChevronRight size={15} />
+              </button>
+            </div>
+          </>
+        )}
+      </AccountPanel>
+
+      <ConfirmDialog
+        open={Boolean(toDelete)}
+        title="Delete this product?"
+        message={`“${toDelete?.title ?? ''}” will be removed from the shop. Past orders keep their details. This can’t be undone.`}
+        confirmLabel="Delete product"
+        busy={deleting}
+        onConfirm={onDelete}
+        onCancel={() => setToDelete(null)}
+      />
+    </div>
+  );
+}

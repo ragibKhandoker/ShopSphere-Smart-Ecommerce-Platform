@@ -38,10 +38,23 @@ export function AuthProvider({ children }) {
     [startSession],
   );
 
-  const register = useCallback(
-    async ({ name, email, password, phone }) => startSession(await api.auth.register({ name, email, password, phone }), true),
+  // Sign-up is two steps: register() emails a code (no account yet), verifyEmail() checks it,
+  // creates the account and signs in.
+  // Buyer: name, email, password, confirmPassword, phone. Seller also: shopName, businessType.
+  const register = useCallback(async (data) => {
+    const res = await api.auth.register(data);
+    return { message: res.message, verification: res.verification };
+  }, []);
+
+  const verifyEmail = useCallback(
+    async ({ email, ticket, otp }) => startSession(await api.auth.verifyOtp({ email, ticket, otp }), true),
     [startSession],
   );
+
+  const resendCode = useCallback(async ({ email, ticket }) => {
+    const res = await api.auth.resendOtp({ email, ticket });
+    return { message: res.message, verification: res.verification };
+  }, []);
 
   // `credential` is the ID token from the Google button. Returns whether the account is new.
   const loginWithGoogle = useCallback(
@@ -63,8 +76,19 @@ export function AuthProvider({ children }) {
   const updateUser = useCallback((next) => setUser(next), []);
 
   const value = useMemo(
-    () => ({ user, isAuthenticated: Boolean(user), initializing, login, register, loginWithGoogle, logout, updateUser }),
-    [user, initializing, login, register, loginWithGoogle, logout, updateUser],
+    () => ({
+      user,
+      isAuthenticated: Boolean(user),
+      initializing,
+      login,
+      register,
+      verifyEmail,
+      resendCode,
+      loginWithGoogle,
+      logout,
+      updateUser,
+    }),
+    [user, initializing, login, register, verifyEmail, resendCode, loginWithGoogle, logout, updateUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

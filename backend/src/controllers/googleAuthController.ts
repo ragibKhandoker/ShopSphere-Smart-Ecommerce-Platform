@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { OAuth2Client } from 'google-auth-library';
+import PendingRegistration from '../models/PendingRegistration.ts';
 import User from '../models/User.js';
 import { generateToken } from '../utils/token.js';
 import { userResponse } from './authController.js';
@@ -51,6 +52,10 @@ export const googleAuth = async (req: Request, res: Response) => {
     if (user) {
       // Same, Google-verified email: link Google to the existing account.
       user.googleId = payload.sub;
+      if (!user.isEmailVerified) {
+        user.isEmailVerified = true;
+        user.emailVerifiedAt = new Date();
+      }
       if (!user.avatar && payload.picture) user.avatar = payload.picture;
       await user.save();
     } else {
@@ -61,9 +66,21 @@ export const googleAuth = async (req: Request, res: Response) => {
         googleId: payload.sub,
         avatar: payload.picture || '',
         role: 'customer',
+        isEmailVerified: true,
+        emailVerifiedAt: new Date(),
       });
       isNewUser = true;
+      // An unfinished email sign-up for this address is no longer needed.
+      await PendingRegistration.deleteOne({ email });
     }
+  }
+
+  if (user.isActive === false) {
+    return res.status(403).json({
+      success: false,
+      code: 'ACCOUNT_DISABLED',
+      message: 'This account has been deactivated. Please contact support.',
+    });
   }
 
   res.status(isNewUser ? 201 : 200).json({

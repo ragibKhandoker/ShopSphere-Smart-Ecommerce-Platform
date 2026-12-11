@@ -20,6 +20,18 @@ const trackPointer = (e) => {
 // `variant="signup"`: the register look (aurora page, glass card, pointer spotlight).
 // `asideExtra`: shown on the photo panel in place of the perks list.
 // `asideDecor`: free-floating pieces drawn over the photo (e.g. notification cards).
+/**
+ * @param {{
+ *   image: string;
+ *   eyebrow: import('react').ReactNode;
+ *   heading: import('react').ReactNode;
+ *   text: import('react').ReactNode;
+ *   variant?: 'default' | 'signup';
+ *   asideExtra?: import('react').ReactNode;
+ *   asideDecor?: import('react').ReactNode;
+ *   children: import('react').ReactNode;
+ * }} props
+ */
 export default function AuthLayout({ image, eyebrow, heading, text, variant = 'default', asideExtra, asideDecor, children }) {
   const signup = variant === 'signup';
   return (

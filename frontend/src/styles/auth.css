@@ -822,8 +822,10 @@
 
 /* Glass card with a thin gradient border (two backgrounds: padding-box fill, border-box gradient). */
 .auth--signup .auth__card {
+  max-width: 1120px;
+  margin: 0 auto;
   grid-template-columns: 0.94fr 1.06fr;
-  min-height: min(760px, calc(100dvh - 48px));
+  min-height: min(680px, calc(100dvh - 48px));
   border: 1px solid transparent;
   border-radius: 30px;
   background:
@@ -871,7 +873,7 @@
 }
 
 .auth--signup .auth__aside-content {
-  padding: 36px;
+  padding: 30px;
 }
 
 .auth--signup .auth__eyebrow {
@@ -880,8 +882,8 @@
 }
 
 .auth--signup .auth__aside h2 {
-  max-width: 460px;
-  font-size: 34px;
+  max-width: 420px;
+  font-size: 28px;
   line-height: 1.1;
   letter-spacing: -0.8px;
   text-wrap: balance;
@@ -895,7 +897,7 @@
 }
 
 .auth--signup .auth__aside p {
-  font-size: 15px;
+  font-size: 14px;
   color: rgba(226, 232, 240, 0.9);
 }
 
@@ -1192,8 +1194,8 @@
 
 /* ---------- Sign-up progress checklist ---------- */
 .signup-progress {
-  margin-top: 18px;
-  padding: 12px 14px;
+  margin-top: 14px;
+  padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--surface-2);
@@ -1273,7 +1275,7 @@
 /* ---------- Form side ---------- */
 .auth--signup .auth__main {
   position: relative;
-  padding: 30px 48px 28px;
+  padding: 24px 40px 22px;
   /* Soft spotlight that follows the pointer (position set by AuthLayout). */
   background: radial-gradient(
     520px circle at var(--mx, 70%) var(--my, -10%),
@@ -1283,7 +1285,7 @@
 }
 
 .auth--signup .auth__topbar {
-  margin-bottom: 22px;
+  margin-bottom: 16px;
 }
 
 .auth__badge {
@@ -1301,7 +1303,7 @@
 }
 
 .auth--signup .auth__form-head h1 {
-  font-size: 32px;
+  font-size: 26px;
   line-height: 1.1;
   letter-spacing: -0.8px;
 }
@@ -1311,12 +1313,12 @@
 }
 
 .auth--signup .auth__form {
-  gap: 14px;
-  margin-top: 18px;
+  gap: 12px;
+  margin-top: 14px;
 }
 
 .auth--signup .auth__row {
-  gap: 14px;
+  gap: 12px;
 }
 
 .auth--signup .field__label-row {
@@ -1324,14 +1326,14 @@
 }
 
 .auth--signup .field label {
-  font-size: 13.5px;
+  font-size: 13px;
 }
 
 .auth--signup .field__control input {
-  height: 48px;
-  border-radius: 14px;
+  height: 42px;
+  border-radius: 12px;
   background: color-mix(in srgb, var(--surface-2) 80%, transparent);
-  font-size: 14.5px;
+  font-size: 14px;
   transition: border-color 0.2s, background 0.2s, box-shadow 0.25s, transform 0.2s;
 }
 
@@ -1377,13 +1379,13 @@
 /* Gradient button: the colours glide on hover and a light sheen sweeps across. */
 .auth--signup .auth__submit {
   position: relative;
-  height: 52px;
+  height: 46px;
   margin-top: 2px;
   overflow: hidden;
   border: 0;
-  border-radius: 14px;
+  border-radius: 12px;
   background: linear-gradient(110deg, var(--primary), #8b5cf6 45%, #ec4899 75%, var(--accent)) 0 0 / 220% 100%;
-  font-size: 15.5px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: 0.1px;
   box-shadow: 0 14px 30px -8px rgba(91, 61, 245, 0.55);
@@ -1544,7 +1546,7 @@
   }
 
   .auth--signup .auth__card {
-    min-height: calc(100dvh - 24px);
+    min-height: min(680px, calc(100dvh - 24px));
   }
 
   .auth--signup .auth__main {
@@ -1557,7 +1559,7 @@
   }
 
   .auth--signup .auth__form-head h1 {
-    font-size: 24px;
+    font-size: 22px;
   }
 
   .signup-progress {
@@ -1575,11 +1577,11 @@
   }
 
   .auth--signup .field__control input {
-    height: 42px;
+    height: 38px;
   }
 
   .auth--signup .auth__submit {
-    height: 46px;
+    height: 42px;
   }
 }
 
@@ -1827,6 +1829,13 @@
 }
 
 /* ---------- Continue with Google ---------- */
+/* Sign-in page: the Google option sits below the form, spaced like the form's own rows. */
+.auth__alt {
+  display: grid;
+  gap: 14px;
+  margin-top: 20px;
+}
+
 .auth__divider {
   display: flex;
   align-items: center;
@@ -1907,4 +1916,586 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
+}
+
+/* ==========================================================================
+   Buyer / seller choice (login + register) and seller sign-up fields
+   ========================================================================== */
+
+.type-switch {
+  margin-top: 14px;
+}
+
+.auth--signup .type-switch {
+  animation: rise-in 0.6s var(--ease) both;
+  animation-delay: 0.04s;
+}
+
+.type-switch__label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.type-switch__options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.type-switch__option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 36px 10px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s, transform 0.2s var(--ease);
+}
+
+.type-switch__option:hover:not(:disabled):not(.is-active) {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+  transform: translateY(-1px);
+}
+
+.type-switch__option.is-active {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 7%, var(--surface));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+.type-switch__option:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.type-switch__option:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.type-switch__icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--muted);
+  transition: background 0.2s, color 0.2s;
+}
+
+.type-switch__option.is-active .type-switch__icon {
+  background: var(--primary);
+  color: #fff;
+}
+
+.type-switch__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.type-switch__text strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.type-switch__text small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.type-switch__check {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--border);
+  border-radius: 50%;
+  color: #fff;
+}
+
+.type-switch__option.is-active .type-switch__check {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+/* Shop details box on the seller form */
+.seller-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 16px;
+  border: 1px dashed color-mix(in srgb, var(--primary) 40%, var(--border));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--primary) 4%, transparent);
+}
+
+.seller-fields legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.biz-type__label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.biz-type {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.field .biz-type__option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 11px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.biz-type__option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.biz-type__option strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.biz-type__option small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.field .biz-type__option.is-active {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 7%, var(--surface));
+}
+
+.biz-type__option:has(input:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.seller-note {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.seller-note svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--primary);
+}
+
+.seller-note a {
+  font-weight: 600;
+  color: var(--primary);
+}
+
+/* "How it works" on the seller photo panel */
+.seller-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.seller-steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.seller-steps__num {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  color: #4527d9;
+}
+
+.seller-steps__icon {
+  flex: 0 0 auto;
+  color: #c4b5fd;
+}
+
+.seller-steps strong {
+  display: block;
+  font-size: 14px;
+  color: #fff;
+}
+
+.seller-steps small {
+  font-size: 12.5px;
+  color: rgba(226, 232, 240, 0.85);
+}
+
+@media (max-width: 480px) {
+  .type-switch__option {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 12px 34px 12px 12px;
+  }
+
+  .type-switch__icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .biz-type {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ======================================================================
+   Email verification (OTP) page: /verify-email
+   ====================================================================== */
+.verify-head {
+  text-align: center;
+}
+
+.verify-head__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 16px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, var(--primary-soft), var(--accent-soft));
+  color: var(--primary);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 18%, transparent);
+  animation: rise-in 0.5s var(--ease) both;
+}
+
+.verify-head p {
+  line-height: 1.6;
+}
+
+.verify-head__email {
+  color: var(--ink);
+  font-weight: 700;
+  word-break: break-all;
+}
+
+.verify-head__change {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.verify-head__change:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.form-alert--success {
+  border-color: color-mix(in srgb, var(--success) 35%, transparent);
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+  color: var(--success);
+}
+
+.form-alert--info {
+  border-color: color-mix(in srgb, var(--primary) 30%, transparent);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.verify-form {
+  margin-top: 26px;
+}
+
+/* ---------- The six digit boxes ---------- */
+.otp {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 400px;
+  margin: 0 auto;
+}
+
+.otp__box {
+  width: 100%;
+  aspect-ratio: 5 / 6;
+  min-height: 52px;
+  padding: 0;
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: clamp(22px, 5vw, 28px);
+  font-weight: 700;
+  text-align: center;
+  caret-color: var(--primary);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    background 0.15s,
+    transform 0.15s var(--ease);
+}
+
+.otp__box:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+}
+
+.otp__box:focus {
+  outline: none;
+  border-color: var(--primary);
+  background: var(--surface);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 18%, transparent);
+  transform: translateY(-1px);
+}
+
+.otp__box.is-filled {
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.otp__box:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.otp--invalid .otp__box {
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+}
+
+.verify-form__shake {
+  animation: otp-shake 0.42s var(--ease);
+}
+
+@keyframes otp-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-7px);
+  }
+  40%,
+  80% {
+    transform: translateX(7px);
+  }
+}
+
+/* ---------- Countdown, resend and tips ---------- */
+.verify-form__status {
+  min-height: 22px;
+  margin: 14px 0 18px;
+  text-align: center;
+}
+
+.otp-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.otp-status strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.otp-status--warn,
+.otp-status--warn strong {
+  color: var(--accent-dark);
+}
+
+.otp-status--error {
+  color: var(--danger-ink);
+  font-weight: 600;
+}
+
+.verify-resend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  margin-top: 18px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.verify-resend__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+.verify-resend__btn:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+}
+
+.verify-resend__btn:disabled {
+  background: var(--surface-2);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.verify-tips {
+  display: grid;
+  gap: 8px;
+  margin-top: 24px;
+  padding: 14px 16px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.verify-tips li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.verify-tips svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--primary);
+}
+
+.verify-gone {
+  margin-top: 22px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.verify-gone__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+/* ---------- Steps on the photo panel ---------- */
+.verify-steps {
+  display: grid;
+  gap: 10px;
+  margin-top: 26px;
+}
+
+.verify-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.28);
+  backdrop-filter: blur(6px);
+  font-size: 14px;
+  color: #cbd5e1;
+}
+
+.verify-steps li.is-done {
+  color: #bbf7d0;
+}
+
+.verify-steps li.is-current {
+  border-color: rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-weight: 600;
+}
+
+@media (max-width: 420px) {
+  .otp {
+    gap: 7px;
+  }
+
+  .otp__box {
+    min-height: 46px;
+    border-radius: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .verify-form__shake,
+  .verify-head__icon {
+    animation: none;
+  }
 }

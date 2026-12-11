@@ -4,10 +4,12 @@ import { tokenStorage } from '../utils/tokenStorage.js';
 const BASE_URL = `${import.meta.env.VITE_API_URL || ''}/api`;
 
 export class ApiError extends Error {
-  constructor(message, status, errors = {}) {
+  constructor(message, status, errors = {}, data = {}) {
     super(message);
     this.status = status;
     this.errors = errors; // field -> message, from the backend validators
+    this.code = data.code; // machine-readable reason, e.g. OTP_INVALID, EMAIL_NOT_VERIFIED
+    this.data = data; // the whole error body (e.g. retryAfter, attemptsLeft, verification)
   }
 }
 
@@ -30,7 +32,7 @@ export async function request(path, options = {}) {
     );
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(data.message || `Request failed (${res.status})`, res.status, data.errors);
+  if (!res.ok) throw new ApiError(data.message || `Request failed (${res.status})`, res.status, data.errors, data);
   return data;
 }
 
@@ -54,6 +56,8 @@ export const api = {
 
   auth: {
     register: (data) => post('/auth/register', data),
+    verifyOtp: (data) => post('/auth/verify-otp', data),
+    resendOtp: (data) => post('/auth/resend-otp', data),
     login: (data) => post('/auth/login', data),
     google: (credential) => post('/auth/google', { credential }),
     me: () => request('/auth/me'),

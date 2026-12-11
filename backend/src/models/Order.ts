@@ -31,6 +31,8 @@ const orderItemSchema = new mongoose.Schema(
     image: { type: String, default: '' },
     price: { type: Number, required: true, min: 0 },
     quantity: { type: Number, required: true, min: 1, max: MAX_ITEM_QTY },
+    // Who sells it (empty for ShopSphere's own products), so sellers can see their orders.
+    seller: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { _id: false },
 );
@@ -96,5 +98,7 @@ orderSchema.index({ user: 1, createdAt: -1 });
 orderSchema.index({ status: 1, createdAt: -1 });
 // Admin dashboard: orders created, paid or moved along within a date range.
 orderSchema.index({ 'statusHistory.at': -1 });
+// Seller Center: orders that include a seller's products, newest first.
+orderSchema.index({ 'items.seller': 1, createdAt: -1 });
 
 export default mongoose.model('Order', orderSchema);

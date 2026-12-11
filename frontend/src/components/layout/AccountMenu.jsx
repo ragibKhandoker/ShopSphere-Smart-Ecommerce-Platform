@@ -105,7 +105,15 @@ export default function AccountMenu() {
               <Link to="/admin/orders" role="menuitem">
                 Manage orders
               </Link>
+              <Link to="/admin/sellers" role="menuitem">
+                Sellers
+              </Link>
             </>
+          )}
+          {user.role === 'seller' && (
+            <Link to="/seller" role="menuitem">
+              Seller Center
+            </Link>
           )}
           <button role="menuitem" className="account-menu__logout" onClick={onLogout}>
             Sign out

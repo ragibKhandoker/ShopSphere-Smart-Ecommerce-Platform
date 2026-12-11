@@ -27,6 +27,21 @@ On startup the backend fills an **empty** database with the demo store automatic
 In development, Vite forwards every `/api/*` request to `http://localhost:3000`, so the
 frontend needs no extra config. In production set `VITE_API_URL` (see `frontend/.env.example`).
 
+## Email sign-up (OTP)
+
+New accounts (customer or seller) are created only after the 6-digit code emailed at sign-up
+is entered on `/verify-email`. The codes go out over SMTP, so fill the `EMAIL_*` variables in
+`backend/.env` (see `.env.example`). For Gmail: turn on 2-Step Verification, create an App
+Password (Google Account > Security > App passwords), then use `EMAIL_HOST=smtp.gmail.com`,
+`EMAIL_PORT=587`, `EMAIL_USER=<your gmail>`, `EMAIL_PASS=<the app password>`. On startup the
+backend prints `Email: ✅ SMTP ready` when the login works.
+
+| Endpoint | Body | Result |
+| -------- | ---- | ------ |
+| `POST /api/auth/register` | name, email, password, confirmPassword, accountType (`buyer`/`seller`), phone, shopName, businessType | `202` + `verification { email, ticket, expiresIn, resendIn }` |
+| `POST /api/auth/verify-otp` | email, ticket, otp | `201` + `token`, `user` |
+| `POST /api/auth/resend-otp` | email, ticket | `200` + new `verification` (60 s cooldown) |
+
 ## Architecture (MVC)
 
 ```

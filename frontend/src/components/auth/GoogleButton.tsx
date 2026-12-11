@@ -99,6 +99,8 @@ export default function GoogleButton({ onCredential, onError, disabled = false, 
           size: 'large',
           text,
           shape: 'pill',
+          // The site is in English: don't let GIS follow the browser's language.
+          locale: 'en',
           logo_alignment: 'center',
           width,
         });

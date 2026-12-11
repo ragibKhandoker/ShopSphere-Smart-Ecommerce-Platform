@@ -1,4 +1,4 @@
-import { Heart, Minus, Plus } from 'lucide-react';
+import { BadgeCheck, Heart, Minus, Plus, Store } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api/client.js';
@@ -129,6 +129,15 @@ export default function ProductPage() {
             {inStock ? (lowStock ? `Only ${product.stock} left in stock` : 'In stock') : 'Out of stock'}
           </p>
 
+          {/* Marketplace products name their shop; only approved shops' products are shown at all. */}
+          <p className="pdp__seller">
+            <Store size={16} aria-hidden="true" />
+            Sold by <strong>{product.seller?.shopName ?? 'ShopSphere'}</strong>
+            <span className="pdp__seller-badge">
+              <BadgeCheck size={14} aria-hidden="true" /> {product.seller ? 'Verified seller' : 'Official store'}
+            </span>
+          </p>
+
           {product.description && <p className="pdp__lead">{product.description}</p>}
 
           <div className="pdp__buy">
@@ -208,6 +217,10 @@ export default function ProductPage() {
             <div>
               <dt>Category</dt>
               <dd>{categoryName(product.category)}</dd>
+            </div>
+            <div>
+              <dt>Sold by</dt>
+              <dd>{product.seller?.shopName ?? 'ShopSphere'}</dd>
             </div>
             <div>
               <dt>Availability</dt>

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { listSellers, reviewSeller } from '../controllers/adminSellerController.ts';
 import { getDashboardStats } from '../controllers/dashboardController.ts';
 import { authMiddleware, authorize } from '../middleware/authMiddleware.js';
 
@@ -9,5 +10,7 @@ const router = Router();
 router.use(authMiddleware, authorize('admin'));
 
 router.get('/dashboard/stats', getDashboardStats);
+router.get('/sellers', listSellers);
+router.patch('/sellers/:id/status', reviewSeller);
 
 export default router;

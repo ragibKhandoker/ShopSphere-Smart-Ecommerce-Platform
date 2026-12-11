@@ -1,6 +1,11 @@
 import {
   BarChart3,
+  Boxes,
   ClipboardList,
+  ClipboardCheck,
+  Settings,
+  Store,
+  UserCheck,
   Heart,
   LayoutDashboard,
   Loader2,
@@ -49,10 +54,21 @@ const ADMIN_GROUP: { title: string; items: NavItem[] } = {
   items: [
     { to: '/admin/dashboard', label: 'Dashboard', icon: BarChart3 },
     { to: '/admin/orders', label: 'Manage orders', icon: ClipboardList },
+    { to: '/admin/sellers', label: 'Sellers', icon: UserCheck },
   ],
 };
 
-const ALL_ITEMS = [...NAV_GROUPS, ADMIN_GROUP].flatMap((g) => g.items);
+const SELLER_GROUP: { title: string; items: NavItem[] } = {
+  title: 'Seller Center',
+  items: [
+    { to: '/seller', label: 'Shop overview', icon: Store, end: true },
+    { to: '/seller/products', label: 'My products', icon: Boxes },
+    { to: '/seller/orders', label: 'Shop orders', icon: ClipboardCheck },
+    { to: '/seller/shop', label: 'Shop settings', icon: Settings },
+  ],
+};
+
+const ALL_ITEMS = [...NAV_GROUPS, ADMIN_GROUP, SELLER_GROUP].flatMap((g) => g.items);
 
 // Shell of the signed-in account area: a sidebar of sections and the open section on the right.
 // Each section has its own URL (/account/profile, /my-orders, …).
@@ -73,27 +89,39 @@ export default function AccountLayout() {
 
   if (!user) return null;
 
-  const current = ALL_ITEMS.find((i) => (i.end ? pathname === i.to : pathname.startsWith(i.to))) ?? ALL_ITEMS[0];
-  // One order (/my-orders/:id) adds a last crumb under "My orders".
-  const isOrderPage = /^\/my-orders\/[^/]+/.test(pathname);
-  const groups = user.role === 'admin' ? [...NAV_GROUPS, ADMIN_GROUP] : NAV_GROUPS;
+  // The longest matching link wins, so /seller/products beats /seller.
+  const current =
+    [...ALL_ITEMS]
+      .sort((x, y) => y.to.length - x.to.length)
+      .find((i) => (i.end ? pathname === i.to : pathname === i.to || pathname.startsWith(`${i.to}/`))) ?? ALL_ITEMS[0];
+  // Pages below a section add one more crumb.
+  const subPage = /^\/my-orders\/[^/]+/.test(pathname)
+    ? 'Order details'
+    : pathname === '/seller/products/new'
+      ? 'Add product'
+      : /^\/seller\/products\/[^/]+\/edit$/.test(pathname)
+        ? 'Edit product'
+        : '';
+  // Sellers see their Seller Center first; they can still shop with the same account.
+  const groups =
+    user.role === 'admin' ? [...NAV_GROUPS, ADMIN_GROUP] : user.role === 'seller' ? [SELLER_GROUP, ...NAV_GROUPS] : NAV_GROUPS;
 
   return (
     <div className="container acc">
       <nav className="breadcrumb" aria-label="Breadcrumb">
         <Link to="/">Home</Link>
         <span aria-hidden="true">/</span>
-        {current.end ? (
+        {current.to === '/account' ? (
           <span>My account</span>
         ) : (
           <>
             <Link to="/account">My account</Link>
             <span aria-hidden="true">/</span>
-            {isOrderPage ? (
+            {subPage ? (
               <>
                 <Link to={current.to}>{current.label}</Link>
                 <span aria-hidden="true">/</span>
-                <span>Order details</span>
+                <span>{subPage}</span>
               </>
             ) : (
               <span>{current.label}</span>

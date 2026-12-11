@@ -53,4 +53,6 @@ export interface DashboardStats {
     points: SignupPoint[];
   };
   recentOrders: RecentOrder[];
+  /** Seller applications waiting for an admin decision. */
+  pendingSellers: number;
 }

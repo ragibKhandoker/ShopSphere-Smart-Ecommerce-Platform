@@ -2,7 +2,11 @@ import bcrypt from 'bcrypt';
 import mongoose from 'mongoose';
 
 const SALT_ROUNDS = 12;
-export const USER_ROLES = ['customer', 'admin'];
+export const USER_ROLES = ['customer', 'seller', 'admin'];
+// A seller account starts "pending"; an admin approves it (or rejects it, with a reason)
+// before its products can go on sale.
+export const SELLER_STATUSES = ['pending', 'approved', 'rejected'];
+export const BUSINESS_TYPES = ['individual', 'company'];
 export const ADDRESS_TYPES = ['home', 'office', 'other'];
 export const MAX_ADDRESSES = 10;
 
@@ -30,6 +34,23 @@ const addressSchema = new mongoose.Schema(
       },
     },
   },
+);
+
+// Shop details, only on seller accounts.
+const sellerSchema = new mongoose.Schema(
+  {
+    shopName: { type: String, required: true, trim: true, minlength: 3, maxlength: 50 },
+    // URL-friendly, unique version of the shop name (e.g. "gadget-house").
+    slug: { type: String, required: true, lowercase: true, trim: true },
+    businessType: { type: String, enum: BUSINESS_TYPES, default: 'individual' },
+    description: { type: String, trim: true, maxlength: 500, default: '' },
+    status: { type: String, enum: SELLER_STATUSES, default: 'pending' },
+    // Why the application was rejected, shown to the seller.
+    statusReason: { type: String, trim: true, maxlength: 300, default: '' },
+    appliedAt: { type: Date, default: Date.now },
+    reviewedAt: { type: Date },
+  },
+  { _id: false },
 );
 
 const userSchema = new mongoose.Schema(
@@ -72,6 +93,21 @@ const userSchema = new mongoose.Schema(
       enum: USER_ROLES,
       default: 'customer',
     },
+    // Email sign-ups are created only after the emailed code is verified (see
+    // PendingRegistration), and Google sign-ins come with an email Google has verified.
+    // Accounts made before email verification existed don't have the field (treated as false).
+    isEmailVerified: {
+      type: Boolean,
+      default: false,
+    },
+    emailVerifiedAt: {
+      type: Date,
+    },
+    // A deactivated account can't sign in or use its token.
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
     // Google account id ("sub"), set when the user signs in with Google.
     googleId: {
       type: String,
@@ -86,6 +122,10 @@ const userSchema = new mongoose.Schema(
     addresses: {
       type: [addressSchema],
       default: [],
+    },
+    seller: {
+      type: sellerSchema,
+      default: undefined,
     },
     // Set whenever the password changes; useful for auditing and for invalidating old tokens later.
     passwordChangedAt: {
@@ -111,13 +151,18 @@ const userSchema = new mongoose.Schema(
 );
 
 // Hash the password whenever it is set or changed.
+// A password already hashed at sign-up (kept hashed while the email was being verified) is
+// marked with $locals.passwordHashed so it isn't hashed a second time.
 userSchema.pre('save', async function () {
-  if (!this.isModified('password')) return;
+  if (!this.isModified('password') || this.$locals.passwordHashed) return;
   this.password = await bcrypt.hash(this.password, SALT_ROUNDS);
 });
 
 // Admin dashboard: customer counts and sign-ups over time.
 userSchema.index({ role: 1, createdAt: -1 });
+// One shop per name; admin list of seller applications by status.
+userSchema.index({ 'seller.slug': 1 }, { unique: true, sparse: true });
+userSchema.index({ 'seller.status': 1, 'seller.appliedAt': -1 });
 
 userSchema.methods.comparePassword = function (candidate) {
   return bcrypt.compare(candidate, this.password);

@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowRight, Banknote, PackageCheck, RefreshCw, ShoppingBag, Users } from 'lucide-react';
+import { AlertCircle, ArrowRight, Banknote, PackageCheck, RefreshCw, ShoppingBag, Store, Users } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { adminApi } from '../../api/adminApi.ts';
@@ -99,6 +99,23 @@ export default function AdminDashboardPage() {
             <div className="form-alert dash-alert" role="alert">
               <AlertCircle size={16} aria-hidden="true" /> {error} Showing the last numbers that loaded.
             </div>
+          )}
+
+          {data && data.pendingSellers > 0 && (
+            <Link to="/admin/sellers" className="dash-notice">
+              <span className="dash-notice__icon" aria-hidden="true">
+                <Store size={18} />
+              </span>
+              <span>
+                <strong>
+                  {data.pendingSellers} seller application{data.pendingSellers === 1 ? '' : 's'} waiting for review
+                </strong>
+                <small>New shops can’t list products until you approve them.</small>
+              </span>
+              <span className="dash-notice__cta">
+                Review <ArrowRight size={14} aria-hidden="true" />
+              </span>
+            </Link>
           )}
 
           <div className={`dash-stats ${busy ? 'is-busy' : ''}`} aria-busy={loading}>

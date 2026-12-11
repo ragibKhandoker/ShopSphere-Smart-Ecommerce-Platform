@@ -20,13 +20,18 @@ export function ProtectedRoute() {
 
 // Login / register pages. Once the user is signed in (including right after submitting the form)
 // they go back to the page that sent them here, or to the homepage.
+// Sellers who came straight to the login / register page land in their Seller Center.
 export function GuestRoute() {
-  const { isAuthenticated, initializing } = useAuth();
+  const { user, isAuthenticated, initializing } = useAuth();
   const location = useLocation();
   if (initializing) return <Checking />;
   if (isAuthenticated) {
     const from = location.state?.from;
-    const to = from?.pathname && !['/login', '/register'].includes(from.pathname) ? `${from.pathname}${from.search || ''}` : '/';
+    const home = user?.role === 'seller' ? '/seller' : '/';
+    const to =
+      from?.pathname && !['/login', '/register', '/verify-email'].includes(from.pathname)
+        ? `${from.pathname}${from.search || ''}`
+        : home;
     return <Navigate to={to} replace />;
   }
   return <Outlet />;

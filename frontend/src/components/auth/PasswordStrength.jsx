@@ -8,8 +8,10 @@ export const PASSWORD_RULES = [
 
 const LEVELS = ['Too weak', 'Weak', 'Fair', 'Good', 'Strong'];
 
+/** @param {string} p */
 export const isStrongPassword = (p) => PASSWORD_RULES.every((r) => r.test(p));
 
+/** @param {{ password: string }} props */
 export default function PasswordStrength({ password }) {
   const passed = PASSWORD_RULES.filter((r) => r.test(password)).length;
   // A symbol on top of all rules earns the top level.

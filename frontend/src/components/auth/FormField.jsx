@@ -5,7 +5,7 @@ import { useId, useState } from 'react';
 // `icon`: optional lucide icon shown inside the input on the left.
 /**
  * @param {{
- *   label: string;
+ *   label: import('react').ReactNode;
  *   error?: string;
  *   hint?: string;
  *   aside?: import('react').ReactNode;
