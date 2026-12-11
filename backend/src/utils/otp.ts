@@ -22,8 +22,8 @@ export const otpConfig = () => ({
 });
 
 const secret = () => {
-  const value = process.env.OTP_SECRET || process.env.JWT_SECRET;
-  if (!value) throw new Error('OTP_SECRET (or JWT_SECRET) is not set. Add it to backend/.env.');
+  const value = process.env.OTP_SECRET || process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET;
+  if (!value) throw new Error('OTP_SECRET (or JWT_ACCESS_SECRET) is not set. Add it to backend/.env.');
   return value;
 };
 
@@ -48,3 +48,50 @@ export const safeEqualHex = (a: string, b: string) => {
  */
 export const generateTicket = () => crypto.randomBytes(32).toString('base64url');
 export const hashTicket = (ticket: string) => crypto.createHash('sha256').update(ticket).digest('hex');
+
+/** Password reset (forgot password) codes: same limits as sign-up, longer life. */
+export const passwordResetConfig = () => ({
+  ...otpConfig(),
+  expiryMs: intFromEnv('RESET_OTP_EXPIRY_MINUTES', 10, 1, 30) * 60_000,
+  // How long the reset token handed out after a correct code stays usable.
+  tokenTtlMs: intFromEnv('RESET_TOKEN_EXPIRY_MINUTES', 10, 1, 60) * 60_000,
+  // A reset request is deleted (TTL index) this long after its last code was sent.
+  pendingTtlMs: 60 * 60_000,
+});
+
+const HOUR_MS = 60 * 60_000;
+
+/** Send counters kept on a pending sign-up or reset request (per-email abuse limits). */
+export interface SendCounters {
+  lastSentAt: Date;
+  sendCount: number;
+  sendWindowStart: Date;
+}
+
+export type SendBlock = { wait: number; code: 'OTP_COOLDOWN' | 'OTP_LIMIT' };
+
+/**
+ * Whether another code may be emailed now: a cooldown between codes and a cap per hour.
+ * Returns the new counters, or how long to wait.
+ */
+export const sendAllowance = (
+  prev: SendCounters | null,
+  now: Date,
+  cfg: { resendCooldownMs: number; maxSendsPerHour: number },
+): { counters: { sendCount: number; sendWindowStart: Date }; blocked?: undefined } | { blocked: SendBlock; counters?: undefined } => {
+  if (prev) {
+    const sinceLast = now.getTime() - prev.lastSentAt.getTime();
+    if (sinceLast < cfg.resendCooldownMs) return { blocked: { wait: cfg.resendCooldownMs - sinceLast, code: 'OTP_COOLDOWN' } };
+    const windowAge = now.getTime() - prev.sendWindowStart.getTime();
+    if (windowAge < HOUR_MS) {
+      if (prev.sendCount >= cfg.maxSendsPerHour) return { blocked: { wait: HOUR_MS - windowAge, code: 'OTP_LIMIT' } };
+      return { counters: { sendCount: prev.sendCount + 1, sendWindowStart: prev.sendWindowStart } };
+    }
+  }
+  return { counters: { sendCount: 1, sendWindowStart: now } };
+};
+
+export const waitMessage = ({ code, wait }: SendBlock) =>
+  code === 'OTP_COOLDOWN'
+    ? `A code was just sent. You can request a new one in ${Math.ceil(wait / 1000)} seconds.`
+    : `Too many codes requested for this email. Please try again in ${Math.ceil(wait / 60_000)} minutes.`;

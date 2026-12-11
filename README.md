@@ -39,8 +39,16 @@ backend prints `Email: ✅ SMTP ready` when the login works.
 | Endpoint | Body | Result |
 | -------- | ---- | ------ |
 | `POST /api/auth/register` | name, email, password, confirmPassword, accountType (`buyer`/`seller`), phone, shopName, businessType | `202` + `verification { email, ticket, expiresIn, resendIn }` |
-| `POST /api/auth/verify-otp` | email, ticket, otp | `201` + `token`, `user` |
+| `POST /api/auth/verify-otp` | email, ticket, otp | `201` + `data { accessToken, user }` + refresh cookie |
 | `POST /api/auth/resend-otp` | email, ticket | `200` + new `verification` (60 s cooldown) |
+
+Forgot password (`/forgot-password` page) uses the same SMTP settings:
+
+| Endpoint | Body | Result |
+| -------- | ---- | ------ |
+| `POST /api/auth/forgot-password` | email | `200` + generic message + `verification` (same reply for unknown emails; also the "resend") |
+| `POST /api/auth/verify-reset-code` | email, code | `200` + `data { resetToken }` (10 min, one use) |
+| `POST /api/auth/reset-password` | resetToken, newPassword, confirmPassword | `200`; every device signed out, confirmation emailed |
 
 ## Architecture (MVC)
 
@@ -53,12 +61,14 @@ backend/                       # Model + Controller
     models/                    # M: User, Product, Category, Banner, Testimonial, Subscriber
     controllers/               # C: request handling / business logic
     routes/                    # URL -> controller mapping only
-    middleware/                # authMiddleware (JWT) + 404 / error handler
+    services/                  # sessionService: refresh-token sessions (rotation, reuse detection)
+    middleware/                # authMiddleware (access token), CSRF guard, rate limits, 404 / errors
     validators/                # request validation (auth)
-    utils/                     # JWT helpers
+    utils/                     # access token, refresh cookie, OTP helpers
     seed/                      # demo data (real Unsplash photos) + seed script
 frontend/src/                  # View
-  api/client.js                # every backend call goes through here
+  api/client.js                # every backend call goes through here (auto token refresh + retry)
+  api/session.ts               # POST /auth/refresh: one at a time, across tabs
   context/AuthContext.jsx      # signed-in user, login / register / logout
   context/ShopContext.jsx      # cart, wishlist, toasts (saved in localStorage)
   hooks/                       # useApi (data fetching), useCountdown
@@ -80,10 +90,13 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | Method | Endpoint                 | Notes                                                                 |
 | ------ | ------------------------ | --------------------------------------------------------------------- |
 | GET    | `/api/health`            | Server + database status                                              |
-| POST   | `/api/auth/register`     | Body: `name`, `email`, `password`, `phone` (optional) → `{ token, user }` |
-| POST   | `/api/auth/login`        | Body: `email`, `password` → `{ token, user }`                         |
-| GET    | `/api/auth/me`           | 🔒 `Authorization: Bearer <token>` → current user                     |
-| POST   | `/api/auth/logout`       | 🔒 Stateless JWT: the client deletes its token (no server revocation) |
+| POST   | `/api/auth/login`        | Body: `email`, `password`, `remember` → `data { accessToken, user }` + httpOnly refresh cookie |
+| POST   | `/api/auth/refresh`      | 🍪 Cookie + `X-Requested-With` → `data { accessToken }`, cookie rotated |
+| POST   | `/api/auth/logout`       | 🍪 Revokes this device's session, clears the cookie                   |
+| POST   | `/api/auth/logout-all`   | 🔒 Signs out every device                                             |
+| GET    | `/api/auth/sessions`     | 🔒 Devices the user is signed in on                                   |
+| DELETE | `/api/auth/sessions/:id` | 🔒 Signs one device out                                               |
+| GET    | `/api/auth/me`           | 🔒 `Authorization: Bearer <access token>` → current user              |
 | GET    | `/api/products`          | Query: `search`, `category`, `flashSale`, `bestSeller`, `newArrival` (`=true`), `sort` (`price_asc`, `price_desc`, `rating`, `newest`, `popular`), `page`, `limit` |
 | GET    | `/api/products/brands`   | Brands with product counts                                            |
 | GET    | `/api/products/:id`      |                                                                       |
@@ -98,6 +111,8 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | POST   | `/api/testimonials`      |                                                                       |
 | POST   | `/api/newsletter`        | Body: `{ "email": "..." }`                                            |
 
+> 🔒 = access token, 🍪 = refresh cookie. How sign-in sessions work: [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md).
+>
 > `authMiddleware` and `authorize('admin')` exist (`backend/src/middleware/authMiddleware.js`), but the
 > product/category/banner write endpoints are not protected with them yet (Sprint 2, feature #7).
 
@@ -109,5 +124,6 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | `backend`  | `npm start`            | Start API                                  |
 | `backend`  | `npm run seed`         | Replace data in Atlas with the demo data   |
 | `backend`  | `npm run seed:destroy` | Delete products, categories, banners, testimonials |
+| `backend`  | `npm test`             | Auth + password reset tests (in-memory MongoDB, never touches Atlas) |
 | `frontend` | `npm run dev`          | Start React dev server                     |
 | `frontend` | `npm run build`        | Production build into `frontend/dist`      |

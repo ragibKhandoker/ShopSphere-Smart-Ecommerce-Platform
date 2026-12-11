@@ -1,0 +1,221 @@
+# Authentication
+
+ShopSphere signs users in with two tokens:
+
+| | Access token | Refresh token |
+|---|---|---|
+| What | JWT (HS256), claims `sub` (user id), `sid` (session id), `role`, `typ: "access"` | 48 random bytes (base64url, 64 characters) |
+| Lifetime | 15 minutes (`JWT_ACCESS_EXPIRES_IN`) | 7 days, renewed on each use (`REFRESH_TOKEN_EXPIRES_IN`), at most 30 days per sign-in (`SESSION_MAX_AGE`) |
+| Where in the browser | JavaScript memory only | `ss_refresh` cookie: `HttpOnly`, `Secure` in production, `SameSite` from `COOKIE_SAME_SITE`, `Path=/api/auth` |
+| Sent as | `Authorization: Bearer <token>` | Cookie, only to `/api/auth/*` |
+| Stored on the server | Not stored | SHA-256 hash only (`refreshtokens` collection) |
+
+Neither token is ever written to `localStorage` or `sessionStorage`. The refresh token never
+appears in a JSON response.
+
+## Code map (MVC)
+
+| Layer | File | Role |
+|---|---|---|
+| Model | `backend/src/models/RefreshToken.ts` | One document per refresh token; `family` = session |
+| Service | `backend/src/services/sessionService.ts` | Start, rotate (reuse detection), revoke, list sessions |
+| Controllers | `controllers/authController.js` (login), `registrationController.ts` (sign-up), `googleAuthController.ts`, `sessionController.ts` (refresh, logout, sessions) | HTTP in and out |
+| Routes | `backend/src/routes/authRoutes.js` | URL → middleware → controller |
+| Middleware | `authMiddleware.js` (access token), `cookieAuthMiddleware.ts` (CSRF guard, `no-store`), `rateLimitMiddleware.ts` | |
+| Config / utils | `config/authConfig.ts`, `config/cors.ts`, `utils/accessToken.ts`, `utils/refreshCookie.ts`, `utils/userAgent.ts` | |
+| Frontend | `utils/accessToken.ts` (memory store), `api/session.ts` (refresh), `api/client.js` (retry), `context/AuthContext.jsx`, `components/account/SessionList.tsx` | |
+
+## Workflows
+
+### Registration
+
+1. `POST /api/auth/register` validates the form, hashes the password (bcrypt, 12 rounds) into a
+   *pending* registration and emails a 6-digit code. The reply is the same whether or not the
+   email already has an account (the owner of an existing account gets a notice instead of a code).
+2. `POST /api/auth/verify-otp` checks the code, creates the user, **starts a session** and replies
+   `201 { data: { accessToken, user } }` with the refresh cookie.
+
+### Login
+
+`POST /api/auth/login { email, password, remember }`
+
+- Wrong password and unknown email give the same `401 Invalid email or password`, after the same
+  bcrypt work (no account discovery by message or timing).
+- On success a new session (token family) is created: refresh cookie + `200 { data: { accessToken, user } }`.
+- `remember: false` ("Keep me signed in" unticked) makes the cookie a browser-session cookie.
+- Google sign-in (`POST /api/auth/google`) ends the same way.
+
+### Calling the API
+
+`authMiddleware` verifies the JWT (signature, expiry, issuer, `typ`), then loads the user and checks
+that the session (`sid`) is still live, so signing out takes effect immediately, not after 15 minutes.
+It sets `req.user = { id, role, sessionId }`; `authorize('admin')` etc. work as before.
+
+Each `401` has a `code`:
+
+| code | meaning | frontend |
+|---|---|---|
+| `NO_TOKEN`, `TOKEN_EXPIRED`, `TOKEN_INVALID` | the access token is missing / old | refresh, retry once |
+| `SESSION_REVOKED`, `ACCOUNT_DISABLED`, `USER_NOT_FOUND` | the session is over | sign out, login page |
+
+### Refresh token rotation
+
+`POST /api/auth/refresh` (cookie + header `X-Requested-With: XMLHttpRequest`)
+
+1. Read the cookie; none → `401 REFRESH_TOKEN_MISSING`.
+2. Hash it and **atomically claim** it: one `findOneAndUpdate` that matches only an active token
+   (not rotated, not revoked, not expired) and marks it rotated. Of several requests with the same
+   token, only one can win.
+3. Winner: create the next token in the same family, link `replacedBy`, set the new cookie, sign a
+   new access token → `200 { data: { accessToken } }`.
+4. Not claimable:
+   - unknown → `REFRESH_TOKEN_INVALID`; expired → `REFRESH_TOKEN_EXPIRED`; revoked → `SESSION_REVOKED`
+   - **rotated less than `REFRESH_REUSE_GRACE_SECONDS` (10 s) ago**: a race (two tabs, a double
+     request). It gets an access token but no new cookie; the browser already holds the winner's.
+   - **rotated earlier: reuse detected.** Somebody replayed an old token, so the whole family is
+     revoked (`reuse_detected`): the attacker's copy and the user's current token both stop working,
+     and the user signs in again. Logged without the token.
+5. If a sign-out races a rotation, the rotation notices it afterwards and revokes the new token too.
+
+### Logout
+
+- `POST /api/auth/logout`: revokes the cookie's session (all its tokens) and clears the cookie. It
+  needs no access token, so it works after the access token expired.
+- `POST /api/auth/logout-all` (access token): revokes every session of the user.
+- `GET /api/auth/sessions` / `DELETE /api/auth/sessions/:id`: list and sign out single devices
+  (Account → Password & security).
+- Changing the password revokes every other session.
+
+### Forgot password
+
+`/forgot-password` page: email → 6-digit code → new password → done. Code:
+`controllers/passwordResetController.ts`, model `models/PasswordReset.ts` (one request per email).
+
+1. `POST /api/auth/forgot-password { email }`: if the email has an active account, a code
+   (`crypto.randomInt`) is emailed; it expires in 10 minutes. The database stores an HMAC-SHA256
+   of it bound to the request row, never the code. Asking again is the "resend": a new code
+   replaces the old one, after a 60 s cooldown and at most 5 codes per hour per email.
+   - **No account discovery:** an unknown (or deactivated) email gets the same reply and a decoy
+     request whose code can never match, so the next step also answers the same. The email is
+     sent in the background, so response times are equal too. If sending fails, the error is
+     logged (never the code) and the cooldown is lifted so the user can ask again.
+2. `POST /api/auth/verify-reset-code { email, code }`: each attempt is counted atomically before
+   the check (5 per code; then the code is void). A correct code is deleted in the same update that
+   issues a **reset token** (32 random bytes, stored as SHA-256, valid 10 minutes).
+3. `POST /api/auth/reset-password { resetToken, newPassword, confirmPassword }`: the password rules
+   are checked first (a typo doesn't spend the token), then the token is claimed atomically
+   (one use). The new password is hashed by bcrypt, other reset requests are deleted, **every
+   session is revoked**, and a "password changed" email is sent.
+
+The frontend keeps the reset token in component state only (never in storage); the email and
+countdowns are in `sessionStorage` (`utils/pendingReset.ts`) so a refresh on the code step works.
+
+| code | status | when |
+|---|---|---|
+| `VALIDATION_ERROR` | 400 | bad email / code format, weak or mismatched password (`errors` per field) |
+| `OTP_COOLDOWN`, `OTP_LIMIT` | 429 | resend too soon / too many codes this hour (`retryAfter`) |
+| `OTP_INVALID` | 400 | wrong code (`attemptsLeft`) |
+| `OTP_LOCKED` | 429 | 5 wrong codes: request a new one |
+| `OTP_EXPIRED`, `OTP_USED` | 400 | code expired / already used |
+| `RESET_TOKEN_MISSING`, `RESET_TOKEN_INVALID`, `RESET_TOKEN_EXPIRED`, `RESET_TOKEN_USED` | 400 | reset step can't continue: start again |
+| `EMAIL_UNAVAILABLE` | 503 | SMTP isn't configured |
+
+## API reference
+
+| Method | Path | Auth | Success |
+|---|---|---|---|
+| POST | `/api/auth/register` | none | `202 { verification }` |
+| POST | `/api/auth/verify-otp` | none | `201 { data: { accessToken, user } }` + cookie |
+| POST | `/api/auth/login` | none | `200 { data: { accessToken, user } }` + cookie |
+| POST | `/api/auth/google` | none | `200/201 { data: { accessToken, user, isNewUser } }` + cookie |
+| POST | `/api/auth/refresh` | cookie + CSRF header | `200 { data: { accessToken } }` + rotated cookie |
+| POST | `/api/auth/logout` | cookie + CSRF header | `200`, cookie cleared |
+| POST | `/api/auth/logout-all` | Bearer | `200 { data: { sessionsRevoked } }`, cookie cleared |
+| GET | `/api/auth/sessions` | Bearer | `200 { data: { sessions: [{ id, device, ip, signedInAt, lastActiveAt, expiresAt, current }] } }` |
+| DELETE | `/api/auth/sessions/:id` | Bearer | `200 { data: { current } }`; `404` for unknown / other users' sessions |
+| GET | `/api/auth/me` | Bearer | `200 { user }` |
+| POST | `/api/auth/forgot-password` | none | `200 { message, verification }` (always the same) |
+| POST | `/api/auth/verify-reset-code` | none | `200 { data: { resetToken, expiresIn } }` |
+| POST | `/api/auth/reset-password` | reset token | `200 { message }` |
+
+Example login reply:
+
+```json
+{
+  "success": true,
+  "message": "Login successful",
+  "data": {
+    "accessToken": "eyJhbGciOiJIUzI1NiIs…",
+    "user": { "id": "665f…", "name": "Rahim Ahmed", "email": "rahim@example.com", "role": "customer" }
+  }
+}
+```
+
+## Security measures
+
+- **CSRF**: the cookie endpoints require `X-Requested-With: XMLHttpRequest`. A browser can't add a
+  custom header to a cross-site request without a CORS preflight, and only trusted origins pass the
+  preflight. A present `Origin` header must also be trusted or same-origin. `SameSite` is a third layer.
+- **CORS**: credentials are allowed only for the origins in `CLIENT_URL` (in development also any
+  `http://localhost:*` / `http://127.0.0.1:*`). Other origins can read only the public API, without cookies.
+- **Rate limits** per IP per 15 minutes: failed logins 10 (`LOGIN_RATE_LIMIT`), refresh 60
+  (`REFRESH_RATE_LIMIT`), plus the existing sign-up limits.
+- Token responses are sent with `Cache-Control: no-store`.
+- Tokens from before this system (7-day JWTs without `sid`) are rejected.
+- `TTL` index on `expiresAt` deletes old tokens; indexes on `tokenHash` (unique), `family`, `user`.
+- In production, error responses carry no stack traces.
+
+## Frontend
+
+- `utils/accessToken.ts` keeps the access token in a module variable. A non-secret flag
+  (`localStorage.ss_session = 1`) records that this browser may have a session, so guests don't
+  call `/refresh` on every page load.
+- `api/client.js` sends `credentials: 'include'` and the CSRF header on every call. On a renewable
+  `401` it calls `refreshAccessToken()` and retries the request **once**. Auth endpoints are never
+  retried, so a refresh can't loop.
+- `api/session.ts` runs at most one refresh at a time: parallel failing requests wait for the same
+  refresh (checked: 3 parallel calls → 3 × 401, 1 refresh, 3 × 200). Across tabs, the Web Locks
+  API serialises refreshes.
+- `AuthContext` restores the session on load (refresh → `/auth/me`), keeps tabs in step with a
+  `BroadcastChannel`, and when a session ends without the user signing out it clears the user.
+  Protected pages then redirect to `/login`, which says why and returns the user to where they were.
+
+## Local development
+
+```bash
+cd backend && npm install && npm run dev      # http://localhost:3000
+cd frontend && npm install && npm run dev     # http://127.0.0.1:5173 (Vite proxies /api)
+cd backend && npm test                        # auth test suite, in-memory MongoDB
+```
+
+Locally the frontend and API share the origin through the Vite proxy, so the defaults
+(`SameSite=Lax`, not `Secure`, `CLIENT_URL` unset) work over plain http.
+
+## Production
+
+Two layouts work:
+
+1. **Recommended: same site.** Proxy `/api` through the frontend's domain (e.g. a Vercel rewrite of
+   `/api/:path*` to the Render URL), leave `VITE_API_URL` empty and set `COOKIE_SAME_SITE=lax`. The
+   cookie is first-party, so browsers that block third-party cookies (Safari, Firefox strict mode)
+   keep the session.
+2. **Different sites** (Vercel calls Render directly, `VITE_API_URL=https://…onrender.com`): set
+   `COOKIE_SAME_SITE=none` (always `Secure`) and `CLIENT_URL=https://<your-site>.vercel.app`.
+   `render.yaml` is set up this way. Browsers that block third-party cookies won't keep sessions
+   across reloads in this layout.
+
+Either way: `NODE_ENV=production`, a long random `JWT_ACCESS_SECRET`, and HTTPS.
+
+| Variable | Default | |
+|---|---|---|
+| `JWT_ACCESS_SECRET` | (required; falls back to `JWT_SECRET`) | at least 32 random characters |
+| `JWT_ACCESS_EXPIRES_IN` | `15m` | |
+| `REFRESH_TOKEN_EXPIRES_IN` | `7d` | renewed on each use |
+| `SESSION_MAX_AGE` | `30d` | hard limit per sign-in |
+| `REFRESH_REUSE_GRACE_SECONDS` | `10` | `0` disables the race allowance |
+| `CLIENT_URL` | unset | frontend origin(s), comma-separated |
+| `COOKIE_SAME_SITE` | `lax` | `strict`, `lax` or `none` |
+| `COOKIE_SECURE` | `true` in production | forced `true` with `SameSite=None` |
+| `LOGIN_RATE_LIMIT` / `REFRESH_RATE_LIMIT` | `10` / `60` | per IP per 15 minutes |
+| `RESET_OTP_EXPIRY_MINUTES` / `RESET_TOKEN_EXPIRY_MINUTES` | `10` / `10` | forgot password |
+| `FORGOT_PASSWORD_RATE_LIMIT` / `RESET_VERIFY_RATE_LIMIT` / `RESET_PASSWORD_RATE_LIMIT` | `10` / `30` / `10` | per IP per 15 minutes |

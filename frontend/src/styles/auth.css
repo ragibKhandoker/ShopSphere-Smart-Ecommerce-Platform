@@ -2499,3 +2499,71 @@
     animation: none;
   }
 }
+
+/* ---------- Forgot password ---------- */
+.reset-back {
+  margin: 22px 0 0;
+  text-align: center;
+  font-size: 0.9rem;
+}
+
+.reset-back a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.reset-back a:hover {
+  color: var(--primary);
+}
+
+.reset-timer {
+  justify-content: center;
+  margin: 0;
+}
+
+.reset-done {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 24px 0 8px;
+  text-align: center;
+}
+
+.reset-done__icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+  color: var(--success);
+  animation: reset-pop 0.45s var(--ease) both;
+}
+
+.reset-done h1 {
+  margin: 4px 0 0;
+  font-size: 1.6rem;
+}
+
+.reset-done p {
+  max-width: 380px;
+  margin: 0 0 10px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+@keyframes reset-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reset-done__icon {
+    animation: none;
+  }
+}

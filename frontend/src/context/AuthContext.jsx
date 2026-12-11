@@ -1,40 +1,88 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client.js';
-import { tokenStorage } from '../utils/tokenStorage.js';
+import { onSessionEnded, refreshAccessToken } from '../api/session.ts';
+import { accessToken, sessionHint } from '../utils/accessToken.ts';
 
-// Authenticated user state. On load, a stored token is checked with GET /api/auth/me.
+// Signed-in user state.
+// The access token is kept in memory (utils/accessToken.ts) and the refresh token in an httpOnly
+// cookie, so after a reload the session is restored with POST /api/auth/refresh + GET /auth/me.
 /** @type {import('react').Context<import('../types/account.ts').AuthContextValue | null>} */
 const AuthContext = createContext(null);
 
+// Keeps the tabs of this browser in step: signing in or out in one updates the others.
+const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('ss-auth') : null;
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  // True until we know whether a stored token is still valid.
-  const [initializing, setInitializing] = useState(() => Boolean(tokenStorage.get()));
+  // True until we know whether this browser still has a valid session.
+  const [initializing, setInitializing] = useState(() => sessionHint.has());
+  // Why the user was signed out without asking ('expired' | 'revoked'), shown on the login page.
+  const [sessionNotice, setSessionNotice] = useState(null);
+
+  // Cookie -> access token -> current user. A server that can't be reached leaves the user
+  // signed out for now but keeps the cookie, so the next visit can try again.
+  const restore = useCallback(async () => {
+    try {
+      if (await refreshAccessToken()) setUser((await api.auth.me()).user);
+    } catch {
+      accessToken.clear();
+    }
+  }, []);
 
   useEffect(() => {
-    if (!tokenStorage.get()) return;
+    if (!sessionHint.has()) return;
     let cancelled = false;
-    api.auth
-      .me()
-      .then((res) => !cancelled && setUser(res.user))
-      .catch(() => {
-        // Expired / invalid token or deleted account: forget it.
-        tokenStorage.clear();
-      })
-      .finally(() => !cancelled && setInitializing(false));
+    restore().finally(() => !cancelled && setInitializing(false));
     return () => {
       cancelled = true;
     };
+  }, [restore]);
+
+  // The session ended on its own (refresh refused, signed out from another device...).
+  // Protected pages then redirect to /login, remembering where the user was.
+  useEffect(
+    () =>
+      onSessionEnded((reason) => {
+        setUser(null);
+        setSessionNotice(reason);
+      }),
+    [],
+  );
+
+  useEffect(() => {
+    if (!channel) return;
+    const onMessage = (e) => {
+      if (e.data === 'logout') {
+        accessToken.clear();
+        setUser(null);
+      } else if (e.data === 'login') {
+        restore();
+      }
+    };
+    channel.addEventListener('message', onMessage);
+    return () => channel.removeEventListener('message', onMessage);
+  }, [restore]);
+
+  // Every sign-in reply is { data: { accessToken, user } }; the refresh cookie is already set.
+  const startSession = useCallback((res) => {
+    accessToken.set(res.data.accessToken);
+    sessionHint.set();
+    setSessionNotice(null);
+    setUser(res.data.user);
+    channel?.postMessage('login');
+    return res.data.user;
   }, []);
 
-  const startSession = useCallback((res, remember) => {
-    tokenStorage.set(res.token, remember);
-    setUser(res.user);
-    return res.user;
+  const endLocalSession = useCallback(() => {
+    accessToken.clear();
+    sessionHint.clear();
+    setUser(null);
+    channel?.postMessage('logout');
   }, []);
 
+  // `remember` ("Keep me signed in"): off = the cookie is dropped when the browser closes.
   const login = useCallback(
-    async ({ email, password, remember = true }) => startSession(await api.auth.login({ email, password }), remember),
+    async ({ email, password, remember = true }) => startSession(await api.auth.login({ email, password, remember })),
     [startSession],
   );
 
@@ -47,7 +95,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const verifyEmail = useCallback(
-    async ({ email, ticket, otp }) => startSession(await api.auth.verifyOtp({ email, ticket, otp }), true),
+    async ({ email, ticket, otp }) => startSession(await api.auth.verifyOtp({ email, ticket, otp })),
     [startSession],
   );
 
@@ -60,35 +108,50 @@ export function AuthProvider({ children }) {
   const loginWithGoogle = useCallback(
     async (credential) => {
       const res = await api.auth.google(credential);
-      return { user: startSession(res, true), isNewUser: Boolean(res.isNewUser) };
+      return { user: startSession(res), isNewUser: Boolean(res.data.isNewUser) };
     },
     [startSession],
   );
 
+  // Revokes this device's session on the server (the refresh cookie), then forgets it here.
+  // Signed out locally even if the server can't be reached.
   const logout = useCallback(async () => {
-    // Stateless JWT: the server can't revoke it, so the real logout is deleting the token here.
-    api.auth.logout().catch(() => {});
-    tokenStorage.clear();
-    setUser(null);
-  }, []);
+    try {
+      await api.auth.logout();
+    } catch {
+      // The cookie expires on its own; nothing else to do.
+    }
+    endLocalSession();
+  }, [endLocalSession]);
+
+  // Every device, this one included. Throws if the server refuses, so the page can say so.
+  const logoutAll = useCallback(async () => {
+    await api.auth.logoutAll();
+    endLocalSession();
+  }, [endLocalSession]);
 
   // After the profile is edited on the account page: show the saved details everywhere at once.
   const updateUser = useCallback((next) => setUser(next), []);
+
+  const clearSessionNotice = useCallback(() => setSessionNotice(null), []);
 
   const value = useMemo(
     () => ({
       user,
       isAuthenticated: Boolean(user),
       initializing,
+      sessionNotice,
+      clearSessionNotice,
       login,
       register,
       verifyEmail,
       resendCode,
       loginWithGoogle,
       logout,
+      logoutAll,
       updateUser,
     }),
-    [user, initializing, login, register, verifyEmail, resendCode, loginWithGoogle, logout, updateUser],
+    [user, initializing, sessionNotice, clearSessionNotice, login, register, verifyEmail, resendCode, loginWithGoogle, logout, logoutAll, updateUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

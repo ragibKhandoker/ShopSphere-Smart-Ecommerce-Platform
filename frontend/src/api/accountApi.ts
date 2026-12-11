@@ -1,5 +1,5 @@
-// My Account calls (/api/users). Every one is protected: `request` sends the stored JWT.
-import type { Address, AddressInput, PasswordInput, ProfileInput, User } from '../types/account.ts';
+// My Account calls (/api/users, /api/auth/sessions). Every one is protected: `request` sends the access token.
+import type { Address, AddressInput, PasswordInput, ProfileInput, SignInSession, User } from '../types/account.ts';
 import { request } from './client.js';
 
 interface ProfileResponse {
@@ -32,5 +32,13 @@ export const accountApi = {
   setDefaultAddress: (id: string) =>
     send<AddressesResponse>('PATCH', `/users/addresses/${encodeURIComponent(id)}/default`),
 
-  changePassword: (data: PasswordInput) => send<{ message: string }>('PUT', '/users/change-password', data),
+  /** Also signs the user out on their other devices (signedOutSessions of them). */
+  changePassword: (data: PasswordInput) =>
+    send<{ message: string; signedOutSessions: number }>('PUT', '/users/change-password', data),
+
+  // Where the user is signed in (/api/auth/sessions).
+  getSessions: async (): Promise<SignInSession[]> =>
+    ((await request('/auth/sessions')) as { data: { sessions: SignInSession[] } }).data.sessions,
+  revokeSession: (id: string) =>
+    send<{ message: string; data: { current: boolean } }>('DELETE', `/auth/sessions/${encodeURIComponent(id)}`),
 };

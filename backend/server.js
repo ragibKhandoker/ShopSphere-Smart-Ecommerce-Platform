@@ -8,8 +8,15 @@ const PORT = process.env.PORT || 3000;
 
 const start = async () => {
   try {
-    if (!process.env.JWT_SECRET) {
-      throw new Error('JWT_SECRET is not set. Add it to backend/.env (see .env.example).');
+    const jwtSecret = process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET;
+    if (!jwtSecret) {
+      throw new Error('JWT_ACCESS_SECRET is not set. Add it to backend/.env (see .env.example).');
+    }
+    if (jwtSecret.length < 32) {
+      console.warn(' ⚠️  JWT_ACCESS_SECRET is short: use at least 32 random characters (see .env.example).');
+    }
+    if (process.env.NODE_ENV === 'production' && !process.env.CLIENT_URL) {
+      console.warn(' ⚠️  CLIENT_URL is not set: sign-in works only for a frontend served from this API’s own origin.');
     }
 
     const conn = await connectDB();

@@ -1243,6 +1243,64 @@
   color: var(--success);
 }
 
+/* Devices list (Password & security) */
+.session-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.session-list .session-row {
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+
+.session-list .session-row:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.session-row--current .session-row__icon {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.session-row--skeleton .session-row__icon {
+  background: none;
+}
+
+.session-row--skeleton .acc-skeleton-lines span:first-child {
+  width: 45%;
+}
+
+.session-row--skeleton .acc-skeleton-lines span:nth-child(2) {
+  width: 70%;
+}
+
+.session-list__note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.session-list__note svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--primary);
+}
+
+.session-list__all {
+  color: var(--danger);
+}
+
 /* ---------- Confirm dialog ---------- */
 .btn--danger {
   background: var(--danger);

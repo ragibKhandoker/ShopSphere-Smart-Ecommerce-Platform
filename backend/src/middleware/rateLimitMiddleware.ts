@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
 
-// Per-IP limits for the sign-up endpoints. They sit in front of the per-email limits in
+// Per-IP limits for the sign-up and sign-in endpoints. They sit in front of the per-email limits in
 // registrationController (60 s cooldown, codes per hour, 5 tries per code), so one address
 // can't flood inboxes with codes or try codes for many sign-ups at once.
 // Behind a proxy (Render, Vercel…) app.js sets "trust proxy" so req.ip is the visitor's IP.
@@ -11,10 +11,11 @@ const limitFromEnv = (name: string, fallback: number) => {
   return Number.isInteger(n) && n > 0 ? n : fallback;
 };
 
-const limiter = (envName: string, fallbackMax: number, message: string) =>
+const limiter = (envName: string, fallbackMax: number, message: string, { skipSuccessfulRequests = false } = {}) =>
   rateLimit({
     windowMs: 15 * 60_000,
     limit: () => limitFromEnv(envName, fallbackMax),
+    skipSuccessfulRequests,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     handler: (req: Request, res: Response, _next, options) => {
@@ -43,4 +44,40 @@ export const resendOtpLimiter = limiter(
   'OTP_RESEND_RATE_LIMIT',
   10,
   'Too many code requests from this network. Please wait a few minutes and try again.',
+);
+
+/** POST /api/auth/login: 10 failed sign-ins per IP per 15 minutes (successful ones don't count). */
+export const loginLimiter = limiter(
+  'LOGIN_RATE_LIMIT',
+  10,
+  'Too many failed sign-in attempts from this network. Please wait 15 minutes and try again.',
+  { skipSuccessfulRequests: true },
+);
+
+/** POST /api/auth/refresh: 60 per IP per 15 minutes (a tab refreshes about every 15 minutes). */
+export const refreshLimiter = limiter(
+  'REFRESH_RATE_LIMIT',
+  60,
+  'Too many session refreshes from this network. Please wait a few minutes and try again.',
+);
+
+/** POST /api/auth/forgot-password: 10 code requests per IP per 15 minutes. */
+export const forgotPasswordLimiter = limiter(
+  'FORGOT_PASSWORD_RATE_LIMIT',
+  10,
+  'Too many password reset requests from this network. Please wait 15 minutes and try again.',
+);
+
+/** POST /api/auth/verify-reset-code: 30 code checks per IP per 15 minutes. */
+export const verifyResetCodeLimiter = limiter(
+  'RESET_VERIFY_RATE_LIMIT',
+  30,
+  'Too many verification attempts from this network. Please wait a few minutes and try again.',
+);
+
+/** POST /api/auth/reset-password: 10 per IP per 15 minutes. */
+export const resetPasswordLimiter = limiter(
+  'RESET_PASSWORD_RATE_LIMIT',
+  10,
+  'Too many password reset attempts from this network. Please wait a few minutes and try again.',
 );

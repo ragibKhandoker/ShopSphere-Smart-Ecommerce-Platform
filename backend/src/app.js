@@ -2,6 +2,7 @@ import cors from 'cors';
 import express from 'express';
 import mongoose from 'mongoose';
 import morgan from 'morgan';
+import { corsOptions } from './config/cors.ts';
 import { errorHandler, notFound } from './middleware/errorMiddleware.js';
 import authRoutes from './routes/authRoutes.js';
 import bannerRoutes from './routes/bannerRoutes.js';
@@ -21,15 +22,12 @@ const app = express();
 const trustProxy = process.env.TRUST_PROXY ?? (process.env.NODE_ENV === 'production' ? '1' : '0');
 app.set('trust proxy', Number(trustProxy) || false);
 
-// CLIENT_URL: the frontend origin(s) allowed to call the API, comma-separated
-// (e.g. "https://shopsphere.vercel.app,https://www.example.com"). Unset: any origin.
-const allowedOrigins = (process.env.CLIENT_URL || '')
-  .split(',')
-  .map((url) => url.trim().replace(/\/+$/, ''))
-  .filter(Boolean);
-app.use(cors({ origin: allowedOrigins.length ? allowedOrigins : true }));
+// CORS with credentials (the refresh-token cookie) for the frontend origin(s) in CLIENT_URL
+// only; see config/cors.ts.
+app.disable('x-powered-by');
+app.use(cors(corsOptions));
 app.use(express.json({ limit: '100kb' }));
-if (process.env.NODE_ENV !== 'production') app.use(morgan('dev'));
+if (!['production', 'test'].includes(process.env.NODE_ENV)) app.use(morgan('dev'));
 
 app.get('/api', (req, res) => {
   res.json({ name: 'ShopSphere API', status: 'ok' });

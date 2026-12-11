@@ -11,14 +11,16 @@ import {
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import AuthLayout from '../components/auth/AuthLayout.jsx';
 import OtpInput from '../components/auth/OtpInput.tsx';
 import { ApiError } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useShop } from '../context/ShopContext.tsx';
+import useNow from '../hooks/useNow.ts';
 import type { PendingSignup } from '../types/account.ts';
+import { clock, maskEmail } from '../utils/otpDisplay.ts';
 import { pendingSignup } from '../utils/pendingSignup.ts';
 
 const IMAGES = {
@@ -29,29 +31,6 @@ const IMAGES = {
 type Notice = { tone: 'error' | 'info' | 'success'; text: string } | null;
 /** Why the code can't be entered right now. */
 type Block = 'expired' | 'locked' | 'gone' | null;
-
-const clock = (ms: number) => {
-  const s = Math.max(0, Math.ceil(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-};
-
-/** Re-renders every second so the countdowns move. */
-function useNow() {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  return now;
-}
-
-/** "jane.doe@gmail.com" -> "ja•••••@gmail.com" for the page heading (full address in the title tooltip). */
-const maskEmail = (email: string) => {
-  const [user, domain] = email.split('@');
-  if (!domain) return email;
-  const keep = user.length <= 2 ? 1 : 2;
-  return `${user.slice(0, keep)}${'•'.repeat(Math.min(6, Math.max(2, user.length - keep)))}@${domain}`;
-};
 
 // Step 2 of sign-up: enter the 6-digit code emailed by POST /api/auth/register.
 // On success the account is created and signed in; GuestRoute then sends sellers to the

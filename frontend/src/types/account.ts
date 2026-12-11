@@ -111,6 +111,9 @@ export interface AuthContextValue {
   user: User | null;
   isAuthenticated: boolean;
   initializing: boolean;
+  /** Set when the session ended without the user signing out: shown on the login page. */
+  sessionNotice: 'expired' | 'revoked' | null;
+  clearSessionNotice: () => void;
   login: (data: { email: string; password: string; remember?: boolean }) => Promise<User>;
   /** Sends the form; the account exists only after verifyEmail(). */
   register: (data: RegisterInput) => Promise<{ message: string; verification: VerificationInfo }>;
@@ -118,7 +121,40 @@ export interface AuthContextValue {
   verifyEmail: (data: { email: string; ticket: string; otp: string }) => Promise<User>;
   resendCode: (data: { email: string; ticket: string }) => Promise<{ message: string; verification: VerificationInfo }>;
   loginWithGoogle: (credential: string) => Promise<{ user: User; isNewUser: boolean }>;
+  /** Signs this device out (revokes its session on the server). */
   logout: () => Promise<void>;
+  /** Signs every device out, this one included. Throws if the server refuses. */
+  logoutAll: () => Promise<void>;
   /** Replace the signed-in user's details, e.g. after editing the profile. */
   updateUser: (user: User) => void;
+}
+
+/** A device the user is signed in on (GET /api/auth/sessions). Dates are ISO strings. */
+export interface SignInSession {
+  id: string;
+  device: { browser: string; os: string; type: 'desktop' | 'mobile' | 'tablet' };
+  ip: string;
+  signedInAt: string;
+  lastActiveAt: string;
+  expiresAt: string;
+  /** The session of this browser. */
+  current: boolean;
+}
+
+/** What POST /api/auth/forgot-password returns about the code it (maybe) sent. Times in seconds. */
+export interface ResetCodeInfo {
+  email: string;
+  codeLength: number;
+  expiresIn: number;
+  resendIn: number;
+  maxAttempts: number;
+}
+
+/** The password reset waiting for its code (sessionStorage: email and timings only, never a code or token). */
+export interface PendingReset {
+  email: string;
+  /** Epoch ms on this browser's clock. */
+  expiresAt: number;
+  resendAt: number;
+  maxAttempts: number;
 }

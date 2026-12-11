@@ -11,7 +11,8 @@ const EMPTY: PasswordInput = { currentPassword: '', newPassword: '', confirmPass
 
 // Change password (PUT /api/users/change-password). Accounts made with Google that have
 // no password yet get a "set a password" form without the current-password field.
-export default function ChangePasswordForm() {
+// The server also signs the account out on every other device.
+export default function ChangePasswordForm({ onChanged }: { onChanged?: () => void }) {
   const { notify } = useShop();
   const [hasPassword, setHasPassword] = useState<boolean | null>(null);
   const [form, setForm] = useState<PasswordInput>(EMPTY);
@@ -51,6 +52,7 @@ export default function ChangePasswordForm() {
       setForm(EMPTY);
       setHasPassword(true);
       notify(res.message, { title: withPassword ? 'Password changed' : 'Password set' });
+      onChanged?.();
     } catch (err) {
       const { message, fields } = readApiError(err);
       setErrors(fields);

@@ -1,8 +1,8 @@
 import bcrypt from 'bcrypt';
 import User from '../models/User.js';
-import { generateToken } from '../utils/token.js';
 import { validateLogin } from '../validators/authValidator.js';
 import { pendingSignInReply } from './registrationController.ts';
+import { openSession, signedInBody } from './sessionController.ts';
 
 // Compared against when the email doesn't exist, so a failed login takes the same time
 // whether or not the account exists (prevents discovering registered emails by timing).
@@ -50,7 +50,8 @@ export const shopNameTaken = (res) =>
 // POST /api/auth/register, /verify-otp and /resend-otp: see registrationController.ts.
 // Sign-up creates the account only after the emailed code is verified.
 
-// POST /api/auth/login
+// POST /api/auth/login   body: { email, password, remember? }
+// Sets the refresh-token cookie and returns { data: { accessToken, user } }.
 export const login = async (req, res) => {
   const { data, errors } = validateLogin(req.body);
   if (Object.keys(errors).length) return validationError(res, errors);
@@ -84,12 +85,9 @@ export const login = async (req, res) => {
     });
   }
 
-  res.json({
-    success: true,
-    message: 'Login successful',
-    token: generateToken(user._id),
-    user: userResponse(user),
-  });
+  // "Keep me signed in" is on unless the form explicitly turned it off.
+  const accessToken = await openSession(req, res, user, { persistent: req.body?.remember !== false });
+  res.json(signedInBody('Login successful', accessToken, user));
 };
 
 // GET /api/auth/me  (protected)
@@ -100,12 +98,4 @@ export const getMe = async (req, res) => {
   res.json({ success: true, user: userResponse(user) });
 };
 
-// POST /api/auth/logout  (protected)
-// Auth is stateless JWT: the server keeps no session, so there is nothing to destroy here.
-// The client must delete its stored token. The token itself stays valid until it expires.
-export const logout = async (req, res) => {
-  res.json({
-    success: true,
-    message: 'Logged out. Remove the token on the client; it is not revoked on the server.',
-  });
-};
+// POST /api/auth/refresh, /logout, /logout-all and /sessions: see sessionController.ts.

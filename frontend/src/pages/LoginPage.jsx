@@ -23,7 +23,7 @@ const validate = ({ email, password }) => {
 };
 
 export default function LoginPage() {
-  const { login, loginWithGoogle } = useAuth();
+  const { login, loginWithGoogle, sessionNotice } = useAuth();
   const { notify } = useShop();
   const location = useLocation();
   const navigate = useNavigate();
@@ -32,7 +32,8 @@ export default function LoginPage() {
   const isSeller = params.get('type') === 'seller';
   const setType = (next) => setParams(next === 'seller' ? { type: 'seller' } : {}, { replace: true, state: location.state });
 
-  const [form, setForm] = useState({ email: '', password: '', remember: true });
+  // Coming back from "forgot password": the email is filled in.
+  const [form, setForm] = useState(() => ({ email: location.state?.email ?? '', password: '', remember: true }));
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -138,10 +139,20 @@ export default function LoginPage() {
 
       <AccountTypeSwitch value={isSeller ? 'seller' : 'buyer'} onChange={setType} disabled={busy} label="Sign in as" />
 
-      {formError && (
+      {formError ? (
         <div className="form-alert" role="alert">
           <span>{formError}</span>
         </div>
+      ) : (
+        sessionNotice && (
+          <div className="form-alert form-alert--info" role="status">
+            <span>
+              {sessionNotice === 'revoked'
+                ? 'You were signed out of this device. Please sign in again to continue.'
+                : 'Your session has expired. Please sign in again to continue.'}
+            </span>
+          </div>
+        )
       )}
 
       <form className="auth__form" onSubmit={onSubmit} noValidate>
@@ -168,9 +179,9 @@ export default function LoginPage() {
           error={errors.password}
           disabled={busy}
           aside={
-            <button type="button" className="link-sm" onClick={() => notify('Password reset is coming soon!')}>
+            <Link to="/forgot-password" className="link-sm" state={{ email: form.email.trim() }}>
               Forgot password?
-            </button>
+            </Link>
           }
         />
 

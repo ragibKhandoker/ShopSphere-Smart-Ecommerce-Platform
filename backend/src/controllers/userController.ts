@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import ProfilePhoto, { MAX_PHOTO_BYTES, type PhotoType } from '../models/ProfilePhoto.ts';
 import User, { MAX_ADDRESSES } from '../models/User.js';
+import { revokeAllSessions } from '../services/sessionService.ts';
 import { validateAddress, validatePasswordChange, validateProfile } from '../validators/accountValidator.ts';
 import { userResponse } from './authController.js';
 
@@ -291,8 +292,13 @@ export const changePassword = async (req: Request, res: Response) => {
   user.passwordChangedAt = new Date();
   await user.save();
 
+  // Whoever knew the old password is signed out everywhere; this device stays signed in.
+  const signedOut = await revokeAllSessions(user._id, 'password_changed', (req as Request & { user: { sessionId: string } }).user.sessionId);
+  const others = signedOut ? ` You’ve been signed out on ${signedOut === 1 ? '1 other device' : `${signedOut} other devices`}.` : '';
+
   res.json({
     success: true,
-    message: hasPassword ? 'Password changed' : 'Password set. You can now also sign in with your email.',
+    message: (hasPassword ? 'Password changed.' : 'Password set. You can now also sign in with your email.') + others,
+    signedOutSessions: signedOut,
   });
 };

@@ -1,8 +1,8 @@
-import { Check, LogOut, Monitor } from 'lucide-react';
+import { Check } from 'lucide-react';
+import { useState } from 'react';
 import AccountPanel from '../../components/account/AccountPanel.tsx';
 import ChangePasswordForm from '../../components/account/ChangePasswordForm.tsx';
-import { useAuth } from '../../context/AuthContext.jsx';
-import useSignOut from '../../hooks/useSignOut.ts';
+import SessionList from '../../components/account/SessionList.tsx';
 
 const TIPS = [
   'Use at least 8 characters with upper and lower case letters and a number',
@@ -11,16 +11,16 @@ const TIPS = [
   'Never share your password, including with our support team',
 ];
 
-// Password & security: change password and the current sign-in.
+// Password & security: change password, and the devices signed in to the account.
 export default function AccountSecurity() {
-  const { user } = useAuth();
-  const onLogout = useSignOut();
+  // A password change signs the other devices out: reload the list after one.
+  const [sessionsKey, setSessionsKey] = useState(0);
 
   return (
     <div className="acc-stack">
       <AccountPanel title="Change password" description="Choose a strong password you don’t use anywhere else.">
         <div className="security-grid">
-          <ChangePasswordForm />
+          <ChangePasswordForm onChanged={() => setSessionsKey((k) => k + 1)} />
           <aside className="security-tips" aria-label="Password tips">
             <strong>Tips for a strong password</strong>
             <ul>
@@ -34,22 +34,7 @@ export default function AccountSecurity() {
         </div>
       </AccountPanel>
 
-      <AccountPanel title="Where you’re signed in">
-        <div className="session-row">
-          <span className="session-row__icon" aria-hidden="true">
-            <Monitor size={20} />
-          </span>
-          <div>
-            <strong>
-              This device <span className="session-row__badge">Active now</span>
-            </strong>
-            <small>Signed in as {user?.email}</small>
-          </div>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={onLogout}>
-            <LogOut size={15} /> Sign out
-          </button>
-        </div>
-      </AccountPanel>
+      <SessionList reloadKey={sessionsKey} />
     </div>
   );
 }

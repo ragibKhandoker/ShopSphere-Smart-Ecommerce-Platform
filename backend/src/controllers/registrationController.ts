@@ -5,24 +5,32 @@ import mongoose from 'mongoose';
 import { sendMail } from '../config/mailer.ts';
 import PendingRegistration from '../models/PendingRegistration.ts';
 import User from '../models/User.js';
-import { generateOtp, generateTicket, hashOtp, hashTicket, otpConfig, safeEqualHex } from '../utils/otp.ts';
-import { generateToken } from '../utils/token.js';
+import {
+  generateOtp,
+  generateTicket,
+  hashOtp,
+  hashTicket,
+  otpConfig,
+  safeEqualHex,
+  sendAllowance,
+  waitMessage,
+} from '../utils/otp.ts';
 import { validateRegister } from '../validators/authValidator.js';
 import { validateResendOtp, validateVerifyOtp } from '../validators/registrationValidator.ts';
 import { accountExistsEmail, verificationCodeEmail } from '../views/emails/authEmails.ts';
-import { shopNameTaken, userResponse } from './authController.js';
+import { shopNameTaken } from './authController.js';
+import { openSession, signedInBody } from './sessionController.ts';
 
 // Email sign-up with a one-time code, for customers and sellers.
 //
 //   POST /api/auth/register     form -> pending registration + code emailed      (202)
-//   POST /api/auth/verify-otp   email + ticket + code -> real account + JWT       (201)
+//   POST /api/auth/verify-otp   email + ticket + code -> real account + session   (201)
 //   POST /api/auth/resend-otp   email + ticket -> new code, old one stops working (200)
 //
 // The User document is created only in verify-otp, so an unverified sign-up can never sign
 // in or reach any customer / seller route.
 
 const SALT_ROUNDS = 12;
-const HOUR_MS = 60 * 60_000;
 
 type Config = ReturnType<typeof otpConfig>;
 type Role = 'customer' | 'seller';
@@ -71,26 +79,6 @@ const verificationInfo = (email: string, ticket: string, sentAt: Date, now: Date
 /** Hash that no 6-digit code can match: used for sign-ups of emails that already have an account. */
 const unguessableHash = (id: string) => hashOtp(id, crypto.randomBytes(32).toString('hex'));
 
-/** Checks the per-email limits. Returns the new send counters, or how long to wait. */
-const sendAllowance = (prev: Pending | null, now: Date, cfg: Config) => {
-  if (prev) {
-    const sinceLast = now.getTime() - prev.lastSentAt.getTime();
-    if (sinceLast < cfg.resendCooldownMs) {
-      return { wait: cfg.resendCooldownMs - sinceLast, code: 'OTP_COOLDOWN' as const };
-    }
-    const windowAge = now.getTime() - prev.sendWindowStart.getTime();
-    if (windowAge < HOUR_MS) {
-      if (prev.sendCount >= cfg.maxSendsPerHour) return { wait: HOUR_MS - windowAge, code: 'OTP_LIMIT' as const };
-      return { counters: { sendCount: prev.sendCount + 1, sendWindowStart: prev.sendWindowStart } };
-    }
-  }
-  return { counters: { sendCount: 1, sendWindowStart: now } };
-};
-
-const waitMessage = (code: 'OTP_COOLDOWN' | 'OTP_LIMIT', waitMs: number) =>
-  code === 'OTP_COOLDOWN'
-    ? `A code was just sent. You can request a new one in ${Math.ceil(waitMs / 1000)} seconds.`
-    : `Too many codes requested for this email. Please try again in ${Math.ceil(waitMs / 60_000)} minutes.`;
 
 /** Emails the code, or the "you already have an account" notice. Throws if SMTP fails. */
 const deliver = async (p: Pick<Pending, 'email' | 'name' | 'role' | 'existingAccount'>, otp: string, cfg: Config) => {
@@ -116,7 +104,7 @@ const emailFailed = (res: Response, err: unknown) => {
  */
 const issueNewCode = async (prev: Pending, now: Date, cfg: Config, extraSet: Record<string, unknown> = {}) => {
   const allowance = sendAllowance(prev, now, cfg);
-  if (!allowance.counters) return { blocked: allowance };
+  if (!allowance.counters) return { blocked: allowance.blocked };
 
   const id = prev._id.toString();
   const otp = generateOtp();
@@ -180,7 +168,7 @@ export const register = async (req: Request, res: Response) => {
   ]);
 
   const allowance = sendAllowance(prev, now, cfg);
-  if (!allowance.counters) return tooMany(res, allowance.code, waitMessage(allowance.code, allowance.wait), allowance.wait);
+  if (!allowance.counters) return tooMany(res, allowance.blocked.code, waitMessage(allowance.blocked), allowance.blocked.wait);
 
   // Hashed even when the email already has an account, so both replies take the same time.
   const passwordHash = await bcrypt.hash(data.password, SALT_ROUNDS);
@@ -219,7 +207,7 @@ export const register = async (req: Request, res: Response) => {
     if (!saved) throw Object.assign(new Error('race'), { code: 11000 });
   } catch (err) {
     if ((err as { code?: number }).code === 11000) {
-      return tooMany(res, 'OTP_COOLDOWN', waitMessage('OTP_COOLDOWN', cfg.resendCooldownMs), cfg.resendCooldownMs);
+      return tooMany(res, 'OTP_COOLDOWN', waitMessage({ code: 'OTP_COOLDOWN', wait: cfg.resendCooldownMs }), cfg.resendCooldownMs);
     }
     throw err;
   }
@@ -318,12 +306,16 @@ export const verifyOtp = async (req: Request, res: Response) => {
     throw err;
   }
 
-  res.status(201).json({
-    success: true,
-    message: claimed.role === 'seller' ? 'Email verified. Your seller account is waiting for approval.' : 'Email verified. Your account is ready.',
-    token: generateToken(user._id),
-    user: userResponse(user),
-  });
+  const accessToken = await openSession(req, res, user);
+  res
+    .status(201)
+    .json(
+      signedInBody(
+        claimed.role === 'seller' ? 'Email verified. Your seller account is waiting for approval.' : 'Email verified. Your account is ready.',
+        accessToken,
+        user,
+      ),
+    );
 };
 
 // POST /api/auth/resend-otp   body: { email, ticket }
@@ -339,7 +331,7 @@ export const resendOtp = async (req: Request, res: Response) => {
   const cfg = otpConfig();
   const now = new Date();
   const result = await issueNewCode(prev, now, cfg);
-  if (result.blocked) return tooMany(res, result.blocked.code, waitMessage(result.blocked.code, result.blocked.wait), result.blocked.wait);
+  if (result.blocked) return tooMany(res, result.blocked.code, waitMessage(result.blocked), result.blocked.wait);
   if (result.error) return emailFailed(res, result.error);
 
   res.json({

@@ -2,8 +2,7 @@ import type { Request, Response } from 'express';
 import { OAuth2Client } from 'google-auth-library';
 import PendingRegistration from '../models/PendingRegistration.ts';
 import User from '../models/User.js';
-import { generateToken } from '../utils/token.js';
-import { userResponse } from './authController.js';
+import { openSession, signedInBody } from './sessionController.ts';
 
 let client: OAuth2Client | undefined;
 const getClient = () => (client ??= new OAuth2Client());
@@ -83,11 +82,8 @@ export const googleAuth = async (req: Request, res: Response) => {
     });
   }
 
-  res.status(isNewUser ? 201 : 200).json({
-    success: true,
-    message: isNewUser ? 'Registration successful' : 'Login successful',
-    isNewUser,
-    token: generateToken(user._id),
-    user: userResponse(user),
-  });
+  const accessToken = await openSession(req, res, user);
+  res
+    .status(isNewUser ? 201 : 200)
+    .json(signedInBody(isNewUser ? 'Registration successful' : 'Login successful', accessToken, user, { isNewUser }));
 };
