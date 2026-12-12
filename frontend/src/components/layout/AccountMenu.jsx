@@ -50,6 +50,9 @@ export default function AccountMenu() {
     );
   }
 
+  // Admins get the store's tools here instead of the shopping links.
+  const isAdmin = user.role === 'admin';
+
   const onLogout = async () => {
     setOpen(false);
     await logout();
@@ -83,24 +86,38 @@ export default function AccountMenu() {
             <div>
               <strong>{user.name}</strong>
               <small>{user.email}</small>
+              {isAdmin && <span className="account-menu__role">Administrator</span>}
             </div>
           </div>
-          <Link to="/account" role="menuitem">
-            My account
-          </Link>
-          <Link to="/my-orders" role="menuitem">
-            My orders
-          </Link>
-          <Link to="/account/wishlist" role="menuitem">
-            Wishlist
-          </Link>
-          <Link to="/account/addresses" role="menuitem">
-            Saved addresses
-          </Link>
-          {user.role === 'admin' && (
+          {!isAdmin && (
             <>
+              <Link to="/account" role="menuitem">
+                My account
+              </Link>
+              <Link to="/my-orders" role="menuitem">
+                My orders
+              </Link>
+              <Link to="/account/wishlist" role="menuitem">
+                Wishlist
+              </Link>
+              <Link to="/account/addresses" role="menuitem">
+                Saved addresses
+              </Link>
+            </>
+          )}
+          {isAdmin && (
+            <>
+              <Link to="/admin/profile" role="menuitem">
+                Admin profile
+              </Link>
               <Link to="/admin/dashboard" role="menuitem">
                 Admin dashboard
+              </Link>
+              <Link to="/admin/products" role="menuitem">
+                Products
+              </Link>
+              <Link to="/admin/products/new" role="menuitem">
+                Add product
               </Link>
               <Link to="/admin/orders" role="menuitem">
                 Manage orders

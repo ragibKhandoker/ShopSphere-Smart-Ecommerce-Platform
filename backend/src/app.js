@@ -13,6 +13,7 @@ import adminRoutes from './routes/adminRoutes.ts';
 import sellerRoutes from './routes/sellerRoutes.ts';
 import productRoutes from './routes/productRoutes.js';
 import testimonialRoutes from './routes/testimonialRoutes.js';
+import uploadRoutes from './routes/uploadRoutes.ts';
 import userRoutes from './routes/userRoutes.ts';
 
 const app = express();
@@ -51,6 +52,8 @@ app.use('/api/categories', categoryRoutes);
 app.use('/api/banners', bannerRoutes);
 app.use('/api/testimonials', testimonialRoutes);
 app.use('/api/newsletter', newsletterRoutes);
+// Product photos saved on this server (local storage / fallback); see config/uploadConfig.ts.
+app.use('/api/uploads/products', uploadRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

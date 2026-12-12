@@ -1,8 +1,11 @@
 import 'dotenv/config';
 import app from './src/app.js';
 import connectDB from './src/config/db.js';
+import { isCloudinaryConfigured } from './src/config/cloudinary.ts';
 import { verifyMailer } from './src/config/mailer.ts';
+import { uploadConfig } from './src/config/uploadConfig.ts';
 import seedIfEmpty from './src/seed/seedIfEmpty.js';
+import { ensureAdminAccount } from './src/services/adminAccount.ts';
 
 const PORT = process.env.PORT || 3000;
 
@@ -19,11 +22,32 @@ const start = async () => {
       console.warn(' ⚠️  CLIENT_URL is not set: sign-in works only for a frontend served from this API’s own origin.');
     }
 
+    // Product photos: say where they will be stored, and warn when that can't last.
+    const images = uploadConfig();
+    if (images.provider === 'cloudinary' && !isCloudinaryConfigured()) {
+      console.warn(
+        images.localFallback
+          ? ' ⚠️  Cloudinary is not configured: product photos will be saved in ' + images.localDir + ' (local fallback).'
+          : ' ⚠️  Cloudinary is not configured and ENABLE_LOCAL_FALLBACK=false: product photo uploads will fail.',
+      );
+    }
+    if (process.env.NODE_ENV === 'production' && (images.provider === 'local' || images.localFallback)) {
+      console.warn(' ⚠️  Local photo storage is on: LOCAL_UPLOAD_DIR must be on a persistent disk, or photos are lost on redeploy.');
+    }
+
     const conn = await connectDB();
 
     if (process.env.AUTO_SEED !== 'false') {
       const seeded = await seedIfEmpty();
       if (seeded.length) console.log(`🌱 Empty database: added demo ${seeded.join(', ')}`);
+    }
+
+    // The admin account from ADMIN_EMAIL / ADMIN_PASSWORD, created on the first start.
+    const admin = await ensureAdminAccount();
+    if (admin.status === 'created') console.log(`👤 Admin account created: ${admin.email}`);
+    if (admin.status === 'invalid') console.warn(` ⚠️  Admin account not created: ${admin.reason}.`);
+    if (admin.status === 'not-admin') {
+      console.warn(` ⚠️  ADMIN_EMAIL belongs to a customer or seller account. To promote it: npm run make-admin -- ${admin.email}`);
     }
 
     app.listen(PORT, () => {

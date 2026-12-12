@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  PackageSearch,
   Boxes,
   ClipboardList,
   ClipboardCheck,
@@ -13,6 +14,7 @@ import {
   MapPin,
   Package,
   ShieldCheck,
+  UserCog,
   UserRound,
   type LucideIcon,
 } from 'lucide-react';
@@ -53,8 +55,18 @@ const ADMIN_GROUP: { title: string; items: NavItem[] } = {
   title: 'Store admin',
   items: [
     { to: '/admin/dashboard', label: 'Dashboard', icon: BarChart3 },
+    { to: '/admin/products', label: 'Products', icon: PackageSearch },
     { to: '/admin/orders', label: 'Manage orders', icon: ClipboardList },
     { to: '/admin/sellers', label: 'Sellers', icon: UserCheck },
+  ],
+};
+
+// Admins have their own profile page and no shopping sections.
+const ADMIN_ACCOUNT_GROUP: { title: string; items: NavItem[] } = {
+  title: 'Admin account',
+  items: [
+    { to: '/admin/profile', label: 'Admin profile', icon: UserCog },
+    { to: '/account/security', label: 'Password & security', icon: ShieldCheck },
   ],
 };
 
@@ -68,7 +80,7 @@ const SELLER_GROUP: { title: string; items: NavItem[] } = {
   ],
 };
 
-const ALL_ITEMS = [...NAV_GROUPS, ADMIN_GROUP, SELLER_GROUP].flatMap((g) => g.items);
+const ALL_ITEMS = [...NAV_GROUPS, ADMIN_GROUP, ADMIN_ACCOUNT_GROUP, SELLER_GROUP].flatMap((g) => g.items);
 
 // Shell of the signed-in account area: a sidebar of sections and the open section on the right.
 // Each section has its own URL (/account/profile, /my-orders, …).
@@ -97,14 +109,16 @@ export default function AccountLayout() {
   // Pages below a section add one more crumb.
   const subPage = /^\/my-orders\/[^/]+/.test(pathname)
     ? 'Order details'
-    : pathname === '/seller/products/new'
+    : /^\/(seller|admin)\/products\/new$/.test(pathname)
       ? 'Add product'
-      : /^\/seller\/products\/[^/]+\/edit$/.test(pathname)
+      : /^\/(seller|admin)\/products\/[^/]+\/edit$/.test(pathname)
         ? 'Edit product'
         : '';
+  const isAdmin = user.role === 'admin';
+  const root = isAdmin ? { to: '/admin/dashboard', label: 'Store admin' } : { to: '/account', label: 'My account' };
   // Sellers see their Seller Center first; they can still shop with the same account.
   const groups =
-    user.role === 'admin' ? [...NAV_GROUPS, ADMIN_GROUP] : user.role === 'seller' ? [SELLER_GROUP, ...NAV_GROUPS] : NAV_GROUPS;
+    isAdmin ? [ADMIN_GROUP, ADMIN_ACCOUNT_GROUP] : user.role === 'seller' ? [SELLER_GROUP, ...NAV_GROUPS] : NAV_GROUPS;
 
   return (
     <div className="container acc">
@@ -115,7 +129,7 @@ export default function AccountLayout() {
           <span>My account</span>
         ) : (
           <>
-            <Link to="/account">My account</Link>
+            <Link to={root.to}>{root.label}</Link>
             <span aria-hidden="true">/</span>
             {subPage ? (
               <>
@@ -135,7 +149,7 @@ export default function AccountLayout() {
           <div className="acc-side__user">
             <Avatar user={user} size={48} />
             <div>
-              <small>Hello,</small>
+              <small>{isAdmin ? 'Administrator' : 'Hello,'}</small>
               <strong title={user.name}>{user.name}</strong>
             </div>
           </div>

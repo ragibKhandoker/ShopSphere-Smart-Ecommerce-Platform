@@ -75,7 +75,9 @@ export const getOverview = async (req: Request, res: Response) => {
         $group: {
           _id: null,
           total: { $sum: 1 },
-          live: { $sum: { $cond: [{ $ne: ['$isActive', false] }, 1, 0] } },
+          live: {
+            $sum: { $cond: [{ $and: [{ $ne: ['$isActive', false] }, { $not: [{ $in: ['$status', ['draft', 'archived']] }] }] }, 1, 0] },
+          },
           outOfStock: { $sum: { $cond: [{ $lte: ['$stock', 0] }, 1, 0] } },
           lowStock: { $sum: { $cond: [{ $and: [{ $gt: ['$stock', 0] }, { $lte: ['$stock', LOW_STOCK] }] }, 1, 0] } },
         },

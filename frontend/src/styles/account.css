@@ -1547,3 +1547,135 @@
     width: 100%;
   }
 }
+
+/* ---------- Admin profile (/admin/profile) ---------- */
+.admin-hero {
+  background: linear-gradient(120deg, #17123d 0%, #33248f 60%, #5b3df5 100%);
+}
+
+.admin-hero__id {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+}
+
+.admin-hero .profile-avatar {
+  flex: 0 0 auto;
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.18);
+}
+
+.admin-hero__text {
+  min-width: 0;
+}
+
+.admin-hero__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.admin-hero h1 {
+  margin: 8px 0;
+  font-size: 26px;
+  overflow-wrap: anywhere;
+}
+
+.admin-hero__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.admin-hero__meta li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.admin-hero__meta svg {
+  flex: 0 0 auto;
+}
+
+.admin-hero__meta span {
+  overflow-wrap: anywhere;
+}
+
+.admin-profile__alert {
+  margin: 0;
+}
+
+.admin-profile__alert .acc-link {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.admin-access {
+  display: grid;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.admin-access li {
+  display: flex;
+  gap: 10px;
+}
+
+.admin-access svg {
+  flex: 0 0 auto;
+  margin-top: 3px;
+  color: var(--success);
+}
+
+.admin-secure {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  transition: border-color 0.2s;
+}
+
+.admin-secure:hover {
+  border-color: var(--primary);
+}
+
+.admin-secure > span:nth-child(2) {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.admin-secure strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.admin-secure small {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.admin-secure > svg {
+  flex: 0 0 auto;
+  color: var(--light);
+}
+
+@media (max-width: 480px) {
+  .admin-hero__id {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+}

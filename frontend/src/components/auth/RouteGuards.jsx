@@ -14,19 +14,32 @@ export function ProtectedRoute() {
   const { isAuthenticated, initializing } = useAuth();
   const location = useLocation();
   if (initializing) return <Checking />;
-  if (!isAuthenticated) return <Navigate to="/login" replace state={{ from: location }} />;
+  // Admin pages open the form on its Admin option.
+  const login = /^\/admin(\/|$)/.test(location.pathname) ? '/login?type=admin' : '/login';
+  if (!isAuthenticated) return <Navigate to={login} replace state={{ from: location }} />;
   return <Outlet />;
+}
+
+// The shopper's own account pages (/account, /account/profile). Admins have their own profile page.
+export function ShopperRoute() {
+  const { user } = useAuth();
+  return user?.role === 'admin' ? <Navigate to="/admin/profile" replace /> : <Outlet />;
 }
 
 // Login / register pages. Once the user is signed in (including right after submitting the form)
 // they go back to the page that sent them here, or to the homepage.
 // Sellers who came straight to the login / register page land in their Seller Center.
+// Admins always land in the admin area: on the admin page they asked for, or the dashboard.
 export function GuestRoute() {
   const { user, isAuthenticated, initializing } = useAuth();
   const location = useLocation();
   if (initializing) return <Checking />;
   if (isAuthenticated) {
     const from = location.state?.from;
+    if (user?.role === 'admin') {
+      const wanted = /^\/admin\//.test(from?.pathname ?? '') ? `${from.pathname}${from.search || ''}` : '/admin/dashboard';
+      return <Navigate to={wanted} replace />;
+    }
     const home = user?.role === 'seller' ? '/seller' : '/';
     const to =
       from?.pathname && !['/login', '/register', '/verify-email'].includes(from.pathname)

@@ -92,7 +92,7 @@ export default function ProductPage() {
       </nav>
 
       <div className="pdp__main">
-        <ProductGallery image={product.image} title={product.title}>
+        <ProductGallery image={product.image} images={product.images} title={product.title}>
           <div className="product-card__badges">
             {product.discount > 0 && <span className="tag tag--sale">-{product.discount}%</span>}
             {product.isNewArrival && <span className="tag tag--new">New</span>}

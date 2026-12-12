@@ -105,11 +105,14 @@ export const forgotPassword = async (req: Request, res: Response) => {
   const cfg = passwordResetConfig();
   const now = new Date();
   const [user, prev] = await Promise.all([
-    User.findOne({ email: data.email }).select('_id name isActive').lean(),
+    User.findOne({ email: data.email }).select('_id name isActive role isEmailVerified').lean(),
     PasswordReset.findOne({ email: data.email }).lean() as Promise<ResetDoc | null>,
   ]);
-  // Deactivated accounts get the decoy treatment too.
-  const account = user && user.isActive !== false ? user : null;
+  // Deactivated accounts get the decoy treatment too, and so do admins whose address was never
+  // verified (e.g. ADMIN_EMAIL): the code could reach a stranger's inbox. They reset with
+  // `npm run create-admin -- --reset-password`.
+  const unverifiedAdmin = user?.role === 'admin' && !user.isEmailVerified;
+  const account = user && user.isActive !== false && !unverifiedAdmin ? user : null;
 
   const allowance = sendAllowance(prev, now, cfg);
   if (!allowance.counters) return tooMany(res, allowance.blocked);

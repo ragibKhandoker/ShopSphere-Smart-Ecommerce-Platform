@@ -19,8 +19,8 @@ export class ApiError extends Error {
 // Sign-in endpoints answer 401 for wrong credentials: never refresh-and-retry those.
 const NO_RETRY = new Set(['/auth/login', '/auth/register', '/auth/verify-otp', '/auth/resend-otp', '/auth/google', '/auth/refresh', '/auth/logout']);
 // 401 codes a new access token can fix, and codes meaning the session is gone for good.
-const RENEWABLE = new Set(['TOKEN_EXPIRED', 'TOKEN_INVALID', 'NO_TOKEN']);
-const SESSION_GONE = new Set(['SESSION_REVOKED', 'ACCOUNT_DISABLED', 'USER_NOT_FOUND']);
+export const RENEWABLE = new Set(['TOKEN_EXPIRED', 'TOKEN_INVALID', 'NO_TOKEN']);
+export const SESSION_GONE = new Set(['SESSION_REVOKED', 'ACCOUNT_DISABLED', 'USER_NOT_FOUND']);
 
 const send = (path, options) => {
   const token = accessToken.get();

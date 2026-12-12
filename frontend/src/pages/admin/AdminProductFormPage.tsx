@@ -1,0 +1,805 @@
+import { AlertCircle, ArrowLeft, CalendarClock, ExternalLink, FileEdit, ImageOff, Loader2, Plus, Save, Trash2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { api } from '../../api/client.js';
+import { productAdminApi } from '../../api/productAdminApi.ts';
+import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
+import ImageManager from '../../components/admin/products/ImageManager.tsx';
+import { AVAILABILITY_LABELS, StatusBadges, StockBadge, stockStatusOf } from '../../components/admin/products/ProductChips.tsx';
+import Field from '../../components/common/ProductField.tsx';
+import { useShop } from '../../context/ShopContext.tsx';
+import type { FieldErrors } from '../../types/account.ts';
+import type {
+  AdminProduct,
+  AdminProductPayload,
+  ProductAvailability,
+  ProductStatus,
+  ProductVisibility,
+} from '../../types/adminProduct.ts';
+import { readApiError } from '../../utils/accountValidation.ts';
+import { formatPrice } from '../../utils/format.js';
+import { sized } from '../../utils/image.js';
+import { formatDateTime } from '../../utils/orderStatus.ts';
+import {
+  DEFAULT_LIMITS,
+  existingItems,
+  itemSrc,
+  toLayout,
+  type GalleryItem,
+  type UploadLimits,
+} from '../../utils/productImages.ts';
+
+const MAX_HIGHLIGHTS = 8;
+const MAX_TAGS = 20;
+const MAX_PRICE = 10_000_000;
+const SKU_RE = /^[A-Z0-9][A-Z0-9._-]{1,39}$/i;
+
+interface FormState {
+  title: string;
+  shortDescription: string;
+  description: string;
+  sku: string;
+  brand: string;
+  category: string;
+  subcategory: string;
+  regularPrice: string;
+  discountPrice: string;
+  costPrice: string;
+  stock: string;
+  lowStockThreshold: string;
+  availability: ProductAvailability;
+  tags: string[];
+  highlights: string[];
+  isFeatured: boolean;
+  isFlashSale: boolean;
+  isBestSeller: boolean;
+  isNewArrival: boolean;
+  status: ProductStatus;
+  visibility: ProductVisibility;
+}
+
+const EMPTY: FormState = {
+  title: '',
+  shortDescription: '',
+  description: '',
+  sku: '',
+  brand: '',
+  category: '',
+  subcategory: '',
+  regularPrice: '',
+  discountPrice: '',
+  costPrice: '',
+  stock: '',
+  lowStockThreshold: '5',
+  availability: 'available',
+  tags: [],
+  highlights: [''],
+  isFeatured: false,
+  isFlashSale: false,
+  isBestSeller: false,
+  isNewArrival: false,
+  status: 'active',
+  visibility: 'public',
+};
+
+const fromProduct = (p: AdminProduct): FormState => ({
+  title: p.title,
+  shortDescription: p.shortDescription ?? '',
+  description: p.description ?? '',
+  sku: p.sku ?? '',
+  brand: p.brand,
+  category: p.category,
+  subcategory: p.subcategory ?? '',
+  regularPrice: String(p.regularPrice ?? p.price),
+  discountPrice: p.discountPrice ? String(p.discountPrice) : '',
+  costPrice: p.costPrice !== undefined && p.costPrice !== null ? String(p.costPrice) : '',
+  stock: String(p.stock),
+  lowStockThreshold: String(p.lowStockThreshold ?? 5),
+  availability: p.availability ?? 'available',
+  tags: p.tags ?? [],
+  highlights: p.highlights?.length ? p.highlights : [''],
+  isFeatured: Boolean(p.isFeatured),
+  isFlashSale: Boolean(p.isFlashSale),
+  isBestSeller: Boolean(p.isBestSeller),
+  isNewArrival: Boolean(p.isNewArrival),
+  status: p.status ?? 'active',
+  visibility: p.visibility ?? 'public',
+});
+
+const num = (v: string) => (v.trim() === '' ? NaN : Number(v));
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Discount % from the two prices (0 when there is no real discount). */
+const discountPercent = (regular: number, discount: number) =>
+  regular > 0 && discount > 0 && discount < regular ? Math.round(((regular - discount) / regular) * 100) : 0;
+
+// The same rules as the server (validators/productValidator.ts), for instant feedback.
+// The server checks everything again.
+const validate = (f: FormState, photos: number, limits: UploadLimits, status: ProductStatus) => {
+  const e: FieldErrors = {};
+  const title = f.title.trim();
+  if (title.length < 3 || title.length > 120) e.title = 'Product name must be 3–120 characters';
+  const description = f.description.trim();
+  if (description.length < 10) e.description = 'Describe the product in at least 10 characters';
+  else if (description.length > 3000) e.description = 'Description must be at most 3000 characters';
+  if (f.shortDescription.trim().length > 300) e.shortDescription = 'Short description must be at most 300 characters';
+  if (f.sku.trim() && !SKU_RE.test(f.sku.trim())) e.sku = 'SKU must be 2–40 letters, numbers, dots, dashes or underscores';
+  if (!f.brand.trim() || f.brand.trim().length > 40) e.brand = 'Brand must be 1–40 characters';
+  if (!f.category) e.category = 'Choose a category';
+  if (f.subcategory.trim().length > 60) e.subcategory = 'Subcategory must be at most 60 characters';
+
+  const regular = num(f.regularPrice);
+  if (!Number.isFinite(regular) || regular <= 0 || regular > MAX_PRICE) e.regularPrice = 'Enter a price greater than ৳0';
+  if (f.discountPrice.trim()) {
+    const discount = num(f.discountPrice);
+    if (!Number.isFinite(discount) || discount <= 0) e.discountPrice = 'Enter a valid discount price, or leave it empty';
+    else if (!e.regularPrice && discount >= regular) e.discountPrice = 'Discount price must be lower than the regular price';
+  }
+  if (f.costPrice.trim()) {
+    const cost = num(f.costPrice);
+    if (!Number.isFinite(cost) || cost < 0 || cost > MAX_PRICE) e.costPrice = 'Enter a valid cost price';
+  }
+
+  const stock = num(f.stock);
+  if (!Number.isInteger(stock) || stock < 0 || stock > 100_000) e.stock = 'Stock must be a whole number from 0 to 100000';
+  const threshold = num(f.lowStockThreshold);
+  if (!Number.isInteger(threshold) || threshold < 0 || threshold > 10_000) e.lowStockThreshold = 'Enter a whole number from 0 to 10000';
+
+  if (f.highlights.some((h) => h.trim().length > 120)) e.highlights = 'Each highlight must be at most 120 characters';
+  if (f.tags.length > MAX_TAGS) e.tags = `Add at most ${MAX_TAGS} tags`;
+
+  if (photos > limits.maxImages) e.images = `A product can have at most ${limits.maxImages} photos`;
+  else if (photos === 0 && status === 'active') e.images = 'Add at least one photo, or save the product as a draft';
+  return e;
+};
+
+const toPayload = (f: FormState, status: ProductStatus, layout: AdminProductPayload['imageLayout']): AdminProductPayload => ({
+  title: f.title.trim(),
+  shortDescription: f.shortDescription.trim(),
+  description: f.description.trim(),
+  sku: f.sku.trim().toUpperCase(),
+  brand: f.brand.trim(),
+  category: f.category,
+  subcategory: f.subcategory.trim(),
+  regularPrice: Number(f.regularPrice),
+  discountPrice: f.discountPrice.trim() ? Number(f.discountPrice) : null,
+  costPrice: f.costPrice.trim() ? Number(f.costPrice) : null,
+  stock: Number(f.stock),
+  lowStockThreshold: Number(f.lowStockThreshold),
+  availability: f.availability,
+  tags: f.tags,
+  highlights: f.highlights.map((h) => h.trim()).filter(Boolean),
+  isFeatured: f.isFeatured,
+  isFlashSale: f.isFlashSale,
+  isBestSeller: f.isBestSeller,
+  isNewArrival: f.isNewArrival,
+  status,
+  visibility: f.visibility,
+  imageLayout: layout,
+});
+
+// The order fields appear in, to scroll to the first problem.
+const FIELD_ORDER = ['title', 'shortDescription', 'description', 'sku', 'brand', 'category', 'subcategory', 'regularPrice', 'discountPrice', 'costPrice', 'stock', 'lowStockThreshold', 'images', 'tags', 'highlights'];
+
+// /admin/products/new and /admin/products/:id/edit
+export default function AdminProductFormPage() {
+  const { id } = useParams();
+  const editing = Boolean(id);
+  const navigate = useNavigate();
+  const { notify } = useShop();
+  const formRef = useRef<HTMLFormElement>(null);
+
+  const [form, setForm] = useState<FormState>(EMPTY);
+  const [items, setItems] = useState<GalleryItem[]>([]);
+  const [product, setProduct] = useState<AdminProduct | null>(null);
+  const [categories, setCategories] = useState<{ slug: string; name: string }[]>([]);
+  const [limits, setLimits] = useState<UploadLimits>(DEFAULT_LIMITS);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [formError, setFormError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [loading, setLoading] = useState(editing);
+  const [saving, setSaving] = useState<ProductStatus | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
+  const [percentDraft, setPercentDraft] = useState<string | null>(null);
+  const [tagDraft, setTagDraft] = useState('');
+  // The photo shown in the gallery preview (null: the main photo).
+  const [previewKey, setPreviewKey] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
+
+  useEffect(() => {
+    document.title = `${editing ? 'Edit product' : 'Add product'} | ShopSphere admin`;
+    api
+      .getCategories()
+      .then((list: { slug: string; name: string }[]) => setCategories(list))
+      .catch(() => setCategories([]));
+    productAdminApi
+      .settings()
+      .then(({ images }) => setLimits({ maxImages: images.maxImages, maxBytes: images.maxBytes, storage: images.storage }))
+      .catch(() => setLimits(DEFAULT_LIMITS));
+  }, [editing]);
+
+  useEffect(() => {
+    if (!id) return;
+    let cancelled = false;
+    productAdminApi
+      .get(id)
+      .then(({ product: p }) => {
+        if (cancelled) return;
+        setProduct(p);
+        setForm(fromProduct(p));
+        setItems(existingItems(p.images ?? []));
+      })
+      .catch((err) => !cancelled && setLoadError(readApiError(err).message))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  // Leaving with unsaved changes: the browser asks first.
+  useEffect(() => {
+    if (!dirty || saving) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty, saving]);
+
+  const clearError = (field: string) => {
+    if (errors[field]) setErrors((er) => ({ ...er, [field]: '' }));
+    setFormError('');
+  };
+
+  const set = <K extends keyof FormState>(field: K, value: FormState[K]) => {
+    setForm((f) => ({ ...f, [field]: value }));
+    setDirty(true);
+    clearError(field);
+  };
+
+  const update = (field: keyof FormState) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+    set(field, e.target.value as never);
+
+  const toggle = (field: 'isFeatured' | 'isFlashSale' | 'isBestSeller' | 'isNewArrival') => (e: ChangeEvent<HTMLInputElement>) =>
+    set(field, e.target.checked);
+
+  const onItems = (next: GalleryItem[]) => {
+    setItems(next);
+    setDirty(true);
+    clearError('images');
+  };
+
+  // ---- Discount % <-> discount price ----
+  const regular = num(form.regularPrice);
+  const discount = num(form.discountPrice);
+  const percent = discountPercent(regular, discount);
+
+  const onPercent = (e: ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setPercentDraft(value);
+    const p = Number(value);
+    if (value === '') set('discountPrice', '');
+    else if (Number.isFinite(regular) && regular > 0 && p > 0 && p < 100) set('discountPrice', String(round2(regular * (1 - p / 100))));
+  };
+
+  // ---- Tags ----
+  const addTags = (text: string) => {
+    const fresh = text
+      .split(',')
+      .map((t) => t.trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 30))
+      .filter((t) => t && !form.tags.includes(t));
+    if (fresh.length) set('tags', [...form.tags, ...new Set(fresh)].slice(0, MAX_TAGS));
+    setTagDraft('');
+  };
+
+  const onTagKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault();
+      addTags(tagDraft);
+    } else if (e.key === 'Backspace' && !tagDraft && form.tags.length) {
+      set('tags', form.tags.slice(0, -1));
+    }
+  };
+
+  const setHighlight = (i: number, value: string) => {
+    set('highlights', form.highlights.map((h, j) => (j === i ? value : h)));
+  };
+
+  // ---- Save ----
+  const submit = async (status: ProductStatus) => {
+    if (saving) return; // no double submissions
+    if (tagDraft.trim()) addTags(tagDraft);
+    const found = validate(form, items.length, limits, status);
+    setErrors(found);
+    const firstBad = FIELD_ORDER.find((f) => found[f]);
+    if (firstBad) {
+      setFormError('Please fix the highlighted fields.');
+      formRef.current?.querySelector(`[data-field="${firstBad}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    const { layout, files } = toLayout(items);
+    const tags = tagDraft.trim() ? [...new Set([...form.tags, ...tagDraft.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean)])] : form.tags;
+    const payload = toPayload({ ...form, tags }, status, layout);
+    setSaving(status);
+    setFormError('');
+    if (files.length) setProgress(0);
+    try {
+      const onProgress = files.length ? ({ percent: p }: { percent: number }) => setProgress(p) : undefined;
+      const res = id
+        ? await productAdminApi.update(id, payload, files, onProgress)
+        : await productAdminApi.create(payload, files, onProgress);
+      setDirty(false);
+      const saved = res.data.product;
+      const done =
+        status === 'draft'
+          ? `“${saved.title}” was saved as a draft. It isn’t visible in the shop.`
+          : editing
+            ? `“${saved.title}” was updated.`
+            : `“${saved.title}” was added to the store.`;
+      // One toast at a time: a storage fallback note goes into the same message.
+      notify(res.storage?.warning ? `${done} ${res.storage.warning}` : done, {
+        title: editing ? 'Product saved' : 'Product created',
+        ...(res.storage?.warning && { variant: 'info' as const }),
+      });
+      navigate('/admin/products');
+    } catch (err) {
+      const { message, fields } = readApiError(err);
+      // "price" comes back for the regular price when there is no discount.
+      const mapped: FieldErrors = { ...fields, ...(fields.price && { regularPrice: fields.price }), ...(fields.oldPrice && { regularPrice: fields.oldPrice }) };
+      setErrors(mapped);
+      setFormError(message);
+      setSaving(null);
+      setProgress(null);
+      const firstServerBad = FIELD_ORDER.find((f) => mapped[f]);
+      if (firstServerBad) formRef.current?.querySelector(`[data-field="${firstServerBad}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    submit(form.status);
+  };
+
+  const primary = items.find((i) => i.primary) ?? items[0];
+  const previewItem = items.find((i) => i.key === previewKey) ?? primary;
+  const categoryName = useMemo(() => categories.find((c) => c.slug === form.category)?.name, [categories, form.category]);
+
+  if (loadError) {
+    return (
+      <AccountPanel title="Edit product">
+        <EmptyState
+          icon={<AlertCircle size={26} />}
+          title="Couldn’t open this product"
+          action={
+            <Link to="/admin/products" className="btn btn--ghost">
+              Back to products
+            </Link>
+          }
+        >
+          {loadError}
+        </EmptyState>
+      </AccountPanel>
+    );
+  }
+
+  const busy = Boolean(saving) || loading;
+  const selling = Number.isFinite(discount) && discount > 0 && discount < regular ? discount : regular;
+  const cost = num(form.costPrice);
+  const margin = Number.isFinite(cost) && Number.isFinite(selling) && selling > 0 ? selling - cost : null;
+  const stockNum = num(form.stock);
+  const thresholdNum = Number.isFinite(num(form.lowStockThreshold)) ? num(form.lowStockThreshold) : 5;
+  const stockStatus = Number.isInteger(stockNum) ? stockStatusOf(stockNum, thresholdNum) : null;
+  const liveUrl = product && product.status === 'active' && product.isActive !== false ? `/product/${product.id}` : '';
+
+  return (
+    <AccountPanel
+      title={editing ? 'Edit product' : 'Add a new product'}
+      description={
+        editing
+          ? 'Change any detail or photo. Photos you don’t touch stay as they are.'
+          : 'Fill in the details, add photos, then publish it or keep it as a draft.'
+      }
+      action={
+        <Link to="/admin/products" className="btn btn--ghost btn--sm">
+          <ArrowLeft size={15} aria-hidden="true" /> All products
+        </Link>
+      }
+    >
+      {loading ? (
+        <div className="acc-skeleton-lines" aria-hidden="true">
+          <span className="skeleton" />
+          <span className="skeleton" />
+          <span className="skeleton" />
+          <span className="skeleton" />
+        </div>
+      ) : (
+        <form ref={formRef} className="product-form admin-product-form" onSubmit={onSubmit} noValidate aria-busy={busy}>
+          <div className="product-form__main">
+            {formError && (
+              <div className="form-alert" role="alert">
+                <AlertCircle size={16} aria-hidden="true" /> <span>{formError}</span>
+              </div>
+            )}
+
+            {/* ---- Basic information ---- */}
+            <section className="product-form__section">
+              <h3>Basic information</h3>
+              <div data-field="title">
+                <Field label="Product name" error={errors.title}>
+                  <input value={form.title} onChange={update('title')} placeholder="e.g. Premium Cotton T-Shirt, Navy" maxLength={120} disabled={busy} />
+                </Field>
+              </div>
+              <div data-field="shortDescription">
+                <Field label="Short description" optional error={errors.shortDescription} hint={`One line for product cards and search · ${form.shortDescription.length}/300`}>
+                  <input value={form.shortDescription} onChange={update('shortDescription')} placeholder="e.g. Breathable 100% cotton tee for everyday wear" maxLength={300} disabled={busy} />
+                </Field>
+              </div>
+              <div data-field="description">
+                <Field label="Description" error={errors.description} hint={`${form.description.length}/3000`}>
+                  <textarea
+                    rows={6}
+                    value={form.description}
+                    onChange={update('description')}
+                    placeholder="What is it, who is it for, materials, sizes, what’s in the box…"
+                    maxLength={3000}
+                    disabled={busy}
+                  />
+                </Field>
+              </div>
+              <div className="account-form__grid">
+                <div data-field="sku">
+                  <Field label="SKU" optional error={errors.sku} hint="Stock keeping unit, unique per product">
+                    <input
+                      value={form.sku}
+                      onChange={(e) => set('sku', e.target.value.toUpperCase().replace(/\s+/g, '-'))}
+                      placeholder="e.g. TEE-NVY-M"
+                      maxLength={40}
+                      autoCapitalize="characters"
+                      spellCheck={false}
+                      disabled={busy}
+                    />
+                  </Field>
+                </div>
+                <div data-field="brand">
+                  <Field label="Brand" error={errors.brand}>
+                    <input value={form.brand} onChange={update('brand')} placeholder="e.g. UrbanWear" maxLength={40} disabled={busy} />
+                  </Field>
+                </div>
+                <div data-field="category">
+                  <Field label="Category" error={errors.category}>
+                    <select value={form.category} onChange={update('category')} disabled={busy || !categories.length}>
+                      <option value="">{categories.length ? 'Choose a category' : 'Loading…'}</option>
+                      {categories.map((c) => (
+                        <option key={c.slug} value={c.slug}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                </div>
+                <div data-field="subcategory">
+                  <Field label="Subcategory" optional error={errors.subcategory}>
+                    <input value={form.subcategory} onChange={update('subcategory')} placeholder="e.g. T-shirts" maxLength={60} disabled={busy} />
+                  </Field>
+                </div>
+              </div>
+            </section>
+
+            {/* ---- Pricing ---- */}
+            <section className="product-form__section">
+              <h3>Pricing</h3>
+              <div className="account-form__grid pf-grid-3">
+                <div data-field="regularPrice">
+                  <Field label="Regular price (৳)" error={errors.regularPrice}>
+                    <input type="number" inputMode="decimal" min={1} step="any" value={form.regularPrice} onChange={update('regularPrice')} placeholder="1500" disabled={busy} />
+                  </Field>
+                </div>
+                <div data-field="discountPrice">
+                  <Field label="Discount price (৳)" optional error={errors.discountPrice} hint="What the customer pays on sale">
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min={1}
+                      step="any"
+                      value={form.discountPrice}
+                      onChange={(e) => {
+                        setPercentDraft(null);
+                        set('discountPrice', e.target.value);
+                      }}
+                      placeholder="1200"
+                      disabled={busy}
+                    />
+                  </Field>
+                </div>
+                <Field label="Discount (%)" optional hint={percent ? `Saves ${formatPrice(regular - discount)}` : 'Fills in the discount price'}>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={99}
+                    step={1}
+                    value={percentDraft ?? (percent ? String(percent) : '')}
+                    onChange={onPercent}
+                    onBlur={() => setPercentDraft(null)}
+                    placeholder="20"
+                    disabled={busy || !(regular > 0)}
+                  />
+                </Field>
+              </div>
+              <div className="account-form__grid">
+                <div data-field="costPrice">
+                  <Field
+                    label="Cost price (৳)"
+                    optional
+                    tag="Admin only"
+                    error={errors.costPrice}
+                    hint={
+                      margin !== null && form.costPrice.trim()
+                        ? `Profit per unit ${formatPrice(margin)} · margin ${Math.round((margin / selling) * 100)}%`
+                        : 'Never shown to customers or sellers'
+                    }
+                  >
+                    <input type="number" inputMode="decimal" min={0} step="any" value={form.costPrice} onChange={update('costPrice')} placeholder="800" disabled={busy} />
+                  </Field>
+                </div>
+              </div>
+            </section>
+
+            {/* ---- Inventory ---- */}
+            <section className="product-form__section">
+              <h3>Inventory</h3>
+              <div className="account-form__grid pf-grid-3">
+                <div data-field="stock">
+                  <Field label="Stock quantity" error={errors.stock} hint="Units ready to ship">
+                    <input type="number" inputMode="numeric" min={0} step={1} value={form.stock} onChange={update('stock')} placeholder="40" disabled={busy} />
+                  </Field>
+                </div>
+                <div data-field="lowStockThreshold">
+                  <Field label="Low stock alert" error={errors.lowStockThreshold} hint="Flag when stock falls to this">
+                    <input type="number" inputMode="numeric" min={0} step={1} value={form.lowStockThreshold} onChange={update('lowStockThreshold')} disabled={busy} />
+                  </Field>
+                </div>
+                <Field label="Availability">
+                  <select value={form.availability} onChange={update('availability')} disabled={busy}>
+                    {(Object.keys(AVAILABILITY_LABELS) as ProductAvailability[]).map((a) => (
+                      <option key={a} value={a}>
+                        {AVAILABILITY_LABELS[a]}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+              <p className="pf-inline-status">
+                <span>Stock status:</span>
+                {stockStatus ? <StockBadge stock={stockNum} threshold={thresholdNum} /> : <span className="pf-field__hint">Enter the stock quantity</span>}
+                {form.availability !== 'available' && <span className="pf-field__hint">· Customers can’t order it while it’s “{AVAILABILITY_LABELS[form.availability]}”.</span>}
+              </p>
+            </section>
+
+            {/* ---- Photos ---- */}
+            <section className="product-form__section" data-field="images">
+              <h3>Product photos</h3>
+              <p className="product-form__help">Square photos of at least 800×800 px look best. The first photo is the main one unless you pick another.</p>
+              <ImageManager items={items} onChange={onItems} limits={limits} disabled={busy} progress={progress} error={errors.images} />
+            </section>
+
+            {/* ---- Additional information ---- */}
+            <section className="product-form__section">
+              <h3>Additional information</h3>
+              <div data-field="tags">
+                <Field label="Tags" optional error={errors.tags} hint={`Help customers find it in search · ${form.tags.length}/${MAX_TAGS}. Press Enter or comma to add.`}>
+                  <div className={`tag-input ${busy ? 'is-disabled' : ''}`}>
+                    {form.tags.map((t) => (
+                      <span key={t} className="tag-input__tag">
+                        {t}
+                        <button type="button" onClick={() => set('tags', form.tags.filter((x) => x !== t))} aria-label={`Remove tag ${t}`} disabled={busy}>
+                          <X size={12} />
+                        </button>
+                      </span>
+                    ))}
+                    <input
+                      value={tagDraft}
+                      onChange={(e) => setTagDraft(e.target.value)}
+                      onKeyDown={onTagKey}
+                      onBlur={() => tagDraft.trim() && addTags(tagDraft)}
+                      placeholder={form.tags.length ? '' : 'e.g. cotton, summer'}
+                      maxLength={30}
+                      disabled={busy || form.tags.length >= MAX_TAGS}
+                      aria-label="Add a tag"
+                    />
+                  </div>
+                </Field>
+              </div>
+
+              <div data-field="highlights" className="pf-field">
+                <span className="pf-field__label">
+                  Highlights <span className="field__optional">(optional)</span>
+                </span>
+                <div className="highlight-list">
+                  {form.highlights.map((h, i) => (
+                    <div key={i} className="highlight-list__row">
+                      <input
+                        value={h}
+                        onChange={(e) => setHighlight(i, e.target.value)}
+                        placeholder={i === 0 ? 'e.g. 100% breathable cotton' : 'Another highlight'}
+                        maxLength={120}
+                        aria-label={`Highlight ${i + 1}`}
+                        disabled={busy}
+                      />
+                      {form.highlights.length > 1 && (
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--sm"
+                          aria-label={`Remove highlight ${i + 1}`}
+                          onClick={() => set('highlights', form.highlights.filter((_, j) => j !== i))}
+                          disabled={busy}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                {errors.highlights && <span className="field__error">{errors.highlights}</span>}
+                {form.highlights.length < MAX_HIGHLIGHTS && (
+                  <button type="button" className="btn btn--ghost btn--sm pf-add" onClick={() => set('highlights', [...form.highlights, ''])} disabled={busy}>
+                    <Plus size={14} aria-hidden="true" /> Add highlight
+                  </button>
+                )}
+              </div>
+
+              <fieldset className="pf-toggles" disabled={busy}>
+                <legend className="pf-field__label">Promotion</legend>
+                <label className="pf-toggle">
+                  <input type="checkbox" checked={form.isFeatured} onChange={toggle('isFeatured')} />
+                  <span>
+                    <b>Featured product</b>
+                    <small>Picked out on the home page and in featured lists</small>
+                  </span>
+                </label>
+                <label className="pf-toggle">
+                  <input type="checkbox" checked={form.isFlashSale} onChange={toggle('isFlashSale')} />
+                  <span>
+                    <b>Flash sale</b>
+                    <small>Shown in the flash deals strip</small>
+                  </span>
+                </label>
+                <label className="pf-toggle">
+                  <input type="checkbox" checked={form.isBestSeller} onChange={toggle('isBestSeller')} />
+                  <span>
+                    <b>Best seller</b>
+                    <small>Shown in the best sellers tab</small>
+                  </span>
+                </label>
+                <label className="pf-toggle">
+                  <input type="checkbox" checked={form.isNewArrival} onChange={toggle('isNewArrival')} />
+                  <span>
+                    <b>New arrival</b>
+                    <small>Shown in the new arrivals tab</small>
+                  </span>
+                </label>
+              </fieldset>
+            </section>
+
+            <div className="account-form__actions admin-product-form__actions">
+              <Link to="/admin/products" className="btn btn--ghost">
+                Cancel
+              </Link>
+              {form.status !== 'draft' && (
+                <button type="button" className="btn btn--ghost" onClick={() => submit('draft')} disabled={busy}>
+                  {saving === 'draft' ? <Loader2 size={16} className="spin" /> : <FileEdit size={16} aria-hidden="true" />}
+                  Save as draft
+                </button>
+              )}
+              <button type="submit" className="btn btn--primary" disabled={busy}>
+                {saving && saving === form.status ? <Loader2 size={16} className="spin" /> : <Save size={16} aria-hidden="true" />}
+                {saving && saving === form.status
+                  ? progress !== null && progress < 100
+                    ? `Uploading ${progress}%`
+                    : 'Saving…'
+                  : form.status === 'draft'
+                    ? 'Save draft'
+                    : editing
+                      ? 'Save changes'
+                      : form.status === 'archived'
+                        ? 'Save as archived'
+                        : 'Publish product'}
+              </button>
+            </div>
+          </div>
+
+          {/* ---- Side: publishing and the final gallery ---- */}
+          <aside className="product-preview admin-product-side" aria-label="Publishing and preview">
+            <div className="side-card">
+              <p className="product-preview__label">Publishing</p>
+              <Field label="Product status">
+                <select value={form.status} onChange={update('status')} disabled={busy}>
+                  <option value="active">Active: on sale in the shop</option>
+                  <option value="draft">Draft: hidden, still being prepared</option>
+                  <option value="archived">Archived: no longer sold</option>
+                </select>
+              </Field>
+              <Field label="Visibility" hint={form.visibility === 'unlisted' ? 'Not in the shop or search; anyone with the link can see it.' : 'Listed in the shop and search.'}>
+                <select value={form.visibility} onChange={update('visibility')} disabled={busy}>
+                  <option value="public">Public</option>
+                  <option value="unlisted">Unlisted (link only)</option>
+                </select>
+              </Field>
+              <dl className="side-card__meta">
+                <div>
+                  <dt>
+                    <CalendarClock size={13} aria-hidden="true" /> Created
+                  </dt>
+                  <dd>{product ? formatDateTime(product.createdAt) : 'When you save'}</dd>
+                </div>
+                {product && (
+                  <div>
+                    <dt>Last updated</dt>
+                    <dd>{formatDateTime(product.updatedAt)}</dd>
+                  </div>
+                )}
+                {product?.seller && (
+                  <div>
+                    <dt>Sold by</dt>
+                    <dd>{product.seller.shopName}</dd>
+                  </div>
+                )}
+              </dl>
+              {liveUrl && (
+                <Link to={liveUrl} className="btn btn--ghost btn--sm side-card__link" target="_blank" rel="noreferrer">
+                  <ExternalLink size={14} aria-hidden="true" /> View in shop
+                </Link>
+              )}
+            </div>
+
+            <div className="side-card">
+              <p className="product-preview__label">Gallery preview</p>
+              <div className="product-preview__card">
+                <div className="product-preview__image">
+                  {previewItem ? (
+                    <img src={previewItem.kind === 'new' ? previewItem.preview : sized(itemSrc(previewItem), 520)} alt="" />
+                  ) : (
+                    <span>
+                      <ImageOff size={28} aria-hidden="true" />
+                      No photos yet
+                    </span>
+                  )}
+                  {percent > 0 && <em className="product-preview__off">−{percent}%</em>}
+                  {previewItem && previewItem === primary && <em className="gallery-preview__main">Main photo</em>}
+                </div>
+                {items.length > 1 && (
+                  <div className="gallery-preview__thumbs" role="tablist" aria-label="Photos">
+                    {items.map((item, i) => (
+                      <button
+                        key={item.key}
+                        type="button"
+                        role="tab"
+                        aria-selected={item === previewItem}
+                        aria-label={`Show photo ${i + 1}`}
+                        className={item === previewItem ? 'is-active' : ''}
+                        onClick={() => setPreviewKey(item.key)}
+                      >
+                        <img src={item.kind === 'new' ? item.preview : sized(itemSrc(item), 120)} alt="" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="product-preview__body">
+                  <small>
+                    {form.brand || 'Brand'}
+                    {categoryName ? ` · ${categoryName}` : ''}
+                  </small>
+                  <strong>{form.title || 'Product name'}</strong>
+                  <p>
+                    <b>{Number.isFinite(selling) && selling > 0 ? formatPrice(selling) : '৳—'}</b>
+                    {percent > 0 && <s>{formatPrice(regular)}</s>}
+                  </p>
+                  <StatusBadges status={form.status} visibility={form.visibility} featured={form.isFeatured} />
+                </div>
+              </div>
+            </div>
+          </aside>
+        </form>
+      )}
+    </AccountPanel>
+  );
+}

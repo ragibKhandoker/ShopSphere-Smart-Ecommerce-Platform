@@ -50,7 +50,8 @@ export const shopNameTaken = (res) =>
 // POST /api/auth/register, /verify-otp and /resend-otp: see registrationController.ts.
 // Sign-up creates the account only after the emailed code is verified.
 
-// POST /api/auth/login   body: { email, password, remember? }
+// POST /api/auth/login   body: { email, password, remember?, loginAs? }
+// loginAs: 'admin' (the form's Admin option) lets only admin accounts in.
 // Sets the refresh-token cookie and returns { data: { accessToken, user } }.
 export const login = async (req, res) => {
   const { data, errors } = validateLogin(req.body);
@@ -82,6 +83,15 @@ export const login = async (req, res) => {
       success: false,
       code: 'ACCOUNT_DISABLED',
       message: 'This account has been deactivated. Please contact support.',
+    });
+  }
+
+  // The password was right, so saying what kind of account this is reveals nothing new.
+  if (data.loginAs === 'admin' && user.role !== 'admin') {
+    return res.status(403).json({
+      success: false,
+      code: 'NOT_ADMIN',
+      message: 'This account doesn’t have admin access. Choose Buyer or Seller to sign in.',
     });
   }
 

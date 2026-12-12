@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import Order, { FREE_SHIPPING_MIN, NEXT_STATUSES, SHIPPING_FEE, type OrderStatus } from '../models/Order.ts';
-import Product from '../models/Product.js';
+import Product, { ORDERABLE } from '../models/Product.js';
 import User from '../models/User.js';
 import { validatePlaceOrder, validateStatus } from '../validators/orderValidator.ts';
 
@@ -67,14 +67,14 @@ export const placeOrder = async (req: Request, res: Response) => {
   const reserved: ReservedItem[] = [];
   for (const { productId, quantity } of data.items) {
     const product = await Product.findOneAndUpdate(
-      { _id: productId, stock: { $gte: quantity }, isActive: { $ne: false } },
+      { _id: productId, stock: { $gte: quantity }, ...ORDERABLE },
       { $inc: { stock: -quantity, sold: quantity } },
       { returnDocument: 'after' },
     );
     if (!product) {
       await releaseStock(reserved);
-      const current = await Product.findById(productId).select('title stock isActive').lean();
-      const message = !current || current.isActive === false
+      const current = await Product.findOne({ _id: productId, ...ORDERABLE }).select('title stock').lean();
+      const message = !current
         ? 'A product in your cart is no longer available. Please remove it and try again.'
         : current.stock > 0
           ? `Only ${current.stock} left of “${current.title}”. Please lower the quantity.`
@@ -85,10 +85,10 @@ export const placeOrder = async (req: Request, res: Response) => {
       product: product._id,
       title: product.title,
       brand: product.brand,
-      image: product.image,
+      image: product.image ?? '',
       price: product.price,
       quantity,
-      ...(product.seller && { seller: product.seller }),
+      ...(product.seller ? { seller: product.seller } : {}),
     });
   }
 

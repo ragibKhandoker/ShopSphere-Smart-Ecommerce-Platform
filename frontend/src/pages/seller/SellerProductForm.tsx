@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { sellerApi } from '../../api/sellerApi.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
+import Field from '../../components/common/ProductField.tsx';
 import SellerStatusBanner from '../../components/seller/SellerStatusBanner.tsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useShop } from '../../context/ShopContext.tsx';
@@ -353,32 +354,3 @@ export default function SellerProductForm() {
   );
 }
 
-function Field({
-  label,
-  error,
-  hint,
-  optional,
-  children,
-}: {
-  label: string;
-  error?: string;
-  hint?: string;
-  optional?: boolean;
-  children: React.ReactElement;
-}) {
-  return (
-    <label className={`pf-field ${error ? 'pf-field--error' : ''}`}>
-      <span className="pf-field__label">
-        {label} {optional && <span className="field__optional">(optional)</span>}
-      </span>
-      {children}
-      {error ? (
-        <span className="field__error" role="alert">
-          {error}
-        </span>
-      ) : (
-        hint && <span className="pf-field__hint">{hint}</span>
-      )}
-    </label>
-  );
-}

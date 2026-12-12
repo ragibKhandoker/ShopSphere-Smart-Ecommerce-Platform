@@ -50,6 +50,16 @@ Forgot password (`/forgot-password` page) uses the same SMTP settings:
 | `POST /api/auth/verify-reset-code` | email, code | `200` + `data { resetToken }` (10 min, one use) |
 | `POST /api/auth/reset-password` | resetToken, newPassword, confirmPassword | `200`; every device signed out, confirmation emailed |
 
+## Admin product management (photos: Cloudinary + local fallback)
+
+Admins manage every product at `/admin/products` (list, search, filters) and
+`/admin/products/new` / `/admin/products/:id/edit` (details, prices, stock, up to 5 photos with
+drag-and-drop, main photo, reorder, replace, remove). Photos go to **Cloudinary**: put
+`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` in `backend/.env`.
+Without them (or when Cloudinary fails) photos are saved in `backend/uploads/products` instead
+(`ENABLE_LOCAL_FALLBACK`), which in production needs a persistent disk.
+Full API, setup and storage rules: [docs/PRODUCTS.md](docs/PRODUCTS.md).
+
 ## Architecture (MVC)
 
 ```
@@ -99,10 +109,13 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | GET    | `/api/auth/me`           | 🔒 `Authorization: Bearer <access token>` → current user              |
 | GET    | `/api/products`          | Query: `search`, `category`, `flashSale`, `bestSeller`, `newArrival` (`=true`), `sort` (`price_asc`, `price_desc`, `rating`, `newest`, `popular`), `page`, `limit` |
 | GET    | `/api/products/brands`   | Brands with product counts                                            |
-| GET    | `/api/products/:id`      |                                                                       |
-| POST   | `/api/products`          | Create                                                                |
-| PUT    | `/api/products/:id`      | Update                                                                |
-| DELETE | `/api/products/:id`      | Delete                                                                |
+| GET    | `/api/products/:id`      | Live products only (no drafts); never includes the cost price         |
+| POST   | `/api/products`          | 🔒 Admin (multipart, photos) or approved seller (JSON, photo link)    |
+| PUT    | `/api/products/:id`      | 🔒 Same; sellers only their own products                              |
+| DELETE | `/api/products/:id`      | 🔒 Same; also deletes the product's photos from storage               |
+| GET    | `/api/admin/products`    | 🔒 Admin: every product, status counts, filters                       |
+| GET    | `/api/admin/products/:id`| 🔒 Admin: one product for the edit form (with cost price)             |
+| GET    | `/api/uploads/products/:file` | Photos saved on the server (local storage / fallback)            |
 | GET    | `/api/categories`        | Includes live `productCount`                                          |
 | POST   | `/api/categories`        |                                                                       |
 | GET    | `/api/banners`           | Query: `placement` (`hero`, `side`, `promo`, `wide`)                  |
@@ -113,8 +126,8 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 
 > 🔒 = access token, 🍪 = refresh cookie. How sign-in sessions work: [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md).
 >
-> `authMiddleware` and `authorize('admin')` exist (`backend/src/middleware/authMiddleware.js`), but the
-> product/category/banner write endpoints are not protected with them yet (Sprint 2, feature #7).
+> Product endpoints in detail: [docs/PRODUCTS.md](docs/PRODUCTS.md). The category / banner / testimonial
+> write endpoints are not protected yet.
 
 ## Scripts
 

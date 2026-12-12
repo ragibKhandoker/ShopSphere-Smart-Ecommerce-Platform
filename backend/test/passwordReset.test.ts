@@ -196,6 +196,19 @@ describe('forgot password', () => {
     assert.equal((await forgot(EMAIL)).status, 200);
     assert.equal(outbox.length, 0);
   });
+
+  it('sends nothing to an admin address that was never verified, but does once it is', async () => {
+    await createUser(EMAIL, { role: 'admin', isEmailVerified: false });
+    const res = await forgot(EMAIL);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.message, GENERIC, 'same reply as any other email');
+    assert.equal(outbox.length, 0);
+
+    await User.updateOne({ email: EMAIL }, { isEmailVerified: true });
+    await skipCooldown();
+    assert.equal((await forgot(EMAIL)).status, 200);
+    assert.equal(outbox.length, 1);
+  });
 });
 
 // ---------- Verifying the code ----------

@@ -11,11 +11,13 @@
     "test": "node --test --experimental-test-module-mocks --test-concurrency=1 \"test/**/*.test.ts\"",
     "seed": "node src/seed/seed.js",
     "seed:destroy": "node src/seed/seed.js --destroy",
+    "create-admin": "node src/scripts/createAdmin.ts",
     "make-admin": "node src/scripts/makeAdmin.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
+    "cloudinary": "^2.11.0",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
@@ -24,12 +26,14 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.13.2",
     "morgan": "^1.12.1",
+    "multer": "^2.5.0",
     "nodemailer": "^10.6.6"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
+    "@types/multer": "^2.3.0",
     "@types/node": "^26.6.11",
     "@types/supertest": "^7.2.1",
     "mongodb-memory-server": "^12.0.0",

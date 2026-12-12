@@ -1,22 +1,82 @@
+import crypto from 'node:crypto';
 import mongoose from 'mongoose';
+
+export const PRODUCT_STATUSES = ['active', 'draft', 'archived'];
+// public: listed in the shop and search. unlisted: only reachable by its link.
+export const PRODUCT_VISIBILITIES = ['public', 'unlisted'];
+// available: can be ordered. coming_soon / discontinued: shown, but can't be ordered.
+export const PRODUCT_AVAILABILITIES = ['available', 'coming_soon', 'discontinued'];
+export const IMAGE_PROVIDERS = ['cloudinary', 'local', 'external'];
+export const MAX_IMAGES_HARD_LIMIT = 20;
+export const DEFAULT_LOW_STOCK = 5;
+
+// Products customers can open (by link): not drafts / archived, not hidden because their
+// seller isn't approved. Older products without a status count as active.
+export const LIVE = { isActive: { $ne: false }, status: { $nin: ['draft', 'archived'] } };
+// Products listed in the shop, search and category counts.
+export const LISTED = { ...LIVE, visibility: { $ne: 'unlisted' } };
+// Products that can be ordered right now.
+export const ORDERABLE = { ...LIVE, availability: { $nin: ['coming_soon', 'discontinued'] } };
+
+// One product photo. Cloudinary photos: public_id is Cloudinary's id. Local photos: the
+// file name in LOCAL_UPLOAD_DIR. External photos (an https link, e.g. the demo data or a
+// seller's photo link) are never deleted from anywhere.
+const imageSchema = new mongoose.Schema(
+  {
+    public_id: { type: String, default: '' },
+    secure_url: { type: String, required: true },
+    provider: { type: String, enum: IMAGE_PROVIDERS, required: true },
+    width: { type: Number, min: 0 },
+    height: { type: Number, min: 0 },
+    format: { type: String },
+    bytes: { type: Number, min: 0 },
+    isPrimary: { type: Boolean, default: false },
+    order: { type: Number, default: 0, min: 0 },
+  },
+  { _id: true, id: true, toJSON: { virtuals: true } },
+);
 
 const productSchema = new mongoose.Schema(
   {
     title: { type: String, required: true, trim: true },
+    // URL-friendly name, unique. Made from the title when the product is created.
+    slug: { type: String, trim: true, lowercase: true },
     brand: { type: String, required: true, trim: true },
     category: { type: String, required: true, lowercase: true, trim: true },
+    subcategory: { type: String, trim: true, default: '' },
+    sku: { type: String, trim: true, uppercase: true },
+    shortDescription: { type: String, trim: true, default: '' },
     description: { type: String, default: '' },
     highlights: { type: [String], default: [] },
+    tags: { type: [String], default: [] },
+    // What the customer pays. oldPrice is the regular price, shown crossed out when higher.
     price: { type: Number, required: true, min: 0 },
     oldPrice: { type: Number, min: 0 },
+    // What the product costs the store: admins only, never sent to the shop.
+    costPrice: { type: Number, min: 0, select: false },
     rating: { type: Number, default: 0, min: 0, max: 5 },
     reviews: { type: Number, default: 0, min: 0 },
     stock: { type: Number, default: 0, min: 0 },
+    lowStockThreshold: { type: Number, default: DEFAULT_LOW_STOCK, min: 0 },
     sold: { type: Number, default: 0, min: 0 },
-    image: { type: String, required: true },
+    // The main photo's URL, kept in step with `images` (cards, cart and orders use it).
+    // Required unless the product is a draft or archived (set below).
+    image: { type: String },
+    images: {
+      type: [imageSchema],
+      default: [],
+      validate: {
+        validator: (list) => list.length <= MAX_IMAGES_HARD_LIMIT,
+        message: `A product can have at most ${MAX_IMAGES_HARD_LIMIT} photos`,
+      },
+    },
     isFlashSale: { type: Boolean, default: false },
     isBestSeller: { type: Boolean, default: false },
     isNewArrival: { type: Boolean, default: false },
+    isFeatured: { type: Boolean, default: false },
+    status: { type: String, enum: PRODUCT_STATUSES, default: 'active' },
+    visibility: { type: String, enum: PRODUCT_VISIBILITIES, default: 'public' },
+    availability: { type: String, enum: PRODUCT_AVAILABILITIES, default: 'available' },
     // The seller who listed it; empty for ShopSphere's own products.
     seller: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
     // false hides it from the shop (e.g. while its seller is not approved).
@@ -24,9 +84,23 @@ const productSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-    toJSON: { virtuals: true },
+    // Two admins saving the same product at once: the second save fails instead of
+    // silently undoing the first one's changes.
+    optimisticConcurrency: true,
   },
 );
+
+// Set apart from the schema options so Mongoose still infers the field types.
+productSchema.set('toJSON', {
+  virtuals: true,
+  transform(_doc, ret) {
+    // Products from before multi-photo support: show their one photo as the gallery.
+    if ((!ret.images || ret.images.length === 0) && ret.image) {
+      ret.images = [{ id: 'legacy', public_id: '', secure_url: ret.image, provider: 'external', isPrimary: true, order: 0 }];
+    }
+    return ret;
+  },
+});
 
 // Discount % is derived from price and oldPrice, so it can never go stale.
 productSchema.virtual('discount').get(function () {
@@ -34,6 +108,67 @@ productSchema.virtual('discount').get(function () {
   return Math.round(((this.oldPrice - this.price) / this.oldPrice) * 100);
 });
 
+// The same prices under the names the admin form uses.
+productSchema.virtual('regularPrice').get(function () {
+  return this.oldPrice && this.oldPrice > this.price ? this.oldPrice : this.price;
+});
+productSchema.virtual('discountPrice').get(function () {
+  return this.oldPrice && this.oldPrice > this.price ? this.price : null;
+});
+
+productSchema.virtual('stockStatus').get(function () {
+  const threshold = this.lowStockThreshold ?? DEFAULT_LOW_STOCK;
+  if (!(this.stock > 0)) return 'out_of_stock';
+  return this.stock <= threshold ? 'low_stock' : 'in_stock';
+});
+
+export const slugify = (text) =>
+  String(text ?? '')
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80)
+    .replace(/-+$/g, '') || 'product';
+
+productSchema.pre('validate', async function () {
+  // Photos: numbered in order, exactly one primary, and `image` = the primary photo.
+  if (this.images.length) {
+    const sorted = [...this.images].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    const primaryAt = Math.max(0, sorted.findIndex((img) => img.isPrimary));
+    sorted.forEach((img, i) => {
+      img.order = i;
+      img.isPrimary = i === primaryAt;
+    });
+    if (sorted.some((img, i) => img !== this.images[i])) this.images = sorted;
+    this.image = sorted[primaryAt].secure_url;
+  } else if (this.isModified('images') && !this.isNew) {
+    // Every photo removed (allowed for drafts only: see `image` above).
+    this.image = undefined;
+  }
+
+  if (this.sku === '') this.sku = undefined;
+
+  // A unique slug, made once. If the name is taken a short random tail is added.
+  if (!this.slug) {
+    const base = slugify(this.title);
+    const taken = await mongoose.model('Product').exists({ slug: base, _id: { $ne: this._id } });
+    this.slug = taken ? `${base}-${crypto.randomBytes(3).toString('hex')}` : base;
+  }
+});
+
+// Only drafts and archived products may be without a photo.
+productSchema.path('image').required(function () {
+  return this.status !== 'draft' && this.status !== 'archived';
+}, 'Add at least one product photo before publishing');
+
 productSchema.index({ category: 1 });
+productSchema.index({ slug: 1 }, { unique: true, sparse: true });
+productSchema.index({ sku: 1 }, { unique: true, sparse: true });
+productSchema.index({ tags: 1 });
+productSchema.index({ status: 1, createdAt: -1 });
+// Finding the products that use a photo, before deleting it.
+productSchema.index({ 'images.public_id': 1 });
 
 export default mongoose.model('Product', productSchema);

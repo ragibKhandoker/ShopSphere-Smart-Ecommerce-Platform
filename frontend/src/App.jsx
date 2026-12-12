@@ -2,7 +2,7 @@ import { lazy, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import AdminRoute from './components/auth/AdminRoute.tsx';
 import SellerRoute from './components/auth/SellerRoute.tsx';
-import { GuestRoute, ProtectedRoute } from './components/auth/RouteGuards.jsx';
+import { GuestRoute, ProtectedRoute, ShopperRoute } from './components/auth/RouteGuards.jsx';
 import Layout from './components/layout/Layout.jsx';
 import HomePage from './pages/HomePage.jsx';
 
@@ -24,7 +24,10 @@ const OrderDetailsPage = lazy(() => import('./pages/orders/OrderDetailsPage.tsx'
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage.tsx'));
 const AdminOrdersPage = lazy(() => import('./pages/admin/AdminOrdersPage.tsx'));
 const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage.tsx'));
+const AdminProfilePage = lazy(() => import('./pages/admin/AdminProfilePage.tsx'));
 const AdminSellersPage = lazy(() => import('./pages/admin/AdminSellersPage.tsx'));
+const AdminProductsPage = lazy(() => import('./pages/admin/AdminProductsPage.tsx'));
+const AdminProductFormPage = lazy(() => import('./pages/admin/AdminProductFormPage.tsx'));
 const SellerOverview = lazy(() => import('./pages/seller/SellerOverview.tsx'));
 const SellerProducts = lazy(() => import('./pages/seller/SellerProducts.tsx'));
 const SellerProductForm = lazy(() => import('./pages/seller/SellerProductForm.tsx'));
@@ -62,10 +65,12 @@ export default function App() {
             {/* Account area: one sidebar layout for the account, orders and admin pages. */}
             <Route element={<AccountLayout />}>
               <Route path="account">
-                <Route index element={<AccountOverview />} />
+                <Route element={<ShopperRoute />}>
+                  <Route index element={<AccountOverview />} />
+                  <Route path="profile" element={<ProfileForm />} />
+                </Route>
                 <Route path="orders" element={<Navigate to="/my-orders" replace />} />
                 <Route path="wishlist" element={<AccountWishlist />} />
-                <Route path="profile" element={<ProfileForm />} />
                 <Route path="addresses" element={<AddressBook />} />
                 <Route path="security" element={<AccountSecurity />} />
               </Route>
@@ -73,9 +78,13 @@ export default function App() {
               <Route path="my-orders/:id" element={<OrderDetailsPage />} />
               <Route element={<AdminRoute />}>
                 <Route path="admin" element={<Navigate to="/admin/dashboard" replace />} />
+                <Route path="admin/profile" element={<AdminProfilePage />} />
                 <Route path="admin/dashboard" element={<AdminDashboardPage />} />
                 <Route path="admin/orders" element={<AdminOrdersPage />} />
                 <Route path="admin/sellers" element={<AdminSellersPage />} />
+                <Route path="admin/products" element={<AdminProductsPage />} />
+                <Route path="admin/products/new" element={<AdminProductFormPage />} />
+                <Route path="admin/products/:id/edit" element={<AdminProductFormPage />} />
               </Route>
               {/* Seller Center: seller accounts only (the API checks again on every call). */}
               <Route path="seller" element={<SellerRoute />}>

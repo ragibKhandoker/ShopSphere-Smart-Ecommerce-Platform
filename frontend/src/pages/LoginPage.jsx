@@ -1,7 +1,7 @@
 import { Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import AccountTypeSwitch from '../components/auth/AccountTypeSwitch.tsx';
+import { SignInTypeSwitch } from '../components/auth/AccountTypeSwitch.tsx';
 import AuthLayout from '../components/auth/AuthLayout.jsx';
 import FormField from '../components/auth/FormField.jsx';
 import GoogleButton from '../components/auth/GoogleButton.tsx';
@@ -14,6 +14,34 @@ import { pendingSignup } from '../utils/pendingSignup.ts';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const IMAGE = 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1000&h=1400&fit=crop&auto=format&q=80';
 
+// The page's wording for each "Sign in as" option.
+const COPY = {
+  buyer: {
+    eyebrow: 'Welcome back',
+    heading: 'Your favourite store, one sign-in away.',
+    text: 'Track orders, save your wishlist and check out faster with your ShopSphere account.',
+    title: 'Sign in to your account',
+    placeholder: 'you@example.com',
+    submit: 'Sign In',
+  },
+  seller: {
+    eyebrow: 'ShopSphere Seller Center',
+    heading: 'Your shop, one sign-in away.',
+    text: 'Manage your products, keep stock up to date and follow every order in your Seller Center.',
+    title: 'Sign in to Seller Center',
+    placeholder: 'Your seller account email',
+    submit: 'Sign in to Seller Center',
+  },
+  admin: {
+    eyebrow: 'ShopSphere Admin',
+    heading: 'The whole store, under control.',
+    text: 'Follow sales, manage products and orders, and review new sellers from one dashboard.',
+    title: 'Sign in as admin',
+    placeholder: 'Your admin email',
+    submit: 'Sign in as admin',
+  },
+};
+
 const validate = ({ email, password }) => {
   const errors = {};
   if (!email.trim()) errors.email = 'Email is required';
@@ -22,6 +50,14 @@ const validate = ({ email, password }) => {
   return errors;
 };
 
+const AdminPerks = () => (
+  <ul className="auth__perks">
+    <li>Live sales and order figures</li>
+    <li>Products, stock and photos</li>
+    <li>Orders and seller approvals</li>
+  </ul>
+);
+
 export default function LoginPage() {
   const { login, loginWithGoogle, sessionNotice } = useAuth();
   const { notify } = useShop();
@@ -29,8 +65,15 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   // Buyer or seller: the account itself decides where you land, this sets the page's wording.
-  const isSeller = params.get('type') === 'seller';
-  const setType = (next) => setParams(next === 'seller' ? { type: 'seller' } : {}, { replace: true, state: location.state });
+  // Admin: the server lets only admin accounts in.
+  const type = ['seller', 'admin'].includes(params.get('type')) ? params.get('type') : 'buyer';
+  const isSeller = type === 'seller';
+  const isAdmin = type === 'admin';
+  const copy = COPY[type];
+  const setType = (next) => {
+    setFormError('');
+    setParams(next === 'buyer' ? {} : { type: next }, { replace: true, state: location.state });
+  };
 
   // Coming back from "forgot password": the email is filled in.
   const [form, setForm] = useState(() => ({ email: location.state?.email ?? '', password: '', remember: true }));
@@ -61,9 +104,11 @@ export default function LoginPage() {
     setSubmitting(true);
     setFormError('');
     try {
-      const user = await login({ email: form.email.trim(), password: form.password, remember: form.remember });
+      const user = await login({ email: form.email.trim(), password: form.password, remember: form.remember, loginAs: isAdmin ? 'admin' : undefined });
       const first = user.name.split(' ')[0];
-      if (isSeller && user.role !== 'seller') {
+      if (user.role === 'admin') {
+        notify(`Welcome back, ${first}! Opening your admin dashboard.`, { title: 'Signed in as admin' });
+      } else if (isSeller && user.role !== 'seller') {
         // Signed in on the seller tab with a shopping account: say so instead of failing.
         notify(`You’re signed in with your shopping account, ${first}. To sell, open a seller account with another email.`, {
           title: 'This isn’t a seller account',
@@ -119,25 +164,26 @@ export default function LoginPage() {
   return (
     <AuthLayout
       image={IMAGE}
-      eyebrow={isSeller ? 'ShopSphere Seller Center' : 'Welcome back'}
-      heading={isSeller ? 'Your shop, one sign-in away.' : 'Your favourite store, one sign-in away.'}
-      text={
-        isSeller
-          ? 'Manage your products, keep stock up to date and follow every order in your Seller Center.'
-          : 'Track orders, save your wishlist and check out faster with your ShopSphere account.'
-      }
+      eyebrow={copy.eyebrow}
+      heading={copy.heading}
+      text={copy.text}
+      asideExtra={isAdmin ? <AdminPerks /> : undefined}
     >
       <div className="auth__form-head">
-        <h1>{isSeller ? 'Sign in to Seller Center' : 'Sign in to your account'}</h1>
-        <p>
-          {isSeller ? 'New seller? ' : 'New to ShopSphere? '}
-          <Link to={isSeller ? '/register?type=seller' : '/register'} state={location.state}>
-            {isSeller ? 'Open your shop' : 'Create an account'}
-          </Link>
-        </p>
+        <h1>{copy.title}</h1>
+        {isAdmin ? (
+          <p>For store administrators only.</p>
+        ) : (
+          <p>
+            {isSeller ? 'New seller? ' : 'New to ShopSphere? '}
+            <Link to={isSeller ? '/register?type=seller' : '/register'} state={location.state}>
+              {isSeller ? 'Open your shop' : 'Create an account'}
+            </Link>
+          </p>
+        )}
       </div>
 
-      <AccountTypeSwitch value={isSeller ? 'seller' : 'buyer'} onChange={setType} disabled={busy} label="Sign in as" />
+      <SignInTypeSwitch value={type} onChange={setType} disabled={busy} label="Sign in as" />
 
       {formError ? (
         <div className="form-alert" role="alert">
@@ -161,7 +207,7 @@ export default function LoginPage() {
           type="email"
           name="email"
           autoComplete="email"
-          placeholder={isSeller ? 'Your seller account email' : 'you@example.com'}
+          placeholder={copy.placeholder}
           value={form.email}
           onChange={update('email')}
           error={errors.email}
@@ -179,9 +225,12 @@ export default function LoginPage() {
           error={errors.password}
           disabled={busy}
           aside={
-            <Link to="/forgot-password" className="link-sm" state={{ email: form.email.trim() }}>
-              Forgot password?
-            </Link>
+            // Admin passwords aren't reset by email (see docs/AUTHENTICATION.md).
+            !isAdmin && (
+              <Link to="/forgot-password" className="link-sm" state={{ email: form.email.trim() }}>
+                Forgot password?
+              </Link>
+            )
           }
         />
 
@@ -196,13 +245,13 @@ export default function LoginPage() {
               <Loader2 size={18} className="spin" /> Signing in…
             </>
           ) : (
-            <>{isSeller ? 'Sign in to Seller Center' : 'Sign In'}</>
+            copy.submit
           )}
         </button>
       </form>
 
-      {/* Google creates shopping accounts only, so the seller tab keeps to email sign-in. */}
-      {!isSeller && (
+      {/* Google creates shopping accounts only, so the other options keep to email sign-in. */}
+      {type === 'buyer' && (
         <div className="auth__alt">
           <div className="auth__divider" role="separator">
             <span>or</span>

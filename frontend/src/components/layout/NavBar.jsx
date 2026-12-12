@@ -92,8 +92,8 @@ export default function NavBar({ categories, menuOpen, onCloseMenu }) {
           </button>
         </div>
         {user ? (
-          <Link to="/account" className="mobile-menu__account">
-            Hello, {user.name.split(' ')[0]}. Go to my account
+          <Link to={user.role === 'admin' ? '/admin/dashboard' : '/account'} className="mobile-menu__account">
+            Hello, {user.name.split(' ')[0]}. Go to {user.role === 'admin' ? 'the admin area' : 'my account'}
           </Link>
         ) : (
           <div className="auth-buttons auth-buttons--block">

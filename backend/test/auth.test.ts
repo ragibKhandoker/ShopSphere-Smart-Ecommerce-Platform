@@ -47,6 +47,7 @@ mock.module(new URL('../src/config/mailer.ts', import.meta.url).href, {
 const { default: app } = await import('../src/app.js');
 const { default: User } = await import('../src/models/User.js');
 const { default: RefreshToken } = await import('../src/models/RefreshToken.ts');
+const { ensureAdminAccount } = await import('../src/services/adminAccount.ts');
 const { default: PendingRegistration } = await import('../src/models/PendingRegistration.ts');
 
 // ---------- Helpers ----------
@@ -206,6 +207,59 @@ describe('login', () => {
     const res = await request(app).post('/api/auth/login').send({});
     assert.equal(res.status, 400);
     assert.ok(res.body.errors.email && res.body.errors.password);
+  });
+});
+
+// ---------- Admin account and "Sign in as admin" ----------
+
+describe('admin sign-in', () => {
+  const ADMIN = { ADMIN_EMAIL: 'Boss@Example.com', ADMIN_PASSWORD: 'AdminPass1@', ADMIN_NAME: undefined };
+  const signIn = (email: string, password: string) =>
+    request(app).post('/api/auth/login').send({ email, password, loginAs: 'admin' });
+
+  it('creates the admin from the environment once, and lets it use the admin API', async () => {
+    await withEnv(ADMIN, async () => {
+      assert.equal((await ensureAdminAccount()).status, 'created');
+      assert.equal((await ensureAdminAccount()).status, 'exists');
+    });
+    assert.equal(await User.countDocuments(), 1);
+    const stored = await User.findOne({ email: 'boss@example.com' }).select('+password').lean();
+    assert.ok(String(stored?.password).startsWith('$2'), 'bcrypt hash');
+
+    const res = await signIn('boss@example.com', 'AdminPass1@');
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.data.user.role, 'admin');
+    const stats = await request(app).get('/api/admin/dashboard/stats').set('Authorization', `Bearer ${res.body.data.accessToken}`);
+    assert.equal(stats.status, 200);
+  });
+
+  it('refuses customers and sellers without starting a session', async () => {
+    await createUser();
+    const res = await signIn('shopper@example.com', PASSWORD);
+    assert.equal(res.status, 403);
+    assert.equal(res.body.code, 'NOT_ADMIN');
+    assert.equal(refreshSetCookie(res), undefined);
+    assert.equal(await RefreshToken.countDocuments(), 0);
+    assert.equal((await signIn('shopper@example.com', 'Wrong1234')).status, 401, 'a wrong password says nothing about the account');
+  });
+
+  it('keeps a changed password on restart, and resets it only when asked', async () => {
+    await withEnv(ADMIN, () => ensureAdminAccount().then(() => {}));
+    await withEnv({ ...ADMIN, ADMIN_PASSWORD: 'Another1@' }, async () => {
+      await ensureAdminAccount();
+      assert.equal((await signIn('boss@example.com', 'AdminPass1@')).status, 200);
+      assert.equal((await ensureAdminAccount({ resetPassword: true })).status, 'password-reset');
+    });
+    assert.equal((await signIn('boss@example.com', 'AdminPass1@')).status, 401);
+    assert.equal((await signIn('boss@example.com', 'Another1@')).status, 200);
+  });
+
+  it('never promotes an existing customer, and skips missing or weak settings', async () => {
+    await createUser('boss@example.com');
+    await withEnv(ADMIN, async () => assert.equal((await ensureAdminAccount()).status, 'not-admin'));
+    await withEnv({ ...ADMIN, ADMIN_PASSWORD: 'weak' }, async () => assert.equal((await ensureAdminAccount()).status, 'invalid'));
+    await withEnv({ ...ADMIN, ADMIN_EMAIL: undefined }, async () => assert.equal((await ensureAdminAccount()).status, 'not-configured'));
+    assert.equal((await User.findOne({ email: 'boss@example.com' }))?.role, 'customer');
   });
 });
 

@@ -44,6 +44,19 @@ appears in a JSON response.
 - On success a new session (token family) is created: refresh cookie + `200 { data: { accessToken, user } }`.
 - `remember: false` ("Keep me signed in" unticked) makes the cookie a browser-session cookie.
 - Google sign-in (`POST /api/auth/google`) ends the same way.
+- `loginAs: "admin"` (the form's **Admin** option, `/login?type=admin`) lets only admin accounts in;
+  anyone else gets `403 NOT_ADMIN` and no session. It never grants a role.
+
+### Admin account
+
+Public sign-up can't create an admin. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (optionally
+`ADMIN_NAME`) in `backend/.env`; the server creates the account on its next start, or run
+`npm run create-admin`. An existing account is left alone, so a password changed on the site
+survives restarts. Forgotten password: `npm run create-admin -- --reset-password`.
+
+The address isn't verified, so it can't be used to get in: password-reset emails and Google
+linking are refused for admins with an unverified email. `npm run make-admin -- <email>`
+promotes an existing account instead.
 
 ### Calling the API
 

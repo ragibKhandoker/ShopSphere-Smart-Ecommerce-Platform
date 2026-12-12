@@ -1,11 +1,20 @@
-// Unsplash serves any size on request, so ask for roughly the size each image is
-// actually shown at instead of the large originals stored in the database.
+// Unsplash and Cloudinary serve any size on request, so ask for roughly the size each image
+// is actually shown at instead of the large originals stored in the database.
+import { assetUrl } from './assetUrl.ts';
 
 const QUALITY = 70;
+const CLOUDINARY_UPLOAD = '/image/upload/';
 
 // Same photo at `width` px wide (height scaled to keep the stored aspect ratio).
 export function sized(url, width) {
-  if (!url || !url.includes('images.unsplash.com')) return url;
+  if (!url) return url;
+  // Photos saved on our own server: served by the API (on another domain in production).
+  if (url.startsWith('/api/')) return assetUrl(url);
+  // Cloudinary: resized, best format for the browser (WEBP / AVIF) and automatic quality.
+  if (url.includes('res.cloudinary.com') && url.includes(CLOUDINARY_UPLOAD)) {
+    return url.replace(CLOUDINARY_UPLOAD, `${CLOUDINARY_UPLOAD}c_limit,w_${width},f_auto,q_auto/`);
+  }
+  if (!url.includes('images.unsplash.com')) return url;
   const u = new URL(url);
   const w = Number(u.searchParams.get('w'));
   const h = Number(u.searchParams.get('h'));

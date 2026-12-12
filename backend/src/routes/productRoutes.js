@@ -8,15 +8,22 @@ import {
   updateProduct,
 } from '../controllers/productController.ts';
 import { authMiddleware, authorize } from '../middleware/authMiddleware.js';
+import { productWriteLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { requireApprovedSeller } from '../middleware/sellerMiddleware.ts';
+import { productImageUpload } from '../middleware/uploadMiddleware.ts';
 
 const router = Router();
 
 // Changing products needs a signed-in admin, or a seller whose shop is approved.
-const canManage = [authMiddleware, authorize('admin', 'seller'), requireApprovedSeller];
+// Photo files (multipart/form-data) are accepted from admins only; sellers send a photo link.
+const canManage = [productWriteLimiter, authMiddleware, authorize('admin', 'seller'), requireApprovedSeller];
 
-router.route('/').get(getProducts).post(...canManage, createProduct);
+router.route('/').get(getProducts).post(...canManage, productImageUpload, createProduct);
 router.get('/brands', getBrands);
-router.route('/:id').get(getProductById).put(...canManage, updateProduct).delete(...canManage, deleteProduct);
+router
+  .route('/:id')
+  .get(getProductById)
+  .put(...canManage, productImageUpload, updateProduct)
+  .delete(...canManage, deleteProduct);
 
 export default router;

@@ -97,5 +97,9 @@ export const validateLogin = (body = {}) => {
   else if (!EMAIL_RE.test(email)) errors.email = 'Please enter a valid email address';
   if (!password) errors.password = 'Password is required';
 
-  return { data: { email, password }, errors };
+  // Which option was chosen on the sign-in form. Only "admin" changes anything: it narrows who
+  // may sign in and never grants a role.
+  const loginAs = body.loginAs === 'admin' ? 'admin' : undefined;
+
+  return { data: { email, password, loginAs }, errors };
 };

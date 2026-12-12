@@ -1,0 +1,19 @@
+# Dependencies: installed with `npm install`, never committed (any folder)
+node_modules/
+
+# Build output
+dist/
+
+# Secrets: only the .env.example files are committed
+.env
+.env.*
+!.env.example
+
+# Product photos saved on the local disk
+backend/uploads/
+
+# Logs and OS / editor files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

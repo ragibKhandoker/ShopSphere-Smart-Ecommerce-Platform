@@ -81,8 +81,10 @@ export function AuthProvider({ children }) {
   }, []);
 
   // `remember` ("Keep me signed in"): off = the cookie is dropped when the browser closes.
+  // `loginAs: 'admin'`: the server refuses accounts that aren't admins.
   const login = useCallback(
-    async ({ email, password, remember = true }) => startSession(await api.auth.login({ email, password, remember })),
+    async ({ email, password, remember = true, loginAs }) =>
+      startSession(await api.auth.login({ email, password, remember, loginAs })),
     [startSession],
   );
 

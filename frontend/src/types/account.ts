@@ -31,6 +31,8 @@ export interface SellerInfo {
 }
 
 export type AccountType = 'buyer' | 'seller';
+/** The options on the sign-in form. Admin accounts can't be registered, only signed in to. */
+export type SignInType = AccountType | 'admin';
 
 export interface RegisterInput {
   name: string;
@@ -114,7 +116,7 @@ export interface AuthContextValue {
   /** Set when the session ended without the user signing out: shown on the login page. */
   sessionNotice: 'expired' | 'revoked' | null;
   clearSessionNotice: () => void;
-  login: (data: { email: string; password: string; remember?: boolean }) => Promise<User>;
+  login: (data: { email: string; password: string; remember?: boolean; loginAs?: 'admin' }) => Promise<User>;
   /** Sends the form; the account exists only after verifyEmail(). */
   register: (data: RegisterInput) => Promise<{ message: string; verification: VerificationInfo }>;
   /** Checks the emailed code, creates the account and signs in. */

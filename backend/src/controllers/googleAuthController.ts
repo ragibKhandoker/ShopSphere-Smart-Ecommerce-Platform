@@ -48,6 +48,15 @@ export const googleAuth = async (req: Request, res: Response) => {
 
   if (!user) {
     user = await User.findOne({ email });
+    if (user?.role === 'admin' && !user.isEmailVerified) {
+      // Nobody has proved they own an admin's unverified address (e.g. ADMIN_EMAIL), so owning
+      // that inbox must not open the store's admin account.
+      return res.status(403).json({
+        success: false,
+        code: 'PASSWORD_REQUIRED',
+        message: 'Please sign in to this account with its email and password.',
+      });
+    }
     if (user) {
       // Same, Google-verified email: link Google to the existing account.
       user.googleId = payload.sub;

@@ -73,7 +73,11 @@ export default function ProfileForm() {
   return (
     <AccountPanel
       title="Profile information"
-      description="Your name and contact details, used for orders and delivery updates."
+      description={
+        user.role === 'admin'
+          ? 'Your name, photo and contact details as the store’s administrator.'
+          : 'Your name and contact details, used for orders and delivery updates.'
+      }
       action={
         !editing && (
           <button type="button" className="btn btn--ghost btn--sm" onClick={startEdit}>
@@ -128,7 +132,7 @@ export default function ProfileForm() {
                 icon={Phone}
                 autoComplete="tel"
                 placeholder="017XXXXXXXX"
-                hint="Optional. Used for delivery updates."
+                hint={user.role === 'admin' ? 'Optional.' : 'Optional. Used for delivery updates.'}
               />
             </div>
 
