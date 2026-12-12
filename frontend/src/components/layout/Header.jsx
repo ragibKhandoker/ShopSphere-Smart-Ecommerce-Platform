@@ -1,16 +1,22 @@
 import { ChevronDown, Heart, Menu, ShoppingBag } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useCategories } from '../../context/CategoryContext.tsx';
 import { useShop } from '../../context/ShopContext.tsx';
+import { useWishlist } from '../../context/WishlistContext.tsx';
+import { categoryUrl, optionLabel } from '../../utils/categories.ts';
 import { formatPrice } from '../../utils/format.js';
 import Logo from '../common/Logo.jsx';
 import ThemeToggle from '../common/ThemeToggle.jsx';
+import WishlistCount from '../wishlist/WishlistCount.tsx';
 import AccountMenu from './AccountMenu.jsx';
 
-export default function Header({ categories, onOpenMenu }) {
+export default function Header({ onOpenMenu }) {
   const navigate = useNavigate();
+  const { categories } = useCategories();
   const [params] = useSearchParams();
-  const { cartCount, subtotal, wishlist, setCartOpen } = useShop();
+  const { cartCount, subtotal, setCartOpen } = useShop();
+  const { count: saved } = useWishlist();
 
   const [query, setQuery] = useState(params.get('q') || '');
   const [category, setCategory] = useState(params.get('category') || '');
@@ -23,6 +29,9 @@ export default function Header({ categories, onOpenMenu }) {
 
   const onSubmit = (e) => {
     e.preventDefault();
+    const chosen = categories.find((c) => c.slug === category);
+    // Only a category, nothing typed: open its page.
+    if (chosen && !query.trim()) return navigate(categoryUrl(chosen));
     const next = new URLSearchParams();
     if (query.trim()) next.set('q', query.trim());
     if (category) next.set('category', category);
@@ -45,7 +54,7 @@ export default function Header({ categories, onOpenMenu }) {
               <option value="">All Categories</option>
               {categories.map((c) => (
                 <option key={c.slug} value={c.slug}>
-                  {c.name}
+                  {optionLabel(c.name, c.level)}
                 </option>
               ))}
             </select>
@@ -69,10 +78,11 @@ export default function Header({ categories, onOpenMenu }) {
 
           <ThemeToggle />
 
-          <a href="#" className="header__circle header__icon-btn" aria-label={`Wishlist, ${wishlist.length} items`}>
+          {/* Signed out: the sign-in page opens first, then the wishlist. */}
+          <Link to="/wishlist" className="header__circle header__icon-btn" aria-label={`Wishlist, ${saved} ${saved === 1 ? 'item' : 'items'}`}>
             <Heart size={20} />
-            {wishlist.length > 0 && <span className="badge">{wishlist.length}</span>}
-          </a>
+            <WishlistCount />
+          </Link>
 
           <button className="header__cart" onClick={() => setCartOpen(true)} aria-label={`Open cart, ${cartCount} items`}>
             <span className="header__cart-icon">

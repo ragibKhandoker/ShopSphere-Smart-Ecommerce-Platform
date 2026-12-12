@@ -2,7 +2,6 @@ import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { uploadConfig } from '../config/uploadConfig.ts';
 import { uploadedImages } from '../middleware/uploadMiddleware.ts';
-import Category from '../models/Category.js';
 import Product, { LISTED, LIVE } from '../models/Product.js';
 import {
   ImageError,
@@ -20,6 +19,9 @@ import {
   type ExistingImage,
   type LayoutEntry,
 } from '../utils/productImages.ts';
+import { loadCategoryTree, visibleSubtree } from '../services/categoryTree.ts';
+import { SORTS, escapeRegex, listProductPage, parseProductFilters, parseSort } from '../services/productListing.ts';
+import { forgetProduct } from '../services/wishlist.ts';
 import { priceRuleError, validateProduct } from '../validators/productValidator.ts';
 
 // Products: anyone can browse; admins and approved sellers manage them.
@@ -35,28 +37,28 @@ type AuthUser = { id: string; role: 'customer' | 'seller' | 'admin' };
 type Doc = InstanceType<typeof Product>;
 const authUser = (req: Request) => (req as Request & { user: AuthUser }).user;
 
-const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-const SORTS: Record<string, Record<string, 1 | -1>> = {
-  price_asc: { price: 1 },
-  price_desc: { price: -1 },
-  rating: { rating: -1, reviews: -1 },
-  newest: { createdAt: -1 },
-  popular: { sold: -1 },
-};
-
 const notFound = (res: Response) => res.status(404).json({ success: false, code: 'PRODUCT_NOT_FOUND', message: 'Product not found' });
 
 const validationError = (res: Response, errors: Record<string, string>, code = 'VALIDATION_ERROR') =>
   res.status(400).json({ success: false, code, message: Object.values(errors)[0], errors });
 
-const categorySlugs = async () => (await Category.find().select('slug').lean()).map((c) => String(c.slug));
+/**
+ * The categories a product may be put in. Sellers choose from the visible ones; `current`
+ * lets them still edit a product whose category an admin has hidden since.
+ */
+const allowedCategories = async (admin: boolean, current?: string) =>
+  (await loadCategoryTree()).all.filter((c) => admin || c.visible || c.slug === current).map((c) => c.slug);
 
 // GET /api/products
-// Query: search, category, flashSale, bestSeller, newArrival, featured (=true), ids (comma-separated), sort, page, limit
+// Query: search, category (slug; its sub-categories are included), flashSale, bestSeller, newArrival,
+// featured (=true), ids (comma-separated), sort, page, limit, and the filters and sorting of the
+// category pages (minPrice, maxPrice, brand, rating, inStock, sortBy, sortOrder)
 export const getProducts = async (req: Request, res: Response) => {
   const q = req.query as Record<string, string | undefined>;
-  const filter: Record<string, unknown> = { ...LISTED };
+  const { filter: chosen, error: filterError } = parseProductFilters(req.query);
+  const { sort, error: sortError } = parseSort(req.query);
+  if (filterError || sortError) return res.status(400).json({ success: false, code: 'INVALID_QUERY', message: filterError ?? sortError });
+  const filter: Record<string, unknown> = { ...LISTED, ...chosen };
 
   // A specific set of products, e.g. the items saved in a wishlist. Invalid ids are ignored.
   if (typeof q.ids === 'string') {
@@ -74,24 +76,17 @@ export const getProducts = async (req: Request, res: Response) => {
     const re = new RegExp(escapeRegex(q.search.trim().slice(0, 80)), 'i');
     filter.$or = [{ title: re }, { brand: re }, { category: re }, { tags: q.search.trim().toLowerCase() }];
   }
-  if (typeof q.category === 'string' && q.category) filter.category = q.category.toLowerCase();
+  if (typeof q.category === 'string' && q.category) {
+    // An unknown or hidden category has no products to show.
+    const node = (await loadCategoryTree()).bySlug.get(q.category.toLowerCase());
+    filter.categoryId = { $in: node?.visible ? visibleSubtree(node).map((c) => c._id) : [] };
+  }
   if (q.flashSale === 'true') filter.isFlashSale = true;
   if (q.bestSeller === 'true') filter.isBestSeller = true;
   if (q.newArrival === 'true') filter.isNewArrival = true;
   if (q.featured === 'true') filter.isFeatured = true;
 
-  const limit = Math.min(Math.max(Number(q.limit) || 50, 1), 100);
-  const page = Math.max(Number(q.page) || 1, 1);
-
-  const [products, total] = await Promise.all([
-    Product.find(filter)
-      .sort(SORTS[q.sort ?? ''] || { reviews: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit),
-    Product.countDocuments(filter),
-  ]);
-
-  res.json({ products, total, page, pages: Math.ceil(total / limit) });
+  res.json(await listProductPage(filter, sort ?? SORTS[q.sort ?? ''] ?? { reviews: -1 }, q, 50));
 };
 
 // GET /api/products/brands
@@ -105,15 +100,23 @@ export const getBrands = async (_req: Request, res: Response) => {
   res.json(brands);
 };
 
-// GET /api/products/:id   (adds "Sold by": the seller's shop name only)
+// GET /api/products/:id   (adds "Sold by": the seller's shop name only, and where it sits in the categories)
 export const getProductById = async (req: Request, res: Response) => {
   if (!mongoose.isValidObjectId(req.params.id)) return notFound(res);
-  const product = await Product.findOne({ _id: req.params.id, ...LIVE }).populate('seller', 'seller.shopName seller.slug');
+  const [product, tree] = await Promise.all([
+    Product.findOne({ _id: req.params.id, ...LIVE }).populate('seller', 'seller.shopName seller.slug'),
+    loadCategoryTree(),
+  ]);
   if (!product) return notFound(res);
 
   const json = product.toJSON() as Record<string, unknown>;
   const shop = (product.seller as unknown as { seller?: { shopName: string; slug: string } } | null)?.seller;
   json.seller = shop ? { shopName: shop.shopName, slug: shop.slug } : null;
+  // Main category first. Hidden categories are left out: their pages don't open.
+  const node = product.categoryId ? tree.byId.get(String(product.categoryId)) : undefined;
+  json.categoryPath = node
+    ? [...node.ancestors, node].filter((c) => c.visible).map((c) => ({ id: c.id, name: c.name, slug: c.slug, path: c.path }))
+    : [];
   res.json(json);
 };
 
@@ -223,7 +226,7 @@ export const createProduct = async (req: Request, res: Response) => {
   const { data, errors, priceField } = validateProduct(body, {
     canPromote: admin,
     requireDescription: admin && req.is('multipart/form-data') !== false,
-    categories: await categorySlugs(),
+    categories: await allowedCategories(admin),
   });
   const priceError = priceRuleError(data.price, data.oldPrice, priceField === 'discountPrice');
   if (priceError) errors[priceField] = priceError;
@@ -310,7 +313,7 @@ export const updateProduct = async (req: Request, res: Response) => {
   const { data, errors, clear, priceField } = validateProduct(body, {
     partial: true,
     canPromote: admin,
-    categories: await categorySlugs(),
+    categories: await allowedCategories(admin, product.category),
   });
   const priceError = priceRuleError(
     data.price ?? product.price,
@@ -402,6 +405,7 @@ export const deleteProduct = async (req: Request, res: Response) => {
   if (!product) return notFound(res);
   const images = existingImages(product);
   await product.deleteOne();
+  await forgetProduct(product._id);
   // Photos an order still shows are kept, so order history keeps its pictures.
   await cleanupUploadedImages(images, { productId: product._id });
   res.json({ success: true, message: 'Product deleted' });

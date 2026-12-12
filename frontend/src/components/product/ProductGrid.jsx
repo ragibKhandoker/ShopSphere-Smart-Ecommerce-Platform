@@ -13,7 +13,7 @@ function SkeletonCard() {
   );
 }
 
-export default function ProductGrid({ products, loading, skeletons = 8, emptyText = 'No products found.', showStock }) {
+export default function ProductGrid({ products, loading, skeletons = 8, emptyText = 'No products found.', showStock = false, showAvailability = false }) {
   if (loading) {
     return (
       <div className="product-grid">
@@ -29,7 +29,7 @@ export default function ProductGrid({ products, loading, skeletons = 8, emptyTex
   return (
     <div className="product-grid">
       {products.map((p) => (
-        <ProductCard key={p.id} product={p} showStock={showStock} />
+        <ProductCard key={p.id} product={p} showStock={showStock} showAvailability={showAvailability} />
       ))}
     </div>
   );

@@ -56,7 +56,7 @@ export default function AccountMenu() {
   const onLogout = async () => {
     setOpen(false);
     await logout();
-    notify('See you soon! Your cart and wishlist are saved on this device.', {
+    notify('See you soon! Your wishlist is saved in your account, and your cart on this device.', {
       title: 'Signed out successfully',
       variant: 'info',
     });
@@ -97,7 +97,7 @@ export default function AccountMenu() {
               <Link to="/my-orders" role="menuitem">
                 My orders
               </Link>
-              <Link to="/account/wishlist" role="menuitem">
+              <Link to="/wishlist" role="menuitem">
                 Wishlist
               </Link>
               <Link to="/account/addresses" role="menuitem">
@@ -118,6 +118,9 @@ export default function AccountMenu() {
               </Link>
               <Link to="/admin/products/new" role="menuitem">
                 Add product
+              </Link>
+              <Link to="/admin/categories" role="menuitem">
+                Categories
               </Link>
               <Link to="/admin/orders" role="menuitem">
                 Manage orders

@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { cloudinaryClient, isCloudinaryConfigured } from '../config/cloudinary.ts';
 import { LOCAL_URL_PREFIX, uploadConfig, type UploadConfig } from '../config/uploadConfig.ts';
+import Category from '../models/Category.js';
 import Order from '../models/Order.ts';
 import Product from '../models/Product.js';
 import { readImageInfo, type ImageInfo } from '../utils/imageInfo.ts';
@@ -67,7 +68,7 @@ const MAX_PIXELS = 50_000_000;
  */
 export const validateImageFiles = (files: IncomingImage[], cfg: UploadConfig = uploadConfig()): CheckedImage[] => {
   if (files.length > cfg.maxImages) {
-    throw new ImageError(400, 'TOO_MANY_IMAGES', `You can upload at most ${cfg.maxImages} photos per product`);
+    throw new ImageError(400, 'TOO_MANY_IMAGES', `You can upload at most ${cfg.maxImages} ${cfg.maxImages === 1 ? 'photo' : 'photos per product'}`);
   }
   const seen = new Set<string>();
   return files.map((file) => {
@@ -244,16 +245,17 @@ export const deleteLocalImage = async (name: string, cfg: UploadConfig = uploadC
   await fs.rm(file, { force: true });
 };
 
-/** Is this photo still shown by another product, or by a past order (orders keep the photo URL)? */
+/** Is this photo still shown by another product or category, or by a past order (orders keep the photo URL)? */
 const stillInUse = async (image: StoredImage, productId?: unknown) => {
-  const [product, order] = await Promise.all([
+  const [product, category, order] = await Promise.all([
     Product.exists({
       ...(productId ? { _id: { $ne: productId } } : {}),
       images: { $elemMatch: { provider: image.provider, public_id: image.public_id } },
     }),
+    Category.exists({ 'imageFile.provider': image.provider, 'imageFile.public_id': image.public_id } as object),
     Order.exists({ 'items.image': image.secure_url }),
   ]);
-  return Boolean(product || order);
+  return Boolean(product || category || order);
 };
 
 /**

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { getProduct, getProductSettings, listProducts } from '../controllers/adminProductController.ts';
 import { listSellers, reviewSeller } from '../controllers/adminSellerController.ts';
+import { getAdminCategory, listAdminCategories } from '../controllers/categoryController.ts';
 import { getDashboardStats } from '../controllers/dashboardController.ts';
 import { authMiddleware, authorize } from '../middleware/authMiddleware.js';
 
@@ -16,5 +17,7 @@ router.patch('/sellers/:id/status', reviewSeller);
 router.get('/product-settings', getProductSettings);
 router.get('/products', listProducts);
 router.get('/products/:id', getProduct);
+router.get('/categories', listAdminCategories);
+router.get('/categories/:id', getAdminCategory);
 
 export default router;

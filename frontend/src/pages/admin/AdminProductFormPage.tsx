@@ -1,11 +1,12 @@
 import { AlertCircle, ArrowLeft, CalendarClock, ExternalLink, FileEdit, ImageOff, Loader2, Plus, Save, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api } from '../../api/client.js';
+import { categoryApi } from '../../api/categoryApi.ts';
 import { productAdminApi } from '../../api/productAdminApi.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
 import ImageManager from '../../components/admin/products/ImageManager.tsx';
 import { AVAILABILITY_LABELS, StatusBadges, StockBadge, stockStatusOf } from '../../components/admin/products/ProductChips.tsx';
+import CategorySelect from '../../components/category/CategorySelect.tsx';
 import Field from '../../components/common/ProductField.tsx';
 import { useShop } from '../../context/ShopContext.tsx';
 import type { FieldErrors } from '../../types/account.ts';
@@ -16,6 +17,7 @@ import type {
   ProductStatus,
   ProductVisibility,
 } from '../../types/adminProduct.ts';
+import type { AdminCategory } from '../../types/category.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
 import { formatPrice } from '../../utils/format.js';
 import { sized } from '../../utils/image.js';
@@ -40,8 +42,8 @@ interface FormState {
   description: string;
   sku: string;
   brand: string;
+  /** Slug of the main or sub-category it goes into. */
   category: string;
-  subcategory: string;
   regularPrice: string;
   discountPrice: string;
   costPrice: string;
@@ -65,7 +67,6 @@ const EMPTY: FormState = {
   sku: '',
   brand: '',
   category: '',
-  subcategory: '',
   regularPrice: '',
   discountPrice: '',
   costPrice: '',
@@ -89,7 +90,6 @@ const fromProduct = (p: AdminProduct): FormState => ({
   sku: p.sku ?? '',
   brand: p.brand,
   category: p.category,
-  subcategory: p.subcategory ?? '',
   regularPrice: String(p.regularPrice ?? p.price),
   discountPrice: p.discountPrice ? String(p.discountPrice) : '',
   costPrice: p.costPrice !== undefined && p.costPrice !== null ? String(p.costPrice) : '',
@@ -126,7 +126,6 @@ const validate = (f: FormState, photos: number, limits: UploadLimits, status: Pr
   if (f.sku.trim() && !SKU_RE.test(f.sku.trim())) e.sku = 'SKU must be 2–40 letters, numbers, dots, dashes or underscores';
   if (!f.brand.trim() || f.brand.trim().length > 40) e.brand = 'Brand must be 1–40 characters';
   if (!f.category) e.category = 'Choose a category';
-  if (f.subcategory.trim().length > 60) e.subcategory = 'Subcategory must be at most 60 characters';
 
   const regular = num(f.regularPrice);
   if (!Number.isFinite(regular) || regular <= 0 || regular > MAX_PRICE) e.regularPrice = 'Enter a price greater than ৳0';
@@ -160,7 +159,6 @@ const toPayload = (f: FormState, status: ProductStatus, layout: AdminProductPayl
   sku: f.sku.trim().toUpperCase(),
   brand: f.brand.trim(),
   category: f.category,
-  subcategory: f.subcategory.trim(),
   regularPrice: Number(f.regularPrice),
   discountPrice: f.discountPrice.trim() ? Number(f.discountPrice) : null,
   costPrice: f.costPrice.trim() ? Number(f.costPrice) : null,
@@ -179,7 +177,7 @@ const toPayload = (f: FormState, status: ProductStatus, layout: AdminProductPayl
 });
 
 // The order fields appear in, to scroll to the first problem.
-const FIELD_ORDER = ['title', 'shortDescription', 'description', 'sku', 'brand', 'category', 'subcategory', 'regularPrice', 'discountPrice', 'costPrice', 'stock', 'lowStockThreshold', 'images', 'tags', 'highlights'];
+const FIELD_ORDER = ['title', 'shortDescription', 'description', 'sku', 'brand', 'category', 'regularPrice', 'discountPrice', 'costPrice', 'stock', 'lowStockThreshold', 'images', 'tags', 'highlights'];
 
 // /admin/products/new and /admin/products/:id/edit
 export default function AdminProductFormPage() {
@@ -192,7 +190,7 @@ export default function AdminProductFormPage() {
   const [form, setForm] = useState<FormState>(EMPTY);
   const [items, setItems] = useState<GalleryItem[]>([]);
   const [product, setProduct] = useState<AdminProduct | null>(null);
-  const [categories, setCategories] = useState<{ slug: string; name: string }[]>([]);
+  const [categories, setCategories] = useState<AdminCategory[]>([]);
   const [limits, setLimits] = useState<UploadLimits>(DEFAULT_LIMITS);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
@@ -208,9 +206,9 @@ export default function AdminProductFormPage() {
 
   useEffect(() => {
     document.title = `${editing ? 'Edit product' : 'Add product'} | ShopSphere admin`;
-    api
-      .getCategories()
-      .then((list: { slug: string; name: string }[]) => setCategories(list))
+    categoryApi
+      .adminList()
+      .then((res) => setCategories(res.categories))
       .catch(() => setCategories([]));
     productAdminApi
       .settings()
@@ -464,23 +462,9 @@ export default function AdminProductFormPage() {
                     <input value={form.brand} onChange={update('brand')} placeholder="e.g. UrbanWear" maxLength={40} disabled={busy} />
                   </Field>
                 </div>
-                <div data-field="category">
-                  <Field label="Category" error={errors.category}>
-                    <select value={form.category} onChange={update('category')} disabled={busy || !categories.length}>
-                      <option value="">{categories.length ? 'Choose a category' : 'Loading…'}</option>
-                      {categories.map((c) => (
-                        <option key={c.slug} value={c.slug}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                </div>
-                <div data-field="subcategory">
-                  <Field label="Subcategory" optional error={errors.subcategory}>
-                    <input value={form.subcategory} onChange={update('subcategory')} placeholder="e.g. T-shirts" maxLength={60} disabled={busy} />
-                  </Field>
-                </div>
+              </div>
+              <div className="account-form__grid" data-field="category">
+                <CategorySelect categories={categories} value={form.category} onChange={(slug) => set('category', slug)} error={errors.category} disabled={busy} />
               </div>
             </section>
 

@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
+import './Category.js'; // looked up below when a product is saved
 
 export const PRODUCT_STATUSES = ['active', 'draft', 'archived'];
 // public: listed in the shop and search. unlisted: only reachable by its link.
@@ -42,7 +43,10 @@ const productSchema = new mongoose.Schema(
     // URL-friendly name, unique. Made from the title when the product is created.
     slug: { type: String, trim: true, lowercase: true },
     brand: { type: String, required: true, trim: true },
+    // The category it is in (the deepest one chosen), by id, and that category's slug. The slug
+    // follows the category when it is renamed; lists are always looked up by id.
     category: { type: String, required: true, lowercase: true, trim: true },
+    categoryId: { type: mongoose.Schema.Types.ObjectId, ref: 'Category', default: null },
     subcategory: { type: String, trim: true, default: '' },
     sku: { type: String, trim: true, uppercase: true },
     shortDescription: { type: String, trim: true, default: '' },
@@ -122,7 +126,7 @@ productSchema.virtual('stockStatus').get(function () {
   return this.stock <= threshold ? 'low_stock' : 'in_stock';
 });
 
-export const slugify = (text) =>
+export const slugify = (text, fallback = 'product') =>
   String(text ?? '')
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
@@ -130,9 +134,15 @@ export const slugify = (text) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 80)
-    .replace(/-+$/g, '') || 'product';
+    .replace(/-+$/g, '') || fallback;
 
 productSchema.pre('validate', async function () {
+  // Keep the category id in step with the chosen slug.
+  if (this.isModified('category') || !this.categoryId) {
+    const category = await mongoose.model('Category').findOne({ slug: this.category }).select('_id').lean();
+    this.categoryId = category?._id ?? null;
+  }
+
   // Photos: numbered in order, exactly one primary, and `image` = the primary photo.
   if (this.images.length) {
     const sorted = [...this.images].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
@@ -164,6 +174,9 @@ productSchema.path('image').required(function () {
 }, 'Add at least one product photo before publishing');
 
 productSchema.index({ category: 1 });
+// Category pages: their products, by price or newest first.
+productSchema.index({ categoryId: 1, price: 1 });
+productSchema.index({ categoryId: 1, createdAt: -1 });
 productSchema.index({ slug: 1 }, { unique: true, sparse: true });
 productSchema.index({ sku: 1 }, { unique: true, sparse: true });
 productSchema.index({ tags: 1 });

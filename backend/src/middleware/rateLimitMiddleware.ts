@@ -82,9 +82,23 @@ export const resetPasswordLimiter = limiter(
   'Too many password reset attempts from this network. Please wait a few minutes and try again.',
 );
 
+/** POST / PUT / PATCH / DELETE /api/categories: 120 category changes per IP per 15 minutes. */
+export const categoryWriteLimiter = limiter(
+  'CATEGORY_WRITE_RATE_LIMIT',
+  120,
+  'Too many category changes from this network. Please wait a few minutes and try again.',
+);
+
 /** POST / PUT / DELETE /api/products: 120 product changes per IP per 15 minutes. */
 export const productWriteLimiter = limiter(
   'PRODUCT_WRITE_RATE_LIMIT',
   120,
   'Too many product changes from this network. Please wait a few minutes and try again.',
+);
+
+/** POST / DELETE /api/wishlist: 300 wishlist changes per IP per 15 minutes. */
+export const wishlistWriteLimiter = limiter(
+  'WISHLIST_WRITE_RATE_LIMIT',
+  300,
+  'Too many wishlist changes from this network. Please wait a few minutes and try again.',
 );

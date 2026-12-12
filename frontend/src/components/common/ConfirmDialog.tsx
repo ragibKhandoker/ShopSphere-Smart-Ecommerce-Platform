@@ -7,6 +7,8 @@ interface ConfirmDialogProps {
   message: string;
   confirmLabel?: string;
   busy?: boolean;
+  /** The action isn't possible yet, e.g. a choice in `children` is missing. */
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   /** Extra content under the message, e.g. a reason field. */
@@ -23,6 +25,7 @@ export default function ConfirmDialog({
   message,
   confirmLabel = 'Delete',
   busy = false,
+  confirmDisabled = false,
   onConfirm,
   onCancel,
   children,
@@ -63,7 +66,7 @@ export default function ConfirmDialog({
           <button type="button" className="btn btn--ghost" onClick={onCancel} disabled={busy} autoFocus>
             Cancel
           </button>
-          <button type="button" className={`btn ${tone === 'primary' ? 'btn--primary' : 'btn--danger'}`} onClick={onConfirm} disabled={busy}>
+          <button type="button" className={`btn ${tone === 'primary' ? 'btn--primary' : 'btn--danger'}`} onClick={onConfirm} disabled={busy || confirmDisabled}>
             {busy && <Loader2 size={16} className="spin" />}
             {confirmLabel}
           </button>

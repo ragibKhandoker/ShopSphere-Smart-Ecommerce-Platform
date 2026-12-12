@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { categoryUrl } from '../../utils/categories.ts';
 import type { Category } from '../../types/catalog.ts';
 import { fluidImg } from '../../utils/image.js';
 import SectionTitle from '../common/SectionTitle.tsx';
@@ -18,9 +19,9 @@ export default function CategorySection({ categories }: CategorySectionProps) {
       <SectionTitle eyebrow="Categories" title="Shop by Category" linkTo="/shop" linkLabel="All products" />
       <ul className="category-grid">
         {categories.map((c) => (
-          <li key={c.slug}>
-            <Link to={`/shop?category=${c.slug}`} className="category-tile">
-              <img {...fluidImg(c.image, [160, 240, 320, 480], TILE_SIZES)} alt="" loading="lazy" decoding="async" />
+          <li key={c.id}>
+            <Link to={categoryUrl(c)} className="category-tile">
+              {c.image && <img {...fluidImg(c.image, [160, 240, 320, 480], TILE_SIZES)} alt="" loading="lazy" decoding="async" />}
               <span className="category-tile__shade" aria-hidden="true" />
               <span className="category-tile__text">
                 <strong>{c.name}</strong>

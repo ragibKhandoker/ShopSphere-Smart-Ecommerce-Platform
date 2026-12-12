@@ -3,6 +3,7 @@ import Category from '../models/Category.js';
 import Product from '../models/Product.js';
 import Testimonial from '../models/Testimonial.js';
 import { productDetails } from './productDetails.js';
+import seedCategories from './seedCategories.js';
 import { banners, categories, products, testimonials } from './seedData.js';
 
 // Fills only collections that are completely empty, so a fresh database shows the demo store.
@@ -18,7 +19,8 @@ export default async function seedIfEmpty() {
   const seeded = [];
   for (const [name, Model, docs] of sets) {
     if ((await Model.estimatedDocumentCount()) === 0) {
-      await Model.insertMany(docs);
+      if (Model === Category) await seedCategories(docs);
+      else await Model.insertMany(docs);
       seeded.push(`${docs.length} ${name}`);
     }
   }

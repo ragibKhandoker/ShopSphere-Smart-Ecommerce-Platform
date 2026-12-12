@@ -6,7 +6,7 @@ import { corsOptions } from './config/cors.ts';
 import { errorHandler, notFound } from './middleware/errorMiddleware.js';
 import authRoutes from './routes/authRoutes.js';
 import bannerRoutes from './routes/bannerRoutes.js';
-import categoryRoutes from './routes/categoryRoutes.js';
+import categoryRoutes from './routes/categoryRoutes.ts';
 import newsletterRoutes from './routes/newsletterRoutes.js';
 import orderRoutes from './routes/orderRoutes.ts';
 import adminRoutes from './routes/adminRoutes.ts';
@@ -15,6 +15,7 @@ import productRoutes from './routes/productRoutes.js';
 import testimonialRoutes from './routes/testimonialRoutes.js';
 import uploadRoutes from './routes/uploadRoutes.ts';
 import userRoutes from './routes/userRoutes.ts';
+import wishlistRoutes from './routes/wishlistRoutes.ts';
 
 const app = express();
 
@@ -45,6 +46,7 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/orders', orderRoutes);
+app.use('/api/wishlist', wishlistRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/seller', sellerRoutes);
 app.use('/api/products', productRoutes);

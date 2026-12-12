@@ -84,7 +84,6 @@ export const api = {
   getProducts: (params) => request(`/products${toQuery(params)}`),
   getProduct: (id) => request(`/products/${id}`),
   getBrands: () => request('/products/brands'),
-  getCategories: () => request('/categories'),
   getBanners: (placement) => request(`/banners${toQuery({ placement })}`),
   getTestimonials: () => request('/testimonials'),
   subscribe: (email) => post('/newsletter', { email }),

@@ -96,7 +96,8 @@ the id `legacy`).
 | `shortDescription` | String | **New.** ≤ 300 |
 | `description` | String | Required (≥ 10 characters) on the admin form |
 | `brand`, `category` | String | Unchanged (`category` = a category slug) |
-| `subcategory` | String | **New.** Free text ≤ 60 |
+| `categoryId` | ObjectId | The category or sub-category it is in: see [CATEGORIES.md](CATEGORIES.md) |
+| `subcategory` | String | Free text ≤ 60. No longer used by the admin form |
 | `price` | Number | What the customer pays (the discount price, if any) |
 | `oldPrice` | Number | The regular price when discounted (shown crossed out) |
 | `costPrice` | Number | **New.** Admin only: `select: false`, never sent to the shop or sellers |

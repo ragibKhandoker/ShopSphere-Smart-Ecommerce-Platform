@@ -1,4 +1,3 @@
-import { useOutletContext } from 'react-router-dom';
 import { api } from '../api/client.js';
 import BrandStrip from '../components/home/BrandStrip.jsx';
 import CategorySection from '../components/home/CategorySection.tsx';
@@ -10,10 +9,13 @@ import PromoBanners from '../components/home/PromoBanners.jsx';
 import ServiceStrip from '../components/home/ServiceStrip.jsx';
 import Testimonials from '../components/home/Testimonials.jsx';
 import WideBanner from '../components/home/WideBanner.jsx';
+import { useCategories } from '../context/CategoryContext.tsx';
 import useApi from '../hooks/useApi.js';
 
 export default function HomePage() {
-  const { categories } = useOutletContext();
+  const { tree, categories } = useCategories();
+  // Two rows of tiles: main categories first, then sub-categories to fill the rows.
+  const tiles = [...tree, ...categories.filter((c) => c.level > 1)].slice(0, 10);
   const banners = useApi(() => api.getBanners(), []);
   const flash = useApi(() => api.getProducts({ flashSale: true, limit: 5, sort: 'popular' }), []);
   const brands = useApi(() => api.getBrands(), []);
@@ -55,7 +57,7 @@ export default function HomePage() {
     <>
       <HeroSection slides={byPlacement('hero')} sideBanners={byPlacement('side')} loading={banners.loading} />
       <ServiceStrip />
-      {categories.length > 0 && <CategorySection categories={categories} />}
+      {tiles.length > 0 && <CategorySection categories={tiles} />}
       <FlashDeals products={flash.data?.products} loading={flash.loading} />
       <PromoBanners banners={byPlacement('promo')} />
       <ProductTabs />

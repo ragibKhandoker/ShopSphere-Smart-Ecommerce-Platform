@@ -84,7 +84,6 @@ export interface AdminProductPayload {
   sku: string;
   brand: string;
   category: string;
-  subcategory: string;
   regularPrice: number;
   /** null: no discount. */
   discountPrice: number | null;

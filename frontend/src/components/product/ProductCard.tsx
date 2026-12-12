@@ -1,10 +1,12 @@
-import { Check, Heart, ShoppingBag, Star } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Check, ShoppingBag, Star } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useShop } from '../../context/ShopContext.tsx';
 import type { Product } from '../../types/catalog.ts';
+import { notOrderable } from '../../utils/availability.ts';
 import { formatPrice } from '../../utils/format.js';
 import { fluidImg } from '../../utils/image.js';
+import WishlistButton from '../wishlist/WishlistButton.tsx';
 
 // Card width: half the screen on phones, a third on tablets, ~260px on desktop.
 const CARD_SIZES = '(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 260px';
@@ -14,10 +16,14 @@ interface ProductCardProps {
   product: Product;
   /** Flash deals: show how much has sold and how many are left. */
   showStock?: boolean;
+  /** Category pages: a line saying whether it can be bought now. */
+  showAvailability?: boolean;
+  /** Wishlist: replaces "View details" and the add-to-cart bar on the photo. */
+  footer?: ReactNode;
 }
 
-export default function ProductCard({ product, showStock = false }: ProductCardProps) {
-  const { addToCart, isWishlisted, toggleWishlist } = useShop();
+export default function ProductCard({ product, showStock = false, showAvailability = false, footer }: ProductCardProps) {
+  const { addToCart } = useShop();
   const [added, setAdded] = useState(false);
   const addedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(addedTimer.current), []);
@@ -29,8 +35,8 @@ export default function ProductCard({ product, showStock = false }: ProductCardP
     clearTimeout(addedTimer.current);
     addedTimer.current = setTimeout(() => setAdded(false), 1600);
   };
+  const blocked = notOrderable(product);
   const soldOut = product.stock === 0;
-  const liked = isWishlisted(product.id);
   const url = `/product/${product.id}`;
   const onSale = Boolean(product.oldPrice && product.oldPrice > product.price);
   const soldPct = Math.min(100, Math.round((product.sold / (product.sold + product.stock || 1)) * 100));
@@ -52,27 +58,20 @@ export default function ProductCard({ product, showStock = false }: ProductCardP
           </div>
         )}
 
-        <button
-          type="button"
-          className={`product-card__wish ${liked ? 'is-active' : ''}`}
-          onClick={() => toggleWishlist(product)}
-          aria-label={liked ? `Remove ${product.title} from wishlist` : `Save ${product.title} to wishlist`}
-          aria-pressed={liked}
-          title={liked ? 'Saved' : 'Save for later'}
-        >
-          <Heart size={17} fill={liked ? 'currentColor' : 'none'} />
-        </button>
+        <WishlistButton product={product} className="product-card__wish" />
 
         {/* Add to cart on the photo: slides up on hover (always shown on touch screens). */}
-        <button
-          type="button"
-          className={`product-card__add ${added ? 'is-added' : ''}`}
-          onClick={onAdd}
-          disabled={soldOut}
-        >
-          {added ? <Check size={16} /> : <ShoppingBag size={16} />}
-          <span>{soldOut ? 'Sold out' : added ? 'Added to cart' : 'Add to cart'}</span>
-        </button>
+        {!footer && (
+          <button
+            type="button"
+            className={`product-card__add ${added ? 'is-added' : ''}`}
+            onClick={onAdd}
+            disabled={soldOut || blocked !== null}
+          >
+            {added ? <Check size={16} /> : <ShoppingBag size={16} />}
+            <span>{blocked ?? (soldOut ? 'Sold out' : added ? 'Added to cart' : 'Add to cart')}</span>
+          </button>
+        )}
       </div>
 
       <div className="product-card__body">
@@ -97,6 +96,12 @@ export default function ProductCard({ product, showStock = false }: ProductCardP
           {onSale && <del>{formatPrice(product.oldPrice)}</del>}
         </div>
 
+        {showAvailability && (
+          <p className={`product-card__avail ${soldOut || blocked ? 'is-out' : product.stock <= LOW_STOCK ? 'is-low' : ''}`}>
+            {blocked ?? (soldOut ? 'Out of stock' : product.stock <= LOW_STOCK ? `Only ${product.stock} left` : 'In stock')}
+          </p>
+        )}
+
         {showStock && (
           <div className="product-card__stock">
             <div className="product-card__stock-text">
@@ -120,11 +125,13 @@ export default function ProductCard({ product, showStock = false }: ProductCardP
           </div>
         )}
 
-        <div className="product-card__footer">
-          <Link to={url} className="product-card__details">
-            View details
-          </Link>
-        </div>
+        {footer ?? (
+          <div className="product-card__footer">
+            <Link to={url} className="product-card__details">
+              View details
+            </Link>
+          </div>
+        )}
       </div>
     </article>
   );

@@ -9,6 +9,7 @@ import Banner from '../models/Banner.js';
 import Category from '../models/Category.js';
 import Product from '../models/Product.js';
 import Testimonial from '../models/Testimonial.js';
+import seedCategories from './seedCategories.js';
 import { banners, categories, products, testimonials } from './seedData.js';
 
 const destroy = process.argv.includes('--destroy');
@@ -27,7 +28,7 @@ try {
   if (destroy) {
     console.log('🗑️  All products, categories, banners and testimonials deleted.');
   } else {
-    await Category.insertMany(categories);
+    await seedCategories(categories);
     await Banner.insertMany(banners);
     await Product.insertMany(products);
     await Testimonial.insertMany(testimonials);

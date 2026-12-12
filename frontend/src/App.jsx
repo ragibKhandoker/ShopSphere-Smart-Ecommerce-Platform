@@ -8,6 +8,7 @@ import HomePage from './pages/HomePage.jsx';
 
 // The home page ships in the main bundle; other pages download only when visited.
 const ShopPage = lazy(() => import('./pages/ShopPage.jsx'));
+const CategoryPage = lazy(() => import('./pages/CategoryPage.tsx'));
 const LoginPage = lazy(() => import('./pages/LoginPage.jsx'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage.tsx'));
 const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage.tsx'));
@@ -15,7 +16,7 @@ const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage.tsx'));
 const ProductPage = lazy(() => import('./pages/ProductPage.jsx'));
 const AccountLayout = lazy(() => import('./pages/account/AccountLayout.tsx'));
 const AccountOverview = lazy(() => import('./pages/account/AccountOverview.tsx'));
-const AccountWishlist = lazy(() => import('./pages/account/AccountWishlist.tsx'));
+const WishlistPage = lazy(() => import('./pages/WishlistPage.tsx'));
 const AccountSecurity = lazy(() => import('./pages/account/AccountSecurity.tsx'));
 const ProfileForm = lazy(() => import('./components/account/ProfileForm.tsx'));
 const AddressBook = lazy(() => import('./components/account/AddressBook.tsx'));
@@ -28,6 +29,8 @@ const AdminProfilePage = lazy(() => import('./pages/admin/AdminProfilePage.tsx')
 const AdminSellersPage = lazy(() => import('./pages/admin/AdminSellersPage.tsx'));
 const AdminProductsPage = lazy(() => import('./pages/admin/AdminProductsPage.tsx'));
 const AdminProductFormPage = lazy(() => import('./pages/admin/AdminProductFormPage.tsx'));
+const AdminCategoriesPage = lazy(() => import('./pages/admin/AdminCategoriesPage.tsx'));
+const AdminCategoryFormPage = lazy(() => import('./pages/admin/AdminCategoryFormPage.tsx'));
 const SellerOverview = lazy(() => import('./pages/seller/SellerOverview.tsx'));
 const SellerProducts = lazy(() => import('./pages/seller/SellerProducts.tsx'));
 const SellerProductForm = lazy(() => import('./pages/seller/SellerProductForm.tsx'));
@@ -53,6 +56,7 @@ export default function App() {
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />
           <Route path="shop" element={<ShopPage />} />
+          <Route path="category/*" element={<CategoryPage />} />
           <Route path="product/:id" element={<ProductPage />} />
           <Route element={<GuestRoute />}>
             <Route path="login" element={<LoginPage />} />
@@ -70,10 +74,11 @@ export default function App() {
                   <Route path="profile" element={<ProfileForm />} />
                 </Route>
                 <Route path="orders" element={<Navigate to="/my-orders" replace />} />
-                <Route path="wishlist" element={<AccountWishlist />} />
+                <Route path="wishlist" element={<Navigate to="/wishlist" replace />} />
                 <Route path="addresses" element={<AddressBook />} />
                 <Route path="security" element={<AccountSecurity />} />
               </Route>
+              <Route path="wishlist" element={<WishlistPage />} />
               <Route path="my-orders" element={<MyOrdersPage />} />
               <Route path="my-orders/:id" element={<OrderDetailsPage />} />
               <Route element={<AdminRoute />}>
@@ -85,6 +90,9 @@ export default function App() {
                 <Route path="admin/products" element={<AdminProductsPage />} />
                 <Route path="admin/products/new" element={<AdminProductFormPage />} />
                 <Route path="admin/products/:id/edit" element={<AdminProductFormPage />} />
+                <Route path="admin/categories" element={<AdminCategoriesPage />} />
+                <Route path="admin/categories/new" element={<AdminCategoryFormPage />} />
+                <Route path="admin/categories/:id/edit" element={<AdminCategoryFormPage />} />
               </Route>
               {/* Seller Center: seller accounts only (the API checks again on every call). */}
               <Route path="seller" element={<SellerRoute />}>

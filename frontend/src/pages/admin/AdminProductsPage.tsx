@@ -1,14 +1,16 @@
 import { AlertCircle, Boxes, ChevronLeft, ChevronRight, ExternalLink, ImageOff, PackagePlus, Pencil, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { api } from '../../api/client.js';
+import { categoryApi } from '../../api/categoryApi.ts';
 import { productAdminApi } from '../../api/productAdminApi.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
 import { StatusBadges, StockBadge } from '../../components/admin/products/ProductChips.tsx';
 import ConfirmDialog from '../../components/common/ConfirmDialog.tsx';
 import { useShop } from '../../context/ShopContext.tsx';
 import type { AdminProduct, AdminProductCounts, ProductStatus, StockStatus } from '../../types/adminProduct.ts';
+import type { AdminCategory } from '../../types/category.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
+import { optionLabel } from '../../utils/categories.ts';
 import { formatPrice } from '../../utils/format.js';
 import { fixedImg } from '../../utils/image.js';
 import { formatDate } from '../../utils/orderStatus.ts';
@@ -51,7 +53,7 @@ export default function AdminProductsPage() {
   const page = Math.max(1, Number(params.get('page')) || 1);
 
   const [search, setSearch] = useState(query);
-  const [categories, setCategories] = useState<{ slug: string; name: string }[]>([]);
+  const [categories, setCategories] = useState<AdminCategory[]>([]);
   const [data, setData] = useState<Data | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -86,9 +88,9 @@ export default function AdminProductsPage() {
   }, [load]);
 
   useEffect(() => {
-    api
-      .getCategories()
-      .then((list: { slug: string; name: string }[]) => setCategories(list))
+    categoryApi
+      .adminList()
+      .then((res) => setCategories(res.categories))
       .catch(() => setCategories([]));
   }, []);
 
@@ -171,7 +173,7 @@ export default function AdminProductsPage() {
             <option value="">All categories</option>
             {categories.map((c) => (
               <option key={c.slug} value={c.slug}>
-                {c.name}
+                {optionLabel(c.name, c.level)}
               </option>
             ))}
           </select>

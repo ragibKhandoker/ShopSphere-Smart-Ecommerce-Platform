@@ -5,6 +5,7 @@ import { isCloudinaryConfigured } from './src/config/cloudinary.ts';
 import { verifyMailer } from './src/config/mailer.ts';
 import { uploadConfig } from './src/config/uploadConfig.ts';
 import seedIfEmpty from './src/seed/seedIfEmpty.js';
+import { linkProductsToCategories } from './src/services/categoryTree.ts';
 import { ensureAdminAccount } from './src/services/adminAccount.ts';
 
 const PORT = process.env.PORT || 3000;
@@ -41,6 +42,10 @@ const start = async () => {
       const seeded = await seedIfEmpty();
       if (seeded.length) console.log(`🌱 Empty database: added demo ${seeded.join(', ')}`);
     }
+
+    // Products from before categories had ids: link them to their category (by its slug).
+    const linked = await linkProductsToCategories();
+    if (linked) console.log(`🔗 Linked ${linked} products to their categories`);
 
     // The admin account from ADMIN_EMAIL / ADMIN_PASSWORD, created on the first start.
     const admin = await ensureAdminAccount();

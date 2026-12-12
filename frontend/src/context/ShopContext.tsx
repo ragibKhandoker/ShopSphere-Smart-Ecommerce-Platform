@@ -29,15 +29,12 @@ export interface ShopContextValue {
   removeFromCart: (id: string) => void;
   /** Empties the cart, e.g. after an order is placed. */
   clearCart: () => void;
-  wishlist: string[];
-  isWishlisted: (id: string) => boolean;
-  toggleWishlist: (product: Pick<Product, 'id' | 'title'>) => void;
   toast: Toast | null;
   notify: (message: string, options?: ToastOptions) => void;
   dismissToast: () => void;
 }
 
-// Cart, wishlist and toast state, shared across the app and saved in localStorage.
+// Cart (saved in localStorage) and toast state, shared across the app. The wishlist is in WishlistContext.
 const ShopContext = createContext<ShopContextValue | null>(null);
 
 function load<T>(key: string, fallback: T): T {
@@ -59,7 +56,6 @@ const save = (key: string, value: unknown) => {
 
 export function ShopProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>(() => load<CartItem[]>('ss_cart', []));
-  const [wishlist, setWishlist] = useState<string[]>(() => load<string[]>('ss_wishlist', []));
   const [cartOpen, setCartOpen] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -67,9 +63,6 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     save('ss_cart', cart);
   }, [cart]);
-  useEffect(() => {
-    save('ss_wishlist', wishlist);
-  }, [wishlist]);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   const notify = useCallback((message: string, options: ToastOptions = {}) => {
@@ -108,15 +101,6 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const removeFromCart = useCallback((id: string) => setCart((items) => items.filter((i) => i.id !== id)), []);
   const clearCart = useCallback(() => setCart([]), []);
 
-  const toggleWishlist = useCallback(
-    (product: Pick<Product, 'id' | 'title'>) => {
-      const has = wishlist.includes(product.id);
-      setWishlist((ids) => (has ? ids.filter((x) => x !== product.id) : [...ids, product.id]));
-      notify(has ? 'Removed from wishlist' : `Saved to wishlist: ${product.title}`);
-    },
-    [wishlist, notify],
-  );
-
   const value = useMemo<ShopContextValue>(() => {
     const cartCount = cart.reduce((n, i) => n + i.qty, 0);
     const subtotal = cart.reduce((sum, i) => sum + i.qty * i.price, 0);
@@ -130,14 +114,11 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       updateQty,
       removeFromCart,
       clearCart,
-      wishlist,
-      isWishlisted: (id: string) => wishlist.includes(id),
-      toggleWishlist,
       toast,
       notify,
       dismissToast,
     };
-  }, [cart, cartOpen, wishlist, toast, addToCart, updateQty, removeFromCart, clearCart, toggleWishlist, notify, dismissToast]);
+  }, [cart, cartOpen, toast, addToCart, updateQty, removeFromCart, clearCart, notify, dismissToast]);
 
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
 }

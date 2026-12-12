@@ -19,16 +19,18 @@ type AuthUser = { id: string; role: string };
 const reject = (res: Response, status: number, code: string, message: string) =>
   res.status(status).json({ success: false, code, message, errors: { images: message } });
 
+const tooMany = (max: number) => `You can upload at most ${max} ${max === 1 ? 'photo' : 'photos per product'}`;
+
 const multerError = (err: unknown, maxImages: number, maxBytes: number) => {
   if (err instanceof multer.MulterError) {
     switch (err.code) {
       case 'LIMIT_FILE_SIZE':
         return [413, 'IMAGE_TOO_LARGE', `Each photo must be ${Math.round(maxBytes / 1024 / 102.4) / 10} MB or smaller`] as const;
       case 'LIMIT_FILE_COUNT':
-        return [400, 'TOO_MANY_IMAGES', `You can upload at most ${maxImages} photos per product`] as const;
+        return [400, 'TOO_MANY_IMAGES', tooMany(maxImages)] as const;
       case 'LIMIT_UNEXPECTED_FILE':
         return err.field === 'images'
-          ? ([400, 'TOO_MANY_IMAGES', `You can upload at most ${maxImages} photos per product`] as const)
+          ? ([400, 'TOO_MANY_IMAGES', tooMany(maxImages)] as const)
           : ([400, 'UNEXPECTED_FILE', 'Photos must be sent in the "images" field'] as const);
       default:
         return [400, 'INVALID_UPLOAD', 'The upload could not be read'] as const;
@@ -43,17 +45,17 @@ class UnsupportedType extends Error {}
 const tempName = () => `${crypto.randomUUID()}.upload`;
 
 /**
- * Parses product photos from a multipart request into `req.files` as in-memory buffers.
+ * Parses photos from a multipart request into `req.files` as in-memory buffers.
  * Only admins may upload files; everyone else gets 403 before any byte is stored.
  */
-export const productImageUpload = (req: Request, res: Response, next: NextFunction) => {
+const imageUpload = (maxFiles?: number) => (req: Request, res: Response, next: NextFunction) => {
   if (!req.is('multipart/form-data')) return next();
   const { role } = (req as Request & { user: AuthUser }).user;
   if (role !== 'admin') {
-    return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Only admins can upload product photos. Use a photo link instead.' });
+    return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Only admins can upload photos. Use a photo link instead.' });
   }
 
-  const cfg = uploadConfig();
+  const cfg = { ...uploadConfig(), ...(maxFiles && { maxImages: maxFiles }) };
   const tempDir = path.join(cfg.localDir, '.incoming');
   const storage =
     cfg.provider === 'local'
@@ -110,5 +112,11 @@ export const productImageUpload = (req: Request, res: Response, next: NextFuncti
   });
 };
 
-/** The photos parsed by productImageUpload (empty for JSON requests). */
+/** Product photos: up to MAX_PRODUCT_IMAGES. */
+export const productImageUpload = imageUpload();
+
+/** A category's picture: one file. */
+export const categoryImageUpload = imageUpload(1);
+
+/** The photos parsed by the upload middleware (empty for JSON requests). */
 export const uploadedImages = (req: Request) => (req as Request & { images?: IncomingImage[] }).images ?? [];

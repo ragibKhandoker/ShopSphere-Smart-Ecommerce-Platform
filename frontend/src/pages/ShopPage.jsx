@@ -1,6 +1,7 @@
-import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import ProductGrid from '../components/product/ProductGrid.jsx';
+import { useCategories } from '../context/CategoryContext.tsx';
 import useApi from '../hooks/useApi.js';
 
 const DEALS = {
@@ -19,7 +20,7 @@ const SORT_OPTIONS = [
 ];
 
 export default function ShopPage() {
-  const { categories } = useOutletContext();
+  const { categories } = useCategories();
   const [params, setParams] = useSearchParams();
 
   const q = params.get('q') || '';
@@ -39,7 +40,14 @@ export default function ShopPage() {
     setParams(next);
   };
 
-  const categoryName = categories.find((c) => c.slug === category)?.name;
+  const current = categories.find((c) => c.slug === category);
+  const categoryName = current?.name;
+  // The main categories, opened up along the chosen one's path.
+  const listed = categories.filter((c) => {
+    if (c.level === 1) return true;
+    const parentPath = c.path.slice(0, c.path.lastIndexOf('/'));
+    return Boolean(current) && (current.path === parentPath || current.path.startsWith(`${parentPath}/`));
+  });
   const heading = q ? `Search results for “${q}”` : deal?.label || categoryName || 'All Products';
 
   return (
@@ -65,10 +73,11 @@ export default function ShopPage() {
                 All Categories
               </button>
             </li>
-            {categories.map((c) => (
+            {listed.map((c) => (
               <li key={c.slug}>
                 <button
                   className={category === c.slug ? 'is-active' : ''}
+                  style={c.level > 1 ? { paddingLeft: 12 + (c.level - 1) * 14 } : undefined}
                   onClick={() => setParam('category', c.slug)}
                 >
                   {c.name} <span>{c.productCount}</span>

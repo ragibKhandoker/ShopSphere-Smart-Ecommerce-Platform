@@ -18,6 +18,7 @@ import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.
 import ConfirmDialog from '../../components/common/ConfirmDialog.tsx';
 import SellerStatusBanner from '../../components/seller/SellerStatusBanner.tsx';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { useCategories } from '../../context/CategoryContext.tsx';
 import { useShop } from '../../context/ShopContext.tsx';
 import type { SellerProduct, StockFilter } from '../../types/seller.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
@@ -42,6 +43,7 @@ export function StockChip({ stock }: { stock: number }) {
 export default function SellerProducts() {
   const { user } = useAuth();
   const { notify } = useShop();
+  const { categories } = useCategories();
   const approved = user?.seller?.status === 'approved';
 
   const [filter, setFilter] = useState<StockFilter>('all');
@@ -216,7 +218,7 @@ export default function SellerProducts() {
                               {p.title}
                             </span>
                             <small>
-                              {p.brand} · {p.category}
+                              {p.brand} · {categories.find((c) => c.slug === p.category)?.name ?? p.category}
                             </small>
                           </div>
                         </div>

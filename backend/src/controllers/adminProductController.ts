@@ -3,6 +3,8 @@ import mongoose from 'mongoose';
 import { isCloudinaryConfigured } from '../config/cloudinary.ts';
 import { IMAGE_MIME_TYPES, uploadConfig } from '../config/uploadConfig.ts';
 import Product, { DEFAULT_LOW_STOCK, PRODUCT_STATUSES } from '../models/Product.js';
+import { loadCategoryTree, subtree } from '../services/categoryTree.ts';
+import { escapeRegex } from '../services/productListing.ts';
 import { pageParams, pickOption } from '../validators/sellerValidator.ts';
 
 // Admin product management: every product (drafts, archived, unlisted and sellers' too),
@@ -22,7 +24,6 @@ const SORTS: Record<(typeof SORT_OPTIONS)[number], Record<string, 1 | -1>> = {
   stock_desc: { stock: -1 },
 };
 
-const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const badQuery = (res: Response, message: string) => res.status(400).json({ success: false, code: 'INVALID_QUERY', message });
 
 const threshold = { $ifNull: ['$lowStockThreshold', DEFAULT_LOW_STOCK] };
@@ -43,7 +44,11 @@ export const listProducts = async (req: Request, res: Response) => {
     const re = new RegExp(escapeRegex(search), 'i');
     base.$or = [{ title: re }, { brand: re }, { sku: re }, { tags: search.toLowerCase() }];
   }
-  if (typeof req.query.category === 'string' && req.query.category) base.category = req.query.category.toLowerCase().slice(0, 40);
+  if (typeof req.query.category === 'string' && req.query.category) {
+    // A main category also lists the products of its sub-categories.
+    const node = (await loadCategoryTree()).bySlug.get(req.query.category.toLowerCase());
+    base.categoryId = { $in: node ? subtree(node).map((c) => c._id) : [] };
+  }
   if (stock === 'out_of_stock') base.stock = { $lte: 0 };
   if (stock === 'low_stock') base.$expr = { $and: [{ $gt: ['$stock', 0] }, { $lte: ['$stock', threshold] }] };
   if (stock === 'in_stock') base.$expr = { $gt: ['$stock', threshold] };

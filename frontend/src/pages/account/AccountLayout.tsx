@@ -3,6 +3,7 @@ import {
   PackageSearch,
   Boxes,
   ClipboardList,
+  FolderTree,
   ClipboardCheck,
   Settings,
   Store,
@@ -22,7 +23,7 @@ import { Suspense, useEffect, useRef } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import Avatar from '../../components/account/Avatar.tsx';
 import { useAuth } from '../../context/AuthContext.jsx';
-import { useShop } from '../../context/ShopContext.tsx';
+import WishlistCount from '../../components/wishlist/WishlistCount.tsx';
 import useSignOut from '../../hooks/useSignOut.ts';
 
 interface NavItem {
@@ -38,7 +39,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     items: [
       { to: '/account', label: 'Overview', icon: LayoutDashboard, end: true },
       { to: '/my-orders', label: 'My orders', icon: Package },
-      { to: '/account/wishlist', label: 'Wishlist', icon: Heart },
+      { to: '/wishlist', label: 'Wishlist', icon: Heart },
     ],
   },
   {
@@ -56,6 +57,7 @@ const ADMIN_GROUP: { title: string; items: NavItem[] } = {
   items: [
     { to: '/admin/dashboard', label: 'Dashboard', icon: BarChart3 },
     { to: '/admin/products', label: 'Products', icon: PackageSearch },
+    { to: '/admin/categories', label: 'Categories', icon: FolderTree },
     { to: '/admin/orders', label: 'Manage orders', icon: ClipboardList },
     { to: '/admin/sellers', label: 'Sellers', icon: UserCheck },
   ],
@@ -86,7 +88,6 @@ const ALL_ITEMS = [...NAV_GROUPS, ADMIN_GROUP, ADMIN_ACCOUNT_GROUP, SELLER_GROUP
 // Each section has its own URL (/account/profile, /my-orders, …).
 export default function AccountLayout() {
   const { user } = useAuth();
-  const { wishlist } = useShop();
   const onLogout = useSignOut();
   const { pathname } = useLocation();
   const navRef = useRef<HTMLElement>(null);
@@ -113,7 +114,11 @@ export default function AccountLayout() {
       ? 'Add product'
       : /^\/(seller|admin)\/products\/[^/]+\/edit$/.test(pathname)
         ? 'Edit product'
-        : '';
+        : pathname === '/admin/categories/new'
+          ? 'Add category'
+          : /^\/admin\/categories\/[^/]+\/edit$/.test(pathname)
+            ? 'Edit category'
+            : '';
   const isAdmin = user.role === 'admin';
   const root = isAdmin ? { to: '/admin/dashboard', label: 'Store admin' } : { to: '/account', label: 'My account' };
   // Sellers see their Seller Center first; they can still shop with the same account.
@@ -164,9 +169,7 @@ export default function AccountLayout() {
                       <NavLink to={to} end={end} className={({ isActive }) => (isActive ? 'is-active' : '')}>
                         <Icon size={18} aria-hidden="true" />
                         <span>{label}</span>
-                        {to === '/account/wishlist' && wishlist.length > 0 && (
-                          <em className="acc-side__badge">{wishlist.length}</em>
-                        )}
+                        {to === '/wishlist' && <WishlistCount className="acc-side__badge" />}
                       </NavLink>
                     </li>
                   ))}

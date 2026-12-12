@@ -13,6 +13,7 @@
     "seed:destroy": "node src/seed/seed.js --destroy",
     "create-admin": "node src/scripts/createAdmin.ts",
     "make-admin": "node src/scripts/makeAdmin.ts",
+    "organize-categories": "node src/scripts/organizeCategories.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

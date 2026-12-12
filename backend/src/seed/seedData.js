@@ -8,17 +8,18 @@ const productImg = (id) => photo(id, 600, 600);
 const tileImg = (id) => photo(id, 500, 600);
 const bannerImg = (id) => photo(id, 1600, 900);
 
+// Main categories, and the sub-categories that name their `parent`.
 export const categories = [
-  { slug: 'phones', name: 'Smartphones', image: tileImg('1592750475338-74b7b21085ab'), order: 1 },
-  { slug: 'laptops', name: 'Laptops', image: tileImg('1517336714731-489689fd1ca8'), order: 2 },
-  { slug: 'audio', name: 'Audio', image: tileImg('1505740420928-5e560c06d30e'), order: 3 },
-  { slug: 'watches', name: 'Watches', image: tileImg('1523170335258-f5ed11844a49'), order: 4 },
-  { slug: 'fashion', name: 'Fashion', image: tileImg('1490481651871-ab68de25d43d'), order: 5 },
-  { slug: 'shoes', name: 'Shoes', image: tileImg('1542291026-7eec264c27ff'), order: 6 },
-  { slug: 'bags', name: 'Bags', image: tileImg('1584917865442-de89df76afd3'), order: 7 },
-  { slug: 'beauty', name: 'Beauty', image: tileImg('1522335789203-aabd1fc54bc9'), order: 8 },
-  { slug: 'home', name: 'Home & Living', image: tileImg('1513694203232-719a280e022f'), order: 9 },
-  { slug: 'electronics', name: 'Electronics', image: tileImg('1593359677879-a4bb92f829d1'), order: 10 },
+  { slug: 'electronics', name: 'Electronics', description: 'Phones, laptops, audio and smart devices from official brands, with warranty.', image: tileImg('1593359677879-a4bb92f829d1'), order: 1 },
+  { slug: 'fashion', name: 'Fashion', description: 'Everyday essentials and statement pieces: clothing, shoes, bags and watches.', image: tileImg('1490481651871-ab68de25d43d'), order: 2 },
+  { slug: 'home', name: 'Home & Living', description: 'Furniture, lighting and decor for a home that feels like yours.', image: tileImg('1513694203232-719a280e022f'), order: 3 },
+  { slug: 'beauty', name: 'Beauty', description: 'Skincare, makeup and fragrances, always genuine.', image: tileImg('1522335789203-aabd1fc54bc9'), order: 4 },
+  { slug: 'phones', parent: 'electronics', name: 'Smartphones', description: 'The latest smartphones, from flagships to everyday value.', image: tileImg('1592750475338-74b7b21085ab'), order: 1 },
+  { slug: 'laptops', parent: 'electronics', name: 'Laptops', description: 'Laptops for work, study and play.', image: tileImg('1517336714731-489689fd1ca8'), order: 2 },
+  { slug: 'audio', parent: 'electronics', name: 'Audio', description: 'Headphones, earbuds and speakers with sound worth hearing.', image: tileImg('1505740420928-5e560c06d30e'), order: 3 },
+  { slug: 'shoes', parent: 'fashion', name: 'Shoes', description: 'Sneakers, sports shoes and everyday pairs.', image: tileImg('1542291026-7eec264c27ff'), order: 1 },
+  { slug: 'bags', parent: 'fashion', name: 'Bags', description: 'Handbags, backpacks and travel bags.', image: tileImg('1584917865442-de89df76afd3'), order: 2 },
+  { slug: 'watches', parent: 'fashion', name: 'Watches', description: 'Classic and smart watches for every wrist.', image: tileImg('1523170335258-f5ed11844a49'), order: 3 },
 ];
 
 export const banners = [

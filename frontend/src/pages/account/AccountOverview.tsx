@@ -8,6 +8,7 @@ import { memberSinceText } from '../../components/account/ProfileForm.tsx';
 import OrderStatusBadge from '../../components/orders/OrderStatusBadge.tsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useShop } from '../../context/ShopContext.tsx';
+import { useWishlist } from '../../context/WishlistContext.tsx';
 import type { Address } from '../../types/account.ts';
 import type { OrderPage } from '../../types/order.ts';
 import { formatPrice } from '../../utils/format.js';
@@ -58,7 +59,8 @@ function Stat({ icon: Icon, tone, label, value, note, to, onClick }: StatProps) 
 // Account home: greeting, counters, and short summaries of the profile and default address.
 export default function AccountOverview() {
   const { user } = useAuth();
-  const { cartCount, subtotal, wishlist, setCartOpen } = useShop();
+  const { cartCount, subtotal, setCartOpen } = useShop();
+  const { count: saved } = useWishlist();
   const [addresses, setAddresses] = useState<Address[] | null>(null);
   const [orders, setOrders] = useState<OrderPage | null>(null);
 
@@ -106,9 +108,9 @@ export default function AccountOverview() {
           icon={Heart}
           tone="danger"
           label="Wishlist"
-          value={wishlist.length}
-          note={wishlist.length === 1 ? 'Saved item' : 'Saved items'}
-          to="/account/wishlist"
+          value={saved}
+          note={saved === 1 ? 'Saved item' : 'Saved items'}
+          to="/wishlist"
         />
         <Stat
           icon={ShoppingCart}

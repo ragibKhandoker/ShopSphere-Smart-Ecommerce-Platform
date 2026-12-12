@@ -1,12 +1,13 @@
 import { AlertCircle, ArrowLeft, ImageOff, Loader2, Plus, Save, Trash2 } from 'lucide-react';
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api } from '../../api/client.js';
 import { sellerApi } from '../../api/sellerApi.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
+import CategorySelect from '../../components/category/CategorySelect.tsx';
 import Field from '../../components/common/ProductField.tsx';
 import SellerStatusBanner from '../../components/seller/SellerStatusBanner.tsx';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { useCategories } from '../../context/CategoryContext.tsx';
 import { useShop } from '../../context/ShopContext.tsx';
 import type { FieldErrors } from '../../types/account.ts';
 import type { ProductInput } from '../../types/seller.ts';
@@ -83,7 +84,7 @@ export default function SellerProductForm() {
   const approved = user?.seller?.status === 'approved';
 
   const [form, setForm] = useState<FormState>(EMPTY);
-  const [categories, setCategories] = useState<{ slug: string; name: string }[]>([]);
+  const { categories } = useCategories();
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
   const [loadError, setLoadError] = useState('');
@@ -93,10 +94,6 @@ export default function SellerProductForm() {
 
   useEffect(() => {
     document.title = `${editing ? 'Edit product' : 'Add product'} | Seller Center`;
-    api
-      .getCategories()
-      .then((list: { slug: string; name: string }[]) => setCategories(list))
-      .catch(() => setCategories([]));
   }, [editing]);
 
   useEffect(() => {
@@ -226,16 +223,16 @@ export default function SellerProductForm() {
                 <Field label="Brand" error={errors.brand}>
                   <input value={form.brand} onChange={update('brand')} placeholder="e.g. SoundCore" maxLength={40} disabled={busy} />
                 </Field>
-                <Field label="Category" error={errors.category}>
-                  <select value={form.category} onChange={update('category')} disabled={busy || !categories.length}>
-                    <option value="">{categories.length ? 'Choose a category' : 'Loading…'}</option>
-                    {categories.map((c) => (
-                      <option key={c.slug} value={c.slug}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
+                <CategorySelect
+                  categories={categories}
+                  value={form.category}
+                  onChange={(slug) => {
+                    setForm((f) => ({ ...f, category: slug }));
+                    setErrors((er) => ({ ...er, category: '' }));
+                  }}
+                  error={errors.category}
+                  disabled={busy}
+                />
               </div>
               <Field label="Description" optional error={errors.description} hint={`${form.description.length}/3000`}>
                 <textarea

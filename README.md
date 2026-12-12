@@ -60,6 +60,16 @@ Without them (or when Cloudinary fails) photos are saved in `backend/uploads/pro
 (`ENABLE_LOCAL_FALLBACK`), which in production needs a persistent disk.
 Full API, setup and storage rules: [docs/PRODUCTS.md](docs/PRODUCTS.md).
 
+## Categories and sub-categories
+
+Admins manage the category tree at `/admin/categories`; the menus, `/category/...` pages, filters and product
+forms follow it. Rules and full API: [docs/CATEGORIES.md](docs/CATEGORIES.md).
+
+## Wishlist
+
+Saved per account in MongoDB: hearts on every product, `/wishlist` with sorting and pages, add to cart.
+Rules and full API: [docs/WISHLIST.md](docs/WISHLIST.md).
+
 ## Architecture (MVC)
 
 ```
@@ -68,7 +78,7 @@ backend/                       # Model + Controller
   src/
     app.js                     # Express app, middleware, route mounting
     config/db.js               # MongoDB Atlas connection
-    models/                    # M: User, Product, Category, Banner, Testimonial, Subscriber
+    models/                    # M: User, Product, Category, Wishlist, Banner, Testimonial, Subscriber
     controllers/               # C: request handling / business logic
     routes/                    # URL -> controller mapping only
     services/                  # sessionService: refresh-token sessions (rotation, reuse detection)
@@ -80,7 +90,8 @@ frontend/src/                  # View
   api/client.js                # every backend call goes through here (auto token refresh + retry)
   api/session.ts               # POST /auth/refresh: one at a time, across tabs
   context/AuthContext.jsx      # signed-in user, login / register / logout
-  context/ShopContext.jsx      # cart, wishlist, toasts (saved in localStorage)
+  context/ShopContext.tsx      # cart (saved in localStorage), toasts
+  context/WishlistContext.tsx  # which products are saved, for the hearts and the badge
   hooks/                       # useApi (data fetching), useCountdown
   pages/                       # Home, Shop, Login, Register, Account, NotFound
   components/
@@ -116,8 +127,13 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | GET    | `/api/admin/products`    | 🔒 Admin: every product, status counts, filters                       |
 | GET    | `/api/admin/products/:id`| 🔒 Admin: one product for the edit form (with cost price)             |
 | GET    | `/api/uploads/products/:file` | Photos saved on the server (local storage / fallback)            |
-| GET    | `/api/categories`        | Includes live `productCount`                                          |
-| POST   | `/api/categories`        |                                                                       |
+| GET    | `/api/categories`, `/api/categories/tree` | Active categories with live `productCount` (flat / nested) |
+| GET    | `/api/categories/slug/:slug` | One category, its breadcrumb and sub-categories                  |
+| GET    | `/api/categories/slug/:slug/products` | Its products: filters, sorting, pages                   |
+| POST   | `/api/categories`        | 🔒 Admin: create (also `PUT`, `DELETE` `/:id` and `PATCH` `/:id/status`) |
+| GET    | `/api/wishlist`          | 🔒 Own saved products: `sortBy`, `sortOrder`, `page`, `limit`         |
+| POST   | `/api/wishlist/add`      | 🔒 Body: `productId`                                                  |
+| DELETE | `/api/wishlist/remove/:productId`, `/api/wishlist/clear` | 🔒 Remove one / all                   |
 | GET    | `/api/banners`           | Query: `placement` (`hero`, `side`, `promo`, `wide`)                  |
 | POST   | `/api/banners`           |                                                                       |
 | GET    | `/api/testimonials`      |                                                                       |
@@ -126,8 +142,8 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 
 > 🔒 = access token, 🍪 = refresh cookie. How sign-in sessions work: [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md).
 >
-> Product endpoints in detail: [docs/PRODUCTS.md](docs/PRODUCTS.md). The category / banner / testimonial
-> write endpoints are not protected yet.
+> Product endpoints in detail: [docs/PRODUCTS.md](docs/PRODUCTS.md). Categories: [docs/CATEGORIES.md](docs/CATEGORIES.md). Wishlist: [docs/WISHLIST.md](docs/WISHLIST.md).
+> The banner / testimonial write endpoints are not protected yet.
 
 ## Scripts
 
@@ -137,6 +153,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | `backend`  | `npm start`            | Start API                                  |
 | `backend`  | `npm run seed`         | Replace data in Atlas with the demo data   |
 | `backend`  | `npm run seed:destroy` | Delete products, categories, banners, testimonials |
-| `backend`  | `npm test`             | Auth + password reset tests (in-memory MongoDB, never touches Atlas) |
+| `backend`  | `npm run organize-categories` | Group the flat demo categories under Electronics and Fashion |
+| `backend`  | `npm test`             | Backend tests (in-memory MongoDB, never touches Atlas) |
 | `frontend` | `npm run dev`          | Start React dev server                     |
 | `frontend` | `npm run build`        | Production build into `frontend/dist`      |

@@ -1,35 +1,24 @@
-import { BadgeCheck, Heart, Minus, Plus, Store } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { BadgeCheck, Minus, Plus, Store } from 'lucide-react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import ProductCard from '../components/product/ProductCard.tsx';
 import ProductGallery from '../components/product/ProductGallery.jsx';
 import Rating from '../components/product/Rating.jsx';
+import WishlistButton from '../components/wishlist/WishlistButton.tsx';
 import { useShop } from '../context/ShopContext.tsx';
 import useApi from '../hooks/useApi.js';
+import { notOrderable } from '../utils/availability.ts';
+import { categoryUrl } from '../utils/categories.ts';
 import { formatPrice } from '../utils/format.js';
 
 const MAX_QTY = 10;
-
-const CATEGORY_NAMES = {
-  phones: 'Smartphones',
-  laptops: 'Laptops',
-  audio: 'Audio',
-  watches: 'Watches',
-  fashion: 'Fashion',
-  shoes: 'Shoes',
-  bags: 'Bags',
-  beauty: 'Beauty',
-  home: 'Home & Living',
-  electronics: 'Electronics',
-};
-const categoryName = (slug) => CATEGORY_NAMES[slug] || slug.charAt(0).toUpperCase() + slug.slice(1);
 
 // One product: photo, price, add to cart, description and highlights, then related items.
 // Data comes from GET /api/products/:id.
 export default function ProductPage() {
   const { id } = useParams();
-  const { addToCart, isWishlisted, toggleWishlist, setCartOpen } = useShop();
+  const { addToCart, setCartOpen } = useShop();
   const [qty, setQty] = useState(1);
 
   const { data: product, loading, error } = useApi(() => api.getProduct(id), [id]);
@@ -64,8 +53,11 @@ export default function ProductPage() {
     );
   }
 
-  const liked = isWishlisted(product.id);
-  const inStock = product.stock > 0;
+  // Main category first; empty when the product's category is hidden.
+  const categoryPath = product.categoryPath ?? [];
+  const category = categoryPath.at(-1);
+  const blocked = notOrderable(product);
+  const inStock = product.stock > 0 && !blocked;
   const lowStock = inStock && product.stock <= 10;
   const saving = product.oldPrice > product.price ? product.oldPrice - product.price : 0;
   const maxQty = Math.min(MAX_QTY, product.stock || 1);
@@ -86,8 +78,12 @@ export default function ProductPage() {
         <span aria-hidden="true">/</span>
         <Link to="/shop">Shop</Link>
         <span aria-hidden="true">/</span>
-        <Link to={`/shop?category=${product.category}`}>{categoryName(product.category)}</Link>
-        <span aria-hidden="true">/</span>
+        {categoryPath.map((c) => (
+          <Fragment key={c.id}>
+            <Link to={categoryUrl(c)}>{c.name}</Link>
+            <span aria-hidden="true">/</span>
+          </Fragment>
+        ))}
         <span className="pdp__crumb">{product.title}</span>
       </nav>
 
@@ -126,7 +122,7 @@ export default function ProductPage() {
           </div>
 
           <p className={`pdp__stock ${inStock ? (lowStock ? 'is-low' : 'is-in') : 'is-out'}`}>
-            {inStock ? (lowStock ? `Only ${product.stock} left in stock` : 'In stock') : 'Out of stock'}
+            {inStock ? (lowStock ? `Only ${product.stock} left in stock` : 'In stock') : (blocked ?? 'Out of stock')}
           </p>
 
           {/* Marketplace products name their shop; only approved shops' products are shown at all. */}
@@ -166,16 +162,7 @@ export default function ProductPage() {
             <button type="button" className="btn btn--accent btn--lg" onClick={onBuyNow} disabled={!inStock}>
               Buy now
             </button>
-            <button
-              type="button"
-              className={`pdp__wish ${liked ? 'is-active' : ''}`}
-              onClick={() => toggleWishlist(product)}
-              aria-label={liked ? 'Remove from wishlist' : 'Add to wishlist'}
-              aria-pressed={liked}
-              title={liked ? 'Saved to wishlist' : 'Save to wishlist'}
-            >
-              <Heart size={20} fill={liked ? 'currentColor' : 'none'} />
-            </button>
+            <WishlistButton product={product} className="pdp__wish" size={20} />
           </div>
 
           <ul className="pdp__service">
@@ -214,17 +201,21 @@ export default function ProductPage() {
               <dt>Brand</dt>
               <dd>{product.brand}</dd>
             </div>
-            <div>
-              <dt>Category</dt>
-              <dd>{categoryName(product.category)}</dd>
-            </div>
+            {category && (
+              <div>
+                <dt>Category</dt>
+                <dd>
+                  <Link to={categoryUrl(category)}>{categoryPath.map((c) => c.name).join(' › ')}</Link>
+                </dd>
+              </div>
+            )}
             <div>
               <dt>Sold by</dt>
               <dd>{product.seller?.shopName ?? 'ShopSphere'}</dd>
             </div>
             <div>
               <dt>Availability</dt>
-              <dd>{inStock ? `${product.stock} in stock` : 'Out of stock'}</dd>
+              <dd>{inStock ? `${product.stock} in stock` : (blocked ?? 'Out of stock')}</dd>
             </div>
             <div>
               <dt>Rating</dt>
@@ -243,8 +234,8 @@ export default function ProductPage() {
       {others.length > 0 && (
         <section className="pdp__related" aria-labelledby="pdp-related">
           <div className="pdp__related-head">
-            <h2 id="pdp-related">More in {categoryName(product.category)}</h2>
-            <Link to={`/shop?category=${product.category}`}>See all</Link>
+            <h2 id="pdp-related">{category ? `More in ${category.name}` : 'You may also like'}</h2>
+            <Link to={category ? categoryUrl(category) : '/shop'}>See all</Link>
           </div>
           <div className="product-grid">
             {others.map((p) => (
