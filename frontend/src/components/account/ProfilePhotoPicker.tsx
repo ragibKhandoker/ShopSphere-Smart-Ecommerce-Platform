@@ -1,5 +1,5 @@
 import { Camera, Loader2, Trash2 } from 'lucide-react';
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { accountApi } from '../../api/accountApi.ts';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useShop } from '../../context/ShopContext.tsx';
@@ -8,15 +8,21 @@ import { PHOTO_ACCEPT, prepareProfilePhoto } from '../../utils/profilePhoto.ts';
 import ConfirmDialog from '../common/ConfirmDialog.tsx';
 import Avatar from './Avatar.tsx';
 
-// Profile picture with "Change photo" / "Remove" actions. A chosen picture is cropped and
-// shrunk in the browser, then uploaded straight away (PUT /api/users/profile/photo).
-export default function ProfilePhotoPicker() {
+// Profile picture with "Change photo" / "Remove" actions. A chosen picture is cropped and shrunk in
+// the browser and shown as a preview; "Save photo" uploads it (PUT /api/users/profile/photo).
+export default function ProfilePhotoPicker({ onSaved }: { onSaved?: () => void }) {
   const { user, updateUser } = useAuth();
   const { notify } = useShop();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState<'upload' | 'remove' | null>(null);
+  const [busy, setBusy] = useState<'prepare' | 'upload' | 'remove' | null>(null);
+  const [preview, setPreview] = useState<{ image: Blob; url: string } | null>(null);
   const [error, setError] = useState('');
   const [confirmRemove, setConfirmRemove] = useState(false);
+
+  // Free the preview's memory once it is saved, replaced or dropped.
+  useEffect(() => {
+    if (preview) return () => URL.revokeObjectURL(preview.url);
+  }, [preview]);
 
   if (!user) return null;
 
@@ -30,20 +36,28 @@ export default function ProfilePhotoPicker() {
     e.target.value = ''; // so choosing the same file again still triggers a change
     if (!file) return;
 
-    setBusy('upload');
+    setBusy('prepare');
     setError('');
-    let image: Blob;
     try {
-      image = await prepareProfilePhoto(file);
+      const image = await prepareProfilePhoto(file);
+      setPreview({ image, url: URL.createObjectURL(image) });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'This image could not be used.');
+    } finally {
       setBusy(null);
-      return;
     }
+  };
+
+  const upload = async () => {
+    if (!preview) return;
+    setBusy('upload');
+    setError('');
     try {
-      const res = await accountApi.uploadPhoto(image);
+      const res = await accountApi.uploadPhoto(preview.image);
       updateUser(res.user);
+      setPreview(null);
       notify('Your new profile picture is saved.', { title: 'Profile picture updated' });
+      onSaved?.();
     } catch (err) {
       setError(readApiError(err).message);
     } finally {
@@ -69,7 +83,7 @@ export default function ProfilePhotoPicker() {
   return (
     <div className="photo-picker">
       <div className={`photo-picker__frame ${busy === 'upload' ? 'is-busy' : ''}`}>
-        <Avatar user={user} size={96} />
+        <Avatar user={preview ? { name: user.name, avatar: preview.url } : user} size={96} />
         <button
           type="button"
           className="photo-picker__badge"
@@ -91,10 +105,21 @@ export default function ProfilePhotoPicker() {
       <small>{user.email}</small>
 
       <div className="photo-picker__actions">
-        <button type="button" className="btn btn--ghost btn--sm" onClick={pick} disabled={Boolean(busy)}>
-          <Camera size={15} /> {user.avatar ? 'Change photo' : 'Upload photo'}
-        </button>
-        {user.avatar && (
+        {preview ? (
+          <>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setPreview(null)} disabled={Boolean(busy)}>
+              Cancel
+            </button>
+            <button type="button" className="btn btn--primary btn--sm photo-picker__save" onClick={upload} disabled={Boolean(busy)}>
+              Save photo
+            </button>
+          </>
+        ) : (
+          <button type="button" className="btn btn--ghost btn--sm" onClick={pick} disabled={Boolean(busy)}>
+            <Camera size={15} /> {user.avatar ? 'Change photo' : 'Choose photo'}
+          </button>
+        )}
+        {user.avatar && !preview && (
           <button
             type="button"
             className="photo-picker__remove"
@@ -114,7 +139,7 @@ export default function ProfilePhotoPicker() {
         </p>
       ) : (
         <p className="photo-picker__hint">
-          {busy === 'upload' ? 'Uploading…' : 'JPG, PNG or WebP, up to 10 MB'}
+          {busy === 'upload' ? 'Uploading…' : preview ? 'This is a preview. Save it to keep it.' : 'JPG, PNG or WebP, up to 10 MB'}
         </p>
       )}
 

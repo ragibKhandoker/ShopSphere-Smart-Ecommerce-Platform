@@ -119,6 +119,12 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    // 'YYYY-MM-DD' or ''. Text, not a Date, so it is the same day in every time zone.
+    // Optional, and only ever sent to the user themselves.
+    dateOfBirth: {
+      type: String,
+      default: '',
+    },
     addresses: {
       type: [addressSchema],
       default: [],

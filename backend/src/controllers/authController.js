@@ -26,6 +26,7 @@ export const userResponse = (user) => ({
   email: user.email,
   phone: user.phone,
   avatar: user.avatar || '',
+  dateOfBirth: user.dateOfBirth || '',
   role: user.role,
   emailVerified: user.isEmailVerified === true,
   // Shop details and review status, only for seller accounts.

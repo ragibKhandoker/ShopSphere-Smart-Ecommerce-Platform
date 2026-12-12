@@ -1,0 +1,370 @@
+/* ==========================================================================
+   Profile setup: the "Complete your profile" card on the account overview,
+   its dialogs, and the progress bar on the profile page.
+   ========================================================================== */
+
+/* ---------- Card ---------- */
+.setup-card {
+  display: grid;
+  gap: 20px;
+  padding: 24px;
+}
+
+.setup-card__head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.setup-card__avatar {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+/* Tick on the corner of the photo once everything is filled in. */
+.setup-card__avatar > svg {
+  position: absolute;
+  right: -5px;
+  bottom: -3px;
+  fill: var(--success);
+  stroke: var(--surface);
+}
+
+.setup-card__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.setup-card__text h2 {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.setup-card__text p {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.setup-card__head .btn {
+  flex: 0 0 auto;
+}
+
+.setup-card.is-complete {
+  border-color: rgba(22, 163, 74, 0.35);
+  background: linear-gradient(120deg, rgba(22, 163, 74, 0.09), transparent 60%), var(--surface);
+}
+
+.setup-card--error {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  font-size: 14px;
+}
+
+.setup-card--error p {
+  flex: 1;
+}
+
+.setup-card--error > svg {
+  flex: 0 0 auto;
+  color: var(--danger);
+}
+
+.setup-card__skeleton-avatar {
+  flex: 0 0 auto;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+}
+
+.setup-card__skeleton-bar {
+  height: 38px;
+  border-radius: 10px;
+}
+
+.setup-card__skeleton-item {
+  height: 62px;
+  border-radius: 12px;
+}
+
+/* ---------- Progress bar ---------- */
+.setup-bar__label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.setup-bar__label strong {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.setup-bar__track {
+  overflow: hidden;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+}
+
+.setup-bar__track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #5b3df5, #9f67ff);
+  transition: width 0.9s var(--ease);
+}
+
+.setup-bar.is-complete .setup-bar__label strong {
+  color: var(--success);
+}
+
+.setup-bar.is-complete .setup-bar__track {
+  background: rgba(22, 163, 74, 0.15);
+}
+
+.setup-bar.is-complete .setup-bar__track span {
+  background: var(--success);
+}
+
+.profile-progress {
+  margin-bottom: 24px;
+}
+
+/* ---------- Checklist ---------- */
+.setup-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.setup-item.is-done,
+.setup-item button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 62px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  text-align: left;
+}
+
+.setup-item.is-done {
+  border-color: transparent;
+  background: var(--surface-2);
+}
+
+.setup-item button {
+  background: var(--surface);
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.setup-item button:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.setup-item__icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.setup-item.is-done .setup-item__icon {
+  background: var(--success);
+  color: #fff;
+}
+
+.setup-item__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.setup-item__text strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.setup-item__text small {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.setup-item__gain {
+  flex: 0 0 auto;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.setup-item__chev {
+  flex: 0 0 auto;
+  color: var(--light);
+}
+
+/* ---------- Dialogs ---------- */
+.setup-dialog {
+  width: min(460px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+}
+
+.setup-dialog--wide {
+  width: min(680px, calc(100vw - 24px));
+}
+
+.setup-dialog__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 16px 0 24px;
+}
+
+.setup-dialog__head p {
+  margin-top: 2px;
+}
+
+.setup-dialog__close {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--muted);
+}
+
+.setup-dialog__close:hover {
+  background: var(--surface-2);
+}
+
+.setup-dialog__body {
+  padding: 18px 24px 24px;
+}
+
+/* Dialog text is grey; form errors stay red. */
+.setup-dialog .field__error,
+.setup-dialog .photo-picker__error {
+  color: var(--danger);
+}
+
+.setup-dialog .form-alert {
+  color: var(--danger-ink);
+}
+
+.account-form__grid--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The address form brings its own box and title; the dialog already has both. */
+.setup-dialog .address-form {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.setup-dialog .address-form h3 {
+  display: none;
+}
+
+.email-verify {
+  display: grid;
+  gap: 14px;
+}
+
+.confirm-dialog .email-verify p {
+  margin: 0;
+}
+
+.email-verify p strong {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Profile page ---------- */
+.email-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-dark);
+}
+
+button.email-state:hover {
+  background: var(--accent-soft-hover);
+}
+
+.email-state.is-verified {
+  background: rgba(22, 163, 74, 0.12);
+  color: var(--success);
+}
+
+@media (max-width: 760px) {
+  .setup-card {
+    padding: 18px;
+  }
+
+  .setup-card__head {
+    flex-wrap: wrap;
+  }
+
+  .setup-card__head .btn {
+    width: 100%;
+  }
+
+  .setup-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .setup-card--error {
+    flex-wrap: wrap;
+  }
+
+  .setup-dialog__head {
+    padding-left: 18px;
+  }
+
+  .setup-dialog__body {
+    padding: 14px 18px 18px;
+  }
+
+  .info-list dd:has(.email-state) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .email-state {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setup-bar__track span {
+    transition: none;
+  }
+}

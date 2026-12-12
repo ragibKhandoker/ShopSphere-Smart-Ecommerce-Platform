@@ -626,7 +626,7 @@
   margin-top: 14px;
 }
 
-.photo-picker__actions .btn {
+.photo-picker__actions .btn--ghost {
   background: var(--surface);
 }
 

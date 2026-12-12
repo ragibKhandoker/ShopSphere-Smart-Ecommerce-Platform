@@ -70,6 +70,11 @@ forms follow it. Rules and full API: [docs/CATEGORIES.md](docs/CATEGORIES.md).
 Saved per account in MongoDB: hearts on every product, `/wishlist` with sorting and pages, add to cart.
 Rules and full API: [docs/WISHLIST.md](docs/WISHLIST.md).
 
+## Profile setup
+
+The account overview shows how complete the profile is, what is missing, and a form for each missing part.
+What counts, and the API: [docs/PROFILE.md](docs/PROFILE.md).
+
 ## Architecture (MVC)
 
 ```
@@ -131,6 +136,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | GET    | `/api/categories/slug/:slug` | One category, its breadcrumb and sub-categories                  |
 | GET    | `/api/categories/slug/:slug/products` | Its products: filters, sorting, pages                   |
 | POST   | `/api/categories`        | 🔒 Admin: create (also `PUT`, `DELETE` `/:id` and `PATCH` `/:id/status`) |
+| GET    | `/api/users/profile/completion` | 🔒 `completionPercentage`, `completedFields`, `incompleteFields`, `isComplete` |
 | GET    | `/api/wishlist`          | 🔒 Own saved products: `sortBy`, `sortOrder`, `page`, `limit`         |
 | POST   | `/api/wishlist/add`      | 🔒 Body: `productId`                                                  |
 | DELETE | `/api/wishlist/remove/:productId`, `/api/wishlist/clear` | 🔒 Remove one / all                   |
@@ -143,6 +149,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 > 🔒 = access token, 🍪 = refresh cookie. How sign-in sessions work: [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md).
 >
 > Product endpoints in detail: [docs/PRODUCTS.md](docs/PRODUCTS.md). Categories: [docs/CATEGORIES.md](docs/CATEGORIES.md). Wishlist: [docs/WISHLIST.md](docs/WISHLIST.md).
+> Profile: [docs/PROFILE.md](docs/PROFILE.md).
 > The banner / testimonial write endpoints are not protected yet.
 
 ## Scripts

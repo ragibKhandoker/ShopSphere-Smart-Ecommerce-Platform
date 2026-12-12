@@ -26,6 +26,24 @@ const nameError = (value: string, label: string) => {
 const clean = (errors: FieldErrors) =>
   Object.fromEntries(Object.entries(errors).filter(([, v]) => v)) as FieldErrors;
 
+export const MIN_AGE = 13;
+export const MAX_AGE = 120;
+
+/** The same day `years` ago, as YYYY-MM-DD. */
+export const yearsAgo = (years: number) => {
+  const d = new Date();
+  d.setUTCFullYear(d.getUTCFullYear() - years);
+  return d.toISOString().slice(0, 10);
+};
+
+// The date box only gives dates that exist, or ''.
+const dateOfBirthError = (value: string) => {
+  if (!value) return undefined;
+  if (value > yearsAgo(0)) return 'Date of birth can’t be in the future';
+  if (value < yearsAgo(MAX_AGE)) return 'Please enter a valid date of birth';
+  return value > yearsAgo(MIN_AGE) ? `You must be at least ${MIN_AGE} years old` : undefined;
+};
+
 export function validateProfile(p: ProfileInput): FieldErrors {
   const email = p.email.trim();
   const phone = phoneDigits(p.phone);
@@ -34,6 +52,7 @@ export function validateProfile(p: ProfileInput): FieldErrors {
     name: nameError(p.name, 'Full name'),
     email: !email ? 'Email is required' : EMAIL_RE.test(email) ? undefined : 'Please enter a valid email address',
     phone: phone && !BD_PHONE_RE.test(phone) ? 'Please enter a valid Bangladeshi mobile number (e.g. 017XXXXXXXX)' : undefined,
+    dateOfBirth: dateOfBirthError(p.dateOfBirth),
   });
 }
 

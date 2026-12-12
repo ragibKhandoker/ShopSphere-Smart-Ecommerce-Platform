@@ -1,6 +1,6 @@
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import type { AddressInput, AddressType, FieldErrors } from '../../types/account.ts';
+import type { Address, AddressInput, AddressType, FieldErrors } from '../../types/account.ts';
 import { validateAddress } from '../../utils/accountValidation.ts';
 import FormField from '../auth/FormField.jsx';
 
@@ -20,6 +20,19 @@ export const emptyAddress = (fullName = '', phone = ''): AddressInput => ({
   country: 'Bangladesh',
   type: 'home',
   isDefault: false,
+});
+
+/** The editable part of a saved address. */
+export const addressInput = ({ fullName, phone, street, city, state, postalCode, country, type, isDefault }: Address): AddressInput => ({
+  fullName,
+  phone,
+  street,
+  city,
+  state,
+  postalCode,
+  country,
+  type,
+  isDefault,
 });
 
 interface AddressFormProps {

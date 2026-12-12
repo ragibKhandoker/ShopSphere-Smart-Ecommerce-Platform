@@ -24,13 +24,36 @@ const checkName = (name: string, label: string, errors: Errors, key: string) => 
   else if (UNSAFE.test(name)) errors[key] = `${label} contains invalid characters`;
 };
 
+/** Youngest age a date of birth is accepted for. */
+export const MIN_AGE = 13;
+const MAX_AGE = 120;
+
+/** The same day `years` ago, as YYYY-MM-DD. */
+const yearsAgo = (years: number) => {
+  const d = new Date();
+  d.setUTCFullYear(d.getUTCFullYear() - years);
+  return d.toISOString().slice(0, 10);
+};
+
+const dateOfBirthError = (value: string) => {
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00Z`) : null;
+  // 2001-02-30 would silently become 2 March: compare with what was typed.
+  if (!date || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value || value < yearsAgo(MAX_AGE)) {
+    return 'Please enter a valid date of birth';
+  }
+  if (value > new Date().toISOString().slice(0, 10)) return 'Date of birth can’t be in the future';
+  return value > yearsAgo(MIN_AGE) ? `You must be at least ${MIN_AGE} years old` : '';
+};
+
 export interface ProfileInput {
   name: string;
   email: string;
   phone: string;
+  /** Only present when it was sent: clients that don't know the field leave it as it is. */
+  dateOfBirth?: string;
 }
 
-// PUT /api/users/profile. Only these three fields can ever be changed here: role, password,
+// PUT /api/users/profile. Only these fields can ever be changed here: role, password,
 // avatar (uploaded separately), addresses and anything else in the body are ignored.
 export const validateProfile = (body: Body = {}) => {
   const data: ProfileInput = {
@@ -38,6 +61,7 @@ export const validateProfile = (body: Body = {}) => {
     email: str(body.email).trim().toLowerCase(),
     phone: normalizePhone(body.phone),
   };
+  if (body.dateOfBirth !== undefined) data.dateOfBirth = str(body.dateOfBirth).trim();
   const errors: Errors = {};
 
   checkName(data.name, 'Full name', errors, 'name');
@@ -47,6 +71,13 @@ export const validateProfile = (body: Body = {}) => {
 
   if (data.phone && !PHONE_RE.test(data.phone)) {
     errors.phone = 'Please enter a valid Bangladeshi mobile number (e.g. 017XXXXXXXX)';
+  }
+
+  if (data.dateOfBirth) {
+    const error = dateOfBirthError(data.dateOfBirth);
+    if (error) errors.dateOfBirth = error;
+  } else if (body.dateOfBirth && typeof body.dateOfBirth !== 'string') {
+    errors.dateOfBirth = 'Please enter a valid date of birth';
   }
 
   return { data, errors };

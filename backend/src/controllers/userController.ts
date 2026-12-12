@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import ProfilePhoto, { MAX_PHOTO_BYTES, type PhotoType } from '../models/ProfilePhoto.ts';
 import User, { MAX_ADDRESSES } from '../models/User.js';
+import { profileCompletion, type CompletionUser } from '../services/profileCompletion.ts';
 import { revokeAllSessions } from '../services/sessionService.ts';
 import { validateAddress, validatePasswordChange, validateProfile } from '../validators/accountValidator.ts';
 import { userResponse } from './authController.js';
@@ -71,7 +72,15 @@ export const getProfile = async (req: Request, res: Response) => {
   res.json({ success: true, user: userResponse(user), hasPassword: Boolean(user.password) });
 };
 
-// PUT /api/users/profile   body: { name, email, phone }
+// GET /api/users/profile/completion   How complete the profile is, and what is missing.
+export const getProfileCompletion = async (req: Request, res: Response) => {
+  const user = await loadUser(req);
+  if (!user) return userNotFound(res);
+
+  res.json({ success: true, ...profileCompletion(user as unknown as CompletionUser) });
+};
+
+// PUT /api/users/profile   body: { name, email, phone, dateOfBirth? }
 export const updateProfile = async (req: Request, res: Response) => {
   const { data, errors } = validateProfile(req.body);
   if (Object.keys(errors).length) return validationError(res, errors);
@@ -93,7 +102,7 @@ export const updateProfile = async (req: Request, res: Response) => {
   }
 
   // Only the validated fields are copied; role and the rest stay as they are.
-  // A new email address hasn't been verified (verified email change is a later feature).
+  // A new email address hasn't been verified: see emailVerificationController.
   const emailChanged = data.email !== (user as unknown as { email: string }).email;
   user.set(emailChanged ? { ...data, isEmailVerified: false, emailVerifiedAt: undefined } : data);
   await user.save();
@@ -118,7 +127,7 @@ const detectImageType = (buf: Buffer): PhotoType | null => {
 // URL saved in user.avatar. `v` changes with every upload, so browsers can cache each version forever.
 const photoUrl = (userId: string) => `/api/users/${userId}/photo?v=${Date.now()}`;
 
-// PUT /api/users/profile/photo   body: the image file itself (JPEG, PNG or WebP, max 300 KB)
+// PUT /api/users/profile/photo (also PATCH /api/users/profile/avatar)   body: the image file itself (JPEG, PNG or WebP, max 300 KB)
 export const uploadProfilePhoto = async (req: Request, res: Response) => {
   const body: unknown = req.body;
   if (!Buffer.isBuffer(body) || body.length === 0) {

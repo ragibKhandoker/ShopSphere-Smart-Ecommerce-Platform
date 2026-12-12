@@ -202,6 +202,43 @@ export const passwordResetCodeEmail = ({ name, otp, expiresInMinutes }: Omit<Otp
   };
 };
 
+/** The 6-digit code that confirms the email address of an existing account. */
+export const confirmEmailCodeEmail = ({ name, otp, expiresInMinutes }: Omit<OtpEmailInput, 'role'>) => {
+  const body = `
+    <h1 style="margin:0 0 12px;font-size:22px;line-height:30px;color:#0F172A;">Confirm your email address</h1>
+    <p style="margin:0 0 8px;font-size:15px;line-height:23px;">Hello ${escapeHtml(firstName(name))},</p>
+    <p style="margin:0 0 22px;font-size:15px;line-height:23px;">Enter this code on your ${BRAND} account page to confirm that this address is yours:</p>
+    ${codeBlock(otp)}
+    ${expiryNote(expiresInMinutes)}
+    <p style="margin:0 0 8px;font-size:14px;line-height:21px;color:#475569;">
+      <strong style="color:#0F172A;">Didn't request this?</strong> Someone may have typed your address by mistake. You can ignore this email.
+    </p>
+    <p style="margin:18px 0 0;font-size:15px;line-height:23px;">Thank you,<br>The ${BRAND} team</p>`;
+
+  return {
+    subject: `${otp} is your ${BRAND} verification code`,
+    html: layout({
+      preheader: `Your verification code is ${otp}. It expires in ${minutes(expiresInMinutes)}.`,
+      body,
+      reason: `this address was added to a ${BRAND} account`,
+    }),
+    text: [
+      `Hello ${firstName(name)},`,
+      '',
+      `Enter this code on your ${BRAND} account page to confirm that this address is yours.`,
+      '',
+      `Your verification code is: ${otp}`,
+      '',
+      `This code will expire in ${minutes(expiresInMinutes)} and can be used only once.`,
+      "If you didn't request it, you can ignore this email.",
+      'Never share this code with anyone.',
+      '',
+      'Thank you,',
+      `The ${BRAND} team`,
+    ].join('\n'),
+  };
+};
+
 /** Confirmation after a successful reset, so the owner notices a reset they didn't make. */
 export const passwordChangedEmail = ({ name, changedAt }: { name: string; changedAt: Date }) => {
   const when = changedAt.toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Dhaka' });

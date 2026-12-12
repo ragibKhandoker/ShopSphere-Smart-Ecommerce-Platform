@@ -7,23 +7,11 @@ import type { Address, AddressInput } from '../../types/account.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
 import ConfirmDialog from '../common/ConfirmDialog.tsx';
 import AccountPanel, { EmptyState } from './AccountPanel.tsx';
-import AddressForm, { ADDRESS_TYPES, emptyAddress } from './AddressForm.tsx';
+import AddressForm, { ADDRESS_TYPES, addressInput, emptyAddress } from './AddressForm.tsx';
 
 const MAX_ADDRESSES = 10;
 
 const TYPE_ICONS = { home: Home, office: Building2, other: MapPin } as const;
-
-const toInput = ({ fullName, phone, street, city, state, postalCode, country, type, isDefault }: Address): AddressInput => ({
-  fullName,
-  phone,
-  street,
-  city,
-  state,
-  postalCode,
-  country,
-  type,
-  isDefault,
-});
 
 type Editor = { mode: 'add' } | { mode: 'edit'; address: Address } | null;
 
@@ -122,7 +110,7 @@ export default function AddressBook() {
           key={editor.mode === 'edit' ? editor.address.id : 'new'}
           initial={
             editor.mode === 'edit'
-              ? toInput(editor.address)
+              ? addressInput(editor.address)
               : // Prefill name and phone from the profile; the first address becomes the default anyway.
                 { ...emptyAddress(user?.name ?? '', user?.phone ?? ''), isDefault: addresses.length === 0 }
           }

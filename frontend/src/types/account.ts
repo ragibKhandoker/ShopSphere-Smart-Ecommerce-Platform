@@ -7,6 +7,8 @@ export interface User {
   phone: string;
   /** Photo URL: an uploaded photo (/api/users/:id/photo?v=…), a Google photo, or '' for none. */
   avatar: string;
+  /** YYYY-MM-DD, or '' when not given. */
+  dateOfBirth: string;
   role: 'customer' | 'seller' | 'admin';
   /** The email was confirmed with a sign-up code or by Google. */
   emailVerified: boolean;
@@ -77,6 +79,25 @@ export interface ProfileInput {
   name: string;
   email: string;
   phone: string;
+  dateOfBirth: string;
+}
+
+export type ProfileFieldKey = 'fullName' | 'email' | 'profilePicture' | 'phoneNumber' | 'dateOfBirth' | 'shippingAddress';
+
+export interface ProfileFieldState {
+  key: ProfileFieldKey;
+  /** What it adds to the percentage. */
+  weight: number;
+  complete: boolean;
+}
+
+/** GET /api/users/profile/completion. What counts is decided in backend services/profileCompletion.ts. */
+export interface ProfileCompletion {
+  completionPercentage: number;
+  completedFields: ProfileFieldKey[];
+  incompleteFields: ProfileFieldKey[];
+  isComplete: boolean;
+  fields: ProfileFieldState[];
 }
 
 export type AddressType = 'home' | 'office' | 'other';

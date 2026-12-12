@@ -1,71 +1,55 @@
-import { AlertCircle, Loader2, Mail, Pencil, Phone, UserRound } from 'lucide-react';
-import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { accountApi } from '../../api/accountApi.ts';
+import { BadgeCheck, Pencil } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { useAuth } from '../../context/AuthContext.jsx';
-import { useShop } from '../../context/ShopContext.tsx';
-import type { FieldErrors, ProfileInput, User } from '../../types/account.ts';
-import { readApiError, validateProfile } from '../../utils/accountValidation.ts';
-import FormField from '../auth/FormField.jsx';
+import useProfileCompletion from '../../hooks/useProfileCompletion.ts';
+import type { User } from '../../types/account.ts';
 import AccountPanel from './AccountPanel.tsx';
+import ProfileEditForm from './ProfileEditForm.tsx';
 import ProfilePhotoPicker from './ProfilePhotoPicker.tsx';
+import ProfileProgressBar from './ProfileProgressBar.tsx';
+import ProfileSetupDialog from './ProfileSetupDialog.tsx';
 
-const fromUser = (u: User): ProfileInput => ({ name: u.name, email: u.email, phone: u.phone || '' });
+const longDate = (value: string) =>
+  new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
-export const memberSinceText = (u: User) =>
-  new Date(u.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+export const memberSinceText = (u: User) => longDate(u.createdAt);
+
+/** How complete the profile is, for shoppers and sellers (an admin profile has no setup). */
+function Progress() {
+  const { completion } = useProfileCompletion();
+  return (
+    completion && (
+      <div className="profile-progress">
+        <ProfileProgressBar percentage={completion.completionPercentage} complete={completion.isComplete} />
+      </div>
+    )
+  );
+}
 
 // Profile information: photo on the left (uploaded on its own), details on the right with an
-// Edit button that turns them into a form. Details save with PUT /api/users/profile.
+// Edit button that turns them into a form (ProfileEditForm).
 export default function ProfileForm() {
-  const { user, updateUser } = useAuth();
-  const { notify } = useShop();
+  const { user } = useAuth();
   const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState<ProfileInput>(() => fromUser(user!));
-  const [errors, setErrors] = useState<FieldErrors>({});
-  const [alert, setAlert] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [verifying, setVerifying] = useState(false);
 
   if (!user) return null;
 
-  const startEdit = () => {
-    setForm(fromUser(user));
-    setErrors({});
-    setAlert('');
-    setEditing(true);
-  };
+  const emailState = user.emailVerified ? (
+    <span className="email-state is-verified">
+      <BadgeCheck size={14} aria-hidden="true" /> Verified
+    </span>
+  ) : (
+    <button type="button" className="email-state" onClick={() => setVerifying(true)}>
+      Not verified · Verify now
+    </button>
+  );
 
-  const onChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setForm((f) => ({ ...f, [name]: value }));
-    if (errors[name]) setErrors((er) => ({ ...er, [name]: undefined }));
-  };
-
-  const onSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    const found = validateProfile(form);
-    setErrors(found);
-    setAlert('');
-    if (Object.keys(found).length) return;
-
-    setSaving(true);
-    try {
-      const res = await accountApi.updateProfile(form);
-      updateUser(res.user);
-      setEditing(false);
-      notify('Your profile details have been saved.', { title: 'Profile updated' });
-    } catch (err) {
-      const { message, fields } = readApiError(err);
-      setErrors(fields);
-      setAlert(message);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const rows = [
+  const rows: { label: string; value: string; empty?: string; extra?: ReactNode }[] = [
     { label: 'Full name', value: user.name },
-    { label: 'Email address', value: user.email },
+    { label: 'Email address', value: user.email, extra: emailState },
     { label: 'Mobile number', value: user.phone, empty: 'Not added yet' },
+    { label: 'Date of birth', value: user.dateOfBirth && longDate(user.dateOfBirth), empty: 'Not added yet' },
     { label: 'Account type', value: user.role === 'admin' ? 'Administrator' : user.role === 'seller' ? 'Seller' : 'Customer' },
     { label: 'Member since', value: memberSinceText(user) },
   ];
@@ -80,12 +64,13 @@ export default function ProfileForm() {
       }
       action={
         !editing && (
-          <button type="button" className="btn btn--ghost btn--sm" onClick={startEdit}>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEditing(true)}>
             <Pencil size={15} /> Edit profile
           </button>
         )
       }
     >
+      {user.role !== 'admin' && <Progress />}
       <div className="profile-view">
         <ProfilePhotoPicker />
         {!editing ? (
@@ -93,67 +78,18 @@ export default function ProfileForm() {
             {rows.map((r) => (
               <div key={r.label}>
                 <dt>{r.label}</dt>
-                <dd className={r.value ? '' : 'is-missing'}>{r.value || r.empty}</dd>
+                <dd className={r.value ? '' : 'is-missing'}>
+                  {r.value || r.empty} {r.extra}
+                </dd>
               </div>
             ))}
           </dl>
         ) : (
-          <form className="account-form" onSubmit={onSubmit} noValidate>
-            <div className="account-form__grid">
-              <FormField
-                label="Full name"
-                name="name"
-                value={form.name}
-                onChange={onChange}
-                error={errors.name}
-                icon={UserRound}
-                autoComplete="name"
-                maxLength={60}
-                required
-              />
-              <FormField
-                label="Email address"
-                name="email"
-                type="email"
-                value={form.email}
-                onChange={onChange}
-                error={errors.email}
-                icon={Mail}
-                autoComplete="email"
-                required
-              />
-              <FormField
-                label="Mobile number"
-                name="phone"
-                type="tel"
-                value={form.phone}
-                onChange={onChange}
-                error={errors.phone}
-                icon={Phone}
-                autoComplete="tel"
-                placeholder="017XXXXXXXX"
-                hint={user.role === 'admin' ? 'Optional.' : 'Optional. Used for delivery updates.'}
-              />
-            </div>
-
-            {alert && (
-              <p className="form-alert" role="alert">
-                <AlertCircle size={18} /> {alert}
-              </p>
-            )}
-
-            <div className="account-form__actions">
-              <button type="button" className="btn btn--ghost" onClick={() => setEditing(false)} disabled={saving}>
-                Cancel
-              </button>
-              <button type="submit" className="btn btn--primary" disabled={saving}>
-                {saving && <Loader2 size={16} className="spin" />}
-                {saving ? 'Saving…' : 'Save changes'}
-              </button>
-            </div>
-          </form>
+          <ProfileEditForm onSaved={() => setEditing(false)} onCancel={() => setEditing(false)} />
         )}
       </div>
+
+      {verifying && <ProfileSetupDialog field="email" onClose={() => setVerifying(false)} />}
     </AccountPanel>
   );
 }

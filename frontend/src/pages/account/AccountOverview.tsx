@@ -5,6 +5,7 @@ import { accountApi } from '../../api/accountApi.ts';
 import { ordersApi } from '../../api/ordersApi.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
 import { memberSinceText } from '../../components/account/ProfileForm.tsx';
+import ProfileSetupCard from '../../components/account/ProfileSetupCard.tsx';
 import OrderStatusBadge from '../../components/orders/OrderStatusBadge.tsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useShop } from '../../context/ShopContext.tsx';
@@ -56,7 +57,7 @@ function Stat({ icon: Icon, tone, label, value, note, to, onClick }: StatProps) 
   );
 }
 
-// Account home: greeting, counters, and short summaries of the profile and default address.
+// Account home: greeting, profile setup, counters, and short summaries of the profile and default address.
 export default function AccountOverview() {
   const { user } = useAuth();
   const { cartCount, subtotal, setCartOpen } = useShop();
@@ -94,6 +95,8 @@ export default function AccountOverview() {
           Continue shopping
         </Link>
       </section>
+
+      <ProfileSetupCard addresses={addresses} onAddressesChange={setAddresses} />
 
       <div className="acc-stats">
         <Stat
