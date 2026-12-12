@@ -2,6 +2,9 @@ import type { Request, Response } from 'express';
 import { OAuth2Client } from 'google-auth-library';
 import PendingRegistration from '../models/PendingRegistration.ts';
 import User from '../models/User.js';
+import { sendSecurityAlert } from '../services/accountNotifications.ts';
+import { couponView, type CouponDoc } from '../services/coupons.ts';
+import { welcomeNewMember } from '../services/welcome.ts';
 import { openSession, signedInBody } from './sessionController.ts';
 
 let client: OAuth2Client | undefined;
@@ -44,6 +47,7 @@ export const googleAuth = async (req: Request, res: Response) => {
 
   const email = payload.email.toLowerCase();
   let isNewUser = false;
+  let coupon: CouponDoc | null = null;
   let user = await User.findOne({ googleId: payload.sub });
 
   if (!user) {
@@ -66,6 +70,7 @@ export const googleAuth = async (req: Request, res: Response) => {
       }
       if (!user.avatar && payload.picture) user.avatar = payload.picture;
       await user.save();
+      await sendSecurityAlert(user, 'google_linked');
     } else {
       // Role is never taken from the request: every public sign-up is a customer.
       user = await User.create({
@@ -76,10 +81,12 @@ export const googleAuth = async (req: Request, res: Response) => {
         role: 'customer',
         isEmailVerified: true,
         emailVerifiedAt: new Date(),
+        welcomePending: true,
       });
       isNewUser = true;
       // An unfinished email sign-up for this address is no longer needed.
       await PendingRegistration.deleteOne({ email });
+      coupon = await welcomeNewMember(user);
     }
   }
 
@@ -94,5 +101,5 @@ export const googleAuth = async (req: Request, res: Response) => {
   const accessToken = await openSession(req, res, user);
   res
     .status(isNewUser ? 201 : 200)
-    .json(signedInBody(isNewUser ? 'Registration successful' : 'Login successful', accessToken, user, { isNewUser }));
+    .json(signedInBody(isNewUser ? 'Registration successful' : 'Login successful', accessToken, user, { isNewUser, welcomeCoupon: coupon && couponView(coupon) }));
 };

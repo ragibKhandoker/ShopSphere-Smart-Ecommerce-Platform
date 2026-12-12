@@ -1,0 +1,226 @@
+import { randomInt } from 'node:crypto';
+import type mongoose from 'mongoose';
+import {
+  WELCOME_CODE_PREFIX,
+  WELCOME_COUPON_DEFAULTS,
+  WELCOME_USAGE_LIMIT,
+  type WelcomeCouponRules,
+} from '../config/couponConfig.ts';
+import Coupon from '../models/Coupon.ts';
+import CouponSettings, { WELCOME_SETTINGS_ID } from '../models/CouponSettings.ts';
+import Order from '../models/Order.ts';
+
+// Coupons: handing them out, checking them, and using them up.
+//
+// A coupon is used at the moment an order is placed with it (typing it in at checkout changes nothing),
+// and becomes free again when that order is cancelled. It keeps its original end date.
+
+type Id = mongoose.Types.ObjectId | string;
+
+export interface CouponDoc {
+  _id: mongoose.Types.ObjectId;
+  code: string;
+  user: mongoose.Types.ObjectId;
+  category: 'welcome';
+  type: 'percentage' | 'fixed';
+  value: number;
+  maxDiscount?: number;
+  minPurchase: number;
+  expiresAt: Date;
+  status: 'active' | 'disabled';
+  usageLimit: number;
+  usedCount: number;
+  redeemedAt?: Date;
+  redeemedOrder?: mongoose.Types.ObjectId;
+  redeemedDiscount?: number;
+  createdAt: Date;
+}
+
+const taka = (n: number) => `৳${n.toLocaleString('en-IN')}`;
+
+// ---------- Rules ----------
+
+/** The rules for new welcome coupons: what an admin saved, or the defaults. */
+export const getWelcomeRules = async (): Promise<WelcomeCouponRules> => {
+  const saved = (await CouponSettings.findById(WELCOME_SETTINGS_ID).lean()) as Partial<WelcomeCouponRules> | null;
+  const { enabled, discountPercent, maxDiscount, minPurchase, validityDays } = { ...WELCOME_COUPON_DEFAULTS, ...saved };
+  return { enabled, discountPercent, maxDiscount, minPurchase, validityDays };
+};
+
+export const saveWelcomeRules = async (rules: WelcomeCouponRules, adminId: string) => {
+  await CouponSettings.updateOne({ _id: WELCOME_SETTINGS_ID }, { $set: { ...rules, updatedBy: adminId } }, { upsert: true });
+  return getWelcomeRules();
+};
+
+// ---------- Handing out ----------
+
+// No 0/O or 1/I/L: the code may be typed in by hand. 31^8 codes, picked by the OS's secure generator.
+const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+const newCode = () => WELCOME_CODE_PREFIX + Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
+
+const DAY_MS = 86_400_000;
+const DHAKA_MS = 6 * 3_600_000;
+/** The last moment of the day in Bangladesh, `days` days from now: "valid until 12 January" includes the 12th. */
+const endOfDay = (now: Date, days: number) =>
+  new Date((Math.floor((now.getTime() + DHAKA_MS) / DAY_MS) + days + 1) * DAY_MS - DHAKA_MS - 1);
+
+const welcomeCouponOf = (userId: Id) => Coupon.findOne({ user: userId, category: 'welcome' }).lean<CouponDoc>();
+
+/**
+ * Gives a new member their welcome coupon. Calling it again returns the same coupon.
+ * Null while welcome coupons are switched off.
+ */
+export const issueWelcomeCoupon = async (userId: Id): Promise<CouponDoc | null> => {
+  const existing = await welcomeCouponOf(userId);
+  if (existing) return existing;
+  const rules = await getWelcomeRules();
+  if (!rules.enabled) return null;
+
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const coupon = await Coupon.create({
+        code: newCode(),
+        user: userId,
+        category: 'welcome',
+        type: 'percentage',
+        value: rules.discountPercent,
+        maxDiscount: rules.maxDiscount,
+        minPurchase: rules.minPurchase,
+        expiresAt: endOfDay(new Date(), rules.validityDays),
+        usageLimit: WELCOME_USAGE_LIMIT,
+      });
+      return coupon.toObject() as unknown as CouponDoc;
+    } catch (err) {
+      if ((err as { code?: number }).code !== 11000) throw err;
+      // Either another request just gave this member their coupon, or the random code is taken.
+      const other = await welcomeCouponOf(userId);
+      if (other) return other;
+      if (attempt >= 4) throw err;
+    }
+  }
+};
+
+// ---------- What the customer sees ----------
+
+export type CouponState = 'active' | 'used' | 'expired' | 'disabled';
+
+export const couponState = (c: CouponDoc, now = new Date()): CouponState => {
+  if (c.usedCount >= c.usageLimit) return 'used';
+  if (c.status !== 'active') return 'disabled';
+  return c.expiresAt <= now ? 'expired' : 'active';
+};
+
+const describe = (c: CouponDoc) =>
+  `${c.type === 'percentage' ? `${c.value}%` : taka(c.value)} off one order` +
+  (c.minPurchase ? ` of ${taka(c.minPurchase)} or more` : '') +
+  (c.type === 'percentage' && c.maxDiscount ? `, up to ${taka(c.maxDiscount)}.` : '.');
+
+/** A coupon as its owner gets it from the API. */
+export const couponView = (c: CouponDoc) => ({
+  id: String(c._id),
+  code: c.code,
+  category: c.category,
+  description: describe(c),
+  type: c.type,
+  value: c.value,
+  maxDiscount: c.maxDiscount ?? null,
+  minPurchase: c.minPurchase,
+  expiresAt: c.expiresAt,
+  state: couponState(c),
+  usageLimit: c.usageLimit,
+  usedCount: c.usedCount,
+  redeemedAt: c.redeemedAt ?? null,
+  redeemedOrderId: c.redeemedOrder ? String(c.redeemedOrder) : null,
+  redeemedDiscount: c.redeemedDiscount ?? null,
+  createdAt: c.createdAt,
+});
+
+// ---------- Checking ----------
+
+/** Whole taka, never more than the limit or than the products themselves. */
+export const couponDiscount = (c: Pick<CouponDoc, 'type' | 'value' | 'maxDiscount'>, itemsTotal: number) =>
+  Math.min(c.type === 'percentage' ? Math.round((itemsTotal * c.value) / 100) : c.value, c.maxDiscount ?? Infinity, itemsTotal);
+
+export interface CouponProblem {
+  status: number;
+  code: string;
+  message: string;
+}
+
+const ALREADY_USED: CouponProblem = { status: 409, code: 'COUPON_USED', message: 'You have already used this coupon.' };
+
+const problemWith = (c: CouponDoc | null, userId: Id, itemsTotal: number): CouponProblem | null => {
+  if (!c) return { status: 404, code: 'COUPON_INVALID', message: 'Invalid coupon code.' };
+  if (String(c.user) !== String(userId)) {
+    return { status: 403, code: 'COUPON_NOT_YOURS', message: 'This coupon is not assigned to your account.' };
+  }
+  const state = couponState(c);
+  if (state === 'used') return ALREADY_USED;
+  if (state === 'disabled') return { status: 409, code: 'COUPON_DISABLED', message: 'This coupon is not active.' };
+  if (state === 'expired') return { status: 409, code: 'COUPON_EXPIRED', message: 'This coupon has expired.' };
+  if (itemsTotal < c.minPurchase) {
+    return { status: 409, code: 'COUPON_MIN_PURCHASE', message: `Minimum purchase amount of ${taka(c.minPurchase)} is required.` };
+  }
+  return null;
+};
+
+/** Gives the coupon back when its order is cancelled or couldn't be saved. Safe to repeat. */
+export const releaseCoupon = (code: string, orderId: Id) =>
+  Coupon.updateOne(
+    { code, redeemedOrder: orderId, usedCount: { $gt: 0 } },
+    { $inc: { usedCount: -1 }, $unset: { redeemedAt: 1, redeemedOrder: 1, redeemedDiscount: 1 } },
+  );
+
+const ORPHAN_MS = 2 * 60_000;
+
+/**
+ * Frees a used coupon whose order was cancelled or never got saved, in case the server stopped
+ * halfway through that. Returns the coupon as it is afterwards.
+ */
+const settle = async (c: CouponDoc): Promise<CouponDoc> => {
+  if (!c.redeemedOrder) return c;
+  const order = await Order.findById(c.redeemedOrder).select('status').lean();
+  const orphan = order ? order.status === 'cancelled' : Date.now() - (c.redeemedAt?.getTime() ?? 0) > ORPHAN_MS;
+  if (!orphan) return c;
+  await releaseCoupon(c.code, c.redeemedOrder);
+  return (await Coupon.findById(c._id).lean<CouponDoc>()) ?? c;
+};
+
+/** Every coupon of one customer, newest first. */
+export const couponsOf = async (userId: Id) => {
+  const coupons = await Coupon.find({ user: userId }).sort({ createdAt: -1 }).lean<CouponDoc[]>();
+  return Promise.all(coupons.map(settle));
+};
+
+type Check = { problem: CouponProblem } | { problem: null; coupon: CouponDoc; discount: number };
+
+/** May this customer use this code on products worth `itemsTotal`? Doesn't use it up. */
+export const checkCoupon = async (code: string, userId: Id, itemsTotal: number): Promise<Check> => {
+  let coupon = await Coupon.findOne({ code }).lean<CouponDoc>();
+  if (coupon && String(coupon.user) === String(userId)) coupon = await settle(coupon);
+  const problem = problemWith(coupon, userId, itemsTotal);
+  return problem ? { problem } : { problem: null, coupon: coupon!, discount: couponDiscount(coupon!, itemsTotal) };
+};
+
+// ---------- Using up ----------
+
+/**
+ * Uses the coupon for an order that is about to be saved. Of several orders placed at the same
+ * moment only one gets it: the conditions are checked again inside the one atomic update.
+ */
+export const redeemCoupon = async (code: string, userId: Id, itemsTotal: number, orderId: Id): Promise<Check> => {
+  const check = await checkCoupon(code, userId, itemsTotal);
+  if (check.problem) return check;
+  const now = new Date();
+  const { modifiedCount } = await Coupon.updateOne(
+    {
+      _id: check.coupon._id,
+      user: userId,
+      status: 'active',
+      expiresAt: { $gt: now },
+      usedCount: { $lt: check.coupon.usageLimit },
+    },
+    { $inc: { usedCount: 1 }, $set: { redeemedAt: now, redeemedOrder: orderId, redeemedDiscount: check.discount } },
+  );
+  return modifiedCount ? check : { problem: ALREADY_USED };
+};

@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import { isMailConfigured, sendMail } from '../config/mailer.ts';
 import PasswordReset from '../models/PasswordReset.ts';
 import User from '../models/User.js';
+import { sendSecurityAlert } from '../services/accountNotifications.ts';
 import { revokeAllSessions } from '../services/sessionService.ts';
 import {
   generateOtp,
@@ -22,7 +23,7 @@ import {
   validateResetPassword,
   validateVerifyResetCode,
 } from '../validators/passwordResetValidator.ts';
-import { passwordChangedEmail, passwordResetCodeEmail } from '../views/emails/authEmails.ts';
+import { passwordResetCodeEmail } from '../views/emails/authEmails.ts';
 
 // Forgot password, in three steps:
 //
@@ -271,7 +272,7 @@ export const resetPassword = async (req: Request, res: Response) => {
     revokeAllSessions(user._id, 'password_reset'),
   ]);
 
-  sendInBackground({ to: user.email as string, ...passwordChangedEmail({ name: user.name as string, changedAt: now }) });
+  await sendSecurityAlert(user, 'password_reset', { at: now });
 
   res.json({ success: true, message: 'Password has been reset successfully.' });
 };

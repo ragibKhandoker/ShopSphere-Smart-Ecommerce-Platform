@@ -8,6 +8,8 @@ export interface MailMessage {
   subject: string;
   html: string;
   text: string;
+  /** Set by the email queue, so a repeated try is recognisable as the same email. */
+  messageId?: string;
 }
 
 type Transporter = ReturnType<typeof nodemailer.createTransport>;
@@ -38,16 +40,17 @@ const getTransporter = () => {
   return transporter;
 };
 
-/** Sends one email. Throws if SMTP is not configured or the server refuses it. */
-export const sendMail = async ({ to, subject, html, text }: MailMessage) => {
+/** Sends one email. Returning means the SMTP server accepted it; anything else throws. */
+export const sendMail = async ({ to, subject, html, text, messageId }: MailMessage) => {
   const from = process.env.EMAIL_FROM || `ShopSphere <${process.env.EMAIL_USER}>`;
-  await getTransporter().sendMail({ from, to, subject, html, text });
+  const info = await getTransporter().sendMail({ from, to, subject, html, text, ...(messageId && { messageId }) });
+  if (!info.accepted?.length) throw new Error('The mail server did not accept the recipient');
 };
 
 /** Startup check: logs whether the SMTP server accepts our login. Never throws. */
 export const verifyMailer = async () => {
   if (!isMailConfigured()) {
-    console.warn(' ⚠️  Email is not configured (EMAIL_HOST / EMAIL_USER / EMAIL_PASS): sign-up codes can’t be sent.');
+    console.warn(' ⚠️  Email is not configured (EMAIL_HOST / EMAIL_USER / EMAIL_PASS): codes, welcome and order emails can’t be sent.');
     return false;
   }
   try {
@@ -55,7 +58,7 @@ export const verifyMailer = async () => {
     console.log(` ➜  Email:       ✅ SMTP ready (${process.env.EMAIL_HOST})`);
     return true;
   } catch (err) {
-    console.warn(` ⚠️  Email: SMTP login failed (${(err as Error).message}). Sign-up codes can’t be sent.`);
+    console.warn(` ⚠️  Email: SMTP login failed (${(err as Error).message}). Codes, welcome and order emails can’t be sent.`);
     return false;
   }
 };

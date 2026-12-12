@@ -96,6 +96,13 @@ export const productWriteLimiter = limiter(
   'Too many product changes from this network. Please wait a few minutes and try again.',
 );
 
+/** POST /api/coupons/validate: 120 per IP per 15 minutes (the checkout asks again when the cart changes). */
+export const couponCheckLimiter = limiter(
+  'COUPON_CHECK_RATE_LIMIT',
+  120,
+  'Too many coupon attempts from this network. Please wait a few minutes and try again.',
+);
+
 /** POST / DELETE /api/wishlist: 300 wishlist changes per IP per 15 minutes. */
 export const wishlistWriteLimiter = limiter(
   'WISHLIST_WRITE_RATE_LIMIT',

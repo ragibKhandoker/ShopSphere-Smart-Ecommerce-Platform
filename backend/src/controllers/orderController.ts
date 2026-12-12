@@ -1,10 +1,14 @@
 import { randomInt } from 'node:crypto';
 import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
-import Order, { FREE_SHIPPING_MIN, NEXT_STATUSES, SHIPPING_FEE, type OrderStatus } from '../models/Order.ts';
+import Order, { NEXT_STATUSES, type OrderEvent, type OrderStatus } from '../models/Order.ts';
 import Product, { ORDERABLE } from '../models/Product.js';
 import User from '../models/User.js';
-import { validatePlaceOrder, validateStatus } from '../validators/orderValidator.ts';
+import { redeemCoupon, releaseCoupon } from '../services/coupons.ts';
+import { queueOrderEmails } from '../services/orderNotifications.ts';
+import { orderTotals } from '../services/orderTotals.ts';
+import { validatePlaceOrder, validateShipment, validateStatus } from '../validators/orderValidator.ts';
+import { couponRefused } from './couponController.ts';
 
 // Orders: customers place orders and see only their own; admins list all orders and move
 // them along Placed → Shipped → Delivered (or Cancelled). The user always comes from the
@@ -48,12 +52,20 @@ const releaseStock = (items: { product: mongoose.Types.ObjectId | string; quanti
     items.map((i) => Product.updateOne({ _id: i.product }, { $inc: { stock: i.quantity, sold: -i.quantity } })),
   );
 
-// POST /api/orders   body: { items: [{ productId, quantity }], addressId, paymentMethod }
+// POST /api/orders   body: { items: [{ productId, quantity }], addressId, paymentMethod, couponCode?, requestId? }
+// Sending the same requestId again (a double click, a retry after a lost answer) returns the order
+// that already exists, with 200 instead of 201.
 export const placeOrder = async (req: Request, res: Response) => {
   const { data, errors } = validatePlaceOrder(req.body);
   if (Object.keys(errors).length) return validationError(res, errors);
 
   const { id: userId } = authUser(req);
+  const existingOrder = async () =>
+    data.requestId ? Order.findOne({ user: userId, requestId: data.requestId }) : null;
+  const alreadyPlaced = (order: unknown) => res.json({ success: true, message: 'Order placed', order });
+
+  const earlier = await existingOrder();
+  if (earlier) return alreadyPlaced(earlier);
 
   // The address must be one of the customer's own saved addresses.
   const user = await User.findById(userId).select('addresses');
@@ -73,6 +85,9 @@ export const placeOrder = async (req: Request, res: Response) => {
     );
     if (!product) {
       await releaseStock(reserved);
+      // The same request, sent twice at once, may just have taken the last one.
+      const twin = await existingOrder();
+      if (twin) return alreadyPlaced(twin);
       const current = await Product.findOne({ _id: productId, ...ORDERABLE }).select('title stock').lean();
       const message = !current
         ? 'A product in your cart is no longer available. Please remove it and try again.'
@@ -93,8 +108,25 @@ export const placeOrder = async (req: Request, res: Response) => {
   }
 
   const itemsTotal = reserved.reduce((sum, i) => sum + i.price * i.quantity, 0);
-  const shippingFee = itemsTotal >= FREE_SHIPPING_MIN ? 0 : SHIPPING_FEE;
   const now = new Date();
+  // Known before the order is saved, so the coupon can note which order it was used for.
+  const orderId = new mongoose.Types.ObjectId();
+
+  let discount = 0;
+  if (data.couponCode) {
+    const redeemed = await redeemCoupon(data.couponCode, userId, itemsTotal, orderId);
+    if (redeemed.problem) {
+      await releaseStock(reserved);
+      // Used a moment ago by this same request, sent twice at once? Then its order is about to appear.
+      for (let i = 0; data.requestId && redeemed.problem.code === 'COUPON_USED' && i < 10; i++) {
+        const twin = await existingOrder();
+        if (twin) return alreadyPlaced(twin);
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      return couponRefused(res, redeemed.problem);
+    }
+    discount = redeemed.discount;
+  }
 
   try {
     let order;
@@ -102,6 +134,7 @@ export const placeOrder = async (req: Request, res: Response) => {
     for (let attempt = 0; ; attempt++) {
       try {
         order = await Order.create({
+          _id: orderId,
           orderNumber: newOrderNumber(),
           user: userId,
           items: reserved,
@@ -115,21 +148,27 @@ export const placeOrder = async (req: Request, res: Response) => {
             country: address.country,
           },
           paymentMethod: data.paymentMethod,
-          itemsTotal,
-          shippingFee,
-          total: itemsTotal + shippingFee,
+          ...orderTotals(itemsTotal, discount),
+          ...(data.couponCode && { couponCode: data.couponCode }),
           status: 'placed',
           statusHistory: [{ status: 'placed', at: now }],
+          ...(data.requestId && { requestId: data.requestId }),
+          pendingEmails: ['placed'],
         });
         break;
       } catch (err) {
-        const dup = (err as { code?: number; keyPattern?: Record<string, unknown> }).code === 11000;
-        if (!dup || attempt >= 4) throw err;
+        const { code, keyPattern } = err as { code?: number; keyPattern?: Record<string, unknown> };
+        if (code !== 11000 || keyPattern?.requestId || attempt >= 4) throw err;
       }
     }
+    // In the background: the customer doesn't wait for the confirmation email.
+    void queueOrderEmails(order._id);
     res.status(201).json({ success: true, message: 'Order placed', order });
   } catch (err) {
     await releaseStock(reserved);
+    if (data.couponCode) await releaseCoupon(data.couponCode, orderId);
+    const twin = (err as { code?: number }).code === 11000 ? await existingOrder() : null;
+    if (twin) return alreadyPlaced(twin);
     throw err;
   }
 };
@@ -185,15 +224,18 @@ export const getAllOrders = async (req: Request, res: Response) => {
   });
 };
 
-// PATCH /api/orders/:id/status   body: { status }   (admin)
+// PATCH /api/orders/:id/status   body: { status, shipment? }   (admin)
+// shipment: { courier, trackingNumber, trackingUrl, estimatedDelivery }, all optional, when marking as shipped
 export const updateOrderStatus = async (req: Request, res: Response) => {
   const id = String(req.params.id);
   if (!mongoose.isValidObjectId(id)) return orderNotFound(res);
 
   const { data, errors } = validateStatus(req.body);
+  const shipment = data.status === 'shipped' ? validateShipment(req.body?.shipment) : { data: undefined, errors: {} };
+  Object.assign(errors, shipment.errors);
   if (Object.keys(errors).length) return validationError(res, errors);
 
-  const current = await Order.findById(id).select('status paymentMethod items');
+  const current = await Order.findById(id).select('status paymentMethod items couponCode');
   if (!current) return orderNotFound(res);
 
   const from = current.status as OrderStatus;
@@ -209,24 +251,33 @@ export const updateOrderStatus = async (req: Request, res: Response) => {
     );
   }
 
-  const set: Record<string, unknown> = { status: data.status };
+  const set: Record<string, unknown> = { status: data.status, ...(shipment.data && { shipment: shipment.data }) };
+  const emails: OrderEvent[] = [data.status];
   if (data.status === 'delivered' && current.paymentMethod === 'cod') {
     set.paymentStatus = 'paid';
     set.paidAt = new Date();
+    emails.push('paid');
   }
 
   // Only applies if nobody changed the status in the meantime.
   const order = await Order.findOneAndUpdate(
     { _id: id, status: from },
-    { $set: set, $push: { statusHistory: { status: data.status, at: new Date() } } },
+    {
+      $set: set,
+      $push: { statusHistory: { status: data.status, at: new Date() }, pendingEmails: { $each: emails } },
+    },
     { returnDocument: 'after' },
   ).populate('user', 'name email');
   if (!order) {
     return validationError(res, { status: 'This order was just updated by someone else. Please refresh.' }, 409);
   }
 
-  // A cancelled order's items go back on sale.
-  if (data.status === 'cancelled') await releaseStock(current.items);
+  // A cancelled order's items go back on sale, and its coupon can be used again.
+  if (data.status === 'cancelled') {
+    await releaseStock(current.items);
+    if (current.couponCode) await releaseCoupon(current.couponCode, current._id);
+  }
+  void queueOrderEmails(order._id);
 
   res.json({ success: true, message: `Order marked as ${data.status}`, order });
 };

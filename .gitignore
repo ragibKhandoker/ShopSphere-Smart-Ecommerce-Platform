@@ -12,6 +12,9 @@ dist/
 # Product photos saved on the local disk
 backend/uploads/
 
+# Written by `npm run email:preview`
+backend/email-previews/
+
 # Logs and OS / editor files
 *.log
 npm-debug.log*

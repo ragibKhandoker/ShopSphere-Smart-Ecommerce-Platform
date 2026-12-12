@@ -1,12 +1,17 @@
 import { AlertCircle, Banknote, Loader2, Lock, MapPin, Plus, ShoppingBag } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { accountApi } from '../api/accountApi.ts';
+import { ApiError } from '../api/client.js';
+import { couponApi } from '../api/couponApi.ts';
 import { ordersApi } from '../api/ordersApi.ts';
 import AddressForm, { emptyAddress } from '../components/account/AddressForm.tsx';
+import CouponAppliedSummary from '../components/coupon/CouponAppliedSummary.tsx';
+import CouponInput from '../components/coupon/CouponInput.tsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useShop } from '../context/ShopContext.tsx';
 import type { Address, AddressInput } from '../types/account.ts';
+import type { Coupon, CouponQuote } from '../types/coupon.ts';
 import { readApiError } from '../utils/accountValidation.ts';
 import { formatPrice } from '../utils/format.js';
 import { fixedImg } from '../utils/image.js';
@@ -15,6 +20,9 @@ import { fixedImg } from '../utils/image.js';
 const FREE_SHIPPING_MIN = 999;
 const SHIPPING_FEE = 60;
 const MAX_ITEM_QTY = 10;
+
+/** Random id for one order attempt. (crypto.randomUUID only exists on https and localhost.) */
+const newRequestId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 
 // /checkout: pick a saved delivery address, pay with cash on delivery, place the order
 // (POST /api/orders). Prices and stock are checked again by the server.
@@ -29,6 +37,13 @@ export default function CheckoutPage() {
   const [loadError, setLoadError] = useState('');
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState('');
+  const lastRequest = useRef({ id: '', contents: '' });
+
+  const [coupons, setCoupons] = useState<Coupon[]>([]);
+  const [quote, setQuote] = useState<CouponQuote | null>(null);
+  const [couponError, setCouponError] = useState('');
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
+  const couponCheck = useRef(0);
 
   useEffect(() => {
     document.title = 'Checkout | ShopSphere';
@@ -41,9 +56,54 @@ export default function CheckoutPage() {
         if (res.addresses.length === 0) setAdding(true);
       })
       .catch((err) => setLoadError(readApiError(err).message));
+    // Only suggestions: without them a code can still be typed in.
+    couponApi
+      .mine()
+      .then((res) => setCoupons(res.coupons.filter((c) => c.state === 'active')))
+      .catch(() => {});
   }, [setCartOpen]);
 
+  // ---------- Coupon: the server says what it takes off ----------
+  const items = cart.map((i) => ({ productId: i.id, quantity: i.qty }));
+  const itemsKey = JSON.stringify(items);
+
+  const applyCoupon = useCallback(
+    async (code: string) => {
+      const check = ++couponCheck.current;
+      setCheckingCoupon(true);
+      setCouponError('');
+      try {
+        const next = await couponApi.validate(code, JSON.parse(itemsKey));
+        if (check === couponCheck.current) setQuote(next);
+      } catch (err) {
+        if (check !== couponCheck.current) return;
+        setQuote(null);
+        setCouponError(readApiError(err).message);
+      } finally {
+        if (check === couponCheck.current) setCheckingCoupon(false);
+      }
+    },
+    [itemsKey],
+  );
+
+  const removeCoupon = () => {
+    couponCheck.current++; // an answer still on its way is ignored
+    setCheckingCoupon(false);
+    setQuote(null);
+    setCouponError('');
+  };
+
+  // The cart can change here (in the cart drawer): the discount is then worked out again.
+  const quotedFor = useRef(itemsKey);
+  useEffect(() => {
+    if (quotedFor.current === itemsKey) return;
+    quotedFor.current = itemsKey;
+    if (quote && itemsKey !== '[]') applyCoupon(quote.coupon.code);
+  }, [itemsKey, quote, applyCoupon]);
+
   const shipping = subtotal >= FREE_SHIPPING_MIN ? 0 : SHIPPING_FEE;
+  const discount = quote?.discount ?? 0;
+  const total = subtotal - discount + shipping;
   const tooMany = cart.find((i) => i.qty > MAX_ITEM_QTY);
 
   const saveAddress = async (data: AddressInput) => {
@@ -65,15 +125,27 @@ export default function CheckoutPage() {
 
     setPlacing(true);
     try {
-      const res = await ordersApi.place({
-        items: cart.map((i) => ({ productId: i.id, quantity: i.qty })),
+      const input = {
+        items,
         addressId,
-        paymentMethod: 'cod',
-      });
+        paymentMethod: 'cod' as const,
+        ...(quote && { couponCode: quote.coupon.code }),
+      };
+      // Trying the same order again (the answer got lost on the way) keeps its id, so the server
+      // returns the order it already made. A changed cart or address is a new order.
+      const contents = JSON.stringify(input);
+      if (lastRequest.current.contents !== contents) lastRequest.current = { id: newRequestId(), contents };
+      const res = await ordersApi.place({ ...input, requestId: lastRequest.current.id });
       clearCart();
       navigate(`/my-orders/${res.order.id}`, { replace: true, state: { justPlaced: true } });
     } catch (err) {
-      setError(readApiError(err).message);
+      const { message } = readApiError(err);
+      // The coupon was refused after all (used or expired meanwhile): show the price without it.
+      if (err instanceof ApiError && String((err as ApiError & { code?: string }).code).startsWith('COUPON_')) {
+        removeCoupon();
+        setCouponError(message);
+        setError('Your coupon couldn’t be used, so the total has changed. Please check it and place the order again.');
+      } else setError(message);
       setPlacing(false);
     }
   };
@@ -228,11 +300,31 @@ export default function CheckoutPage() {
               ))}
             </ul>
 
+            {quote ? (
+              <CouponAppliedSummary quote={quote} checking={checkingCoupon} disabled={placing} onRemove={removeCoupon} />
+            ) : (
+              <CouponInput
+                available={coupons}
+                subtotal={subtotal}
+                checking={checkingCoupon}
+                error={couponError}
+                disabled={placing}
+                onApply={applyCoupon}
+                onEdit={() => setCouponError('')}
+              />
+            )}
+
             <dl className="order-sum">
               <div>
                 <dt>Subtotal</dt>
                 <dd>{formatPrice(subtotal)}</dd>
               </div>
+              {quote && (
+                <div>
+                  <dt>Discount</dt>
+                  <dd className="is-discount">−{formatPrice(discount)}</dd>
+                </div>
+              )}
               <div>
                 <dt>Delivery</dt>
                 <dd className={shipping ? '' : 'is-free'}>{shipping ? formatPrice(shipping) : 'Free'}</dd>
@@ -242,7 +334,7 @@ export default function CheckoutPage() {
               )}
               <div className="order-sum__total">
                 <dt>Total</dt>
-                <dd>{formatPrice(subtotal + shipping)}</dd>
+                <dd>{formatPrice(total)}</dd>
               </div>
             </dl>
 
@@ -256,10 +348,10 @@ export default function CheckoutPage() {
               type="button"
               className="btn btn--primary btn--lg btn--block checkout__place"
               onClick={placeOrder}
-              disabled={placing || !addressId || adding}
+              disabled={placing || checkingCoupon || !addressId || adding}
             >
               {placing ? <Loader2 size={18} className="spin" /> : <Lock size={16} />}
-              {placing ? 'Placing your order…' : `Place order · ${formatPrice(subtotal + shipping)}`}
+              {placing ? 'Placing your order…' : `Place order · ${formatPrice(total)}`}
             </button>
             <p className="checkout__note">
               <MapPin size={13} aria-hidden="true" /> Prices and stock are confirmed when you place the order.

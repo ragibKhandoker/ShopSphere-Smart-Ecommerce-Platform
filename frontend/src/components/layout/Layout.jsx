@@ -1,6 +1,7 @@
 import { Suspense, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Toast from '../common/Toast.jsx';
+import WelcomeCouponNotification from '../coupon/WelcomeCouponNotification.tsx';
 import CartDrawer from './CartDrawer.jsx';
 import Footer from './Footer.jsx';
 import Header from './Header.jsx';
@@ -35,6 +36,7 @@ export default function Layout() {
       {!isAuthPage && <Footer />}
       <CartDrawer />
       <Toast />
+      <WelcomeCouponNotification />
     </div>
   );
 }

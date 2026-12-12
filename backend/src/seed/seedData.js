@@ -113,8 +113,8 @@ export const banners = [
   {
     placement: 'wide',
     tag: 'Members Only',
-    title: 'Get ৳500 Off Your First Order',
-    subtitle: 'Sign up today and use code SPHERE500 at checkout. Valid on orders above ৳2,999.',
+    title: 'A Welcome Gift for New Members',
+    subtitle: 'Sign up today and get your own discount coupon by email.',
     cta: 'Start Shopping',
     category: '',
     image: photo('1441986300917-64674bd600d8', 1800, 700),

@@ -1,5 +1,5 @@
 // Order calls (/api/orders). All protected: `request` sends the stored JWT.
-import type { Order, OrderPage, OrderStatus, PlaceOrderInput } from '../types/order.ts';
+import type { Order, OrderPage, OrderStatus, PlaceOrderInput, Shipment } from '../types/order.ts';
 import { request } from './client.js';
 
 const query = (params: Record<string, string | number | undefined>) => {
@@ -25,6 +25,6 @@ export const ordersApi = {
     OrderPage & { counts: Partial<Record<OrderStatus, number>> }
   > => request(`/orders${query(params)}`),
 
-  setStatus: (id: string, status: OrderStatus): Promise<{ order: Order; message: string }> =>
-    request(`/orders/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  setStatus: (id: string, status: OrderStatus, shipment?: Shipment): Promise<{ order: Order; message: string }> =>
+    request(`/orders/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: JSON.stringify({ status, shipment }) }),
 };

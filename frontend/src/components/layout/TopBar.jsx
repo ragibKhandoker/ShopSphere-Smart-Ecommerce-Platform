@@ -1,12 +1,18 @@
 import { ChevronDown } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { announcements, store } from '../../data/siteContent.js';
+import useWelcomeOffer from '../../hooks/useWelcomeOffer.ts';
+import { formatPrice } from '../../utils/format.js';
 
 export default function TopBar() {
   const [i, setI] = useState(0);
+  const offer = useWelcomeOffer();
+  const messages = offer
+    ? [...announcements, `New here? Sign up for ${offer.discountPercent}% off, up to ${formatPrice(offer.maxDiscount)}`]
+    : announcements;
 
   useEffect(() => {
-    const t = setInterval(() => setI((n) => (n + 1) % announcements.length), 4500);
+    const t = setInterval(() => setI((n) => n + 1), 4500);
     return () => clearInterval(t);
   }, []);
 
@@ -14,7 +20,7 @@ export default function TopBar() {
     <div className="topbar">
       <div className="container topbar__inner">
         <p className="topbar__announcement" key={i}>
-          {announcements[i]}
+          {messages[i % messages.length]}
         </p>
 
         <nav className="topbar__links" aria-label="Customer help">

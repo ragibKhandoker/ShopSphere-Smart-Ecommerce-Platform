@@ -50,6 +50,12 @@ Forgot password (`/forgot-password` page) uses the same SMTP settings:
 | `POST /api/auth/verify-reset-code` | email, code | `200` + `data { resetToken }` (10 min, one use) |
 | `POST /api/auth/reset-password` | resetToken, newPassword, confirmPassword | `200`; every device signed out, confirmation emailed |
 
+## Emails
+
+Customers get a welcome email, order confirmation, shipping (with tracking), delivered / cancelled, payment receipt
+and security alerts, through a queue with retries and no duplicates. Preview them with
+`npm run email:preview` in `backend`. Setup, rules and testing: [docs/EMAIL.md](docs/EMAIL.md).
+
 ## Admin product management (photos: Cloudinary + local fallback)
 
 Admins manage every product at `/admin/products` (list, search, filters) and
@@ -69,6 +75,11 @@ forms follow it. Rules and full API: [docs/CATEGORIES.md](docs/CATEGORIES.md).
 
 Saved per account in MongoDB: hearts on every product, `/wishlist` with sorting and pages, add to cart.
 Rules and full API: [docs/WISHLIST.md](docs/WISHLIST.md).
+
+## Welcome coupon
+
+New members get a personal coupon (10% off by default) by email and under **My coupons**, and use it at checkout.
+Admins set the rules and see every coupon at `/admin/coupons`. Rules and full API: [docs/COUPONS.md](docs/COUPONS.md).
 
 ## Profile setup
 
@@ -140,6 +151,8 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | GET    | `/api/wishlist`          | 🔒 Own saved products: `sortBy`, `sortOrder`, `page`, `limit`         |
 | POST   | `/api/wishlist/add`      | 🔒 Body: `productId`                                                  |
 | DELETE | `/api/wishlist/remove/:productId`, `/api/wishlist/clear` | 🔒 Remove one / all                   |
+| GET    | `/api/coupons/my-coupons` | 🔒 Own coupons; `POST /api/coupons/validate` checks a code for a cart |
+| GET    | `/api/admin/coupons`     | 🔒 Admin: every coupon; `GET`, `PUT` `/settings` for the welcome coupon rules |
 | GET    | `/api/banners`           | Query: `placement` (`hero`, `side`, `promo`, `wide`)                  |
 | POST   | `/api/banners`           |                                                                       |
 | GET    | `/api/testimonials`      |                                                                       |
@@ -149,7 +162,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 > 🔒 = access token, 🍪 = refresh cookie. How sign-in sessions work: [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md).
 >
 > Product endpoints in detail: [docs/PRODUCTS.md](docs/PRODUCTS.md). Categories: [docs/CATEGORIES.md](docs/CATEGORIES.md). Wishlist: [docs/WISHLIST.md](docs/WISHLIST.md).
-> Profile: [docs/PROFILE.md](docs/PROFILE.md).
+> Profile: [docs/PROFILE.md](docs/PROFILE.md). Coupons: [docs/COUPONS.md](docs/COUPONS.md).
 > The banner / testimonial write endpoints are not protected yet.
 
 ## Scripts

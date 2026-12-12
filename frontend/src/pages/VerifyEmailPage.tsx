@@ -77,8 +77,10 @@ export default function VerifyEmailPage() {
     setVerifying(true);
     setNotice(null);
     try {
-      const user = await verifyEmail({ email: pending.email, ticket: pending.ticket, otp });
+      const { user, welcomeCoupon } = await verifyEmail({ email: pending.email, ticket: pending.ticket, otp });
       pendingSignup.clear();
+      // The welcome dialog with their coupon greets them instead.
+      if (welcomeCoupon && user.role === 'customer') return;
       const first = user.name.split(' ')[0];
       notify(
         user.role === 'seller'

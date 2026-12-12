@@ -8,7 +8,6 @@ export const store = {
 
 export const announcements = [
   'Free delivery on orders over ৳999 across Bangladesh',
-  'Use code SPHERE500 for ৳500 off your first order',
   '0% EMI on all major credit cards for 3–12 months',
 ];
 

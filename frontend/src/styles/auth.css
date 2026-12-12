@@ -1153,43 +1153,16 @@
   padding: 14px 16px 14px 20px;
 }
 
+.coupon__title {
+  font-size: 15px;
+  line-height: 1.3;
+}
+
 .coupon__note {
   font-size: 13px;
   font-weight: 500;
   color: var(--muted);
   line-height: 1.35;
-}
-
-.coupon__code {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  align-self: flex-start;
-  padding: 7px 10px 7px 12px;
-  border: 1.5px dashed var(--primary);
-  border-radius: 10px;
-  background: var(--primary-soft);
-  color: var(--primary);
-  transition: background 0.2s, color 0.2s, border-color 0.2s;
-}
-
-.coupon__code code {
-  font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 1.5px;
-}
-
-.coupon__code:hover {
-  background: var(--primary);
-  color: #fff;
-}
-
-.coupon__code.is-copied {
-  border-color: var(--success);
-  background: var(--success);
-  color: #fff;
 }
 
 /* ---------- Sign-up progress checklist ---------- */

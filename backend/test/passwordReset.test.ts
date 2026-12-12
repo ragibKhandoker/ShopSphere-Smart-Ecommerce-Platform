@@ -49,6 +49,7 @@ mock.module(new URL('../src/config/mailer.ts', import.meta.url).href, {
 const { default: app } = await import('../src/app.js');
 const { default: User } = await import('../src/models/User.js');
 const { default: PasswordReset } = await import('../src/models/PasswordReset.ts');
+const { processEmailQueue } = await import('../src/services/emailService.ts');
 const { default: RefreshToken } = await import('../src/models/RefreshToken.ts');
 
 // ---------- Helpers ----------
@@ -319,7 +320,7 @@ describe('reset password', () => {
     const token = await getResetToken();
     outbox.length = 0;
     await reset(token);
-    await new Promise((r) => setImmediate(r));
+    await processEmailQueue();
     assert.equal(outbox.length, 1);
     assert.match(outbox[0].subject, /password was changed/i);
     assert.ok(!/\d{6}/.test(outbox[0].subject));

@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import ProfilePhoto, { MAX_PHOTO_BYTES, type PhotoType } from '../models/ProfilePhoto.ts';
 import User, { MAX_ADDRESSES } from '../models/User.js';
+import { sendSecurityAlert } from '../services/accountNotifications.ts';
 import { profileCompletion, type CompletionUser } from '../services/profileCompletion.ts';
 import { revokeAllSessions } from '../services/sessionService.ts';
 import { validateAddress, validatePasswordChange, validateProfile } from '../validators/accountValidator.ts';
@@ -36,6 +37,8 @@ interface AddressDoc {
 // loaded user document that the account handlers use.
 interface AccountUser {
   _id: mongoose.Types.ObjectId;
+  name: string;
+  email: string;
   avatar?: string;
   password?: string;
   passwordChangedAt?: Date;
@@ -103,9 +106,12 @@ export const updateProfile = async (req: Request, res: Response) => {
 
   // Only the validated fields are copied; role and the rest stay as they are.
   // A new email address hasn't been verified: see emailVerificationController.
-  const emailChanged = data.email !== (user as unknown as { email: string }).email;
+  const oldEmail = user.email;
+  const emailChanged = data.email !== oldEmail;
   user.set(emailChanged ? { ...data, isEmailVerified: false, emailVerifiedAt: undefined } : data);
   await user.save();
+  // To the old address: if this wasn't the owner, that is the inbox they still read.
+  if (emailChanged) await sendSecurityAlert(user, 'email_changed', { to: oldEmail });
 
   res.json({ success: true, message: 'Profile updated', user: userResponse(user) });
 };
@@ -303,6 +309,7 @@ export const changePassword = async (req: Request, res: Response) => {
 
   // Whoever knew the old password is signed out everywhere; this device stays signed in.
   const signedOut = await revokeAllSessions(user._id, 'password_changed', (req as Request & { user: { sessionId: string } }).user.sessionId);
+  await sendSecurityAlert(user, hasPassword ? 'password_changed' : 'password_set', { at: user.passwordChangedAt });
   const others = signedOut ? ` You’ve been signed out on ${signedOut === 1 ? '1 other device' : `${signedOut} other devices`}.` : '';
 
   res.json({

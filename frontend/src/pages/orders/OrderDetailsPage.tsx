@@ -6,6 +6,7 @@ import { ApiError } from '../../api/client.js';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
 import OrderStatusBadge from '../../components/orders/OrderStatusBadge.tsx';
 import OrderTimeline from '../../components/orders/OrderTimeline.tsx';
+import ShipmentInfo from '../../components/orders/ShipmentInfo.tsx';
 import type { Order } from '../../types/order.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
 import { formatPrice } from '../../utils/format.js';
@@ -175,6 +176,7 @@ export default function OrderDetailsPage() {
         <div className="order-track__body">
           <p className={`order-track__msg order-track__msg--${order.status}`}>{statusMessage(order)}</p>
           <OrderTimeline order={order} />
+          {order.shipment && <ShipmentInfo shipment={order.shipment} showEstimate={!final} />}
           {error && (
             <p className="form-alert" role="alert">
               <AlertCircle size={18} /> Couldn’t check for updates: {error}
@@ -211,6 +213,12 @@ export default function OrderDetailsPage() {
                 <dt>Items ({count})</dt>
                 <dd>{formatPrice(order.itemsTotal)}</dd>
               </div>
+              {order.discount > 0 && (
+                <div>
+                  <dt>Discount{order.couponCode && ` (${order.couponCode})`}</dt>
+                  <dd className="is-discount">−{formatPrice(order.discount)}</dd>
+                </div>
+              )}
               <div>
                 <dt>Delivery</dt>
                 <dd className={order.shippingFee ? '' : 'is-free'}>{order.shippingFee ? formatPrice(order.shippingFee) : 'Free'}</dd>

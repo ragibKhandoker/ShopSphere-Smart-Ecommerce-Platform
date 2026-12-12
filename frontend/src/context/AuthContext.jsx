@@ -18,6 +18,8 @@ export function AuthProvider({ children }) {
   const [initializing, setInitializing] = useState(() => sessionHint.has());
   // Why the user was signed out without asking ('expired' | 'revoked'), shown on the login page.
   const [sessionNotice, setSessionNotice] = useState(null);
+  // Set right after a customer signs up: WelcomeCouponNotification shows it once.
+  const [welcomeCoupon, setWelcomeCoupon] = useState(null);
 
   // Cookie -> access token -> current user. A server that can't be reached leaves the user
   // signed out for now but keeps the cookie, so the next visit can try again.
@@ -69,6 +71,8 @@ export function AuthProvider({ children }) {
     sessionHint.set();
     setSessionNotice(null);
     setUser(res.data.user);
+    // Sellers find theirs under My coupons; after sign-up they are told about the shop review instead.
+    setWelcomeCoupon((res.data.user.role === 'customer' && res.data.welcomeCoupon) || null);
     channel?.postMessage('login');
     return res.data.user;
   }, []);
@@ -77,6 +81,7 @@ export function AuthProvider({ children }) {
     accessToken.clear();
     sessionHint.clear();
     setUser(null);
+    setWelcomeCoupon(null);
     channel?.postMessage('logout');
   }, []);
 
@@ -97,7 +102,10 @@ export function AuthProvider({ children }) {
   }, []);
 
   const verifyEmail = useCallback(
-    async ({ email, ticket, otp }) => startSession(await api.auth.verifyOtp({ email, ticket, otp })),
+    async ({ email, ticket, otp }) => {
+      const res = await api.auth.verifyOtp({ email, ticket, otp });
+      return { user: startSession(res), welcomeCoupon: res.data.welcomeCoupon ?? null };
+    },
     [startSession],
   );
 
@@ -110,7 +118,7 @@ export function AuthProvider({ children }) {
   const loginWithGoogle = useCallback(
     async (credential) => {
       const res = await api.auth.google(credential);
-      return { user: startSession(res), isNewUser: Boolean(res.data.isNewUser) };
+      return { user: startSession(res), isNewUser: Boolean(res.data.isNewUser), welcomeCoupon: res.data.welcomeCoupon ?? null };
     },
     [startSession],
   );
@@ -137,6 +145,8 @@ export function AuthProvider({ children }) {
 
   const clearSessionNotice = useCallback(() => setSessionNotice(null), []);
 
+  const dismissWelcomeCoupon = useCallback(() => setWelcomeCoupon(null), []);
+
   const value = useMemo(
     () => ({
       user,
@@ -149,11 +159,13 @@ export function AuthProvider({ children }) {
       verifyEmail,
       resendCode,
       loginWithGoogle,
+      welcomeCoupon,
+      dismissWelcomeCoupon,
       logout,
       logoutAll,
       updateUser,
     }),
-    [user, initializing, sessionNotice, clearSessionNotice, login, register, verifyEmail, resendCode, loginWithGoogle, logout, logoutAll, updateUser],
+    [user, initializing, sessionNotice, clearSessionNotice, login, register, verifyEmail, resendCode, loginWithGoogle, welcomeCoupon, dismissWelcomeCoupon, logout, logoutAll, updateUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

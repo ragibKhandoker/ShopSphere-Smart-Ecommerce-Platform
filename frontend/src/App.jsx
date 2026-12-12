@@ -16,6 +16,7 @@ const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage.tsx'));
 const ProductPage = lazy(() => import('./pages/ProductPage.jsx'));
 const AccountLayout = lazy(() => import('./pages/account/AccountLayout.tsx'));
 const AccountOverview = lazy(() => import('./pages/account/AccountOverview.tsx'));
+const MyCouponsPage = lazy(() => import('./pages/account/MyCouponsPage.tsx'));
 const WishlistPage = lazy(() => import('./pages/WishlistPage.tsx'));
 const AccountSecurity = lazy(() => import('./pages/account/AccountSecurity.tsx'));
 const ProfileForm = lazy(() => import('./components/account/ProfileForm.tsx'));
@@ -31,6 +32,7 @@ const AdminProductsPage = lazy(() => import('./pages/admin/AdminProductsPage.tsx
 const AdminProductFormPage = lazy(() => import('./pages/admin/AdminProductFormPage.tsx'));
 const AdminCategoriesPage = lazy(() => import('./pages/admin/AdminCategoriesPage.tsx'));
 const AdminCategoryFormPage = lazy(() => import('./pages/admin/AdminCategoryFormPage.tsx'));
+const AdminCouponsPage = lazy(() => import('./pages/admin/AdminCouponsPage.tsx'));
 const SellerOverview = lazy(() => import('./pages/seller/SellerOverview.tsx'));
 const SellerProducts = lazy(() => import('./pages/seller/SellerProducts.tsx'));
 const SellerProductForm = lazy(() => import('./pages/seller/SellerProductForm.tsx'));
@@ -72,6 +74,7 @@ export default function App() {
                 <Route element={<ShopperRoute />}>
                   <Route index element={<AccountOverview />} />
                   <Route path="profile" element={<ProfileForm />} />
+                  <Route path="coupons" element={<MyCouponsPage />} />
                 </Route>
                 <Route path="orders" element={<Navigate to="/my-orders" replace />} />
                 <Route path="wishlist" element={<Navigate to="/wishlist" replace />} />
@@ -90,6 +93,7 @@ export default function App() {
                 <Route path="admin/products" element={<AdminProductsPage />} />
                 <Route path="admin/products/new" element={<AdminProductFormPage />} />
                 <Route path="admin/products/:id/edit" element={<AdminProductFormPage />} />
+                <Route path="admin/coupons" element={<AdminCouponsPage />} />
                 <Route path="admin/categories" element={<AdminCategoriesPage />} />
                 <Route path="admin/categories/new" element={<AdminCategoryFormPage />} />
                 <Route path="admin/categories/:id/edit" element={<AdminCategoryFormPage />} />

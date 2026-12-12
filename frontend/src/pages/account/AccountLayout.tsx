@@ -15,6 +15,7 @@ import {
   MapPin,
   Package,
   ShieldCheck,
+  TicketPercent,
   UserCog,
   UserRound,
   type LucideIcon,
@@ -40,6 +41,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { to: '/account', label: 'Overview', icon: LayoutDashboard, end: true },
       { to: '/my-orders', label: 'My orders', icon: Package },
       { to: '/wishlist', label: 'Wishlist', icon: Heart },
+      { to: '/account/coupons', label: 'My coupons', icon: TicketPercent },
     ],
   },
   {
@@ -60,6 +62,7 @@ const ADMIN_GROUP: { title: string; items: NavItem[] } = {
     { to: '/admin/categories', label: 'Categories', icon: FolderTree },
     { to: '/admin/orders', label: 'Manage orders', icon: ClipboardList },
     { to: '/admin/sellers', label: 'Sellers', icon: UserCheck },
+    { to: '/admin/coupons', label: 'Coupons', icon: TicketPercent },
   ],
 };
 

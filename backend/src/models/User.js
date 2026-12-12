@@ -133,6 +133,11 @@ const userSchema = new mongoose.Schema(
       type: sellerSchema,
       default: undefined,
     },
+    // True until the new member has their welcome coupon and email (services/welcome.ts).
+    welcomePending: {
+      type: Boolean,
+      select: false,
+    },
     // Set whenever the password changes; useful for auditing and for invalidating old tokens later.
     passwordChangedAt: {
       type: Date,
@@ -150,6 +155,7 @@ const userSchema = new mongoose.Schema(
         delete ret.password;
         delete ret.googleId;
         delete ret.passwordChangedAt;
+        delete ret.welcomePending;
         return ret;
       },
     },
@@ -169,6 +175,9 @@ userSchema.index({ role: 1, createdAt: -1 });
 // One shop per name; admin list of seller applications by status.
 userSchema.index({ 'seller.slug': 1 }, { unique: true, sparse: true });
 userSchema.index({ 'seller.status': 1, 'seller.appliedAt': -1 });
+
+// The few members whose welcome was interrupted.
+userSchema.index({ createdAt: 1 }, { partialFilterExpression: { welcomePending: true } });
 
 userSchema.methods.comparePassword = function (candidate) {
   return bcrypt.compare(candidate, this.password);

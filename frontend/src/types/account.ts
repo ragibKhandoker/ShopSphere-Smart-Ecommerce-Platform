@@ -1,4 +1,5 @@
 // Shapes of the My Account data returned by /api/users (see backend userController.ts).
+import type { Coupon } from './coupon.ts';
 
 export interface User {
   id: string;
@@ -141,9 +142,12 @@ export interface AuthContextValue {
   /** Sends the form; the account exists only after verifyEmail(). */
   register: (data: RegisterInput) => Promise<{ message: string; verification: VerificationInfo }>;
   /** Checks the emailed code, creates the account and signs in. */
-  verifyEmail: (data: { email: string; ticket: string; otp: string }) => Promise<User>;
+  verifyEmail: (data: { email: string; ticket: string; otp: string }) => Promise<{ user: User; welcomeCoupon: Coupon | null }>;
   resendCode: (data: { email: string; ticket: string }) => Promise<{ message: string; verification: VerificationInfo }>;
-  loginWithGoogle: (credential: string) => Promise<{ user: User; isNewUser: boolean }>;
+  loginWithGoogle: (credential: string) => Promise<{ user: User; isNewUser: boolean; welcomeCoupon: Coupon | null }>;
+  /** A new customer's coupon, until they close the dialog that shows it. */
+  welcomeCoupon: Coupon | null;
+  dismissWelcomeCoupon: () => void;
   /** Signs this device out (revokes its session on the server). */
   logout: () => Promise<void>;
   /** Signs every device out, this one included. Throws if the server refuses. */

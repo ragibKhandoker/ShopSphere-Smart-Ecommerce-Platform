@@ -1,45 +1,23 @@
-import { Check, Copy, Gift } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Gift } from 'lucide-react';
+import type { WelcomeOffer } from '../../types/coupon.ts';
+import { formatPrice } from '../../utils/format.js';
 
-interface WelcomeCouponProps {
-  code: string;
-  amount: string;
-  note: string;
-}
-
-// Ticket-style welcome gift on the register photo panel. The code can be copied in one click.
-export default function WelcomeCoupon({ code, amount, note }: WelcomeCouponProps) {
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(code);
-    } catch {
-      return; // Clipboard blocked: the code is still visible to type by hand.
-    }
-    setCopied(true);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCopied(false), 1800);
-  };
-
+// Ticket-style welcome gift on the register photo panel. Every member gets a code of their own,
+// so there is none to show yet.
+export default function WelcomeCoupon({ offer }: { offer: WelcomeOffer }) {
   return (
     <div className="coupon">
       <div className="coupon__value">
         <Gift size={18} aria-hidden="true" />
-        <strong>{amount}</strong>
+        <strong>{offer.discountPercent}%</strong>
         <span>OFF</span>
       </div>
       <div className="coupon__body">
-        <span className="coupon__note">{note}</span>
-        <button type="button" className={`coupon__code ${copied ? 'is-copied' : ''}`} onClick={copy} title="Copy code">
-          <code>{code}</code>
-          {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
-          <span className="sr-only" aria-live="polite">
-            {copied ? 'Code copied' : 'Copy code'}
-          </span>
-        </button>
+        <strong className="coupon__title">Your own coupon when you join</strong>
+        <span className="coupon__note">
+          Up to {formatPrice(offer.maxDiscount)} off
+          {offer.minPurchase > 0 && ` an order of ${formatPrice(offer.minPurchase)} or more`}. Valid for {offer.validityDays} days.
+        </span>
       </div>
     </div>
   );

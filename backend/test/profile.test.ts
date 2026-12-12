@@ -339,7 +339,8 @@ describe('confirming a changed email address', () => {
     const res = await sendCode();
     assert.equal(res.status, 429);
     assert.equal(res.body.code, 'OTP_LIMIT');
-    assert.equal(outbox.length, 5);
+    // Each change also tells the old address; only the codes are limited.
+    assert.equal(outbox.filter((m) => /verification code is/.test(m.text)).length, 5);
   });
 
   it('says so when the email can’t be sent, and allows another try at once', async () => {

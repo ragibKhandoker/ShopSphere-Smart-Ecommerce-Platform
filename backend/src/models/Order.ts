@@ -16,6 +16,10 @@ export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
 export const PAYMENT_METHODS = ['cod'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
+/** What the customer is emailed about (services/orderNotifications.ts). */
+export const ORDER_EVENTS = ['placed', 'shipped', 'delivered', 'cancelled', 'paid'] as const;
+export type OrderEvent = (typeof ORDER_EVENTS)[number];
+
 export const FREE_SHIPPING_MIN = 999;
 export const SHIPPING_FEE = 60;
 export const MAX_ORDER_ITEMS = 20;
@@ -60,6 +64,18 @@ const statusEventSchema = new mongoose.Schema(
   { _id: false },
 );
 
+// How a shipped order travels. Every field is optional: only what the admin knows is filled in.
+const shipmentSchema = new mongoose.Schema(
+  {
+    courier: { type: String },
+    trackingNumber: { type: String },
+    trackingUrl: { type: String },
+    // A calendar day, YYYY-MM-DD, so it reads the same in every time zone.
+    estimatedDelivery: { type: String },
+  },
+  { _id: false },
+);
+
 const orderSchema = new mongoose.Schema(
   {
     // Short number shown to customers, e.g. SS-261210-48213.
@@ -76,9 +92,17 @@ const orderSchema = new mongoose.Schema(
     paidAt: { type: Date },
     itemsTotal: { type: Number, required: true, min: 0 },
     shippingFee: { type: Number, required: true, min: 0 },
+    // What the coupon took off the products, in taka.
+    discount: { type: Number, min: 0, default: 0 },
+    couponCode: { type: String },
     total: { type: Number, required: true, min: 0 },
     status: { type: String, enum: ORDER_STATUSES, default: 'placed' },
     statusHistory: { type: [statusEventSchema], default: [] },
+    shipment: { type: shipmentSchema },
+    // Chosen by the checkout page: sending the same order again finds this one instead of making another.
+    requestId: { type: String, select: false },
+    // Events the customer still has to be emailed about, written together with the change itself.
+    pendingEmails: { type: [{ type: String, enum: ORDER_EVENTS }], default: undefined, select: false },
   },
   {
     timestamps: true,
@@ -87,6 +111,8 @@ const orderSchema = new mongoose.Schema(
         ret.id = String(ret._id);
         delete ret._id;
         delete ret.__v;
+        delete ret.requestId;
+        delete ret.pendingEmails;
         return ret;
       },
     },
@@ -100,5 +126,12 @@ orderSchema.index({ status: 1, createdAt: -1 });
 orderSchema.index({ 'statusHistory.at': -1 });
 // Seller Center: orders that include a seller's products, newest first.
 orderSchema.index({ 'items.seller': 1, createdAt: -1 });
+
+orderSchema.index(
+  { user: 1, requestId: 1 },
+  { unique: true, partialFilterExpression: { requestId: { $type: 'string' } } },
+);
+// Only the few orders with an email still to be queued.
+orderSchema.index({ updatedAt: 1 }, { partialFilterExpression: { 'pendingEmails.0': { $exists: true } } });
 
 export default mongoose.model('Order', orderSchema);

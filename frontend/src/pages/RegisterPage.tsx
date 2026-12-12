@@ -24,6 +24,7 @@ import { SellerFloatCards, SellerPerks, SellerSteps } from '../components/auth/S
 import SignupProgress from '../components/auth/SignupProgress.tsx';
 import { SignupFloatCards, SignupPerks, SignupProof } from '../components/auth/SignupShowcase.tsx';
 import WelcomeCoupon from '../components/auth/WelcomeCoupon.tsx';
+import useWelcomeOffer from '../hooks/useWelcomeOffer.ts';
 import Preloader, { usePreloader } from '../components/common/Preloader.tsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useShop } from '../context/ShopContext.tsx';
@@ -122,6 +123,7 @@ export default function RegisterPage() {
   const [params, setParams] = useSearchParams();
   const type: AccountType = params.get('type') === 'seller' ? 'seller' : 'buyer';
   const isSeller = type === 'seller';
+  const offer = useWelcomeOffer();
   // "Change email" on the code page comes back here with the earlier details filled in.
   const prefill = (location.state as { prefill?: { name?: string; email?: string; shopName?: string } } | null)?.prefill;
 
@@ -202,7 +204,8 @@ export default function RegisterPage() {
     setGoogleBusy(true);
     setFormError('');
     try {
-      const { user, isNewUser } = await loginWithGoogle(credential);
+      const { user, isNewUser, welcomeCoupon } = await loginWithGoogle(credential);
+      if (welcomeCoupon) return; // the welcome dialog with their coupon greets them instead
       const first = user.name.split(' ')[0];
       notify(
         isNewUser
@@ -222,7 +225,7 @@ export default function RegisterPage() {
     <AuthLayout
       variant="signup"
       image={IMAGES[type]}
-      eyebrow={isSeller ? 'ShopSphere Seller Center' : 'Welcome gift inside'}
+      eyebrow={isSeller ? 'ShopSphere Seller Center' : offer ? 'Welcome gift inside' : 'Join ShopSphere'}
       heading={
         isSeller ? (
           <>
@@ -248,7 +251,7 @@ export default function RegisterPage() {
           </>
         ) : (
           <>
-            <WelcomeCoupon code="SPHERE500" amount="৳500" note="On your first order, for new members" />
+            {offer && <WelcomeCoupon offer={offer} />}
             <SignupProof />
             <SignupPerks />
           </>

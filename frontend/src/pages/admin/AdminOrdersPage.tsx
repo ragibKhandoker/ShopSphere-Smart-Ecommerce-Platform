@@ -4,9 +4,10 @@ import { Link } from 'react-router-dom';
 import { ordersApi } from '../../api/ordersApi.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
 import ConfirmDialog from '../../components/common/ConfirmDialog.tsx';
+import ShipOrderDialog from '../../components/orders/ShipOrderDialog.tsx';
 import OrderStatusBadge from '../../components/orders/OrderStatusBadge.tsx';
 import { useShop } from '../../context/ShopContext.tsx';
-import type { Order, OrderStatus } from '../../types/order.ts';
+import type { Order, OrderStatus, Shipment } from '../../types/order.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
 import { formatPrice } from '../../utils/format.js';
 import { NEXT_STATUSES, STATUS_LABELS, formatDateTime, itemCount } from '../../utils/orderStatus.ts';
@@ -34,6 +35,8 @@ export default function AdminOrdersPage() {
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState('');
   const [toCancel, setToCancel] = useState<Order | null>(null);
+  const [toShip, setToShip] = useState<Order | null>(null);
+  const [shipErrors, setShipErrors] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -53,16 +56,25 @@ export default function AdminOrdersPage() {
     load();
   }, [load]);
 
-  const setStatus = async (order: Order, status: OrderStatus) => {
+  const setStatus = async (order: Order, status: OrderStatus, shipment?: Shipment) => {
     setBusyId(order.id);
+    setShipErrors({});
     try {
-      const res = await ordersApi.setStatus(order.id, status);
+      const res = await ordersApi.setStatus(order.id, status, shipment);
       notify(`#${order.orderNumber} is now ${STATUS_LABELS[status].toLowerCase()}.`, { title: 'Order updated' });
       // Refresh so counts and the current filter stay right.
       setData((d) => d && { ...d, orders: d.orders.map((o) => (o.id === order.id ? res.order : o)) });
       load();
+      setToShip(null);
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Could not update the order', variant: 'info' });
+      const { message, fields } = readApiError(err);
+      // A mistake in the shipping details: keep the dialog open and show it at the field.
+      if (status === 'shipped' && Object.keys(fields).some((k) => k !== 'status')) {
+        setShipErrors(fields as Record<string, string>);
+        return;
+      }
+      setToShip(null);
+      notify(message, { title: 'Could not update the order', variant: 'info' });
       load();
     } finally {
       setBusyId('');
@@ -76,7 +88,7 @@ export default function AdminOrdersPage() {
   return (
     <AccountPanel
       title="Manage orders"
-      description="Move orders along as they ship. Customers see each change on their tracking page."
+      description="Move orders along as they ship. Customers see each change on their tracking page and get an email."
       action={
         <button type="button" className="btn btn--ghost btn--sm" onClick={load} disabled={loading}>
           <RefreshCw size={15} className={loading ? 'spin' : ''} /> Refresh
@@ -180,7 +192,11 @@ export default function AdminOrdersPage() {
                                 key={s}
                                 type="button"
                                 className="btn btn--primary btn--sm"
-                                onClick={() => setStatus(o, s)}
+                                onClick={() => {
+                                  if (s !== 'shipped') return setStatus(o, s);
+                                  setShipErrors({});
+                                  setToShip(o);
+                                }}
                                 disabled={Boolean(busyId)}
                               >
                                 {busy && <Loader2 size={14} className="spin" />}
@@ -217,6 +233,15 @@ export default function AdminOrdersPage() {
           )}
         </>
       )}
+
+      <ShipOrderDialog
+        key={toShip?.id ?? 'closed'}
+        order={toShip}
+        errors={shipErrors}
+        busy={Boolean(toShip && busyId === toShip.id)}
+        onConfirm={(shipment) => toShip && setStatus(toShip, 'shipped', shipment)}
+        onCancel={() => setToShip(null)}
+      />
 
       <ConfirmDialog
         open={Boolean(toCancel)}

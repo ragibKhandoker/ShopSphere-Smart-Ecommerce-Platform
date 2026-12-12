@@ -5,6 +5,8 @@ import mongoose from 'mongoose';
 import { sendMail } from '../config/mailer.ts';
 import PendingRegistration from '../models/PendingRegistration.ts';
 import User from '../models/User.js';
+import { couponView } from '../services/coupons.ts';
+import { welcomeNewMember } from '../services/welcome.ts';
 import {
   generateOtp,
   generateTicket,
@@ -288,6 +290,7 @@ export const verifyOtp = async (req: Request, res: Response) => {
     isEmailVerified: true,
     emailVerifiedAt: now,
     isActive: true,
+    welcomePending: true,
     ...(claimed.role === 'seller' && claimed.seller && { seller: { ...claimed.seller, status: 'pending', appliedAt: now } }),
   });
   // Already a bcrypt hash: stored as it is (see the User model's save hook).
@@ -306,6 +309,7 @@ export const verifyOtp = async (req: Request, res: Response) => {
     throw err;
   }
 
+  const coupon = await welcomeNewMember(user);
   const accessToken = await openSession(req, res, user);
   res
     .status(201)
@@ -314,6 +318,7 @@ export const verifyOtp = async (req: Request, res: Response) => {
         claimed.role === 'seller' ? 'Email verified. Your seller account is waiting for approval.' : 'Email verified. Your account is ready.',
         accessToken,
         user,
+        { welcomeCoupon: coupon && couponView(coupon) },
       ),
     );
 };

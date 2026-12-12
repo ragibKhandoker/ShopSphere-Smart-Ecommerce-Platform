@@ -1,0 +1,179 @@
+import type mongoose from 'mongoose';
+import { isMailConfigured, sendMail } from '../config/mailer.ts';
+import EmailJob from '../models/EmailJob.ts';
+import { EMAIL_RE } from '../validators/authValidator.js';
+import { EMAIL_TEMPLATES, renderEmail, type EmailData, type EmailTemplate } from '../views/emails/index.ts';
+
+// Sends the emails that tell people something happened (welcome, orders, security alerts).
+//
+//   queueEmail()         saves the email as a job and returns at once: a request never waits for SMTP
+//   processEmailQueue()  sends what is due, one by one; failed ones are tried again later
+//   startEmailWorker()   does that every half minute, for retries and for jobs left by a restart
+//
+// Emails with a code are not sent through here: their controllers send them directly, because the
+// person is waiting for them and a code must not be stored.
+
+const MINUTE = 60_000;
+/** Wait before each new try. After the last one the email is given up. */
+const RETRY_AFTER = [1, 5, 30, 2 * 60, 6 * 60].map((m) => m * MINUTE);
+export const MAX_EMAIL_ATTEMPTS = RETRY_AFTER.length + 1;
+/** Longer than the SMTP timeouts in config/mailer.ts together. */
+const LOCK_MS = 2 * MINUTE;
+/** News this old (e.g. the mail server was never set up) is not worth sending any more. */
+const STALE_MS = 48 * 60 * MINUTE;
+const POLL_MS = 30_000;
+
+/** "ra***@gmail.com", for logs. */
+export const maskEmail = (email: string) => email.replace(/^(.{1,2})[^@]*/, '$1***');
+
+interface Job {
+  _id: mongoose.Types.ObjectId;
+  key: string;
+  to: string;
+  template: EmailTemplate;
+  data: EmailData<EmailTemplate>;
+  attempts: number;
+  createdAt: Date;
+}
+
+interface QueueInput<T extends EmailTemplate> {
+  /** What this email is about. The same key is never sent twice. */
+  key: string;
+  to: string;
+  template: T;
+  data: EmailData<T>;
+}
+
+/**
+ * Saves an email to be sent in the background. Never throws: what the email is about (an order, a
+ * new password) has already happened and must not fail because of it. Returns false if it wasn't saved.
+ */
+export const queueEmail = async <T extends EmailTemplate>({ key, to, template, data }: QueueInput<T>) => {
+  if (!EMAIL_RE.test(to)) {
+    console.error(`[email] ${template} not queued: invalid address`);
+    return false;
+  }
+  try {
+    await EmailJob.create({ key, to, template, data });
+  } catch (err) {
+    // Already queued or sent: exactly what the key is for.
+    if ((err as { code?: number }).code === 11000) return true;
+    console.error(`[email] ${template} not queued:`, (err as Error).message);
+    return false;
+  }
+  setImmediate(() => void processEmailQueue());
+  return true;
+};
+
+/** Takes the next due job, so that no other server instance sends it too. */
+const claimJob = async (now: Date) =>
+  (await EmailJob.findOneAndUpdate(
+    {
+      $or: [
+        { status: 'pending', nextAttemptAt: { $lte: now } },
+        { status: 'sending', lockedUntil: { $lte: now } },
+      ],
+    },
+    { $set: { status: 'sending', lockedUntil: new Date(now.getTime() + LOCK_MS) }, $inc: { attempts: 1 } },
+    { sort: { nextAttemptAt: 1 }, returnDocument: 'after' },
+  ).lean()) as Job | null;
+
+interface SmtpError extends Error {
+  code?: string;
+  responseCode?: number;
+  command?: string;
+}
+
+// The mail server's final "no" (5xx) to this recipient or message: trying again can't help. A refused
+// login, sender or used-up daily quota (Gmail: 5.4.5) is about our account, and may be fine later.
+const isPermanent = (err: SmtpError) =>
+  (err.responseCode ?? 0) >= 500 &&
+  err.code !== 'EAUTH' &&
+  err.command !== 'MAIL FROM' &&
+  !err.message.includes('5.4.5');
+
+const finish = (job: Job, status: 'sent' | 'failed', extra: Record<string, unknown>) =>
+  EmailJob.updateOne({ _id: job._id }, { $set: { status, ...extra }, $unset: { data: 1, lockedUntil: 1 } });
+
+const deliver = async (job: Job, now: Date) => {
+  const label = `[email] ${job.template} to ${maskEmail(job.to)}`;
+  // lastError stays in our own database; addresses in the server's answer are masked all the same.
+  const reason = (err: Error) => err.message.replaceAll(job.to, maskEmail(job.to)).slice(0, 300);
+
+  if (now.getTime() - job.createdAt.getTime() > STALE_MS || job.attempts > MAX_EMAIL_ATTEMPTS) {
+    await finish(job, 'failed', { lastError: 'Too old to send' });
+    return console.error(`${label} given up: too old`);
+  }
+
+  let message;
+  try {
+    if (!Object.hasOwn(EMAIL_TEMPLATES, job.template)) throw new Error('Unknown template');
+    message = renderEmail(job.template, job.data);
+  } catch (err) {
+    await finish(job, 'failed', { lastError: reason(err as Error) });
+    return console.error(`${label} given up:`, reason(err as Error));
+  }
+
+  try {
+    // The same Message-ID on every try: if we crash after the server took the email but before we
+    // noted it, most mailboxes recognise the second copy.
+    await sendMail({ to: job.to, ...message, messageId: `<${job._id}@shopsphere.mail>` });
+  } catch (err) {
+    const retryIn = RETRY_AFTER[job.attempts - 1];
+    if (isPermanent(err as SmtpError) || retryIn === undefined) {
+      await finish(job, 'failed', { lastError: reason(err as Error) });
+      return console.error(`${label} given up after ${job.attempts} of ${MAX_EMAIL_ATTEMPTS} tries:`, reason(err as Error));
+    }
+    await EmailJob.updateOne(
+      { _id: job._id },
+      {
+        $set: { status: 'pending', nextAttemptAt: new Date(now.getTime() + retryIn), lastError: reason(err as Error) },
+        $unset: { lockedUntil: 1 },
+      },
+    );
+    return console.warn(`${label} failed, next try in ${retryIn / MINUTE} min:`, reason(err as Error));
+  }
+
+  await finish(job, 'sent', { sentAt: new Date() });
+  if (process.env.NODE_ENV !== 'test') console.log(`${label} sent`);
+};
+
+let running: Promise<void> | null = null;
+let again = false;
+
+/** Sends everything that is due. Calls made while it is busy share the same run. Never throws. */
+export const processEmailQueue = (): Promise<void> => {
+  // Without SMTP settings the jobs simply wait.
+  if (!isMailConfigured()) return Promise.resolve();
+  if (running) {
+    again = true;
+    return running;
+  }
+  running = (async () => {
+    try {
+      do {
+        again = false;
+        for (let job = await claimJob(new Date()); job; job = await claimJob(new Date())) await deliver(job, new Date());
+      } while (again);
+    } catch (err) {
+      console.error('[email] queue stopped:', (err as Error).message);
+    } finally {
+      running = null;
+    }
+  })();
+  return running;
+};
+
+/**
+ * Keeps the queue moving. `beforeRun` can add emails that should exist but don't (orders saved just
+ * before a crash). Returns a function that stops it.
+ */
+export const startEmailWorker = (beforeRun: () => Promise<unknown> = async () => {}) => {
+  const tick = () =>
+    beforeRun()
+      .catch((err: Error) => console.error('[email] check failed:', err.message))
+      .then(processEmailQueue);
+  void tick();
+  const timer = setInterval(() => void tick(), POLL_MS);
+  return () => clearInterval(timer);
+};

@@ -100,6 +100,9 @@ export default function AccountMenu() {
               <Link to="/wishlist" role="menuitem">
                 Wishlist
               </Link>
+              <Link to="/account/coupons" role="menuitem">
+                My coupons
+              </Link>
               <Link to="/account/addresses" role="menuitem">
                 Saved addresses
               </Link>
@@ -127,6 +130,9 @@ export default function AccountMenu() {
               </Link>
               <Link to="/admin/sellers" role="menuitem">
                 Sellers
+              </Link>
+              <Link to="/admin/coupons" role="menuitem">
+                Coupons
               </Link>
             </>
           )}
