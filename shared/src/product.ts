@@ -59,12 +59,32 @@ export interface Product {
   seller?: { shopName: string; slug: string } | string | null;
 }
 
-export type ProductSort = 'price_asc' | 'price_desc' | 'rating' | 'newest' | 'popular';
+/** relevance: best match for a search, else the list's usual order. popular: most sold. discount: highest % off. */
+export type ProductSort = 'relevance' | 'price_asc' | 'price_desc' | 'newest' | 'popular' | 'rating' | 'discount';
+
+/** sale: below its regular price. The others are set by the store's admins. */
+export type ProductDeal = 'sale' | 'flash' | 'featured' | 'best' | 'new';
+
+/**
+ * The filters of every product list. Values of one filter are alternatives; different filters must all
+ * match. The numbers are sent as text.
+ */
+export interface ProductFilters {
+  /** Slugs; their sub-categories are included. */
+  category?: string[];
+  brand?: string[];
+  minPrice?: string;
+  maxPrice?: string;
+  /** This many stars or more. */
+  rating?: string;
+  /** in_stock includes low_stock. */
+  stock?: StockStatus[];
+  deal?: ProductDeal[];
+}
 
 /** Query of GET /products */
-export interface ProductQuery extends PageOptions, SortOptions {
+export interface ProductQuery extends ProductFilters, PageOptions, SortOptions {
   search?: string;
-  category?: string;
   flashSale?: boolean;
   bestSeller?: boolean;
   newArrival?: boolean;
@@ -72,11 +92,21 @@ export interface ProductQuery extends PageOptions, SortOptions {
   /** Comma-separated product ids. */
   ids?: string;
   sort?: ProductSort;
-  minPrice?: string;
-  maxPrice?: string;
-  brand?: string;
-  rating?: string;
-  inStock?: boolean;
+  /** Also send `facets`. */
+  facets?: boolean;
+}
+
+/** The options of the filter panel. Each is counted with the other filters applied, but not its own. */
+export interface ProductFacets {
+  brands: { name: string; count: number }[];
+  /** Slugs, with the products of their sub-categories. Empty categories are left out. */
+  categories: { slug: string; count: number }[];
+  /** null: no products. */
+  price: { min: number; max: number } | null;
+  /** Products with at least `rating` stars. */
+  ratings: { rating: number; count: number }[];
+  stock: Record<StockStatus, number>;
+  deals: Record<ProductDeal, number>;
 }
 
 export interface ProductList extends PaginationMeta {
@@ -85,7 +115,7 @@ export interface ProductList extends PaginationMeta {
 }
 
 /** GET /products. Sent without `success`. */
-export type ProductListResponse = ProductList;
+export type ProductListResponse = ProductList & { facets?: ProductFacets };
 
 /** GET /products/:id. Sent bare. */
 export type ProductResponse = Product;

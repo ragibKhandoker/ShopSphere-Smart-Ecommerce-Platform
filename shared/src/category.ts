@@ -1,6 +1,6 @@
 // /api/categories and /api/admin/categories
 import type { ApiOk, IsoDate, PageOptions, SortOptions } from './common.ts';
-import type { ProductList } from './product.ts';
+import type { ProductFacets, ProductFilters, ProductList, ProductSort } from './product.ts';
 
 /** Where a category sits. Lists run from the main category down. */
 export interface Breadcrumb {
@@ -47,22 +47,12 @@ export interface CategoryDetails {
 /** GET /categories/:id and /categories/slug/:slug */
 export type CategoryDetailsResponse = ApiOk<CategoryDetails>;
 
-/** Query of /categories/…/products. The numbers are sent as text. */
-export interface CategoryProductQuery extends PageOptions, SortOptions {
-  minPrice?: string;
-  maxPrice?: string;
-  brand?: string[];
-  rating?: string;
-  inStock?: boolean;
-}
-
-export interface ProductFacets {
-  brands: { name: string; count: number }[];
-  price: { min: number; max: number } | null;
+/** Query of /categories/…/products. `category` narrows it down to some of the sub-categories. */
+export interface CategoryProductQuery extends ProductFilters, PageOptions, SortOptions {
+  sort?: ProductSort;
 }
 
 export interface CategoryProducts extends ProductList {
-  /** The whole category, whatever the filters. */
   facets: ProductFacets;
 }
 

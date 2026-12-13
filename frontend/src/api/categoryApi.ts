@@ -11,18 +11,10 @@ import type {
   UpdateCategoryRequest,
   UpdateCategoryStatusRequest,
 } from '@shopsphere/shared';
-import { request, send } from './client.ts';
+import { request, send, toQuery } from './client.ts';
 import { sendForm } from './upload.ts';
 
 const enc = encodeURIComponent;
-
-const productQuery = ({ brand = [], ...rest }: CategoryProductQuery) => {
-  const q = new URLSearchParams();
-  for (const [k, v] of Object.entries(rest)) if (v !== undefined && v !== '' && v !== false) q.set(k, String(v));
-  for (const b of brand) q.append('brand', b);
-  const text = q.toString();
-  return text ? `?${text}` : '';
-};
 
 /** The fields as JSON in "data", and the new picture (if any) in "images". */
 const categoryForm = (payload: UpdateCategoryRequest, picture: File | null) => {
@@ -36,7 +28,7 @@ export const categoryApi = {
   tree: () => request<CategoryTreeResponse>('/categories/tree'),
   bySlug: (slug: string) => request<CategoryDetailsResponse>(`/categories/slug/${enc(slug)}`),
   products: (slug: string, query: CategoryProductQuery) =>
-    request<CategoryProductsResponse>(`/categories/slug/${enc(slug)}/products${productQuery(query)}`),
+    request<CategoryProductsResponse>(`/categories/slug/${enc(slug)}/products${toQuery(query)}`),
 
   // ---------- Admin ----------
   adminList: () => request<AdminCategoryListResponse>('/admin/categories'),

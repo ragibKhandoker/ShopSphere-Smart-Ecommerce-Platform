@@ -19,13 +19,16 @@ export default function Header({ onOpenMenu }) {
   const { count: saved } = useWishlist();
 
   const [query, setQuery] = useState(params.get('q') || '');
-  const [category, setCategory] = useState(params.get('category') || '');
+  // The shop's filter can hold several categories ("phones,audio"); this box shows one, or all.
+  const inUrl = params.get('category') || '';
+  const wanted = inUrl.includes(',') ? '' : inUrl;
+  const [category, setCategory] = useState(wanted);
 
   // Keep the search box in sync when the URL changes (e.g. clicking a category link).
   useEffect(() => {
     setQuery(params.get('q') || '');
-    setCategory(params.get('category') || '');
-  }, [params]);
+    setCategory(wanted);
+  }, [params, wanted]);
 
   const onSubmit = (e) => {
     e.preventDefault();

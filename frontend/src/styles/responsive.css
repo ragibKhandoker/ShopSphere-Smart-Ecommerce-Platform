@@ -143,23 +143,6 @@
   .shop__layout {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .shop__sidebar {
-    position: static;
-  }
-
-  .shop__sidebar ul {
-    display: flex;
-    gap: 8px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .shop__sidebar button {
-    gap: 8px;
-    white-space: nowrap;
-    border: 1px solid var(--border);
-  }
 }
 
 @media (max-width: 860px) {
@@ -213,10 +196,6 @@
 
   .navbar {
     display: none;
-  }
-
-  .shop__sidebar {
-    top: 0;
   }
 }
 

@@ -21,6 +21,7 @@ import type {
   OrderItem,
   PaginationMeta,
   Product,
+  ProductFacets,
   ProductImage,
   ProfileCompletion,
   SellerApplication,
@@ -244,6 +245,14 @@ const adminProductFields: Shape<Omit<AdminProduct, 'seller'>> = {
   createdAt: iso,
   updatedAt: iso,
 };
+const facets = obj<ProductFacets>({
+  brands: list(obj({ name: str, count: num })),
+  categories: list(obj({ slug: str, count: num })),
+  price: orNull(obj({ min: num, max: num })),
+  ratings: list(obj({ rating: num, count: num })),
+  stock: obj({ in_stock: num, low_stock: num, out_of_stock: num }),
+  deals: obj({ sale: num, flash: num, featured: num, best: num, new: num }),
+});
 const adminProduct = obj<AdminProduct>({ ...adminProductFields, seller: orNull(obj({ shopName: str })) });
 const sellerProduct = obj<SellerProduct>({
   _id: str,
@@ -536,7 +545,8 @@ describe('replies match the contract', () => {
     const products = await ok('get', '/categories/slug/home/products');
     paging(products, 'page');
     list(product)(products.products, 'products');
-    list(obj({ name: str, count: num }))(products.facets.brands, 'facets.brands');
+    facets(products.facets, 'facets');
+    facets((await ok('get', '/products?facets=true')).facets, 'the shop’s facets');
     list(adminCategory)((await ok('get', '/admin/categories', 'admin')).categories, 'admin categories');
   });
 

@@ -159,7 +159,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | DELETE | `/api/auth/sessions/:id` | 🔒 Signs one device out                                               |
 | *      | `/api/auth/devices/*`    | 🔒 Recognised devices: list, sign out, revoke, remove                 |
 | GET    | `/api/auth/me`           | 🔒 `Authorization: Bearer <access token>` → current user              |
-| GET    | `/api/products`          | Query: `search`, `category`, `flashSale`, `bestSeller`, `newArrival` (`=true`), `sort` (`price_asc`, `price_desc`, `rating`, `newest`, `popular`), `page`, `limit` |
+| GET    | `/api/products`          | Query: `search`, filters, `sort`, `page`, `limit`: see [docs/PRODUCT_FILTERS.md](docs/PRODUCT_FILTERS.md) |
 | GET    | `/api/products/brands`   | Brands with product counts                                            |
 | GET    | `/api/products/:id`      | Live products only (no drafts); never includes the cost price         |
 | POST   | `/api/products`          | 🔒 Admin (multipart, photos) or approved seller (JSON, photo link)    |

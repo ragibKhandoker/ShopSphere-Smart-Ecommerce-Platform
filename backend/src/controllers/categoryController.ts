@@ -32,7 +32,7 @@ import {
   type CategoryTree,
 } from '../services/categoryTree.ts';
 import { ImageError, cleanupUploadedImages, uploadImage, validateImageFiles, type StoredImage } from '../services/imageStorage.ts';
-import { listProductPage, productFacets, productFilter, productSort } from '../services/productListing.ts';
+import { listProductPage, productFacets, productFilter, productOrder } from '../services/productListing.ts';
 import { fail, type BeforeJson, type Reply } from '../utils/apiResponse.ts';
 import {
   categoryBySlugRequest,
@@ -107,8 +107,8 @@ const adminCategory = (node: CategoryNode, counts: Counts): BeforeJson<AdminCate
 // ---------- Reading (public) ----------
 
 /** The category named in the URL by :id or :slug, when customers may see it. Answers and returns null otherwise. */
-const findVisible = async (res: Response, named: { id: string } | { slug: string }) => {
-  const tree = await loadCategoryTree();
+const findVisible = async (res: Response, named: { id: string } | { slug: string }, loaded?: CategoryTree) => {
+  const tree = loaded ?? (await loadCategoryTree());
   const node = 'id' in named ? tree.byId.get(named.id) : tree.bySlug.get(named.slug);
   if (!node?.visible) {
     notFound(res);
@@ -156,20 +156,20 @@ export const getCategoryChildren = async (req: Request, res: Reply<CategoryChild
 };
 
 // GET /api/categories/:id/products and /api/categories/slug/:slug/products
-// Query: page, limit, minPrice, maxPrice, brand, rating, inStock, sortBy, sortOrder
-// Includes the products of every visible sub-category. `facets` describes the whole category,
-// whatever the filters, so the filter panel doesn't lose options as it is used.
+// Query: the filters and sorting of GET /api/products, page, limit
+// Includes the products of every visible sub-category. `facets` is what the filter panel shows.
 const sendProducts = async (
   res: Reply<CategoryProductsResponse>,
   named: { id: string } | { slug: string },
   query: ProductFilterQuery,
 ) => {
-  const node = await findVisible(res, named);
+  const tree = await loadCategoryTree();
+  const node = await findVisible(res, named, tree);
   if (!node) return;
-  const ids = visibleSubtree(node).map((c) => c._id);
+  const base = { ...LISTED, categoryId: { $in: visibleSubtree(node).map((c) => c._id) } };
   const [result, facets] = await Promise.all([
-    listProductPage({ ...LISTED, ...productFilter(query), categoryId: { $in: ids } }, productSort(query) ?? { sold: -1 }, query),
-    productFacets(ids, LISTED),
+    listProductPage(productFilter(base, query, tree), productOrder(query, { sold: -1 }), query),
+    productFacets(base, query, tree, node),
   ]);
   res.json({ success: true, ...result, facets });
 };

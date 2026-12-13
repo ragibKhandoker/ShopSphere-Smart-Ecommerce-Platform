@@ -1,4 +1,4 @@
-import type { AdminProductQuery, CreateProductRequest, ProductAvailability, ProductSort, ProductStatus, ProductVisibility, SellerProductRequest } from '@shopsphere/shared';
+import type { AdminProductQuery, CreateProductRequest, ProductAvailability, ProductDeal, ProductSort, ProductStatus, ProductVisibility, SellerProductRequest, StockStatus } from '@shopsphere/shared';
 import type { Request } from 'express';
 import * as z from 'zod';
 import type { AuthUser } from '../middleware/authMiddleware.ts';
@@ -8,10 +8,12 @@ import {
   ALWAYS,
   OBJECT_ID_RE,
   choice,
+  choices,
   flag,
   formWithFiles,
   idInUrl,
   lineOfText,
+  listInUrl,
   numeric,
   oneLine,
   onlySent,
@@ -226,10 +228,13 @@ export const productPageRequest = {
 
 // ---------- Lists ----------
 
-export const SHOP_SORTS = ['price_asc', 'price_desc', 'rating', 'newest', 'popular'] as const satisfies readonly ProductSort[];
+export const SHOP_SORTS = ['relevance', 'price_asc', 'price_desc', 'newest', 'popular', 'rating', 'discount'] as const satisfies readonly ProductSort[];
+const STOCKS = ['in_stock', 'low_stock', 'out_of_stock'] as const satisfies readonly StockStatus[];
+const DEALS = ['sale', 'flash', 'featured', 'best', 'new'] as const satisfies readonly ProductDeal[];
 export const SORT_FIELDS = ['price', 'newest', 'popularity', 'rating'] as const;
 
 const MAX_BRANDS = 30;
+const MAX_CATEGORIES = 30;
 
 const amount = (name: string) => {
   const message = `${name} must be a number, 0 or more`;
@@ -241,6 +246,8 @@ const yesOrNo = (name: string) => optionalInUrl(flag(`${name} must be true or fa
 
 /** The filters and sorting every product list understands. */
 const filterFields = {
+  // Slugs. On a category's own page they narrow it down to some of its sub-categories.
+  category: listInUrl('category must be a category', MAX_CATEGORIES).transform((list) => list.map((slug) => slug.toLowerCase())),
   minPrice: amount('minPrice'),
   maxPrice: amount('maxPrice'),
   // brand=Apple&brand=Samsung, or brand=Apple,Samsung. A single value is tried whole as well, for a
@@ -250,7 +257,12 @@ const filterFields = {
     .default([])
     .transform((list) => [...new Set(list.map((b) => b.trim()).filter(Boolean))].slice(0, MAX_BRANDS)),
   rating: optionalInUrl(z.string(RATING).trim().transform(Number).pipe(z.number(RATING).min(0, RATING).max(5, RATING)).optional()),
+  stock: choices('stock', STOCKS),
+  // The same as stock=in_stock.
   inStock: yesOrNo('inStock'),
+  deal: choices('deal', DEALS),
+  sort: optionalInUrl(z.enum(SHOP_SORTS, `sort must be one of: ${SHOP_SORTS.join(', ')}`).optional()),
+  // The older way to sort; it wins over `sort`.
   sortBy: optionalInUrl(z.enum(SORT_FIELDS, `sortBy must be one of: ${SORT_FIELDS.join(', ')}`).optional()),
   sortOrder,
 };
@@ -272,7 +284,6 @@ export const listProductsRequest = {
   query: withPriceRange(
     z.object({
       search: searchText,
-      category: optionalInUrl(z.string('category must be one category').toLowerCase().optional()),
       flashSale: yesOrNo('flashSale'),
       bestSeller: yesOrNo('bestSeller'),
       newArrival: yesOrNo('newArrival'),
@@ -288,7 +299,8 @@ export const listProductsRequest = {
             .slice(0, 100),
         )
         .optional(),
-      sort: optionalInUrl(z.enum(SHOP_SORTS, `sort must be one of: ${SHOP_SORTS.join(', ')}`).optional()),
+      // Also send what the filter panel shows. Left out by lists without one.
+      facets: yesOrNo('facets'),
       ...filterFields,
       ...paging(50, 100),
     }),

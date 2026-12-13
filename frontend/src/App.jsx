@@ -7,7 +7,7 @@ import Layout from './components/layout/Layout.jsx';
 import HomePage from './pages/HomePage.jsx';
 
 // The home page ships in the main bundle; other pages download only when visited.
-const ShopPage = lazy(() => import('./pages/ShopPage.jsx'));
+const ShopPage = lazy(() => import('./pages/ShopPage.tsx'));
 const CategoryPage = lazy(() => import('./pages/CategoryPage.tsx'));
 const LoginPage = lazy(() => import('./pages/LoginPage.jsx'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage.tsx'));

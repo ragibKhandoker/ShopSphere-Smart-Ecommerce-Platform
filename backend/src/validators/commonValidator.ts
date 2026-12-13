@@ -193,6 +193,21 @@ export const searchText = optionalInUrl(
 export const choice = <const T extends readonly string[], D extends T[number]>(name: string, options: T, fallback: D) =>
   optionalInUrl(z.enum(options, `${name} must be one of: ${options.join(', ')}`).default(fallback));
 
+/** Several values: ?name=a&name=b or ?name=a,b. Without blanks and repeats; more than `max` are cut off. */
+export const listInUrl = (message: string, max: number) =>
+  z
+    .union([z.string(), z.array(z.string())], message)
+    .default([])
+    .transform((v) => [...new Set([v].flat().flatMap((text) => text.split(',')).map((text) => text.trim()).filter(Boolean))].slice(0, max));
+
+/** Several of a fixed list. */
+export const choices = <T extends string>(name: string, options: readonly T[]) => {
+  const message = `${name} must be one or more of: ${options.join(', ')}`;
+  return listInUrl(message, 50)
+    .refine((list) => list.every((v) => (options as readonly string[]).includes(v)), message)
+    .transform((list) => list as T[]);
+};
+
 /** A whole number from 1. More than `max` gives `max`, so a link asking for too much still works. */
 const countInUrl = (name: string, fallback: number, max: number) => {
   const message = `${name} must be a whole number, 1 or more`;

@@ -119,10 +119,11 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
 export const send = <T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: object): Promise<T> =>
   request<T>(path, { method, ...(body && { body: JSON.stringify(body) }) });
 
-/** "?page=2&search=shoe", without the empty values; '' when there are none. */
-const toQuery = (params: object = {}) => {
+/** "?page=2&brand=Apple&brand=Sony", without the empty values; '' when there are none. */
+export const toQuery = (params: object = {}) => {
   const query = new URLSearchParams(
     Object.entries(params)
+      .flatMap(([k, v]) => [v].flat().map((one) => [k, one]))
       .filter(([, v]) => v !== undefined && v !== '' && v !== null && v !== false)
       .map(([k, v]) => [k, String(v)]),
   ).toString();

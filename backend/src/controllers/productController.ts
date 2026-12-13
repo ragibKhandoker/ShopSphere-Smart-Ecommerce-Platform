@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { uploadConfig } from '../config/uploadConfig.ts';
 import { uploadedImages } from '../middleware/uploadMiddleware.ts';
 import { validated } from '../middleware/validateMiddleware.ts';
+import mongoose from 'mongoose';
 import Product, { LISTED, LIVE } from '../models/Product.js';
 import {
   ImageError,
@@ -19,8 +20,8 @@ import {
   reorderProductImages,
   type ExistingImage,
 } from '../utils/productImages.ts';
-import { loadCategoryTree, visibleSubtree } from '../services/categoryTree.ts';
-import { SORTS, escapeRegex, listProductPage, productFilter, productSort } from '../services/productListing.ts';
+import { loadCategoryTree } from '../services/categoryTree.ts';
+import { escapeRegex, listProductPage, productFacets, productFilter, productOrder } from '../services/productListing.ts';
 import { forgetProduct } from '../services/wishlist.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
 import { productJson } from '../utils/modelJson.ts';
@@ -58,35 +59,36 @@ const hiddenCategory = async (slug: string | undefined, admin: boolean, current?
 const NOT_IN_LIST = 'Choose a category from the list';
 
 // GET /api/products
-// Query: search, category (slug; its sub-categories are included), flashSale, bestSeller, newArrival,
-// featured (=true), ids (comma-separated), sort, page, limit, and the filters and sorting of the
-// category pages (minPrice, maxPrice, brand, rating, inStock, sortBy, sortOrder)
+// Query: search, the filters (category, brand, minPrice, maxPrice, rating, stock, deal), sort, page, limit,
+// facets=true (adds the filter panel's options and counts), flashSale, bestSeller, newArrival, featured
+// (=true), ids (comma-separated). See docs/PRODUCT_FILTERS.md.
 export const getProducts = async (req: Request, res: Reply<ProductListResponse>) => {
   const { query: q } = validated(req, listProductsRequest);
-  const filter: Record<string, unknown> = { ...LISTED, ...productFilter(q) };
+  const base: Record<string, unknown> = { ...LISTED };
 
   // A specific set of products, e.g. the items saved in a wishlist. Invalid ids are ignored.
   if (q.ids) {
-    filter._id = { $in: q.ids };
+    base._id = { $in: q.ids.map((id) => new mongoose.Types.ObjectId(id)) };
     // A saved item stays visible even when unlisted: the customer already has its link.
-    delete filter.visibility;
+    delete base.visibility;
   }
 
   if (q.search) {
     const re = new RegExp(escapeRegex(q.search), 'i');
-    filter.$or = [{ title: re }, { brand: re }, { category: re }, { tags: q.search.toLowerCase() }];
+    base.$or = [{ title: re }, { brand: re }, { category: re }, { tags: q.search.toLowerCase() }];
   }
-  if (q.category) {
-    // An unknown or hidden category has no products to show.
-    const node = (await loadCategoryTree()).bySlug.get(q.category);
-    filter.categoryId = { $in: node?.visible ? visibleSubtree(node).map((c) => c._id) : [] };
-  }
-  if (q.flashSale) filter.isFlashSale = true;
-  if (q.bestSeller) filter.isBestSeller = true;
-  if (q.newArrival) filter.isNewArrival = true;
-  if (q.featured) filter.isFeatured = true;
+  if (q.flashSale) base.isFlashSale = true;
+  if (q.bestSeller) base.isBestSeller = true;
+  if (q.newArrival) base.isNewArrival = true;
+  if (q.featured) base.isFeatured = true;
 
-  res.json(await listProductPage(filter, productSort(q) ?? (q.sort ? SORTS[q.sort] : { reviews: -1 }), q));
+  // The carousels of the home page need neither: they don't look the categories up.
+  const tree = q.facets || q.category.length ? await loadCategoryTree() : null;
+  const [list, facets] = await Promise.all([
+    listProductPage(productFilter(base, q, tree), productOrder(q, { reviews: -1 }, q.search), q),
+    q.facets && tree ? productFacets(base, q, tree) : undefined,
+  ]);
+  res.json({ ...list, ...(facets && { facets }) });
 };
 
 // GET /api/products/brands

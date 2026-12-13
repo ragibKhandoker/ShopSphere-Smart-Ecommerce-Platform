@@ -42,9 +42,7 @@ npm run organize-categories
 | GET | `/api/categories/:id/children` | Sub-categories |
 | GET | `/api/categories/slug/:slug/products`, `/api/categories/:id/products` | `{ products, total, page, pages, limit, facets }` |
 
-Product list query: `page`, `limit`, `minPrice`, `maxPrice`, `brand` (repeatable), `rating`, `inStock=true`,
-`sortBy` (`price`, `newest`, `popularity`, `rating`), `sortOrder` (`asc`, `desc`). A wrong value answers
-`400 INVALID_QUERY`.
+The product list takes the filters and sort orders in [PRODUCT_FILTERS.md](PRODUCT_FILTERS.md).
 
 ### Admin
 

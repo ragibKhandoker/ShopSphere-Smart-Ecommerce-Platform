@@ -177,6 +177,12 @@ productSchema.index({ category: 1 });
 // Category pages: their products, by price or newest first.
 productSchema.index({ categoryId: 1, price: 1 });
 productSchema.index({ categoryId: 1, createdAt: -1 });
+// The shop, over all categories: one index per order it can be sorted in (price: both ways).
+productSchema.index({ price: 1, _id: 1 });
+productSchema.index({ sold: -1, _id: -1 });
+productSchema.index({ reviews: -1, _id: -1 });
+productSchema.index({ rating: -1, reviews: -1, _id: -1 });
+productSchema.index({ createdAt: -1, _id: -1 });
 productSchema.index({ slug: 1 }, { unique: true, sparse: true });
 productSchema.index({ sku: 1 }, { unique: true, sparse: true });
 productSchema.index({ tags: 1 });
