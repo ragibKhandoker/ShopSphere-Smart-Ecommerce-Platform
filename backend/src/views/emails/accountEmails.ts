@@ -88,7 +88,7 @@ export const welcomeEmail = ({ name, shopName, coupon }: WelcomeData) => {
   };
 };
 
-export type SecurityEvent = 'password_reset' | 'password_changed' | 'password_set' | 'email_changed' | 'google_linked' | 'two_factor_enabled' | 'two_factor_disabled' | 'sign_in_paused';
+export type SecurityEvent = 'password_reset' | 'password_changed' | 'password_set' | 'email_changed' | 'google_linked' | 'two_factor_enabled' | 'two_factor_disabled' | 'sign_in_paused' | 'new_device';
 
 export interface SecurityAlertData {
   name: string;
@@ -99,9 +99,19 @@ export interface SecurityAlertData {
   /** sign_in_paused: how many wrong passwords, and for how long. */
   attempts?: number;
   minutes?: number;
+  /** new_device. `ip` and `location` are '' when unknown. */
+  device?: { browser: string; os: string; type: 'desktop' | 'mobile' | 'tablet'; ip: string; location: string };
 }
 
-const EVENTS: Record<SecurityEvent, { title: string; text: (d: SecurityAlertData) => string; advice?: string }> = {
+interface EventText {
+  title: string;
+  text: (d: SecurityAlertData) => string;
+  /** What to do if it wasn't them, and the button for it, when the usual ones don't fit. */
+  advice?: string;
+  link?: [label: string, path: string];
+}
+
+const EVENTS: Record<SecurityEvent, EventText> = {
   password_reset: {
     title: `Your ${BRAND} password was changed`,
     text: () => 'Your password was reset with a code sent to this address. Every device that was signed in has been signed out.',
@@ -137,11 +147,29 @@ const EVENTS: Record<SecurityEvent, { title: string; text: (d: SecurityAlertData
       `We detected ${attempts} incorrect password attempts in a row, so signing in with a password is paused for ${minutes} minutes. Nobody got in.`,
     advice: 'Someone may be guessing your password: choose a new, strong one. A password reset also ends the pause right away.',
   },
+  new_device: {
+    title: 'Security Alert: New Device Sign-in Detected',
+    text: () => 'We detected a successful sign-in to your account from a new device. If this was you, no action is required.',
+    advice: 'Change your password right away: that signs every other device out. Then revoke the device you don’t recognise.',
+    link: ['Review account security', '/account/security'],
+  },
 };
+
+const factsOf = ({ device }: SecurityAlertData, when: string): [label: string, value: string][] => [
+  ...(device
+    ? ([
+        ['Device', `${device.os} (${device.type})`],
+        ['Browser', device.browser],
+        ['Location', device.location ? `${device.location} (approximate)` : 'Unavailable'],
+        ['IP address', device.ip || 'Unavailable'],
+      ] satisfies [string, string][])
+    : []),
+  ['When', when],
+];
 
 /** Tells the owner about a change to how their account is reached, in case it wasn't them. */
 export const securityAlertEmail = (data: SecurityAlertData) => {
-  const { title, text, advice: ownAdvice } = EVENTS[data.event];
+  const { title, text, advice: ownAdvice, link: ownLink } = EVENTS[data.event];
   const what = text(data);
   const when = `${data.at.toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Dhaka' })} (Bangladesh time)`;
   // After an email change, a password reset code would go to the new address: only support can help.
@@ -150,34 +178,36 @@ export const securityAlertEmail = (data: SecurityAlertData) => {
     ? 'Secure your email account first, then reset your password and contact our support team.'
     : 'Contact our support team straight away, and change the password of this email account.';
   const advice = ownAdvice ?? usualAdvice;
+  const link = ownLink ?? (canReset ? (['Reset password', '/forgot-password'] as const) : null);
+  const facts = factsOf(data, when);
 
   return {
     subject: title,
     html: layout({
       preheader: `${what} If this wasn't you, act now.`,
       hasCode: false,
-      reason: `of a security change on your ${BRAND} account`,
+      reason: data.event === 'new_device' ? `of a sign-in to your ${BRAND} account` : `of a security change on your ${BRAND} account`,
       body: `${heading(title)}
 ${paragraph(`Hello ${escapeHtml(firstName(data.name))},`)}
 ${paragraph(escapeHtml(what))}
-${paragraph(`<strong>When:</strong> ${escapeHtml(when)}`)}
+${paragraph(facts.map(([label, value]) => `<strong>${label}:</strong> ${escapeHtml(value)}`).join('<br>'))}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px;">
   <tr><td style="background:#FEF2F2;border-left:4px solid #DC2626;border-radius:8px;padding:12px 16px;font-size:14px;line-height:21px;color:#7F1D1D;">
     <strong>Wasn't you?</strong> ${escapeHtml(advice)}
   </td></tr>
 </table>
-${canReset ? button('Reset password', '/forgot-password') : ''}
+${link ? button(...link) : ''}
 ${signOff}`,
     }),
     text: [
       `Hello ${firstName(data.name)},`,
       '',
       what,
-      `When: ${when}`,
+      ...facts.map(([label, value]) => `${label}: ${value}`),
       '',
       `Wasn't you? ${advice}`,
       '',
-      ...(canReset ? textLink('Reset your password', '/forgot-password') : []),
+      ...(link ? textLink(...link) : []),
       ...textFooter(),
     ].join('\n'),
   };

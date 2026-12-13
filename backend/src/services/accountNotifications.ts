@@ -1,12 +1,15 @@
+import crypto from 'node:crypto';
+import { describeDevice } from '../utils/userAgent.ts';
 import type { SecurityEvent } from '../views/emails/accountEmails.ts';
 import type { CouponDoc } from './coupons.ts';
 import { maskEmail, queueEmail } from './emailService.ts';
+import { plainIp } from './ipLocation.ts';
 import { signInLockConfig } from './signInLock.ts';
 
 // Emails about an account. Neither of these throws or waits for the mail server.
 
 // The User model is plain JS, so its inferred field types are loose.
-interface AccountUser {
+export interface AccountUser {
   _id: unknown;
   name?: unknown;
   email?: unknown;
@@ -56,5 +59,31 @@ export const sendSecurityAlert = (user: AccountUser, event: SecurityEvent, { at 
       ...(event === 'email_changed' && { newEmail: maskEmail(text(user.email)) }),
       ...(event === 'sign_in_paused' && { attempts: maxAttempts, minutes: Math.round(lockMs / 60_000) }),
     },
+  });
+};
+
+interface NewDevice {
+  userAgent: string;
+  ip: string;
+  /** '' when unknown. */
+  location: string;
+  at: Date;
+  /** When the owner last revoked a device. */
+  revokedAt: Date | null;
+}
+
+/**
+ * A sign-in from a device that wasn't recognised. One email a day for the same kind of device at the same
+ * IP address, so a browser that refuses cookies doesn't cause one at every sign-in; the key also makes
+ * parallel sign-ins count once. After a device was revoked, the next sign-in is always reported.
+ */
+export const sendNewDeviceAlert = (user: AccountUser, { userAgent, ip, location, at, revokedAt }: NewDevice) => {
+  const device = describeDevice(userAgent);
+  const kind = crypto.createHash('sha256').update([device.browser, device.os, device.type, ip].join('|')).digest('hex').slice(0, 16);
+  return queueEmail({
+    key: `new_device:${user._id}:${kind}:${at.toISOString().slice(0, 10)}:${revokedAt?.getTime() ?? 0}`,
+    to: text(user.email),
+    template: 'securityAlert',
+    data: { name: text(user.name), event: 'new_device', at, device: { ...device, ip: plainIp(ip), location } },
   });
 };

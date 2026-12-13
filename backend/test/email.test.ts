@@ -156,6 +156,10 @@ beforeEach(async () => {
   inbox.length = 0;
   customer = await signIn(EMAIL);
   admin = await signIn('admin@example.com', 'admin');
+  // Both sign-ins are from a new device. Those emails are tested in devices.test.ts: out of the way here.
+  while ((await EmailJob.countDocuments({ status: 'sent' })) < 2) await new Promise((r) => setTimeout(r, 10));
+  await EmailJob.deleteMany({});
+  inbox.length = 0;
   // Straight into the collection: only the fields an order reads matter here.
   const { insertedId } = await Product.collection.insertOne({
     title: 'Phone <script>alert(1)</script>',

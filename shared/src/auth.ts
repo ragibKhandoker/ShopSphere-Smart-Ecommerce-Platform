@@ -164,6 +164,43 @@ export type SessionsResponse = ApiResponse<{ sessions: SignInSession[] }>;
 /** DELETE /auth/sessions/:id */
 export type RevokeSessionResponse = ApiResponse<{ current: boolean }> & { message: string };
 
+// ---------- Recognised devices ----------
+
+/** A browser that has signed in to the account. The secret it is recognised by is only in an httpOnly cookie. */
+export interface RecognizedDevice {
+  id: string;
+  device: DeviceInfo;
+  /** The main version ("126"), or '' when unknown. */
+  browserVersion: string;
+  ip: string;
+  /** "Dhaka, Bangladesh", roughly. '' when unknown. */
+  location: string;
+  firstSeenAt: IsoDate;
+  lastSeenAt: IsoDate;
+  /** revoked: the next sign-in from it counts as a new device. */
+  status: 'trusted' | 'revoked';
+  /** It has a live session. */
+  signedIn: boolean;
+  /** This browser. */
+  current: boolean;
+}
+
+export interface DeviceDetails extends RecognizedDevice {
+  sessions: SignInSession[];
+}
+
+/** GET /auth/devices */
+export type DevicesResponse = ApiResponse<{ devices: RecognizedDevice[] }>;
+
+/** GET /auth/devices/:deviceId */
+export type DeviceResponse = ApiResponse<{ device: DeviceDetails }>;
+
+/** POST /auth/devices/:deviceId/sign-out and /revoke, DELETE /auth/devices/:deviceId. `current`: you are signed out too. */
+export type DeviceChangedResponse = ApiResponse<{ current: boolean }> & { message: string };
+
+/** POST /auth/devices/revoke-all */
+export type RevokeDevicesResponse = ApiResponse<{ devicesRevoked: number; sessionsRevoked: number }> & { message: string };
+
 // ---------- Forgot password ----------
 
 /** POST /auth/forgot-password */

@@ -1,5 +1,13 @@
 import { Router } from 'express';
 import { getMe, login } from '../controllers/authController.ts';
+import {
+  deleteDevice,
+  getDeviceDetails,
+  getDevices,
+  revokeAllDevices,
+  revokeOneDevice,
+  signOutOneDevice,
+} from '../controllers/deviceController.ts';
 import { googleAuth } from '../controllers/googleAuthController.ts';
 import { forgotPassword, resetPassword, verifyResetCode } from '../controllers/passwordResetController.ts';
 import { register, resendOtp, verifyOtp } from '../controllers/registrationController.ts';
@@ -15,6 +23,7 @@ import { authMiddleware } from '../middleware/authMiddleware.ts';
 import { noStore, requireCsrfHeader } from '../middleware/cookieAuthMiddleware.ts';
 import {
   accountGuessLimiter,
+  deviceLimiter,
   forgotPasswordLimiter,
   loginLimiter,
   refreshLimiter,
@@ -29,6 +38,7 @@ import {
 } from '../middleware/rateLimitMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
 import { googleLoginRequest, loginRequest, registerRequest, sessionRequest } from '../validators/authValidator.ts';
+import { deviceRequest } from '../validators/deviceValidator.ts';
 import { forgotPasswordRequest, resetPasswordRequest, verifyResetCodeRequest } from '../validators/passwordResetValidator.ts';
 import { resendOtpRequest, verifyOtpRequest } from '../validators/registrationValidator.ts';
 import { resendTwoFactorRequest, twoFactorPasswordRequest, verifyTwoFactorRequest } from '../validators/twoFactorValidator.ts';
@@ -69,5 +79,13 @@ router.get('/me', authMiddleware, getMe);
 router.post('/logout-all', authMiddleware, logoutAll);
 router.get('/sessions', authMiddleware, getSessions);
 router.delete('/sessions/:id', authMiddleware, validateRequest(sessionRequest), revokeSession);
+
+// Devices the user has signed in from.
+router.get('/devices', authMiddleware, deviceLimiter, getDevices);
+router.post('/devices/revoke-all', authMiddleware, deviceLimiter, revokeAllDevices);
+router.get('/devices/:deviceId', authMiddleware, deviceLimiter, validateRequest(deviceRequest), getDeviceDetails);
+router.post('/devices/:deviceId/sign-out', authMiddleware, deviceLimiter, validateRequest(deviceRequest), signOutOneDevice);
+router.post('/devices/:deviceId/revoke', authMiddleware, deviceLimiter, validateRequest(deviceRequest), revokeOneDevice);
+router.delete('/devices/:deviceId', authMiddleware, deviceLimiter, validateRequest(deviceRequest), deleteDevice);
 
 export default router;

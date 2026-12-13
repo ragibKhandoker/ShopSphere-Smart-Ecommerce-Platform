@@ -44,6 +44,7 @@ appears in a JSON response.
 - 5 wrong passwords in a row pause password sign-in for 15 minutes: `423 ACCOUNT_TEMPORARILY_LOCKED`. See
   [ACCOUNT_LOCKOUT.md](ACCOUNT_LOCKOUT.md).
 - On success a new session (token family) is created: refresh cookie + `200 { data: { accessToken, user } }`.
+- A sign-in from a new browser is emailed to the owner, and the browser gets a device cookie: [DEVICES.md](DEVICES.md).
 - `remember: false` ("Keep me signed in" unticked) makes the cookie a browser-session cookie.
 - Google sign-in (`POST /api/auth/google`) ends the same way.
 - With [two-step sign-in](TWO_FACTOR.md) on, both answer `202` with a challenge instead and email a code. The session
@@ -152,6 +153,7 @@ countdowns are in `sessionStorage` (`utils/pendingReset.ts`) so a refresh on the
 | POST | `/api/auth/logout-all` | Bearer | `200 { data: { sessionsRevoked } }`, cookie cleared |
 | GET | `/api/auth/sessions` | Bearer | `200 { data: { sessions: [{ id, device, ip, signedInAt, lastActiveAt, expiresAt, current }] } }` |
 | DELETE | `/api/auth/sessions/:id` | Bearer | `200 { data: { current } }`; `404` for unknown / other users' sessions |
+| | `/api/auth/devices/*` | Bearer | see [DEVICES.md](DEVICES.md) |
 | GET | `/api/auth/me` | Bearer | `200 { user }` |
 | POST | `/api/auth/forgot-password` | none | `200 { message, verification }` (always the same) |
 | POST | `/api/auth/verify-reset-code` | none | `200 { data: { resetToken, expiresIn } }` |

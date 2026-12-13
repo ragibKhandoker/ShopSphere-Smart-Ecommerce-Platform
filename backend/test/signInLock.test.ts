@@ -27,7 +27,10 @@ interface Mail {
 const outbox: Mail[] = [];
 mock.module(new URL('../src/config/mailer.ts', import.meta.url).href, {
   namedExports: {
-    sendMail: async (mail: Mail) => void outbox.push(mail),
+    // Every first sign-in causes one, in the background: see devices.test.ts.
+    sendMail: async (mail: Mail) => {
+      if (!/New Device Sign-in/.test(mail.subject)) outbox.push(mail);
+    },
     isMailConfigured: () => true,
     verifyMailer: async () => true,
   },
@@ -116,7 +119,7 @@ describe('wrong passwords', () => {
     assert.doesNotMatch(JSON.stringify(res.body), /failedLoginAttempts|lockedUntil|lastFailedLoginAt/);
     const me = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${res.body.data.accessToken}`);
     assert.equal(me.status, 200);
-    const cookie = String(res.headers['set-cookie']).split(';')[0];
+    const cookie = /ss_refresh=[^;]+/.exec(String(res.headers['set-cookie']))![0];
     const renewed = await request(app).post('/api/auth/refresh').set('X-Requested-With', 'XMLHttpRequest').set('Cookie', cookie);
     assert.equal(renewed.status, 200);
   });

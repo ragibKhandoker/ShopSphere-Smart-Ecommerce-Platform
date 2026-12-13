@@ -57,6 +57,9 @@ Endpoints, limits and security: [docs/TWO_FACTOR.md](docs/TWO_FACTOR.md).
 After 5 wrong passwords in a row, password sign-in for that account pauses for 15 minutes (`423`), and the owner gets an
 email: [docs/ACCOUNT_LOCKOUT.md](docs/ACCOUNT_LOCKOUT.md).
 
+A sign-in from a new browser is also emailed to the owner, who can revoke devices under **Password & security**:
+[docs/DEVICES.md](docs/DEVICES.md).
+
 ## Emails
 
 Customers get a welcome email, order confirmation, shipping (with tracking), delivered / cancelled, payment receipt
@@ -153,6 +156,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | POST   | `/api/auth/logout-all`   | 🔒 Signs out every device                                             |
 | GET    | `/api/auth/sessions`     | 🔒 Devices the user is signed in on                                   |
 | DELETE | `/api/auth/sessions/:id` | 🔒 Signs one device out                                               |
+| *      | `/api/auth/devices/*`    | 🔒 Recognised devices: list, sign out, revoke, remove                 |
 | GET    | `/api/auth/me`           | 🔒 `Authorization: Bearer <access token>` → current user              |
 | GET    | `/api/products`          | Query: `search`, `category`, `flashSale`, `bestSeller`, `newArrival` (`=true`), `sort` (`price_asc`, `price_desc`, `rating`, `newest`, `popular`), `page`, `limit` |
 | GET    | `/api/products/brands`   | Brands with product counts                                            |

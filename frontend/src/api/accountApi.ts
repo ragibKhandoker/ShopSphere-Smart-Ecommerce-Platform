@@ -1,11 +1,17 @@
-// My Account calls (/api/users, /api/auth/sessions). Every one is protected: `request` sends the access token.
+// My Account calls (/api/users, /api/auth/sessions and /devices). Every one is protected: `request` sends the access token.
 import type {
   AddressesChangedResponse,
   AddressesResponse,
   ChangePasswordRequest,
   ChangePasswordResponse,
+  DeviceChangedResponse,
+  DeviceDetails,
+  DeviceResponse,
+  DevicesResponse,
   ProfileCompletionResponse,
   ProfileResponse,
+  RecognizedDevice,
+  RevokeDevicesResponse,
   RevokeSessionResponse,
   SaveAddressRequest,
   SaveAddressResponse,
@@ -45,4 +51,14 @@ export const accountApi = {
   // Where the user is signed in (/api/auth/sessions).
   getSessions: async (): Promise<SignInSession[]> => (await request<SessionsResponse>('/auth/sessions')).data.sessions,
   revokeSession: (id: string) => send<RevokeSessionResponse>('DELETE', `/auth/sessions/${encodeURIComponent(id)}`),
+
+  // The devices the account has signed in from (/api/auth/devices).
+  getDevices: async (): Promise<RecognizedDevice[]> => (await request<DevicesResponse>('/auth/devices')).data.devices,
+  getDevice: async (id: string): Promise<DeviceDetails> => (await request<DeviceResponse>(`/auth/devices/${encodeURIComponent(id)}`)).data.device,
+  /** It stays recognised. */
+  signOutDevice: (id: string) => send<DeviceChangedResponse>('POST', `/auth/devices/${encodeURIComponent(id)}/sign-out`),
+  /** Signs it out too. */
+  revokeDevice: (id: string) => send<DeviceChangedResponse>('POST', `/auth/devices/${encodeURIComponent(id)}/revoke`),
+  removeDevice: (id: string) => send<DeviceChangedResponse>('DELETE', `/auth/devices/${encodeURIComponent(id)}`),
+  revokeOtherDevices: () => send<RevokeDevicesResponse>('POST', '/auth/devices/revoke-all'),
 };

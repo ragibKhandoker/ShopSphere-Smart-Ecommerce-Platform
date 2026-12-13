@@ -31,7 +31,8 @@ mock.module(new URL('../src/config/mailer.ts', import.meta.url).href, {
   namedExports: {
     sendMail: async (mail: Mail) => {
       if (mailFails) throw new Error('535 login for smtp-user refused');
-      outbox.push(mail);
+      // Every first sign-in causes one, in the background: see devices.test.ts.
+      if (!/New Device Sign-in/.test(mail.subject)) outbox.push(mail);
     },
     isMailConfigured: () => true,
     verifyMailer: async () => true,
@@ -197,7 +198,7 @@ describe('signing in', () => {
     const me = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${res.body.data.accessToken}`);
     assert.equal(me.status, 200);
 
-    const cookie = String(res.headers['set-cookie']).split(';')[0];
+    const cookie = /ss_refresh=[^;]+/.exec(String(res.headers['set-cookie']))![0];
     const renewed = await request(app).post('/api/auth/refresh').set('X-Requested-With', 'XMLHttpRequest').set('Cookie', cookie);
     assert.equal(renewed.status, 200);
   });
@@ -207,7 +208,8 @@ describe('signing in', () => {
     const { challengeToken, code } = await challenge({ remember: false });
     const res = await post('verify', { challengeToken, code });
     assert.equal(res.status, 200);
-    assert.doesNotMatch(String(res.headers['set-cookie']), /Expires|Max-Age/i);
+    const refreshCookie = (res.headers['set-cookie'] as unknown as string[]).find((c) => c.startsWith('ss_refresh='))!;
+    assert.doesNotMatch(refreshCookie, /Expires|Max-Age/i);
   });
 
   it('says nothing about two-step sign-in without the right password', async () => {

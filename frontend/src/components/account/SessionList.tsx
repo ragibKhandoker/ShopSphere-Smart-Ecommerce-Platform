@@ -1,4 +1,4 @@
-import { AlertCircle, LogOut, Monitor, ShieldAlert, Smartphone, Tablet } from 'lucide-react';
+import { AlertCircle, LogOut, Monitor, ShieldAlert } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { accountApi } from '../../api/accountApi.ts';
@@ -7,28 +7,21 @@ import { useShop } from '../../context/ShopContext.tsx';
 import useSignOut from '../../hooks/useSignOut.ts';
 import type { SignInSession } from '../../types/account.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
+import { DEVICE_ICONS, deviceName, displayIp } from '../../utils/device.ts';
 import { shortDate, timeAgo } from '../../utils/relativeTime.ts';
 import ConfirmDialog from '../common/ConfirmDialog.tsx';
 import AccountPanel, { EmptyState } from './AccountPanel.tsx';
 
-const DEVICE_ICONS = { desktop: Monitor, mobile: Smartphone, tablet: Tablet } as const;
-
-const deviceName = (s: SignInSession) => `${s.device.browser} on ${s.device.os}`;
-
-// "::ffff:203.0.113.5" (IPv4 written as IPv6) -> "203.0.113.5"; local addresses aren't worth showing.
-const displayIp = (ip: string) => {
-  const clean = ip.replace(/^::ffff:/, '');
-  return !clean || clean === '::1' || clean === '127.0.0.1' ? '' : clean;
-};
-
 interface Props {
   /** Changing it reloads the list (e.g. after a password change signed other devices out). */
   reloadKey?: number;
+  /** A device was signed out here. */
+  onChanged?: () => void;
 }
 
 // "Where you're signed in": every device with a live session, with sign-out per device and
 // for all of them at once.
-export default function SessionList({ reloadKey = 0 }: Props) {
+export default function SessionList({ reloadKey = 0, onChanged }: Props) {
   const { logoutAll } = useAuth();
   const { notify } = useShop();
   const navigate = useNavigate();
@@ -78,6 +71,7 @@ export default function SessionList({ reloadKey = 0 }: Props) {
       setSessions((list) => list?.filter((s) => s.id !== confirm.id) ?? null);
       notify(`${deviceName(confirm)} has been signed out.`, { title: 'Device signed out' });
       setConfirm(null);
+      onChanged?.();
     } catch (err) {
       setActionError(readApiError(err).message);
     } finally {

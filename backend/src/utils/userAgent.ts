@@ -21,6 +21,13 @@ const SYSTEMS: [RegExp, string][] = [
   [/Linux/, 'Linux'],
 ];
 
+/** The main version of the browser ("126"), or ''. */
+export const browserVersion = (userAgent: string) =>
+  /(?:Edg(?:e|A|iOS)?|OPR|SamsungBrowser|FxiOS|CriOS)\/(\d+)/.exec(userAgent)?.[1] ??
+  /(?:Firefox|Chrome)\/(\d+)/.exec(userAgent)?.[1] ??
+  /Version\/(\d+).*Safari\//.exec(userAgent)?.[1] ??
+  '';
+
 const first = (ua: string, list: [RegExp, string][], fallback: string) => list.find(([re]) => re.test(ua))?.[1] ?? fallback;
 
 export const describeDevice = (userAgent: string): DeviceInfo => {

@@ -37,7 +37,8 @@ const outbox: Mail[] = [];
 mock.module(new URL('../src/config/mailer.ts', import.meta.url).href, {
   namedExports: {
     sendMail: async (mail: Mail) => {
-      outbox.push(mail);
+      // Every first sign-in causes one, in the background: see devices.test.ts.
+      if (!/New Device Sign-in/.test(mail.subject)) outbox.push(mail);
     },
     isMailConfigured: () => true,
     verifyMailer: async () => true,

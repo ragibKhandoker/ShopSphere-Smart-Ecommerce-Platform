@@ -94,7 +94,7 @@ export const googleAuth = async (req: Request, res: Reply<GoogleLoginResponse>) 
 
   if (user.twoFactorEnabled) return askForCode(res, user);
 
-  const accessToken = await openSession(req, res, user);
+  const accessToken = await openSession(req, res, user, { newAccount: isNewUser });
   res
     .status(isNewUser ? 201 : 200)
     .json(signedInBody(isNewUser ? 'Registration successful' : 'Login successful', accessToken, user, { isNewUser, welcomeCoupon: coupon && couponView(coupon) }));

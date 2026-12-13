@@ -140,6 +140,12 @@ const userSchema = new mongoose.Schema(
       default: null,
       select: false,
     },
+    // When a device was last revoked or removed (services/deviceService.ts).
+    devicesRevokedAt: {
+      type: Date,
+      default: null,
+      select: false,
+    },
     // Google account id ("sub"), set when the user signs in with Google.
     googleId: {
       type: String,
@@ -191,6 +197,7 @@ const userSchema = new mongoose.Schema(
         delete ret.failedLoginAttempts;
         delete ret.lockedUntil;
         delete ret.lastFailedLoginAt;
+        delete ret.devicesRevokedAt;
         return ret;
       },
     },

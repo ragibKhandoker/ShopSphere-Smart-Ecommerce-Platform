@@ -2,6 +2,7 @@ import { Check } from 'lucide-react';
 import { useState } from 'react';
 import AccountPanel from '../../components/account/AccountPanel.tsx';
 import ChangePasswordForm from '../../components/account/ChangePasswordForm.tsx';
+import DeviceList from '../../components/account/DeviceList.tsx';
 import SessionList from '../../components/account/SessionList.tsx';
 import TwoFactorPanel from '../../components/account/TwoFactorPanel.tsx';
 
@@ -12,11 +13,14 @@ const TIPS = [
   'Never share your password, including with our support team',
 ];
 
-// Password & security: change password, two-step sign-in, and the devices signed in to the account.
+// Password & security: change password, two-step sign-in, where the account is signed in, and the devices it knows.
 export default function AccountSecurity() {
   // A password change signs the other devices out, and a first password makes two-step sign-in possible:
   // reload both after one.
   const [passwordKey, setPasswordKey] = useState(0);
+  // Signing a device out in one of the two lists changes the other.
+  const [sessionsKey, setSessionsKey] = useState(0);
+  const [devicesKey, setDevicesKey] = useState(0);
 
   return (
     <div className="acc-stack">
@@ -38,7 +42,9 @@ export default function AccountSecurity() {
 
       <TwoFactorPanel reloadKey={passwordKey} />
 
-      <SessionList reloadKey={passwordKey} />
+      <SessionList reloadKey={passwordKey + sessionsKey} onChanged={() => setDevicesKey((k) => k + 1)} />
+
+      <DeviceList reloadKey={passwordKey + devicesKey} onChanged={() => setSessionsKey((k) => k + 1)} />
     </div>
   );
 }

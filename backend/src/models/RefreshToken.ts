@@ -20,6 +20,7 @@ export const REVOKE_REASONS = [
   'password_reset',
   'reuse_detected',
   'account_disabled',
+  'device_revoked',
 ] as const;
 export type RevokeReason = (typeof REVOKE_REASONS)[number];
 
@@ -29,6 +30,8 @@ const refreshTokenSchema = new mongoose.Schema(
     tokenHash: { type: String, required: true },
     // Random id shared by every token of one sign-in; also the session id in access tokens.
     family: { type: String, required: true },
+    // The browser it started on (models/UserDevice.ts); null for sessions from before that existed.
+    device: { type: mongoose.Schema.Types.ObjectId, ref: 'UserDevice', default: null },
     // "Keep me signed in": the cookie outlives the browser. Otherwise it's a browser-session cookie.
     persistent: { type: Boolean, default: true },
     // When the sign-in happened (copied to each new token; caps the session's total length).

@@ -12,7 +12,7 @@ import { describeDevice } from '../utils/userAgent.ts';
 
 type UserId = mongoose.Types.ObjectId | string;
 
-interface ClientInfo {
+export interface ClientInfo {
   userAgent: string;
   ip: string;
 }
@@ -22,6 +22,7 @@ interface TokenDoc {
   _id: mongoose.Types.ObjectId;
   user: mongoose.Types.ObjectId;
   family: string;
+  device?: mongoose.Types.ObjectId | null;
   persistent: boolean;
   sessionStartedAt: Date;
   expiresAt: Date;
@@ -58,13 +59,19 @@ const nextExpiry = (now: Date, sessionStartedAt: Date) => {
 };
 
 /** Starts a session (a new token family) for a successful sign-in. */
-export const startSession = async (userId: UserId, persistent: boolean, client: ClientInfo): Promise<IssuedToken> => {
+export const startSession = async (
+  userId: UserId,
+  persistent: boolean,
+  client: ClientInfo,
+  deviceId: string | null = null,
+): Promise<IssuedToken> => {
   const now = new Date();
   const token = newRawToken();
   const doc = await RefreshToken.create({
     user: userId,
     tokenHash: hashToken(token),
     family: crypto.randomUUID(),
+    device: deviceId,
     persistent,
     sessionStartedAt: now,
     expiresAt: nextExpiry(now, now),
@@ -74,6 +81,10 @@ export const startSession = async (userId: UserId, persistent: boolean, client: 
   return { token, sessionId: doc.family, persistent, expiresAt: doc.expiresAt };
 };
 
+/** For a session from before devices were tracked. */
+export const setSessionDevice = (sessionId: string, deviceId: string) =>
+  RefreshToken.updateMany({ family: sessionId }, { $set: { device: deviceId } });
+
 /** Revokes every token of one session. Returns how many tokens were still unrevoked. */
 export const revokeFamily = async (family: string, reason: RevokeReason, userId?: UserId) => {
   const { modifiedCount } = await RefreshToken.updateMany(
@@ -81,6 +92,16 @@ export const revokeFamily = async (family: string, reason: RevokeReason, userId?
     { $set: { revokedAt: new Date(), revokedReason: reason } },
   );
   return modifiedCount;
+};
+
+/** Signs one device out. By session, so that a token being renewed right now goes too (see rotateRefreshToken). */
+export const revokeDeviceSessions = async (userId: UserId, deviceId: UserId) => {
+  const sessions = await RefreshToken.distinct('family', { user: userId, device: deviceId, revokedAt: null });
+  if (!sessions.length) return;
+  await RefreshToken.updateMany(
+    { family: { $in: sessions }, revokedAt: null },
+    { $set: { revokedAt: new Date(), revokedReason: 'device_revoked' } },
+  );
 };
 
 /** Signs a user out everywhere, optionally keeping one session (e.g. the one changing the password). */
@@ -109,7 +130,7 @@ export const isSessionActive = async (sessionId: string) =>
   Boolean(await RefreshToken.exists({ family: sessionId, revokedAt: null, expiresAt: { $gt: new Date() } }));
 
 export type RotateResult =
-  | { ok: true; userId: string; sessionId: string; next: IssuedToken | null }
+  | { ok: true; userId: string; sessionId: string; deviceId: string | null; next: IssuedToken | null }
   | { ok: false; reason: 'invalid' | 'expired' | 'revoked' | 'reused'; userId?: string };
 
 /**
@@ -139,6 +160,7 @@ export const rotateRefreshToken = async (raw: string, client: ClientInfo): Promi
       user: claimed.user,
       tokenHash: hashToken(token),
       family: claimed.family,
+      device: claimed.device ?? null,
       persistent: claimed.persistent,
       sessionStartedAt: claimed.sessionStartedAt,
       expiresAt: nextExpiry(now, claimed.sessionStartedAt),
@@ -158,6 +180,7 @@ export const rotateRefreshToken = async (raw: string, client: ClientInfo): Promi
       ok: true,
       userId: claimed.user.toString(),
       sessionId: claimed.family,
+      deviceId: claimed.device?.toString() ?? null,
       next: { token, sessionId: claimed.family, persistent: claimed.persistent, expiresAt: next.expiresAt },
     };
   }
@@ -172,17 +195,19 @@ export const rotateRefreshToken = async (raw: string, client: ClientInfo): Promi
   // Already rotated.
   if (existing.rotatedAt && now.getTime() - existing.rotatedAt.getTime() <= cfg.reuseGraceMs) {
     await RefreshToken.updateOne({ _id: existing._id }, { $set: { lastUsedAt: now } });
-    return { ok: true, userId, sessionId: existing.family, next: null };
+    return { ok: true, userId, sessionId: existing.family, deviceId: existing.device?.toString() ?? null, next: null };
   }
 
   await revokeFamily(existing.family, 'reuse_detected');
   return { ok: false, reason: 'reused', userId };
 };
 
-/** The user's signed-in sessions, most recently active first. */
-export const listSessions = async (userId: UserId, currentSessionId?: string): Promise<BeforeJson<SignInSession>[]> => {
-  // Each live session has exactly one active token: the latest of its chain.
-  const tokens = (await RefreshToken.find({ user: userId, revokedAt: null, rotatedAt: null, expiresAt: { $gt: new Date() } })
+/** Each live session has exactly one active token: the latest of its chain. */
+export const liveTokens = (userId: UserId) => ({ user: userId, revokedAt: null, rotatedAt: null, expiresAt: { $gt: new Date() } });
+
+/** The user's signed-in sessions (on one device, if given), most recently active first. */
+export const listSessions = async (userId: UserId, currentSessionId?: string, deviceId?: UserId): Promise<BeforeJson<SignInSession>[]> => {
+  const tokens = (await RefreshToken.find({ ...liveTokens(userId), ...(deviceId && { device: deviceId }) })
     .sort({ createdAt: -1 })
     .lean()) as TokenDoc[];
   return tokens.map((t) => ({

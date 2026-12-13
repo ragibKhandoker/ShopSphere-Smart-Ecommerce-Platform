@@ -28,6 +28,9 @@ import type {
   SellerOrder,
   SellerProduct,
   ShippingAddress,
+  DeviceDetails,
+  DeviceInfo,
+  RecognizedDevice,
   SignInSession,
   Testimonial,
   User,
@@ -136,6 +139,18 @@ const session = obj<SignInSession>({
   expiresAt: iso,
   current: bool,
 });
+const recognizedDevice = {
+  id: str,
+  device: obj<DeviceInfo>({ browser: str, os: str, type: oneOf('desktop', 'mobile', 'tablet') }),
+  browserVersion: str,
+  ip: str,
+  location: str,
+  firstSeenAt: iso,
+  lastSeenAt: iso,
+  status: oneOf('trusted', 'revoked'),
+  signedIn: bool,
+  current: bool,
+};
 const verification = obj<VerificationInfo>({ email: str, ticket: str, codeLength: num, expiresIn: num, resendIn: num, maxAttempts: num });
 const fieldKey = oneOf('fullName', 'email', 'profilePicture', 'phoneNumber', 'dateOfBirth', 'shippingAddress');
 const completion = obj<ProfileCompletion>({
@@ -460,6 +475,10 @@ describe('replies match the contract', () => {
     sellerInfo(signedIn.data.user.seller, 'user.seller');
     user((await ok('get', '/auth/me', 'customer')).user, 'me');
     list(session)((await ok('get', '/auth/sessions', 'customer')).data.sessions, 'sessions');
+    const { devices } = (await ok('get', '/auth/devices', 'customer')).data;
+    list(obj<RecognizedDevice>(recognizedDevice))(devices, 'devices');
+    const details = (await ok('get', `/auth/devices/${devices[0].id}`, 'customer')).data.device;
+    obj<DeviceDetails>({ ...recognizedDevice, sessions: list(session) })(details, 'device');
   });
 
   it('profile and addresses', async () => {

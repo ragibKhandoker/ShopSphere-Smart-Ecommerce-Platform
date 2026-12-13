@@ -53,6 +53,12 @@ const samples: Record<string, RenderedEmail> = {
   passwordChanged: renderEmail('securityAlert', { name, event: 'password_changed', at: now }),
   emailChanged: renderEmail('securityAlert', { name, event: 'email_changed', at: now, newEmail: 'ne***@example.com' }),
   googleLinked: renderEmail('securityAlert', { name, event: 'google_linked', at: now }),
+  newDevice: renderEmail('securityAlert', {
+    name,
+    event: 'new_device',
+    at: now,
+    device: { browser: 'Chrome', os: 'Windows', type: 'desktop', ip: '203.0.113.5', location: 'Dhaka, Bangladesh' },
+  }),
   signInPaused: renderEmail('securityAlert', { name, event: 'sign_in_paused', at: now, attempts: 5, minutes: 15 }),
   twoStepOn: renderEmail('securityAlert', { name, event: 'two_factor_enabled', at: now }),
   twoStepOff: renderEmail('securityAlert', { name, event: 'two_factor_disabled', at: now }),

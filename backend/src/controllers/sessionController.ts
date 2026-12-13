@@ -2,6 +2,8 @@ import type { ApiErrorCode, ApiMessage, LoginResponse, LogoutAllResponse, Refres
 import type { Request, Response } from 'express';
 import { validated } from '../middleware/validateMiddleware.ts';
 import User from '../models/User.js';
+import type { AccountUser } from '../services/accountNotifications.ts';
+import { deviceTtlMs, recognizeDevice, reportNewDevice, touchDevice } from '../services/deviceService.ts';
 import {
   clientInfo,
   listSessions,
@@ -9,9 +11,12 @@ import {
   revokeFamily,
   revokeSessionByToken,
   rotateRefreshToken,
+  setSessionDevice,
   startSession,
+  type ClientInfo,
 } from '../services/sessionService.ts';
 import { signAccessToken } from '../utils/accessToken.ts';
+import { readDeviceTokens, setDeviceCookie } from '../utils/deviceCookie.ts';
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from '../utils/refreshCookie.ts';
 import { fail, type BeforeJson, type Reply } from '../utils/apiResponse.ts';
 import { sessionRequest } from '../validators/authValidator.ts';
@@ -26,18 +31,37 @@ import { userResponse, type SavedUser } from './authController.ts';
 
 type AuthedRequest = Request & { user: { id: string; role: string; sessionId: string } };
 
-interface SessionUser {
+interface SessionUser extends AccountUser {
   _id: { toString(): string };
-  role?: unknown;
 }
 
 /**
- * Starts a session after a successful sign-in (password, Google or a verified sign-up):
- * sets the refresh-token cookie and returns the access token for the JSON body.
+ * Finds out which device this is, and gives the browser what it needs to be recognised next time.
+ * null when that went wrong: never a reason to refuse a sign-in.
  */
-export const openSession = async (req: Request, res: Response, user: SessionUser, { persistent = true } = {}) => {
-  const issued = await startSession(user._id.toString(), persistent, clientInfo(req));
+const identifyDevice = async (req: Request, res: Response, userId: string, client: ClientInfo) => {
+  try {
+    const found = await recognizeDevice(userId, readDeviceTokens(req), client);
+    setDeviceCookie(res, found.tokens, deviceTtlMs());
+    return found;
+  } catch (err) {
+    console.error('[devices] Device not identified:', (err as Error).message);
+    return null;
+  }
+};
+
+/**
+ * Starts a session after a successful sign-in (password, Google or a verified sign-up, and the emailed
+ * code if the account uses two-step sign-in): sets the refresh-token cookie and returns the access token
+ * for the JSON body. The owner is told when the device is new, except while the account is being created.
+ */
+export const openSession = async (req: Request, res: Response, user: SessionUser, { persistent = true, newAccount = false } = {}) => {
+  const client = clientInfo(req);
+  const device = await identifyDevice(req, res, user._id.toString(), client);
+  const issued = await startSession(user._id.toString(), persistent, client, device?.deviceId);
   setRefreshCookie(res, issued.token, issued);
+  // Not awaited: neither the email nor the location lookup may delay the sign-in. It never throws.
+  if (device?.isNew && !newAccount) void reportNewDevice(user, device.deviceId, client);
   return signAccessToken(user, issued.sessionId);
 };
 
@@ -58,6 +82,18 @@ const REFRESH_FAILURES = {
   revoked: 'SESSION_REVOKED',
   reused: 'REFRESH_TOKEN_REUSED',
 } as const;
+
+/** Keeps the devices list up to date. A problem here must not end the session. */
+const noteActivity = async (req: Request, res: Response, userId: string, sessionId: string, deviceId: string | null) => {
+  try {
+    if (deviceId) return await touchDevice(deviceId, clientInfo(req));
+    // Signed in before devices were tracked: it joins the list now. Not a new sign-in, so no alert.
+    const device = await identifyDevice(req, res, userId, clientInfo(req));
+    if (device) await setSessionDevice(sessionId, device.deviceId);
+  } catch (err) {
+    console.error('[devices] Activity not saved:', (err as Error).message);
+  }
+};
 
 // POST /api/auth/refresh   (cookie: ss_refresh; header: X-Requested-With)
 export const refresh = async (req: Request, res: Reply<RefreshResponse>) => {
@@ -80,7 +116,10 @@ export const refresh = async (req: Request, res: Reply<RefreshResponse>) => {
   }
 
   // next = null: a parallel request with the same cookie just rotated it (see rotateRefreshToken).
-  if (result.next) setRefreshCookie(res, result.next.token, result.next);
+  if (result.next) {
+    setRefreshCookie(res, result.next.token, result.next);
+    await noteActivity(req, res, result.userId, result.sessionId, result.deviceId);
+  }
 
   res.json({
     success: true,

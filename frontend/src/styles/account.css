@@ -1097,8 +1097,10 @@
   min-width: 0;
 }
 
+/* The badges move to a second line on a narrow screen. */
 .session-row strong {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   font-size: 15px;
@@ -1176,6 +1178,90 @@
 }
 
 .session-list__all {
+  color: var(--danger);
+}
+
+/* Recognised devices (Password & security) */
+.device-item {
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+
+.device-item:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.session-list .device-item .session-row {
+  padding: 0;
+  border: 0;
+}
+
+.device-item--revoked .session-row__icon,
+.device-item--revoked .session-row strong {
+  color: var(--muted);
+}
+
+.device-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.device-badge--revoked {
+  background: rgba(220, 38, 38, 0.12);
+  color: var(--danger);
+}
+
+.device-toggle svg {
+  transition: transform 0.2s;
+}
+
+.device-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.device-more {
+  margin: 14px 0 4px 58px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.device-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 14px 20px;
+  margin: 0;
+}
+
+.device-details__wide {
+  grid-column: 1 / -1;
+}
+
+.device-details dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.device-details dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.device-more__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.device-danger {
   color: var(--danger);
 }
 
@@ -1506,6 +1592,14 @@
 
   .session-row .btn {
     width: 100%;
+  }
+
+  .device-more {
+    margin-left: 0;
+  }
+
+  .device-more__actions .btn {
+    flex: 1 1 140px;
   }
 }
 

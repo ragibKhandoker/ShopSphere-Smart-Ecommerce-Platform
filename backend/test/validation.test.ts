@@ -206,6 +206,8 @@ const NO_INPUT = [
   'GET /api/auth/me',
   'POST /api/auth/logout-all',
   'GET /api/auth/sessions',
+  'GET /api/auth/devices',
+  'POST /api/auth/devices/revoke-all',
   'GET /api/users/profile',
   'GET /api/users/profile/completion',
   'DELETE /api/users/profile/photo',
@@ -226,7 +228,7 @@ const NO_INPUT = [
   'GET /api/testimonials',
 ];
 // They change something, but everything they need is in the URL.
-const NO_BODY = ['DELETE', 'PATCH /api/users/addresses/:addressId/default'];
+const NO_BODY = ['DELETE', 'PATCH /api/users/addresses/:addressId/default', 'POST /api/auth/devices/:deviceId/'];
 
 describe('every route', () => {
   it('belongs to a router this test knows', () => {

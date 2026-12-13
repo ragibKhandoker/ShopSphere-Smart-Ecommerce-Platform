@@ -293,7 +293,7 @@ export const verifyOtp = async (req: Request, res: Reply<VerifyEmailResponse>) =
   }
 
   const coupon = await welcomeNewMember(user);
-  const accessToken = await openSession(req, res, user);
+  const accessToken = await openSession(req, res, user, { newAccount: true });
   res
     .status(201)
     .json(

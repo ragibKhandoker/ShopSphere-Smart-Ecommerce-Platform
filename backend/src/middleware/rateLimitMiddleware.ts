@@ -115,6 +115,11 @@ export const twoFactorSettingsLimiter = limiter(
   { keyGenerator: (req) => (req as Request & { user: { id: string } }).user.id },
 );
 
+/** /api/auth/devices: 100 per account per 15 minutes. Goes after authMiddleware. */
+export const deviceLimiter = limiter('DEVICE_RATE_LIMIT', 100, 'Too many requests. Please wait a few minutes and try again.', {
+  keyGenerator: (req) => (req as Request & { user: { id: string } }).user.id,
+});
+
 /** POST /api/auth/refresh: 60 per IP per 15 minutes (a tab refreshes about every 15 minutes). */
 export const refreshLimiter = limiter(
   'REFRESH_RATE_LIMIT',
