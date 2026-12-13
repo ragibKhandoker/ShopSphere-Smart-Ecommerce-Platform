@@ -121,6 +121,7 @@ const user = obj<User>({
   dateOfBirth: str,
   role: oneOf('customer', 'seller', 'admin'),
   emailVerified: bool,
+  twoFactorEnabled: bool,
   seller: orNull(sellerInfo),
   createdAt: iso,
 });

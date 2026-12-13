@@ -6,13 +6,13 @@ ShopSphere sends email over SMTP with Nodemailer. Gmail, Brevo, Mailgun, SES or 
 
 | Email | When | Template |
 | --- | --- | --- |
-| Sign-up code, email confirmation code, password reset code | Right when it is asked for | `views/emails/authEmails.ts` |
+| Sign-up code, email confirmation code, password reset code, [two-step sign-in](TWO_FACTOR.md) code | Right when it is asked for | `views/emails/authEmails.ts` |
 | Welcome, with the member's [coupon](COUPONS.md) | The account is created (code verified, or first Google sign-in) | `welcome` |
 | Order confirmation | The order is saved | `orderConfirmation` |
 | Shipped, with courier and tracking if entered | An admin marks the order as shipped | `orderShipped` |
 | Delivered / cancelled | An admin changes the status | `orderStatus` |
 | Payment receipt | The server records the payment: for cash on delivery, when the order is marked delivered | `paymentConfirmation` |
-| Security alert | Password changed, reset or added; email changed (sent to the **old** address); Google sign-in linked | `securityAlert` |
+| Security alert | Password changed, reset or added; email changed (sent to the **old** address); Google sign-in linked; two-step sign-in turned on or off; [sign-in paused](ACCOUNT_LOCKOUT.md) after wrong passwords (once a day at most) | `securityAlert` |
 
 Verification and password reset use 6-digit codes, not links. The codes are stored only as hashes, expire,
 work once, and are rate limited (see [AUTHENTICATION.md](AUTHENTICATION.md)).

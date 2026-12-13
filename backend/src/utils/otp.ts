@@ -4,7 +4,8 @@ import crypto from 'node:crypto';
 // The code itself is only ever in the email: the database keeps an HMAC of it, bound to the
 // pending registration's id, so a leaked database row can't be turned back into a code.
 
-const intFromEnv = (name: string, fallback: number, min: number, max: number) => {
+/** A whole number from .env within limits, or the fallback. */
+export const intFromEnv = (name: string, fallback: number, min: number, max: number) => {
   const n = Number(process.env[name]);
   return Number.isInteger(n) && n >= min && n <= max ? n : fallback;
 };
@@ -59,6 +60,15 @@ export const passwordResetConfig = () => ({
   pendingTtlMs: 60 * 60_000,
 });
 
+/** Two-step sign-in codes: same limits as sign-up, and a cap per day. */
+export const twoFactorConfig = () => ({
+  ...otpConfig(),
+  expiryMs: intFromEnv('TWO_FACTOR_OTP_EXPIRY_MINUTES', 5, 1, 30) * 60_000,
+  maxSendsPerDay: intFromEnv('TWO_FACTOR_MAX_SENDS_PER_DAY', 20, 1, 100),
+  // How long after the password a code can be asked for and entered.
+  challengeTtlMs: 15 * 60_000,
+});
+
 const HOUR_MS = 60 * 60_000;
 
 /** Send counters kept on a pending sign-up or reset request (per-email abuse limits). */
@@ -94,4 +104,6 @@ export const sendAllowance = (
 export const waitMessage = ({ code, wait }: SendBlock) =>
   code === 'OTP_COOLDOWN'
     ? `A code was just sent. You can request a new one in ${Math.ceil(wait / 1000)} seconds.`
-    : `Too many codes requested for this email. Please try again in ${Math.ceil(wait / 60_000)} minutes.`;
+    : `Too many codes requested for this email. Please try again in ${
+        wait > 90 * 60_000 ? `${Math.ceil(wait / HOUR_MS)} hours` : `${Math.ceil(wait / 60_000)} minutes`
+      }.`;

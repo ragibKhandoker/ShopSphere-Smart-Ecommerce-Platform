@@ -4,15 +4,26 @@ import { googleAuth } from '../controllers/googleAuthController.ts';
 import { forgotPassword, resetPassword, verifyResetCode } from '../controllers/passwordResetController.ts';
 import { register, resendOtp, verifyOtp } from '../controllers/registrationController.ts';
 import { getSessions, logout, logoutAll, refresh, revokeSession } from '../controllers/sessionController.ts';
+import {
+  confirmTwoFactor,
+  disableTwoFactor,
+  enableTwoFactor,
+  resendTwoFactor,
+  verifyTwoFactor,
+} from '../controllers/twoFactorController.ts';
 import { authMiddleware } from '../middleware/authMiddleware.ts';
 import { noStore, requireCsrfHeader } from '../middleware/cookieAuthMiddleware.ts';
 import {
+  accountGuessLimiter,
   forgotPasswordLimiter,
   loginLimiter,
   refreshLimiter,
   registerLimiter,
   resendOtpLimiter,
   resetPasswordLimiter,
+  twoFactorResendLimiter,
+  twoFactorSettingsLimiter,
+  twoFactorVerifyLimiter,
   verifyOtpLimiter,
   verifyResetCodeLimiter,
 } from '../middleware/rateLimitMiddleware.ts';
@@ -20,6 +31,7 @@ import { validateRequest } from '../middleware/validateMiddleware.ts';
 import { googleLoginRequest, loginRequest, registerRequest, sessionRequest } from '../validators/authValidator.ts';
 import { forgotPasswordRequest, resetPasswordRequest, verifyResetCodeRequest } from '../validators/passwordResetValidator.ts';
 import { resendOtpRequest, verifyOtpRequest } from '../validators/registrationValidator.ts';
+import { resendTwoFactorRequest, twoFactorPasswordRequest, verifyTwoFactorRequest } from '../validators/twoFactorValidator.ts';
 
 const router = Router();
 
@@ -32,8 +44,16 @@ router.post('/verify-otp', verifyOtpLimiter, validateRequest(verifyOtpRequest), 
 router.post('/resend-otp', resendOtpLimiter, validateRequest(resendOtpRequest), resendOtp);
 
 // Sign-in: access token in the body, refresh token in an httpOnly cookie.
-router.post('/login', loginLimiter, validateRequest(loginRequest), login);
+router.post('/login', loginLimiter, validateRequest(loginRequest), accountGuessLimiter, login);
 router.post('/google', validateRequest(googleLoginRequest), googleAuth);
+
+// Two-step sign-in. An account that uses it gets a code from /login and /google instead of a session;
+// /two-factor/verify is then the only way to one.
+router.post('/two-factor/verify', twoFactorVerifyLimiter, validateRequest(verifyTwoFactorRequest), verifyTwoFactor);
+router.post('/two-factor/resend', twoFactorResendLimiter, validateRequest(resendTwoFactorRequest), resendTwoFactor);
+router.patch('/two-factor/enable', authMiddleware, twoFactorSettingsLimiter, validateRequest(twoFactorPasswordRequest), enableTwoFactor);
+router.post('/two-factor/enable/verify', authMiddleware, twoFactorVerifyLimiter, validateRequest(verifyTwoFactorRequest), confirmTwoFactor);
+router.patch('/two-factor/disable', authMiddleware, twoFactorSettingsLimiter, validateRequest(twoFactorPasswordRequest), disableTwoFactor);
 
 // Forgot password: code emailed -> code checked (one-time reset token) -> new password.
 router.post('/forgot-password', forgotPasswordLimiter, validateRequest(forgotPasswordRequest), forgotPassword);

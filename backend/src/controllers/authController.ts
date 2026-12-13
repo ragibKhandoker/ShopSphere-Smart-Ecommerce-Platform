@@ -4,10 +4,13 @@ import type { Request, Response } from 'express';
 import type { AuthUser } from '../middleware/authMiddleware.ts';
 import { validated } from '../middleware/validateMiddleware.ts';
 import User from '../models/User.js';
+import { sendSecurityAlert } from '../services/accountNotifications.ts';
+import { clearAttempts, signInLockConfig, takeAttempt, type SignInTarget } from '../services/signInLock.ts';
 import { fail, type BeforeJson, type Reply } from '../utils/apiResponse.ts';
 import { loginRequest } from '../validators/authValidator.ts';
 import { pendingSignInReply } from './registrationController.ts';
 import { openSession, signedInBody } from './sessionController.ts';
+import { askForCode } from './twoFactorController.ts';
 
 // Compared against when the email doesn't exist, so a failed login takes the same time
 // whether or not the account exists (prevents discovering registered emails by timing).
@@ -36,6 +39,7 @@ export interface UserRecord {
   dateOfBirth?: string | null;
   role: string;
   isEmailVerified?: boolean | null;
+  twoFactorEnabled?: boolean | null;
   seller?: SellerRecord | null;
   createdAt: Date;
 }
@@ -66,6 +70,7 @@ export const userResponse = (saved: SavedUser): BeforeJson<PublicUser> => {
     dateOfBirth: user.dateOfBirth || '',
     role: user.role as UserRole,
     emailVerified: user.isEmailVerified === true,
+    twoFactorEnabled: user.twoFactorEnabled === true,
     // Shop details and review status, only for seller accounts.
     seller: user.role === 'seller' && user.seller ? sellerResponse(user.seller) : null,
     createdAt: user.createdAt,
@@ -80,21 +85,54 @@ export const shopNameTaken = (res: Response) =>
 // POST /api/auth/register, /verify-otp and /resend-otp: see registrationController.ts.
 // Sign-up creates the account only after the emailed code is verified.
 
+/** Sign-in is paused after too many wrong passwords. The same for emails without an account. */
+const signInPaused = (res: Response, lockedUntil: Date) => {
+  const { maxAttempts } = signInLockConfig();
+  const retryAfter = Math.max(1, Math.ceil((lockedUntil.getTime() - Date.now()) / 1000));
+  const minutes = Math.ceil(retryAfter / 60);
+  res.set('Retry-After', String(retryAfter));
+  return fail(
+    res,
+    423,
+    'ACCOUNT_TEMPORARILY_LOCKED',
+    `Your sign-in has been temporarily paused because of ${maxAttempts} unsuccessful password attempts. Please try again after ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`,
+    { lockedUntil: lockedUntil.toISOString(), retryAfter },
+  );
+};
+
 // POST /api/auth/login   body: { email, password, remember?, loginAs? }
 // loginAs: 'admin' (the form's Admin option) lets only admin accounts in.
-// Sets the refresh-token cookie and returns { data: { accessToken, user } }.
+// Sets the refresh-token cookie and returns { data: { accessToken, user } }; with two-step sign-in,
+// emails a code instead and returns { data: { twoFactorRequired, challenge } } (202).
+// 5 wrong passwords in a row pause it for 15 minutes (services/signInLock.ts).
 export const login = async (req: Request, res: Reply<LoginResponse>) => {
   const { body: data } = validated(req, loginRequest);
 
   const user = await User.findOne({ email: data.email }).select('+password');
 
+  // Counted before any password is compared, so parallel guesses can't get past the limit.
+  const target: SignInTarget = user ? { userId: user._id } : { email: data.email };
+  const attempt = await takeAttempt(target);
+  if (!attempt.allowed) return signInPaused(res, attempt.lockedUntil);
+
+  // Same message for unknown email and wrong password, so accounts can't be discovered.
+  const wrongPassword = () => {
+    res.locals.wrongPassword = true; // counted by accountGuessLimiter
+    return attempt.lockedUntil
+      ? signInPaused(res, attempt.lockedUntil)
+      : fail(res, 401, 'INVALID_CREDENTIALS', 'Invalid email or password', { attemptsLeft: attempt.attemptsLeft });
+  };
+
   if (!user) {
     // A sign-up that was never verified: with the right password, send them to the code page.
     const pending = await pendingSignInReply(data.email, data.password);
-    if (pending?.reply) return res.status(403).json(pending.reply);
+    if (pending?.reply) {
+      await clearAttempts(target);
+      return res.status(403).json(pending.reply);
+    }
     // Otherwise spend the same bcrypt time as a real check (no discovering emails by timing).
     if (!pending) await bcrypt.compare(data.password, await getDummyHash());
-    return fail(res, 401, 'INVALID_CREDENTIALS', 'Invalid email or password');
+    return wrongPassword();
   }
 
   // Google-only accounts have no password: they fail like a wrong password.
@@ -103,9 +141,11 @@ export const login = async (req: Request, res: Reply<LoginResponse>) => {
     : await bcrypt.compare(data.password, await getDummyHash()).then(() => false);
 
   if (!passwordOk) {
-    // Same message for unknown email and wrong password, so accounts can't be discovered.
-    return fail(res, 401, 'INVALID_CREDENTIALS', 'Invalid email or password');
+    // Not awaited: the reply must not take longer than for an unknown email. It never throws.
+    if (attempt.lockedUntil && user.isActive !== false) void sendSecurityAlert(user, 'sign_in_paused');
+    return wrongPassword();
   }
+  await clearAttempts(target);
 
   if (user.isActive === false) {
     return fail(res, 403, 'ACCOUNT_DISABLED', 'This account has been deactivated. Please contact support.');
@@ -115,6 +155,8 @@ export const login = async (req: Request, res: Reply<LoginResponse>) => {
   if (data.loginAs === 'admin' && user.role !== 'admin') {
     return fail(res, 403, 'NOT_ADMIN', 'This account doesn’t have admin access. Choose Buyer or Seller to sign in.');
   }
+
+  if (user.twoFactorEnabled) return askForCode(res, user, { persistent: data.remember });
 
   const accessToken = await openSession(req, res, user, { persistent: data.remember });
   res.json(signedInBody('Login successful', accessToken, user));

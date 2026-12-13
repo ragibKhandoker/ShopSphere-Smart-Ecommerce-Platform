@@ -102,7 +102,12 @@ export default function ProfileEditForm({ only, onSaved, onCancel }: ProfileEdit
             value={form.email}
             onChange={onChange}
             error={errors.email}
-            hint="A new address has to be verified with a code."
+            hint={
+              user.twoFactorEnabled
+                ? 'Your sign-in codes go here. To change it, turn off two-step sign-in under Password & security first.'
+                : 'A new address has to be verified with a code.'
+            }
+            readOnly={user.twoFactorEnabled}
             icon={Mail}
             autoComplete="email"
             required

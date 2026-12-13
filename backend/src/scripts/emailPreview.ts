@@ -7,7 +7,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { sendMail } from '../config/mailer.ts';
 import { EMAIL_RE } from '../validators/commonValidator.ts';
-import { verificationCodeEmail, passwordResetCodeEmail } from '../views/emails/authEmails.ts';
+import { verificationCodeEmail, passwordResetCodeEmail, twoStepCodeEmail } from '../views/emails/authEmails.ts';
 import { renderEmail, type RenderedEmail } from '../views/emails/index.ts';
 import type { OrderEmailData } from '../views/emails/orderEmails.ts';
 
@@ -41,6 +41,8 @@ const samples: Record<string, RenderedEmail> = {
   welcomeSeller: renderEmail('welcome', { name, shopName: 'Rahim Electronics', coupon }),
   verificationCode: verificationCodeEmail({ name, otp: '123456', expiresInMinutes: 10, role: 'customer' }),
   passwordResetCode: passwordResetCodeEmail({ name, otp: '123456', expiresInMinutes: 10 }),
+  twoStepSignIn: twoStepCodeEmail({ name, otp: '123456', expiresInMinutes: 5, purpose: 'login' }),
+  twoStepSetup: twoStepCodeEmail({ name, otp: '123456', expiresInMinutes: 5, purpose: 'enable' }),
   orderConfirmation: renderEmail('orderConfirmation', order),
   orderConfirmationCoupon: renderEmail('orderConfirmation', { ...order, discount: 500, couponCode: coupon.code, total: 19640 }),
   orderShipped: renderEmail('orderShipped', { ...order, shipment }),
@@ -51,6 +53,9 @@ const samples: Record<string, RenderedEmail> = {
   passwordChanged: renderEmail('securityAlert', { name, event: 'password_changed', at: now }),
   emailChanged: renderEmail('securityAlert', { name, event: 'email_changed', at: now, newEmail: 'ne***@example.com' }),
   googleLinked: renderEmail('securityAlert', { name, event: 'google_linked', at: now }),
+  signInPaused: renderEmail('securityAlert', { name, event: 'sign_in_paused', at: now, attempts: 5, minutes: 15 }),
+  twoStepOn: renderEmail('securityAlert', { name, event: 'two_factor_enabled', at: now }),
+  twoStepOff: renderEmail('securityAlert', { name, event: 'two_factor_disabled', at: now }),
 };
 
 const args = process.argv.slice(2);

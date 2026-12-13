@@ -1179,6 +1179,111 @@
   color: var(--danger);
 }
 
+/* Two-step sign-in (Password & security) */
+.two-factor {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.two-factor__icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--muted);
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+
+.two-factor__icon.is-on {
+  background: rgba(22, 163, 74, 0.12);
+  color: var(--success);
+}
+
+.two-factor__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.two-factor__text strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.two-factor__text small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.two-factor__text small svg {
+  flex: 0 0 auto;
+}
+
+.two-factor__text small span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.two-factor__badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.two-factor__badge.is-on {
+  background: rgba(22, 163, 74, 0.12);
+  color: var(--success);
+}
+
+.two-factor .switch-btn {
+  flex: 0 0 auto;
+}
+
+.two-factor .switch-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.setup-dialog .two-factor-code {
+  margin-top: 0;
+}
+
+.setup-dialog .setup-dialog__head strong {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.setup-dialog .form-alert--success {
+  color: var(--success);
+}
+
+.two-factor-password .form-alert {
+  margin-top: 14px;
+}
+
+/* The email address while two-step sign-in is on. */
+.account-form input:read-only {
+  background: var(--surface-2);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
 /* ---------- Confirm dialog ---------- */
 .btn--danger {
   background: var(--danger);

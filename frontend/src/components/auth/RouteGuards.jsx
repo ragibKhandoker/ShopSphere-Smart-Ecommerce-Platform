@@ -42,7 +42,7 @@ export function GuestRoute() {
     }
     const home = user?.role === 'seller' ? '/seller' : '/';
     const to =
-      from?.pathname && !['/login', '/register', '/verify-email'].includes(from.pathname)
+      from?.pathname && !['/login', '/register', '/verify-email', '/verify-identity'].includes(from.pathname)
         ? `${from.pathname}${from.search || ''}`
         : home;
     return <Navigate to={to} replace />;

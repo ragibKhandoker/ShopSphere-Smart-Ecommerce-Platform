@@ -28,6 +28,7 @@ import type { FieldErrors, PendingReset } from '../types/account.ts';
 import { validatePassword } from '../utils/accountValidation.ts';
 import { clock, maskEmail } from '../utils/otpDisplay.ts';
 import { pendingReset } from '../utils/pendingReset.ts';
+import { signInPause } from '../utils/signInPause.ts';
 
 const IMAGE = 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1000&h=1400&fit=crop&auto=format&q=80';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -239,6 +240,8 @@ export default function ForgotPasswordPage() {
     setNotice(null);
     try {
       const res = await passwordResetApi.resetPassword(reset.token, form.newPassword, form.confirmPassword);
+      // The server ends a pause after wrong passwords too.
+      signInPause.clear();
       setReset(null);
       setForm({ newPassword: '', confirmPassword: '' });
       notify('Sign in with your new password.', { title: 'Password changed' });

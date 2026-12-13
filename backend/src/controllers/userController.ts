@@ -15,6 +15,8 @@ import User, { MAX_ADDRESSES } from '../models/User.js';
 import { sendSecurityAlert } from '../services/accountNotifications.ts';
 import { profileCompletion, type CompletionUser } from '../services/profileCompletion.ts';
 import { revokeAllSessions } from '../services/sessionService.ts';
+import { clearAttempts } from '../services/signInLock.ts';
+import { cancelChallenges } from '../services/twoFactor.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
 import { addressJson } from '../utils/modelJson.ts';
 import {
@@ -118,6 +120,12 @@ export const updateProfile = async (req: Request, res: Reply<UserResponse>) => {
   // A new email address hasn't been verified: see emailVerificationController.
   const oldEmail = user.email;
   const emailChanged = data.email !== oldEmail;
+  // Sign-in codes go to this address. Changing it takes no password, so it would be a way around them,
+  // and a typo would lock the owner out.
+  if (emailChanged && user.twoFactorEnabled) {
+    const message = 'Turn off two-step sign-in before changing your email address';
+    return fail(res, 409, 'CONFLICT', message, { errors: { email: message } });
+  }
   user.set(emailChanged ? { ...data, isEmailVerified: false, emailVerifiedAt: undefined } : data);
   await user.save();
   // To the old address: if this wasn't the owner, that is the inbox they still read.
@@ -290,6 +298,9 @@ export const changePassword = async (req: Request, res: Reply<ChangePasswordResp
 
   // Whoever knew the old password is signed out everywhere; this device stays signed in.
   const signedOut = await revokeAllSessions(user._id, 'password_changed', (req as Request & { user: { sessionId: string } }).user.sessionId);
+  // A sign-in with the old password that is still waiting for its code.
+  await cancelChallenges(user._id);
+  await clearAttempts({ userId: user._id });
   await sendSecurityAlert(user, hasPassword ? 'password_changed' : 'password_set', { at: user.passwordChangedAt });
   const others = signedOut ? ` You’ve been signed out on ${signedOut === 1 ? '1 other device' : `${signedOut} other devices`}.` : '';
 

@@ -5,10 +5,12 @@ import type {
   LoginRequest,
   RegisterRequest,
   ResendCodeRequest,
+  TwoFactorChallengeInfo,
   UpdateUserRequest,
   User,
   VerificationInfo,
   VerifyEmailRequest,
+  VerifyTwoFactorRequest,
 } from '@shopsphere/shared';
 
 export type {
@@ -52,6 +54,25 @@ export interface PendingSignup {
   maxAttempts: number;
 }
 
+/** The code of two-step sign-in that was emailed. Epoch ms, in this browser's clock. */
+export interface TwoFactorCode {
+  challengeToken: string;
+  /** Partly hidden. */
+  email: string;
+  codeLength: number;
+  expiresAt: number;
+  resendAt: number;
+}
+
+/** The sign-in waiting for its code (sessionStorage). */
+export interface PendingTwoFactor extends TwoFactorCode {
+  /** The option chosen on the sign-in form. */
+  signInType: SignInType;
+}
+
+/** Signed in, or a code is still needed (two-step sign-in): then nobody is signed in yet. */
+export type SignInResult<T = object> = (T & { user: User; challenge?: undefined }) | { challenge: TwoFactorChallengeInfo; user?: undefined };
+
 /** What useAuth() returns (context/AuthContext.jsx). */
 export interface AuthContextValue {
   user: User | null;
@@ -60,13 +81,15 @@ export interface AuthContextValue {
   /** Set when the session ended without the user signing out: shown on the login page. */
   sessionNotice: 'expired' | 'revoked' | null;
   clearSessionNotice: () => void;
-  login: (data: LoginRequest) => Promise<User>;
+  login: (data: LoginRequest) => Promise<SignInResult>;
+  /** Finishes a sign-in that asked for a code. */
+  verifyTwoFactor: (data: VerifyTwoFactorRequest) => Promise<User>;
   /** Sends the form; the account exists only after verifyEmail(). */
   register: (data: RegisterRequest) => Promise<{ message: string; verification: VerificationInfo }>;
   /** Checks the emailed code, creates the account and signs in. */
   verifyEmail: (data: VerifyEmailRequest) => Promise<{ user: User; welcomeCoupon: Coupon | null }>;
   resendCode: (data: ResendCodeRequest) => Promise<{ message: string; verification: VerificationInfo }>;
-  loginWithGoogle: (credential: string) => Promise<{ user: User; isNewUser: boolean; welcomeCoupon: Coupon | null }>;
+  loginWithGoogle: (credential: string) => Promise<SignInResult<{ isNewUser: boolean; welcomeCoupon: Coupon | null }>>;
   /** A new customer's coupon, until they close the dialog that shows it. */
   welcomeCoupon: Coupon | null;
   dismissWelcomeCoupon: () => void;

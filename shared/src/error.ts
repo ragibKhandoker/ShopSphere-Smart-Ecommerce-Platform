@@ -1,4 +1,5 @@
 import type { PendingVerification } from './auth.ts';
+import type { IsoDate } from './common.ts';
 import type { SellerStatus } from './user.ts';
 
 /** Field name -> what is wrong with it, for showing next to the form's boxes. */
@@ -31,14 +32,17 @@ type SessionCode =
   | 'CSRF_REJECTED';
 
 type SignInCode =
-  | 'INVALID_CREDENTIALS'
+  | 'INVALID_CREDENTIALS' // with `attemptsLeft`
+  | 'ACCOUNT_TEMPORARILY_LOCKED' // 423, with `lockedUntil` and `retryAfter`
   | 'EMAIL_NOT_VERIFIED' // with `verification`
   | 'NOT_ADMIN'
   | 'PASSWORD_REQUIRED'
+  | 'TWO_FACTOR_ALREADY_ENABLED'
+  | 'TWO_FACTOR_NOT_ENABLED'
   | 'GOOGLE_SIGN_IN_FAILED'
   | 'GOOGLE_UNAVAILABLE';
 
-/** Emailed codes: sign-up, email confirmation and password reset. */
+/** Emailed codes: sign-up, email confirmation, password reset and two-step sign-in. */
 type EmailCodeCode =
   | 'OTP_INVALID' // with `attemptsLeft`
   | 'OTP_EXPIRED'
@@ -105,8 +109,10 @@ export interface ApiErrorDetails {
   errors?: ValidationErrors;
   /** Seconds to wait before trying again. */
   retryAfter?: number;
-  /** Tries left for the emailed code. */
+  /** Tries left for the emailed code, or for the password before sign-in is paused. */
   attemptsLeft?: number;
+  /** ACCOUNT_TEMPORARILY_LOCKED: when the password can be tried again. */
+  lockedUntil?: IsoDate;
   /** EMAIL_NOT_VERIFIED: what the code page needs. */
   verification?: PendingVerification;
   /** The product an order couldn't be placed for. */

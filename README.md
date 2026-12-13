@@ -50,6 +50,13 @@ Forgot password (`/forgot-password` page) uses the same SMTP settings:
 | `POST /api/auth/verify-reset-code` | email, code | `200` + `data { resetToken }` (10 min, one use) |
 | `POST /api/auth/reset-password` | resetToken, newPassword, confirmPassword | `200`; every device signed out, confirmation emailed |
 
+Two-step sign-in is optional, per user (**Password & security** in the account). With it on, `POST /api/auth/login`
+answers `202` with a challenge and emails a code; the session starts in `POST /api/auth/two-factor/verify`.
+Endpoints, limits and security: [docs/TWO_FACTOR.md](docs/TWO_FACTOR.md).
+
+After 5 wrong passwords in a row, password sign-in for that account pauses for 15 minutes (`423`), and the owner gets an
+email: [docs/ACCOUNT_LOCKOUT.md](docs/ACCOUNT_LOCKOUT.md).
+
 ## Emails
 
 Customers get a welcome email, order confirmation, shipping (with tracking), delivered / cancelled, payment receipt
@@ -139,6 +146,8 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | ------ | ------------------------ | --------------------------------------------------------------------- |
 | GET    | `/api/health`            | Server + database status                                              |
 | POST   | `/api/auth/login`        | Body: `email`, `password`, `remember` → `data { accessToken, user }` + httpOnly refresh cookie |
+| PATCH  | `/api/auth/two-factor/enable`, `/disable` | 🔒 Body: `currentPassword`. Turning on also takes the emailed code (`POST …/enable/verify`) |
+| POST   | `/api/auth/two-factor/verify`, `/resend` | Second step of signing in: `challengeToken`, `code` → same reply as login |
 | POST   | `/api/auth/refresh`      | 🍪 Cookie + `X-Requested-With` → `data { accessToken }`, cookie rotated |
 | POST   | `/api/auth/logout`       | 🍪 Revokes this device's session, clears the cookie                   |
 | POST   | `/api/auth/logout-all`   | 🔒 Signs out every device                                             |
@@ -170,7 +179,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | POST   | `/api/testimonials`      |                                                                       |
 | POST   | `/api/newsletter`        | Body: `{ "email": "..." }`                                            |
 
-> 🔒 = access token, 🍪 = refresh cookie. How sign-in sessions work: [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md).
+> 🔒 = access token, 🍪 = refresh cookie. How sign-in sessions work: [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md). Two-step sign-in: [docs/TWO_FACTOR.md](docs/TWO_FACTOR.md).
 >
 > Product endpoints in detail: [docs/PRODUCTS.md](docs/PRODUCTS.md). Categories: [docs/CATEGORIES.md](docs/CATEGORIES.md). Wishlist: [docs/WISHLIST.md](docs/WISHLIST.md).
 > Profile: [docs/PROFILE.md](docs/PROFILE.md). Coupons: [docs/COUPONS.md](docs/COUPONS.md).

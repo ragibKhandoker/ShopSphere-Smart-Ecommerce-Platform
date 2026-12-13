@@ -10,6 +10,7 @@ import { welcomeNewMember } from '../services/welcome.ts';
 import { fail, type Reply } from '../utils/apiResponse.ts';
 import { googleLoginRequest } from '../validators/authValidator.ts';
 import { openSession, signedInBody } from './sessionController.ts';
+import { askForCode } from './twoFactorController.ts';
 
 let client: OAuth2Client | undefined;
 const getClient = () => (client ??= new OAuth2Client());
@@ -90,6 +91,8 @@ export const googleAuth = async (req: Request, res: Reply<GoogleLoginResponse>) 
   if (user.isActive === false) {
     return fail(res, 403, 'ACCOUNT_DISABLED', 'This account has been deactivated. Please contact support.');
   }
+
+  if (user.twoFactorEnabled) return askForCode(res, user);
 
   const accessToken = await openSession(req, res, user);
   res

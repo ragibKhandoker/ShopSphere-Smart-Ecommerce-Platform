@@ -30,6 +30,8 @@ export interface User {
   role: UserRole;
   /** The email was confirmed with a sign-up code or by Google. */
   emailVerified: boolean;
+  /** Signing in also takes a code from an email. */
+  twoFactorEnabled: boolean;
   /** Shop details and review status: only on seller accounts, otherwise null. */
   seller: SellerInfo | null;
   createdAt: IsoDate;

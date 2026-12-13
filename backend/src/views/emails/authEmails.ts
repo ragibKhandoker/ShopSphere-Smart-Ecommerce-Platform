@@ -1,7 +1,7 @@
-// Emails with a code: sign-up, confirming an address, password reset. Sent straight away by their
+// Emails with a code: sign-up, confirming an address, password reset, two-step sign-in. Sent straight away by their
 // controllers, never through the email queue, so a code is never stored.
 // Every email has a plain-text twin.
-import { BRAND, ORANGE, VIOLET, escapeHtml, firstName, layout, siteUrl } from './layout.ts';
+import { BRAND, ORANGE, VIOLET, button, escapeHtml, firstName, layout, siteUrl, textFooter, textLink } from './layout.ts';
 
 const minutes = (n: number) => `${n} ${n === 1 ? 'minute' : 'minutes'}`;
 
@@ -185,6 +185,57 @@ export const confirmEmailCodeEmail = ({ name, otp, expiresInMinutes }: Omit<OtpE
       '',
       'Thank you,',
       `The ${BRAND} team`,
+    ].join('\n'),
+  };
+};
+
+interface TwoStepEmailInput extends Omit<OtpEmailInput, 'role'> {
+  purpose: 'login' | 'enable';
+}
+
+/** The 6-digit code of two-step sign-in: to sign in, or to turn it on. */
+export const twoStepCodeEmail = ({ name, otp, expiresInMinutes, purpose }: TwoStepEmailInput) => {
+  const signingIn = purpose === 'login';
+  const title = signingIn ? 'Finish signing in' : 'Turn on two-step sign-in';
+  const intro = signingIn
+    ? `Enter this code to finish signing in to your ${BRAND} account:`
+    : `Enter this code on your ${BRAND} account page to turn on two-step sign-in. After that, every sign-in takes a code like this one:`;
+  const warning = signingIn
+    ? 'Someone else may know your password. Do not share this code, and reset your password right away. They can’t get in without the code.'
+    : 'Someone is signed in to your account and knows your password. Do not share this code, and reset your password right away.';
+
+  const body = `
+    <h1 style="margin:0 0 12px;font-size:22px;line-height:30px;color:#0F172A;">${title}</h1>
+    <p style="margin:0 0 8px;font-size:15px;line-height:23px;">Hello ${escapeHtml(firstName(name))},</p>
+    <p style="margin:0 0 22px;font-size:15px;line-height:23px;">${intro}</p>
+    ${codeBlock(otp)}
+    ${expiryNote(expiresInMinutes)}
+    <p style="margin:0 0 18px;font-size:14px;line-height:21px;color:#475569;">
+      <strong style="color:#0F172A;">Wasn’t you?</strong> ${warning}
+    </p>
+    ${button('Reset password', '/forgot-password')}
+    <p style="margin:0;font-size:15px;line-height:23px;">Thank you,<br>The ${BRAND} team</p>`;
+
+  return {
+    subject: signingIn ? 'Your Two-Step Login Verification Code' : 'Your Two-Step Sign-In Setup Code',
+    html: layout({
+      preheader: `Your code is ${otp}. It expires in ${minutes(expiresInMinutes)}.`,
+      body,
+      reason: signingIn ? `a sign-in to your ${BRAND} account is waiting for this code` : `two-step sign-in is being set up on your ${BRAND} account`,
+    }),
+    text: [
+      `Hello ${firstName(name)},`,
+      '',
+      intro,
+      '',
+      `Your verification code is: ${otp}`,
+      '',
+      `This code will expire in ${minutes(expiresInMinutes)} and can be used only once.`,
+      '',
+      `Wasn't you? ${warning}`,
+      '',
+      ...textLink('Reset your password', '/forgot-password'),
+      ...textFooter(),
     ].join('\n'),
   };
 };

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client.ts';
 import { onSessionEnded, refreshAccessToken } from '../api/session.ts';
+import { twoFactorApi } from '../api/twoFactorApi.ts';
 import { accessToken, sessionHint } from '../utils/accessToken.ts';
 
 // Signed-in user state.
@@ -87,9 +88,18 @@ export function AuthProvider({ children }) {
 
   // `remember` ("Keep me signed in"): off = the cookie is dropped when the browser closes.
   // `loginAs: 'admin'`: the server refuses accounts that aren't admins.
+  // Returns { user }, or { challenge } for an account with two-step sign-in: no session exists until
+  // verifyTwoFactor() gets the emailed code.
   const login = useCallback(
-    async ({ email, password, remember = true, loginAs }) =>
-      startSession(await api.auth.login({ email, password, remember, loginAs })),
+    async ({ email, password, remember = true, loginAs }) => {
+      const res = await api.auth.login({ email, password, remember, loginAs });
+      return res.data.twoFactorRequired ? { challenge: res.data.challenge } : { user: startSession(res) };
+    },
+    [startSession],
+  );
+
+  const verifyTwoFactor = useCallback(
+    async ({ challengeToken, code }) => startSession(await twoFactorApi.verify({ challengeToken, code })),
     [startSession],
   );
 
@@ -114,10 +124,12 @@ export function AuthProvider({ children }) {
     return { message: res.message, verification: res.verification };
   }, []);
 
-  // `credential` is the ID token from the Google button. Returns whether the account is new.
+  // `credential` is the ID token from the Google button. Returns whether the account is new, or a
+  // { challenge } like login().
   const loginWithGoogle = useCallback(
     async (credential) => {
       const res = await api.auth.google(credential);
+      if (res.data.twoFactorRequired) return { challenge: res.data.challenge };
       return { user: startSession(res), isNewUser: Boolean(res.data.isNewUser), welcomeCoupon: res.data.welcomeCoupon ?? null };
     },
     [startSession],
@@ -155,6 +167,7 @@ export function AuthProvider({ children }) {
       sessionNotice,
       clearSessionNotice,
       login,
+      verifyTwoFactor,
       register,
       verifyEmail,
       resendCode,
@@ -165,7 +178,7 @@ export function AuthProvider({ children }) {
       logoutAll,
       updateUser,
     }),
-    [user, initializing, sessionNotice, clearSessionNotice, login, register, verifyEmail, resendCode, loginWithGoogle, welcomeCoupon, dismissWelcomeCoupon, logout, logoutAll, updateUser],
+    [user, initializing, sessionNotice, clearSessionNotice, login, verifyTwoFactor, register, verifyEmail, resendCode, loginWithGoogle, welcomeCoupon, dismissWelcomeCoupon, logout, logoutAll, updateUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -31,6 +31,7 @@ import { useShop } from '../context/ShopContext.tsx';
 import type { AccountType, BusinessType, FieldErrors } from '../types/account.ts';
 import { readApiError } from '../utils/accountValidation.ts';
 import { pendingSignup } from '../utils/pendingSignup.ts';
+import { pendingTwoFactor, twoFactorCode } from '../utils/pendingTwoFactor.ts';
 import { sized } from '../utils/image.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -204,7 +205,14 @@ export default function RegisterPage() {
     setGoogleBusy(true);
     setFormError('');
     try {
-      const { user, isNewUser, welcomeCoupon } = await loginWithGoogle(credential);
+      const result = await loginWithGoogle(credential);
+      if (result.challenge) {
+        // They already have an account, and it uses two-step sign-in.
+        pendingTwoFactor.save(twoFactorCode(result.challenge), type);
+        navigate('/verify-identity', { state: location.state });
+        return;
+      }
+      const { user, isNewUser, welcomeCoupon } = result;
       if (welcomeCoupon) return; // the welcome dialog with their coupon greets them instead
       const first = user.name.split(' ')[0];
       notify(

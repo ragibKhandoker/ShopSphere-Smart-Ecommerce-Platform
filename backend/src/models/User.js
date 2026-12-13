@@ -108,6 +108,38 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    // Two-step sign-in: a code from an email is needed after the password (services/twoFactor.ts).
+    // Accounts made before it existed don't have the fields, which counts as off.
+    twoFactorEnabled: {
+      type: Boolean,
+      default: false,
+    },
+    twoFactorMethod: {
+      type: String,
+      enum: ['email', null],
+      default: null,
+    },
+    twoFactorEnabledAt: {
+      type: Date,
+      default: null,
+    },
+    // Wrong passwords in a row, and the pause after too many (services/signInLock.ts).
+    failedLoginAttempts: {
+      type: Number,
+      default: 0,
+      min: 0,
+      select: false,
+    },
+    lockedUntil: {
+      type: Date,
+      default: null,
+      select: false,
+    },
+    lastFailedLoginAt: {
+      type: Date,
+      default: null,
+      select: false,
+    },
     // Google account id ("sub"), set when the user signs in with Google.
     googleId: {
       type: String,
@@ -156,6 +188,9 @@ const userSchema = new mongoose.Schema(
         delete ret.googleId;
         delete ret.passwordChangedAt;
         delete ret.welcomePending;
+        delete ret.failedLoginAttempts;
+        delete ret.lockedUntil;
+        delete ret.lastFailedLoginAt;
         return ret;
       },
     },

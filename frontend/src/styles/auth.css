@@ -167,6 +167,29 @@
   margin-top: 1px;
 }
 
+/* Too many wrong passwords: the countdown */
+.signin-paused > div {
+  display: grid;
+  gap: 8px;
+}
+
+.signin-paused strong {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 15px;
+}
+
+.signin-paused__clock {
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.signin-paused a {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
 /* ---------- Form field ---------- */
 .field__label-row {
   display: flex;
@@ -2440,6 +2463,7 @@
 .verify-steps {
   display: grid;
   gap: 10px;
+  padding: 0;
   margin-top: 26px;
 }
 
@@ -2485,6 +2509,34 @@
   }
 }
 
+/* ---------- Two-step sign-in: the code form (/verify-identity and its dialog) ---------- */
+.two-factor-code {
+  display: grid;
+  gap: 18px;
+  margin-top: 26px;
+}
+
+.two-factor-code > * {
+  margin: 0;
+}
+
+.two-factor-code__status {
+  min-height: 22px;
+  margin-top: -4px;
+  text-align: center;
+}
+
+.two-factor-code .verify-resend {
+  margin-top: -2px;
+}
+
+/* On a phone the code boxes matter more than the photo's checklist. */
+@media (max-width: 1024px) {
+  .auth:not(.auth--signup) .verify-steps {
+    display: none;
+  }
+}
+
 /* ---------- Forgot password ---------- */
 .reset-back {
   margin: 22px 0 0;
@@ -2492,7 +2544,8 @@
   font-size: 0.9rem;
 }
 
-.reset-back a {
+.reset-back a,
+.reset-back button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2500,7 +2553,8 @@
   font-weight: 600;
 }
 
-.reset-back a:hover {
+.reset-back a:hover,
+.reset-back button:hover {
   color: var(--primary);
 }
 

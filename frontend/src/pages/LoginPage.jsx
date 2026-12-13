@@ -1,15 +1,19 @@
 import { Loader2 } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { SignInTypeSwitch } from '../components/auth/AccountTypeSwitch.tsx';
 import AuthLayout from '../components/auth/AuthLayout.jsx';
 import FormField from '../components/auth/FormField.jsx';
 import GoogleButton from '../components/auth/GoogleButton.tsx';
+import SignInPausedNotice from '../components/auth/SignInPausedNotice.tsx';
 import Preloader, { usePreloader } from '../components/common/Preloader.tsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useShop } from '../context/ShopContext.tsx';
 import { sized } from '../utils/image.js';
 import { pendingSignup } from '../utils/pendingSignup.ts';
+import { pendingTwoFactor, twoFactorCode } from '../utils/pendingTwoFactor.ts';
+import { signInGreeting } from '../utils/signInGreeting.ts';
+import { signInPause } from '../utils/signInPause.ts';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const IMAGE = 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1000&h=1400&fit=crop&auto=format&q=80';
@@ -76,12 +80,21 @@ export default function LoginPage() {
   };
 
   // Coming back from "forgot password": the email is filled in.
-  const [form, setForm] = useState(() => ({ email: location.state?.email ?? '', password: '', remember: true }));
+  const [pause, setPause] = useState(() => signInPause.get());
+  const [form, setForm] = useState(() => ({ email: location.state?.email ?? pause?.email ?? '', password: '', remember: true }));
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
   const busy = submitting || googleBusy;
+  // Too many wrong passwords. Only for that account: another email can still sign in.
+  const paused = pause !== null && pause.email === form.email.trim().toLowerCase();
+  const [pauseOver, setPauseOver] = useState(false);
+  const endPause = useCallback(() => {
+    signInPause.clear();
+    setPause(null);
+    setPauseOver(true);
+  }, []);
   // Short brand preloader before the form appears; it also fetches the side photo (same size
   // AuthLayout asks for) so the card opens complete.
   const ready = usePreloader(1100, sized(IMAGE, 720));
@@ -93,9 +106,15 @@ export default function LoginPage() {
     setFormError('');
   };
 
+  // The account uses two-step sign-in: nobody is signed in until the emailed code is entered there.
+  const askForCode = (challenge) => {
+    pendingTwoFactor.save(twoFactorCode(challenge), type);
+    navigate('/verify-identity', { state: location.state });
+  };
+
   const onSubmit = async (e) => {
     e.preventDefault();
-    if (busy) return;
+    if (busy || paused) return;
 
     const found = validate(form);
     setErrors(found);
@@ -103,22 +122,11 @@ export default function LoginPage() {
 
     setSubmitting(true);
     setFormError('');
+    setPauseOver(false);
     try {
-      const user = await login({ email: form.email.trim(), password: form.password, remember: form.remember, loginAs: isAdmin ? 'admin' : undefined });
-      const first = user.name.split(' ')[0];
-      if (user.role === 'admin') {
-        notify(`Welcome back, ${first}! Opening your admin dashboard.`, { title: 'Signed in as admin' });
-      } else if (isSeller && user.role !== 'seller') {
-        // Signed in on the seller tab with a shopping account: say so instead of failing.
-        notify(`You’re signed in with your shopping account, ${first}. To sell, open a seller account with another email.`, {
-          title: 'This isn’t a seller account',
-          variant: 'info',
-        });
-      } else if (user.role === 'seller') {
-        notify(`Welcome back, ${first}! Opening your Seller Center.`, { title: 'Signed in successfully' });
-      } else {
-        notify(`Welcome back, ${first}! Good to see you again.`, { title: 'Signed in successfully' });
-      }
+      const { user, challenge } = await login({ email: form.email.trim(), password: form.password, remember: form.remember, loginAs: isAdmin ? 'admin' : undefined });
+      if (challenge) return askForCode(challenge);
+      notify(...signInGreeting(user, type));
       // GuestRoute redirects as soon as they're signed in: sellers to the Seller Center,
       // everyone else back to where they came from.
     } catch (err) {
@@ -130,9 +138,17 @@ export default function LoginPage() {
         navigate('/verify-email', { state: location.state });
         return;
       }
-      setErrors(err.errors || {});
-      setFormError(err.status ? err.message : 'Can’t reach the server. Check your connection and try again.');
       setSubmitting(false);
+      if (err.code === 'ACCOUNT_TEMPORARILY_LOCKED') {
+        setPause(signInPause.save(form.email, err.data.retryAfter ?? 60));
+        setForm((f) => ({ ...f, password: '' }));
+        return;
+      }
+      setErrors(err.errors || {});
+      const left = err.code === 'INVALID_CREDENTIALS' ? err.data.attemptsLeft : undefined;
+      // Said when it starts to matter. The same for emails without an account.
+      const warning = left === 1 || left === 2 ? `. ${left} more ${left === 1 ? 'try' : 'tries'} before sign-in is paused for a while.` : '';
+      setFormError(err.status ? err.message + warning : 'Can’t reach the server. Check your connection and try again.');
     }
   };
 
@@ -143,7 +159,8 @@ export default function LoginPage() {
     setGoogleBusy(true);
     setFormError('');
     try {
-      const { user, isNewUser, welcomeCoupon } = await loginWithGoogle(credential);
+      const { user, challenge, isNewUser, welcomeCoupon } = await loginWithGoogle(credential);
+      if (challenge) return askForCode(challenge);
       if (welcomeCoupon) return; // the welcome dialog with their coupon greets them instead
       const first = user.name.split(' ')[0];
       notify(
@@ -186,7 +203,23 @@ export default function LoginPage() {
 
       <SignInTypeSwitch value={type} onChange={setType} disabled={busy} label="Sign in as" />
 
-      {formError ? (
+      {paused ? (
+        <SignInPausedNotice key={pause.until} until={pause.until} onEnd={endPause}>
+          {!isAdmin && (
+            <>
+              , or{' '}
+              <Link to="/forgot-password" state={{ email: form.email.trim() }}>
+                reset your password
+              </Link>{' '}
+              to sign in right away.
+            </>
+          )}
+        </SignInPausedNotice>
+      ) : pauseOver && !formError ? (
+        <div className="form-alert form-alert--info" role="status">
+          <span>You can try your password again now.</span>
+        </div>
+      ) : formError ? (
         <div className="form-alert" role="alert">
           <span>{formError}</span>
         </div>
@@ -240,7 +273,7 @@ export default function LoginPage() {
           <span>Keep me signed in</span>
         </label>
 
-        <button type="submit" className="btn btn--primary btn--lg btn--block" disabled={busy}>
+        <button type="submit" className="btn btn--primary btn--lg btn--block" disabled={busy || paused}>
           {submitting ? (
             <>
               <Loader2 size={18} className="spin" /> Signing in…

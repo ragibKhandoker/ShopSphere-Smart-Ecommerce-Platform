@@ -77,7 +77,21 @@ interface SignedIn {
 }
 
 /** A successful sign-in. The refresh token is only ever in the httpOnly cookie. */
-export type LoginResponse = ApiResponse<SignedIn>;
+export type SignedInResponse = ApiResponse<SignedIn>;
+
+/** The emailed code that is needed to finish signing in, or to turn two-step sign-in on. */
+export interface TwoFactorChallengeInfo extends EmailCodeInfo {
+  /** Secret for this attempt; sent back with the code. It opens nothing by itself. */
+  challengeToken: string;
+}
+
+/**
+ * The password (or Google) was right, but the account uses two-step sign-in (202): nobody is signed in
+ * until the code goes to POST /auth/two-factor/verify. `email` is partly hidden.
+ */
+export type TwoFactorRequiredResponse = ApiResponse<{ twoFactorRequired: true; challenge: TwoFactorChallengeInfo }>;
+
+export type LoginResponse = SignedInResponse | TwoFactorRequiredResponse;
 
 interface NewMember {
   /** null: no offer right now, or not a new account. */
@@ -89,10 +103,34 @@ interface NewMember {
 export type VerifyEmailResponse = ApiResponse<SignedIn & NewMember> & NewMember;
 
 /** POST /auth/google */
-export type GoogleLoginResponse = ApiResponse<SignedIn & NewMember & { isNewUser: boolean }> & NewMember & { isNewUser: boolean };
+export type GoogleLoginResponse =
+  | (ApiResponse<SignedIn & NewMember & { isNewUser: boolean }> & NewMember & { isNewUser: boolean })
+  | TwoFactorRequiredResponse;
 
 /** GET /auth/me */
 export type CurrentUserResponse = ApiOk<{ user: User }>;
+
+// ---------- Two-step sign-in ----------
+
+/** POST /auth/two-factor/verify (answers SignedInResponse) and /auth/two-factor/enable/verify (TwoFactorChangedResponse) */
+export interface VerifyTwoFactorRequest {
+  challengeToken: string;
+  code: string;
+}
+
+/** POST /auth/two-factor/resend */
+export type ResendTwoFactorRequest = Pick<VerifyTwoFactorRequest, 'challengeToken'>;
+
+/** PATCH /auth/two-factor/enable and /auth/two-factor/disable */
+export interface TwoFactorPasswordRequest {
+  currentPassword: string;
+}
+
+/** PATCH /auth/two-factor/enable and POST /auth/two-factor/resend: a code is on its way. */
+export type TwoFactorCodeResponse = ApiResponse<{ challenge: TwoFactorChallengeInfo }>;
+
+/** Two-step sign-in was turned on or off: the user as saved. */
+export type TwoFactorChangedResponse = ApiOk<{ message: string; user: User }>;
 
 // ---------- Sessions ----------
 

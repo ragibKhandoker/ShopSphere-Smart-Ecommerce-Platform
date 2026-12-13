@@ -3,11 +3,14 @@ import type { ApiMessage, EmailCodeInfo, ForgotPasswordResponse, VerifyResetCode
 import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { isMailConfigured, sendMail } from '../config/mailer.ts';
+import { forgetGuesses } from '../middleware/rateLimitMiddleware.ts';
 import { validated } from '../middleware/validateMiddleware.ts';
 import PasswordReset from '../models/PasswordReset.ts';
 import User from '../models/User.js';
 import { sendSecurityAlert } from '../services/accountNotifications.ts';
 import { revokeAllSessions } from '../services/sessionService.ts';
+import { clearAttempts } from '../services/signInLock.ts';
+import { cancelChallenges } from '../services/twoFactor.ts';
 import { fail, type Reply } from '../utils/apiResponse.ts';
 import {
   generateOtp,
@@ -252,11 +255,16 @@ export const resetPassword = async (req: Request, res: Reply<ApiMessage>) => {
   }
   await user.save();
 
-  // Every other reset request of this user is void, and every device is signed out.
+  // Every other reset request of this user is void, and every device is signed out. So is a sign-in with
+  // the old password that is waiting for its code; two-step sign-in itself stays on.
   await Promise.all([
     PasswordReset.deleteMany({ user: user._id, _id: { $ne: claimed._id } }),
     PasswordReset.updateOne({ _id: claimed._id }, { $unset: { otpHash: 1 } }),
     revokeAllSessions(user._id, 'password_reset'),
+    cancelChallenges(user._id),
+    // They proved the inbox is theirs, so a pause (perhaps caused by someone else) ends.
+    clearAttempts({ userId: user._id }),
+    forgetGuesses(req, claimed.email),
   ]);
 
   await sendSecurityAlert(user, 'password_reset', { at: now });

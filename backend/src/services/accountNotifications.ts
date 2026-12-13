@@ -1,6 +1,7 @@
 import type { SecurityEvent } from '../views/emails/accountEmails.ts';
 import type { CouponDoc } from './coupons.ts';
 import { maskEmail, queueEmail } from './emailService.ts';
+import { signInLockConfig } from './signInLock.ts';
 
 // Emails about an account. Neither of these throws or waits for the mail server.
 
@@ -40,12 +41,20 @@ export const sendWelcome = (user: AccountUser, coupon: CouponDoc | null) => {
 
 /**
  * Tells the owner that how they sign in has changed. `to` is for an email change: the old address is
- * the one that has to know.
+ * the one that has to know. Paused sign-ins are reported once a day at most: someone else can cause them.
  */
-export const sendSecurityAlert = (user: AccountUser, event: SecurityEvent, { at = new Date(), to = text(user.email) } = {}) =>
-  queueEmail({
-    key: `security:${user._id}:${event}:${at.getTime()}`,
+export const sendSecurityAlert = (user: AccountUser, event: SecurityEvent, { at = new Date(), to = text(user.email) } = {}) => {
+  const { maxAttempts, lockMs } = signInLockConfig();
+  return queueEmail({
+    key: `security:${user._id}:${event}:${event === 'sign_in_paused' ? at.toISOString().slice(0, 10) : at.getTime()}`,
     to,
     template: 'securityAlert',
-    data: { name: text(user.name), event, at, ...(event === 'email_changed' && { newEmail: maskEmail(text(user.email)) }) },
+    data: {
+      name: text(user.name),
+      event,
+      at,
+      ...(event === 'email_changed' && { newEmail: maskEmail(text(user.email)) }),
+      ...(event === 'sign_in_paused' && { attempts: maxAttempts, minutes: Math.round(lockMs / 60_000) }),
+    },
   });
+};

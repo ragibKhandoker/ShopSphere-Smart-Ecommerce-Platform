@@ -88,7 +88,7 @@ export const welcomeEmail = ({ name, shopName, coupon }: WelcomeData) => {
   };
 };
 
-export type SecurityEvent = 'password_reset' | 'password_changed' | 'password_set' | 'email_changed' | 'google_linked';
+export type SecurityEvent = 'password_reset' | 'password_changed' | 'password_set' | 'email_changed' | 'google_linked' | 'two_factor_enabled' | 'two_factor_disabled' | 'sign_in_paused';
 
 export interface SecurityAlertData {
   name: string;
@@ -96,9 +96,12 @@ export interface SecurityAlertData {
   at: Date;
   /** email_changed: the new address, partly hidden. */
   newEmail?: string;
+  /** sign_in_paused: how many wrong passwords, and for how long. */
+  attempts?: number;
+  minutes?: number;
 }
 
-const EVENTS: Record<SecurityEvent, { title: string; text: (d: SecurityAlertData) => string }> = {
+const EVENTS: Record<SecurityEvent, { title: string; text: (d: SecurityAlertData) => string; advice?: string }> = {
   password_reset: {
     title: `Your ${BRAND} password was changed`,
     text: () => 'Your password was reset with a code sent to this address. Every device that was signed in has been signed out.',
@@ -120,18 +123,33 @@ const EVENTS: Record<SecurityEvent, { title: string; text: (d: SecurityAlertData
     title: `Google sign-in was added to your ${BRAND} account`,
     text: () => 'You can now sign in to your account with the Google account that uses this email address.',
   },
+  two_factor_enabled: {
+    title: `Two-step sign-in is on for your ${BRAND} account`,
+    text: () => 'From now on, signing in also takes a 6-digit code that we send to this address.',
+  },
+  two_factor_disabled: {
+    title: `Two-step sign-in was turned off for your ${BRAND} account`,
+    text: () => 'Signing in no longer takes a code from this address: your password is enough.',
+  },
+  sign_in_paused: {
+    title: 'Security Alert: Your Account Sign-in Has Been Temporarily Paused',
+    text: ({ attempts, minutes }) =>
+      `We detected ${attempts} incorrect password attempts in a row, so signing in with a password is paused for ${minutes} minutes. Nobody got in.`,
+    advice: 'Someone may be guessing your password: choose a new, strong one. A password reset also ends the pause right away.',
+  },
 };
 
 /** Tells the owner about a change to how their account is reached, in case it wasn't them. */
 export const securityAlertEmail = (data: SecurityAlertData) => {
-  const { title, text } = EVENTS[data.event];
+  const { title, text, advice: ownAdvice } = EVENTS[data.event];
   const what = text(data);
   const when = `${data.at.toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Dhaka' })} (Bangladesh time)`;
   // After an email change, a password reset code would go to the new address: only support can help.
   const canReset = data.event !== 'email_changed';
-  const advice = canReset
+  const usualAdvice = canReset
     ? 'Secure your email account first, then reset your password and contact our support team.'
     : 'Contact our support team straight away, and change the password of this email account.';
+  const advice = ownAdvice ?? usualAdvice;
 
   return {
     subject: title,

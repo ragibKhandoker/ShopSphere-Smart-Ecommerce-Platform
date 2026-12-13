@@ -1,6 +1,8 @@
 import type { Request, Response } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit, type Options } from 'express-rate-limit';
 import { fail } from '../utils/apiResponse.ts';
+import { loginRequest } from '../validators/authValidator.ts';
+import { validated } from './validateMiddleware.ts';
 
 // Per-IP limits for the sign-up and sign-in endpoints. They sit in front of the per-email limits in
 // registrationController (60 s cooldown, codes per hour, 5 tries per code), so one address
@@ -12,17 +14,27 @@ const limitFromEnv = (name: string, fallback: number) => {
   return Number.isInteger(n) && n > 0 ? n : fallback;
 };
 
-const limiter = (envName: string, fallbackMax: number, message: string, { skipSuccessfulRequests = false } = {}) =>
+const limiter = (
+  envName: string,
+  fallbackMax: number,
+  message: string,
+  {
+    skipSuccessfulRequests = false,
+    windowMs = 15 * 60_000,
+    ...options
+  }: Pick<Partial<Options>, 'skipSuccessfulRequests' | 'keyGenerator' | 'requestWasSuccessful'> & { windowMs?: number } = {},
+) =>
   rateLimit({
-    windowMs: 15 * 60_000,
+    windowMs,
     limit: () => limitFromEnv(envName, fallbackMax),
     skipSuccessfulRequests,
+    ...options,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
-    handler: (req: Request, res: Response, _next, options) => {
+    handler: (req: Request, res: Response, _next, { statusCode }) => {
       const resetTime = (req as Request & { rateLimit?: { resetTime?: Date } }).rateLimit?.resetTime;
       const retryAfter = resetTime ? Math.max(1, Math.ceil((resetTime.getTime() - Date.now()) / 1000)) : 900;
-      fail(res, options.statusCode, 'RATE_LIMITED', message, { retryAfter });
+      fail(res, statusCode, 'RATE_LIMITED', message, { retryAfter });
     },
   });
 
@@ -53,6 +65,54 @@ export const loginLimiter = limiter(
   10,
   'Too many failed sign-in attempts from this network. Please wait 15 minutes and try again.',
   { skipSuccessfulRequests: true },
+);
+
+const guessKey = (req: Request, email: string) => `${ipKeyGenerator(req.ip ?? '')}|${email}`;
+
+/**
+ * POST /api/auth/login: 15 wrong passwords per IP for one email per 24 hours. services/signInLock.ts pauses
+ * an account whoever is guessing; this keeps one attacker from pausing it again and again, as their tries
+ * stop reaching it. Goes after validateRequest(loginRequest). The controller says what was a wrong password:
+ * tries refused during a pause don't count.
+ */
+export const accountGuessLimiter = limiter(
+  'LOGIN_GUESS_DAILY_LIMIT',
+  15,
+  'Too many wrong passwords for this account from this network today. Reset your password, or try again tomorrow.',
+  {
+    windowMs: 24 * 60 * 60_000,
+    skipSuccessfulRequests: true,
+    requestWasSuccessful: (_req, res) => res.locals.wrongPassword !== true,
+    keyGenerator: (req) => guessKey(req, validated(req, loginRequest).body.email),
+  },
+);
+
+/** After a password reset from this IP. */
+export const forgetGuesses = (req: Request, email: string) => accountGuessLimiter.resetKey(guessKey(req, email));
+
+/** POST /api/auth/two-factor/verify and /enable/verify: 30 code checks per IP per 15 minutes. */
+export const twoFactorVerifyLimiter = limiter(
+  'TWO_FACTOR_VERIFY_RATE_LIMIT',
+  30,
+  'Too many verification attempts from this network. Please wait a few minutes and try again.',
+);
+
+/** POST /api/auth/two-factor/resend: 10 resends per IP per 15 minutes. */
+export const twoFactorResendLimiter = limiter(
+  'TWO_FACTOR_RESEND_RATE_LIMIT',
+  10,
+  'Too many code requests from this network. Please wait a few minutes and try again.',
+);
+
+/**
+ * PATCH /api/auth/two-factor/enable and /disable: 10 per account per 15 minutes, whatever the network,
+ * so a stolen session can't be used to guess the password. Goes after authMiddleware.
+ */
+export const twoFactorSettingsLimiter = limiter(
+  'TWO_FACTOR_SETTINGS_RATE_LIMIT',
+  10,
+  'Too many attempts to change two-step sign-in. Please wait 15 minutes and try again.',
+  { keyGenerator: (req) => (req as Request & { user: { id: string } }).user.id },
 );
 
 /** POST /api/auth/refresh: 60 per IP per 15 minutes (a tab refreshes about every 15 minutes). */

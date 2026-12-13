@@ -3,6 +3,7 @@ import { useState } from 'react';
 import AccountPanel from '../../components/account/AccountPanel.tsx';
 import ChangePasswordForm from '../../components/account/ChangePasswordForm.tsx';
 import SessionList from '../../components/account/SessionList.tsx';
+import TwoFactorPanel from '../../components/account/TwoFactorPanel.tsx';
 
 const TIPS = [
   'Use at least 8 characters with upper and lower case letters and a number',
@@ -11,16 +12,17 @@ const TIPS = [
   'Never share your password, including with our support team',
 ];
 
-// Password & security: change password, and the devices signed in to the account.
+// Password & security: change password, two-step sign-in, and the devices signed in to the account.
 export default function AccountSecurity() {
-  // A password change signs the other devices out: reload the list after one.
-  const [sessionsKey, setSessionsKey] = useState(0);
+  // A password change signs the other devices out, and a first password makes two-step sign-in possible:
+  // reload both after one.
+  const [passwordKey, setPasswordKey] = useState(0);
 
   return (
     <div className="acc-stack">
       <AccountPanel title="Change password" description="Choose a strong password you don’t use anywhere else.">
         <div className="security-grid">
-          <ChangePasswordForm onChanged={() => setSessionsKey((k) => k + 1)} />
+          <ChangePasswordForm onChanged={() => setPasswordKey((k) => k + 1)} />
           <aside className="security-tips" aria-label="Password tips">
             <strong>Tips for a strong password</strong>
             <ul>
@@ -34,7 +36,9 @@ export default function AccountSecurity() {
         </div>
       </AccountPanel>
 
-      <SessionList reloadKey={sessionsKey} />
+      <TwoFactorPanel reloadKey={passwordKey} />
+
+      <SessionList reloadKey={passwordKey} />
     </div>
   );
 }

@@ -1,6 +1,8 @@
 import User from '../models/User.js';
 import * as fields from '../validators/commonValidator.ts';
 import { revokeAllSessions } from './sessionService.ts';
+import { clearAttempts } from './signInLock.ts';
+import { cancelChallenges } from './twoFactor.ts';
 
 // The store's own admin account, described by ADMIN_EMAIL / ADMIN_PASSWORD / ADMIN_NAME in the
 // environment. Public sign-up can never create an admin, so the first one comes from here.
@@ -32,8 +34,12 @@ export const ensureAdminAccount = async ({ resetPassword = false } = {}): Promis
     if (!resetPassword) return { status: 'exists', email };
     existing.password = password;
     existing.passwordChangedAt = new Date();
+    // The way back in when the inbox (or the mail server) that receives the sign-in codes is lost.
+    existing.set({ twoFactorEnabled: false, twoFactorMethod: null, twoFactorEnabledAt: null });
     await existing.save();
     await revokeAllSessions(existing._id, 'password_changed');
+    await cancelChallenges(existing._id);
+    await clearAttempts({ userId: existing._id });
     return { status: 'password-reset', email };
   }
 

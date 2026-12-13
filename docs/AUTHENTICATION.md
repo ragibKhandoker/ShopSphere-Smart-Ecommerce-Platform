@@ -41,9 +41,13 @@ appears in a JSON response.
 
 - Wrong password and unknown email give the same `401 Invalid email or password`, after the same
   bcrypt work (no account discovery by message or timing).
+- 5 wrong passwords in a row pause password sign-in for 15 minutes: `423 ACCOUNT_TEMPORARILY_LOCKED`. See
+  [ACCOUNT_LOCKOUT.md](ACCOUNT_LOCKOUT.md).
 - On success a new session (token family) is created: refresh cookie + `200 { data: { accessToken, user } }`.
 - `remember: false` ("Keep me signed in" unticked) makes the cookie a browser-session cookie.
 - Google sign-in (`POST /api/auth/google`) ends the same way.
+- With [two-step sign-in](TWO_FACTOR.md) on, both answer `202` with a challenge instead and email a code. The session
+  starts in `POST /api/auth/two-factor/verify`.
 - `loginAs: "admin"` (the form's **Admin** option, `/login?type=admin`) lets only admin accounts in;
   anyone else gets `403 NOT_ADMIN` and no session. It never grants a role.
 
@@ -52,7 +56,8 @@ appears in a JSON response.
 Public sign-up can't create an admin. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (optionally
 `ADMIN_NAME`) in `backend/.env`; the server creates the account on its next start, or run
 `npm run create-admin`. An existing account is left alone, so a password changed on the site
-survives restarts. Forgotten password: `npm run create-admin -- --reset-password`.
+survives restarts. Forgotten password: `npm run create-admin -- --reset-password`
+(this also turns two-step sign-in off).
 
 The address isn't verified, so it can't be used to get in: password-reset emails and Google
 linking are refused for admins with an unverified email. `npm run make-admin -- <email>`
@@ -139,7 +144,8 @@ countdowns are in `sessionStorage` (`utils/pendingReset.ts`) so a refresh on the
 |---|---|---|---|
 | POST | `/api/auth/register` | none | `202 { verification }` |
 | POST | `/api/auth/verify-otp` | none | `201 { data: { accessToken, user } }` + cookie |
-| POST | `/api/auth/login` | none | `200 { data: { accessToken, user } }` + cookie |
+| POST | `/api/auth/login` | none | `200 { data: { accessToken, user } }` + cookie, or `202` with a two-step challenge |
+| | `/api/auth/two-factor/*` | | see [TWO_FACTOR.md](TWO_FACTOR.md) |
 | POST | `/api/auth/google` | none | `200/201 { data: { accessToken, user, isNewUser } }` + cookie |
 | POST | `/api/auth/refresh` | cookie + CSRF header | `200 { data: { accessToken } }` + rotated cookie |
 | POST | `/api/auth/logout` | cookie + CSRF header | `200`, cookie cleared |
@@ -172,7 +178,7 @@ Example login reply:
 - **CORS**: credentials are allowed only for the origins in `CLIENT_URL` (in development also any
   `http://localhost:*` / `http://127.0.0.1:*`). Other origins can read only the public API, without cookies.
 - **Rate limits** per IP per 15 minutes: failed logins 10 (`LOGIN_RATE_LIMIT`), refresh 60
-  (`REFRESH_RATE_LIMIT`), plus the existing sign-up limits.
+  (`REFRESH_RATE_LIMIT`), plus the existing sign-up limits. Also 15 wrong passwords per IP for one email per day.
 - Token responses are sent with `Cache-Control: no-store`.
 - Tokens from before this system (7-day JWTs without `sid`) are rejected.
 - `TTL` index on `expiresAt` deletes old tokens; indexes on `tokenHash` (unique), `family`, `user`.
@@ -230,5 +236,6 @@ Either way: `NODE_ENV=production`, a long random `JWT_ACCESS_SECRET`, and HTTPS.
 | `COOKIE_SAME_SITE` | `lax` | `strict`, `lax` or `none` |
 | `COOKIE_SECURE` | `true` in production | forced `true` with `SameSite=None` |
 | `LOGIN_RATE_LIMIT` / `REFRESH_RATE_LIMIT` | `10` / `60` | per IP per 15 minutes |
+| `LOGIN_MAX_ATTEMPTS` / `LOGIN_LOCK_MINUTES` / `LOGIN_GUESS_DAILY_LIMIT` | `5` / `15` / `15` | [ACCOUNT_LOCKOUT.md](ACCOUNT_LOCKOUT.md) |
 | `RESET_OTP_EXPIRY_MINUTES` / `RESET_TOKEN_EXPIRY_MINUTES` | `10` / `10` | forgot password |
 | `FORGOT_PASSWORD_RATE_LIMIT` / `RESET_VERIFY_RATE_LIMIT` / `RESET_PASSWORD_RATE_LIMIT` | `10` / `30` / `10` | per IP per 15 minutes |
