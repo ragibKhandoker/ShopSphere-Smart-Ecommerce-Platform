@@ -161,6 +161,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | GET    | `/api/auth/me`           | 🔒 `Authorization: Bearer <access token>` → current user              |
 | GET    | `/api/products`          | Query: `search`, filters, `sort`, `page`, `limit`: see [docs/PRODUCT_FILTERS.md](docs/PRODUCT_FILTERS.md) |
 | GET    | `/api/products/brands`   | Brands with product counts                                            |
+| GET    | `/api/products/search-suggestions` | Products for the search box while typing: see [docs/SEARCH.md](docs/SEARCH.md) |
 | GET    | `/api/products/:id`      | Live products only (no drafts); never includes the cost price         |
 | POST   | `/api/products`          | 🔒 Admin (multipart, photos) or approved seller (JSON, photo link)    |
 | PUT    | `/api/products/:id`      | 🔒 Same; sellers only their own products                              |
@@ -186,7 +187,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 
 > 🔒 = access token, 🍪 = refresh cookie. How sign-in sessions work: [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md). Two-step sign-in: [docs/TWO_FACTOR.md](docs/TWO_FACTOR.md).
 >
-> Product endpoints in detail: [docs/PRODUCTS.md](docs/PRODUCTS.md). Categories: [docs/CATEGORIES.md](docs/CATEGORIES.md). Wishlist: [docs/WISHLIST.md](docs/WISHLIST.md).
+> Product endpoints in detail: [docs/PRODUCTS.md](docs/PRODUCTS.md). Search: [docs/SEARCH.md](docs/SEARCH.md). Categories: [docs/CATEGORIES.md](docs/CATEGORIES.md). Wishlist: [docs/WISHLIST.md](docs/WISHLIST.md).
 > Profile: [docs/PROFILE.md](docs/PROFILE.md). Coupons: [docs/COUPONS.md](docs/COUPONS.md).
 > The banner / testimonial write endpoints are not protected yet.
 

@@ -1,6 +1,6 @@
-import type { ProductDeal, ProductFacets, ProductSort, StockStatus } from '@shopsphere/shared';
+import type { ProductDeal, ProductFacets, ProductSort, SearchSuggestion, StockStatus } from '@shopsphere/shared';
 import type { PipelineStage } from 'mongoose';
-import Product, { DEFAULT_LOW_STOCK } from '../models/Product.js';
+import Product, { DEFAULT_LOW_STOCK, LISTED } from '../models/Product.js';
 import { productJson } from '../utils/modelJson.ts';
 import { skipFor } from '../validators/commonValidator.ts';
 import type { ProductFilterQuery } from '../validators/productValidator.ts';
@@ -45,14 +45,16 @@ const anyOf = (conditions: Filter[]): Filter => ({ $or: conditions });
 
 type FilterGroup = 'category' | 'brand' | 'price' | 'rating' | 'stock' | 'deal';
 
+/** In any of these categories or their sub-categories. An unknown or hidden one has no products to show. */
+const inCategories = (slugs: string[], tree: CategoryTree | null): Filter => {
+  const nodes = slugs.map((slug) => tree?.bySlug.get(slug)).filter((node) => node?.visible) as CategoryNode[];
+  return { categoryId: { $in: nodes.flatMap((node) => visibleSubtree(node).map((c) => c._id)) } };
+};
+
 /** One condition per filter in use. `tree` is only needed to look up categories. */
 const filterGroups = (q: ProductFilterQuery, tree: CategoryTree | null) => {
   const groups: Partial<Record<FilterGroup, Filter>> = {};
-  if (q.category.length) {
-    // A category brings its sub-categories. An unknown or hidden one has no products to show.
-    const nodes = q.category.map((slug) => tree?.bySlug.get(slug)).filter((node) => node?.visible) as CategoryNode[];
-    groups.category = { categoryId: { $in: nodes.flatMap((node) => visibleSubtree(node).map((c) => c._id)) } };
-  }
+  if (q.category.length) groups.category = inCategories(q.category, tree);
   if (q.brand.length) groups.brand = { brand: { $in: q.brand.map((b) => new RegExp(`^${escapeRegex(b.slice(0, 40))}$`, 'i')) } };
   if (q.minPrice !== undefined || q.maxPrice !== undefined) {
     groups.price = { price: { ...(q.minPrice !== undefined && { $gte: q.minPrice }), ...(q.maxPrice !== undefined && { $lte: q.maxPrice }) } };
@@ -68,6 +70,61 @@ const filterGroups = (q: ProductFilterQuery, tree: CategoryTree | null) => {
 /** The database filter: `base` (which products the list is about) and every filter in use. */
 export const productFilter = (base: Filter, q: ProductFilterQuery, tree: CategoryTree | null): Filter =>
   allOf([base, ...Object.values(filterGroups(q, tree))]);
+
+// ---------- Searching ----------
+
+/** The start of a word. In JavaScript it needs the "u" flag; the database always reads it this way. */
+const WORD_START = '(^|[^\\p{L}\\p{N}])';
+const MAX_WORDS = 8;
+
+export interface ProductSearch {
+  filter: Filter;
+  /** How well a product fits: its name first, then the brand, the tags and the category. */
+  score: unknown;
+}
+
+/**
+ * Finds products by what was typed: as a whole anywhere in the name, the brand or the category, or word by
+ * word ("galaxy ultra"), where each must start a word in one of those. The suggestions under the search
+ * box highlight by the same rule (frontend/src/utils/highlight.ts).
+ */
+export const productSearch = (search: string, tree: CategoryTree): ProductSearch => {
+  const categoryIds = (re: RegExp) =>
+    tree.all.filter((c) => c.visible && re.test(c.name)).flatMap((c) => visibleSubtree(c).map((n) => n._id));
+  const found = (text: string, start: string): Filter => {
+    const re = new RegExp(start + escapeRegex(text), 'iu');
+    return anyOf([
+      { title: re },
+      { brand: re },
+      { category: re },
+      { subcategory: re },
+      { tags: new RegExp(WORD_START + escapeRegex(text), 'iu') },
+      { categoryId: { $in: categoryIds(re) } },
+    ]);
+  };
+
+  const words = [...new Set(search.split(' '))].slice(0, MAX_WORDS);
+  const text = escapeRegex(search);
+  const points = (input: string, regex: string, score: number) => ({
+    $cond: [{ $regexMatch: { input, regex, options: 'i' } }, score, 0],
+  });
+  return {
+    filter: words.length > 1 ? anyOf([found(search, ''), allOf(words.map((word) => found(word, WORD_START)))]) : found(search, ''),
+    score: {
+      $add: [
+        points('$title', text, 20),
+        points('$title', WORD_START + text, 10),
+        points('$title', `^${text}`, 10),
+        points('$brand', `^${text}$`, 25),
+        points('$brand', text, 5),
+        { $cond: [{ $in: [{ $literal: search.toLowerCase() }, { $ifNull: ['$tags', []] }] }, 8, 0] },
+        points('$category', text, 4),
+        { $cond: [{ $in: ['$categoryId', categoryIds(new RegExp(text, 'iu'))] }, 4, 0] },
+        ...(words.length > 1 ? words.map((word) => points('$title', WORD_START + escapeRegex(word), 3)) : []),
+      ],
+    },
+  };
+};
 
 // ---------- Sorting ----------
 
@@ -90,25 +147,6 @@ const SORTS: Record<Exclude<ProductSort, 'relevance'>, ProductOrder> = {
   discount: { score: DISCOUNT_SHARE, sort: { score: -1, sold: -1 } },
 };
 
-/** How well a product fits what was typed: its name first, then the brand, the tags and the category. */
-const searchScore = (search: string) => {
-  const text = escapeRegex(search);
-  const points = (input: string, regex: string, score: number) => ({
-    $cond: [{ $regexMatch: { input, regex, options: 'i' } }, score, 0],
-  });
-  return {
-    $add: [
-      points('$title', text, 20),
-      points('$title', `(^|[^\\p{L}\\p{N}])${text}`, 10), // a whole word, or the start of one
-      points('$title', `^${text}`, 10),
-      points('$brand', `^${text}$`, 25),
-      points('$brand', text, 5),
-      { $cond: [{ $in: [search.toLowerCase(), { $ifNull: ['$tags', []] }] }, 8, 0] },
-      points('$category', text, 4),
-    ],
-  };
-};
-
 /** sortBy=...&sortOrder=asc|desc, the older way to ask for an order. */
 const SORT_FIELDS: Record<NonNullable<ProductFilterQuery['sortBy']>, string[]> = {
   price: ['price'],
@@ -117,11 +155,11 @@ const SORT_FIELDS: Record<NonNullable<ProductFilterQuery['sortBy']>, string[]> =
   rating: ['rating', 'reviews'],
 };
 
-/** `usual`: the list's own order, for "relevance" when nothing was searched for. */
+/** `usual`: the list's own order, for "relevance" when nothing was searched for. `score`: the search's. */
 export const productOrder = (
   { sort, sortBy, sortOrder }: Pick<ProductFilterQuery, 'sort' | 'sortBy' | 'sortOrder'>,
   usual: Sort,
-  search = '',
+  score?: unknown,
 ): ProductOrder => {
   if (sortBy) {
     // Cheapest first for prices; newest / best first for the rest.
@@ -129,29 +167,29 @@ export const productOrder = (
     return { sort: Object.fromEntries(SORT_FIELDS[sortBy].map((f) => [f, direction])) };
   }
   if (sort && sort !== 'relevance') return SORTS[sort];
-  return search ? { score: searchScore(search), sort: { score: -1, reviews: -1 } } : { sort: usual };
+  return score ? { score, sort: { score: -1, reviews: -1 } } : { sort: usual };
 };
 
 // ---------- Reading ----------
 
-/** The products of one page, in order. */
-const findPage = async (filter: Filter, { sort, score }: ProductOrder, paging: { page: number; limit: number }) => {
+/** The products of one page, in order. `fields`: only these (names with spaces), else all. */
+const findPage = async (filter: Filter, { sort, score }: ProductOrder, paging: { page: number; limit: number }, fields = '') => {
   // _id last: products with equal values keep one order, so none repeats on the next page. It goes
   // the way of the field before it, so one index serves both directions.
   const order: Sort = { ...sort, _id: Object.values(sort).at(-1) ?? -1 };
   const skip = skipFor(paging);
-  if (!score) return Product.find(filter).sort(order).skip(skip).limit(paging.limit);
+  if (!score) return Product.find(filter).select(fields).sort(order).skip(skip).limit(paging.limit);
 
   // The database scores and orders ids only; the page's products are then read as usual.
-  const fields = Object.fromEntries(Object.keys(sort).filter((f) => f !== 'score').map((f) => [f, 1]));
+  const sortFields = Object.fromEntries(Object.keys(sort).filter((f) => f !== 'score').map((f) => [f, 1]));
   const rows: { _id: unknown }[] = await Product.aggregate([
     { $match: filter },
-    { $project: { ...fields, score } },
+    { $project: { ...sortFields, score } },
     { $sort: order },
     { $skip: skip },
     { $limit: paging.limit },
   ] as PipelineStage[]);
-  const found = new Map((await Product.find({ _id: { $in: rows.map((r) => r._id) } })).map((p) => [String(p._id), p]));
+  const found = new Map((await Product.find({ _id: { $in: rows.map((r) => r._id) } }).select(fields)).map((p) => [String(p._id), p]));
   return rows.flatMap((r) => found.get(String(r._id)) ?? []);
 };
 
@@ -159,6 +197,37 @@ const findPage = async (filter: Filter, { sort, score }: ProductOrder, paging: {
 export const listProductPage = async (filter: Filter, order: ProductOrder, { page, limit }: { page: number; limit: number }) => {
   const [products, total] = await Promise.all([findPage(filter, order, { page, limit }), Product.countDocuments(filter)]);
   return { products: products.map(productJson), total, page, limit, pages: Math.ceil(total / limit) };
+};
+
+/** The best matches for what is being typed, with only what a suggestion shows. */
+export const suggestProducts = async (
+  { search, category, limit }: { search: string; category: string[]; limit: number },
+  tree: CategoryTree,
+): Promise<SearchSuggestion[]> => {
+  const { filter, score } = productSearch(search, tree);
+  const scope = category.length ? [inCategories(category, tree)] : [];
+  const products = await findPage(
+    allOf([LISTED, filter, ...scope]),
+    productOrder({}, {}, score),
+    { page: 1, limit },
+    'title brand categoryId price oldPrice image stock availability',
+  );
+  return products.map((product) => {
+    const { id, title, brand, price, oldPrice, discount, image, stock, availability } = productJson(product);
+    const node = tree.byId.get(String(product.categoryId));
+    return {
+      id,
+      title,
+      brand,
+      categoryName: node?.visible ? node.name : '',
+      price,
+      ...(discount > 0 && { oldPrice }),
+      discount,
+      image,
+      stock,
+      availability,
+    };
+  });
 };
 
 /**

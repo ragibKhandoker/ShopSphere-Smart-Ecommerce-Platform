@@ -1,4 +1,4 @@
-import type { ApiMessage, BrandListResponse, ImageLayoutEntry, ProductListResponse, ProductResponse, SaveProductResponse, ValidationErrors } from '@shopsphere/shared';
+import type { ApiMessage, BrandListResponse, ImageLayoutEntry, ProductListResponse, ProductResponse, SaveProductResponse, SearchSuggestionsResponse, ValidationErrors } from '@shopsphere/shared';
 import type { Request, Response } from 'express';
 import { uploadConfig } from '../config/uploadConfig.ts';
 import { uploadedImages } from '../middleware/uploadMiddleware.ts';
@@ -21,7 +21,7 @@ import {
   type ExistingImage,
 } from '../utils/productImages.ts';
 import { loadCategoryTree } from '../services/categoryTree.ts';
-import { escapeRegex, listProductPage, productFacets, productFilter, productOrder } from '../services/productListing.ts';
+import { listProductPage, productFacets, productFilter, productOrder, productSearch, suggestProducts } from '../services/productListing.ts';
 import { forgetProduct } from '../services/wishlist.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
 import { productJson } from '../utils/modelJson.ts';
@@ -31,6 +31,7 @@ import {
   priceRuleError,
   productPageRequest,
   productRequest,
+  suggestionsRequest,
   updateProductRequest,
 } from '../validators/productValidator.ts';
 
@@ -73,22 +74,30 @@ export const getProducts = async (req: Request, res: Reply<ProductListResponse>)
     delete base.visibility;
   }
 
-  if (q.search) {
-    const re = new RegExp(escapeRegex(q.search), 'i');
-    base.$or = [{ title: re }, { brand: re }, { category: re }, { tags: q.search.toLowerCase() }];
-  }
+  // The carousels of the home page need no categories: they don't look them up.
+  const tree = q.search || q.facets || q.category.length ? await loadCategoryTree() : null;
+  const search = q.search && tree ? productSearch(q.search, tree) : undefined;
+  Object.assign(base, search?.filter);
   if (q.flashSale) base.isFlashSale = true;
   if (q.bestSeller) base.isBestSeller = true;
   if (q.newArrival) base.isNewArrival = true;
   if (q.featured) base.isFeatured = true;
 
-  // The carousels of the home page need neither: they don't look the categories up.
-  const tree = q.facets || q.category.length ? await loadCategoryTree() : null;
   const [list, facets] = await Promise.all([
-    listProductPage(productFilter(base, q, tree), productOrder(q, { reviews: -1 }, q.search), q),
+    listProductPage(productFilter(base, q, tree), productOrder(q, { reviews: -1 }, search?.score), q),
     q.facets && tree ? productFacets(base, q, tree) : undefined,
   ]);
   res.json({ ...list, ...(facets && { facets }) });
+};
+
+const MIN_SEARCH = 2;
+
+// GET /api/products/search-suggestions?search=sam&category=&limit=8
+// Best matches for the search box, while typing. `category` as in GET /api/products.
+export const getSearchSuggestions = async (req: Request, res: Reply<SearchSuggestionsResponse>) => {
+  const { query } = validated(req, suggestionsRequest);
+  const suggestions = query.search.length < MIN_SEARCH ? [] : await suggestProducts(query, await loadCategoryTree());
+  res.json({ success: true, suggestions });
 };
 
 // GET /api/products/brands

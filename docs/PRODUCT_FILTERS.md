@@ -48,7 +48,7 @@ A wrong value answers `400 INVALID_QUERY` and names the parameter. Unknown param
 
 | `sort` | Order |
 | --- | --- |
-| `relevance` (default) | With a search: best match (name, brand, tags, category). Without: most reviewed in the shop, most sold on a category page |
+| `relevance` (default) | With a search: best match ([what matches](SEARCH.md#what-matches)). Without: most reviewed in the shop, most sold on a category page |
 | `price_asc`, `price_desc` | What the customer pays |
 | `newest` | Date added |
 | `popular` | Quantity sold |

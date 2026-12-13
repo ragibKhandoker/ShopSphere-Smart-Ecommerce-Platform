@@ -117,6 +117,25 @@ export interface ProductList extends PaginationMeta {
 /** GET /products. Sent without `success`. */
 export type ProductListResponse = ProductList & { facets?: ProductFacets };
 
+/** Query of GET /products/search-suggestions */
+export interface SearchSuggestionQuery {
+  /** Fewer than 2 characters: no suggestions. */
+  search: string;
+  /** Only in this category. */
+  category?: string;
+  limit?: number;
+}
+
+/** A product as the search box suggests it. */
+export interface SearchSuggestion
+  extends Pick<Product, 'id' | 'title' | 'brand' | 'price' | 'oldPrice' | 'discount' | 'image' | 'stock' | 'availability'> {
+  /** '' when its category is hidden. */
+  categoryName: string;
+}
+
+/** GET /products/search-suggestions. Best match first. */
+export type SearchSuggestionsResponse = ApiOk<{ suggestions: SearchSuggestion[] }>;
+
 /** GET /products/:id. Sent bare. */
 export type ProductResponse = Product;
 

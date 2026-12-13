@@ -5,6 +5,7 @@ import {
   getBrands,
   getProductById,
   getProducts,
+  getSearchSuggestions,
   updateProduct,
 } from '../controllers/productController.ts';
 import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
@@ -17,6 +18,7 @@ import {
   listProductsRequest,
   productPageRequest,
   productRequest,
+  suggestionsRequest,
   updateProductRequest,
 } from '../validators/productValidator.ts';
 
@@ -31,6 +33,7 @@ router
   .get(validateRequest(listProductsRequest), getProducts)
   .post(...canManage, productImageUpload, validateRequest(createProductRequest), createProduct);
 router.get('/brands', getBrands);
+router.get('/search-suggestions', validateRequest(suggestionsRequest), getSearchSuggestions);
 router
   .route('/:id')
   .get(validateRequest(productPageRequest), getProductById)

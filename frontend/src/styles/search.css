@@ -1,0 +1,246 @@
+/* The suggestions under the header's search box. */
+
+.search-bar {
+  position: relative;
+}
+
+.search-bar__spinner {
+  flex: none;
+  margin-right: 10px;
+  color: var(--primary);
+  animation: search-spin 0.8s linear infinite;
+}
+
+@keyframes search-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.suggestions {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: -1.5px;
+  left: -1.5px;
+  z-index: 55; /* above the category menu and the page */
+  display: flex;
+  flex-direction: column;
+  max-height: min(600px, var(--room, 70vh));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  color: var(--text);
+  animation: suggestions-in 0.16s var(--ease);
+}
+
+@keyframes suggestions-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.suggestions__list {
+  flex: 1;
+  min-height: 0;
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  scroll-margin: 6px;
+}
+
+a.suggestion:hover {
+  background: var(--surface-2);
+}
+
+a.suggestion.is-active {
+  background: var(--primary-soft);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.suggestion__image {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--light);
+}
+
+.suggestion__image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.suggestion__text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.suggestion__title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.suggestion__meta {
+  overflow: hidden;
+  font-size: 12.5px;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suggestion mark {
+  border-radius: 3px;
+  background: #ffe58a;
+  color: #0f172a;
+}
+
+:root[data-theme='dark'] .suggestion mark {
+  background: #fcd34d;
+}
+
+.suggestion__price {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.suggestion__price strong {
+  font-size: 14.5px;
+  color: var(--ink);
+}
+
+.suggestion__off {
+  font-weight: 700;
+  color: var(--accent-dark);
+}
+
+.suggestions__state {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 28px 20px;
+  font-size: 13.5px;
+  color: var(--muted);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.suggestions__state strong {
+  margin-top: 6px;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.suggestions__state .btn {
+  margin-top: 10px;
+}
+
+.suggestions__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+  padding: 0 14px 0 6px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.suggestions__foot button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 46px;
+  padding: 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.suggestions__foot button svg {
+  flex: none;
+}
+
+.suggestions__foot button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suggestions__foot button:hover span {
+  text-decoration: underline;
+}
+
+.suggestions__keys {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.suggestions__keys kbd {
+  display: inline-block;
+  min-width: 20px;
+  margin-left: 4px;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 11px;
+  text-align: center;
+}
+
+/* Keyboard hints are for keyboards. */
+@media (max-width: 1100px), (pointer: coarse) {
+  .suggestions__keys {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  /* 16px: iPhones zoom in on smaller boxes. */
+  .search-bar__input {
+    font-size: 16px;
+  }
+
+  .suggestion {
+    gap: 10px;
+    padding: 6px 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .suggestions {
+    animation: none;
+  }
+}

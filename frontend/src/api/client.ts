@@ -23,6 +23,8 @@ import type {
   RegisterRequest,
   RegisterResponse,
   ResendCodeRequest,
+  SearchSuggestionQuery,
+  SearchSuggestionsResponse,
   SubscribeRequest,
   SubscribeResponse,
   TestimonialListResponse,
@@ -135,6 +137,8 @@ const post = <T>(path: string, body: object = {}) => send<T>('POST', path, body)
 export const api = {
   getProducts: (params?: ProductQuery) => request<ProductListResponse>(`/products${toQuery(params)}`),
   getProduct: (id: string) => request<ProductResponse>(`/products/${id}`),
+  searchSuggestions: (params: SearchSuggestionQuery, signal?: AbortSignal) =>
+    request<SearchSuggestionsResponse>(`/products/search-suggestions${toQuery(params)}`, { signal }),
   getBrands: () => request<BrandListResponse>('/products/brands'),
   getBanners: (placement?: BannerPlacement) => request<BannerListResponse>(`/banners${toQuery({ placement })}`),
   getTestimonials: () => request<TestimonialListResponse>('/testimonials'),

@@ -181,11 +181,12 @@ export const idInUrl = (message: string, code: ApiErrorCode, status = 400) =>
 
 export const optionalInUrl = <S extends z.ZodType>(schema: S) => z.preprocess((v) => (v === '' ? undefined : v), schema);
 
-/** ?search=: at most 80 characters of it are used. */
+/** ?search=: at most 80 characters of it are used. Control characters (the database refuses a NUL)
+ *  and several spaces count as one space. */
 export const searchText = optionalInUrl(
   z
     .string('search must be a text')
-    .transform((v) => v.trim().slice(0, 80))
+    .transform((v) => v.replace(/[\p{Cc}\s]+/gu, ' ').trim().slice(0, 80).trim())
     .default(''),
 );
 

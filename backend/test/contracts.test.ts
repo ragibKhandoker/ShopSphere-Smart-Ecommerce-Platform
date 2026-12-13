@@ -27,6 +27,7 @@ import type {
   SellerApplication,
   SellerInfo,
   SellerOrder,
+  SearchSuggestion,
   SellerProduct,
   ShippingAddress,
   DeviceDetails,
@@ -252,6 +253,18 @@ const facets = obj<ProductFacets>({
   ratings: list(obj({ rating: num, count: num })),
   stock: obj({ in_stock: num, low_stock: num, out_of_stock: num }),
   deals: obj({ sale: num, flash: num, featured: num, best: num, new: num }),
+});
+const suggestion = obj<SearchSuggestion>({
+  id: str,
+  title: str,
+  brand: str,
+  categoryName: str,
+  price: num,
+  oldPrice: opt(num),
+  discount: num,
+  image: str,
+  stock: num,
+  availability: opt(availability),
 });
 const adminProduct = obj<AdminProduct>({ ...adminProductFields, seller: orNull(obj({ shopName: str })) });
 const sellerProduct = obj<SellerProduct>({
@@ -508,6 +521,8 @@ describe('replies match the contract', () => {
     paging(page, 'page');
     assert.equal(page.products.length, 2);
     list(product)(page.products, 'products');
+    const { suggestions } = await ok('get', `/products/search-suggestions?search=${encodeURIComponent(page.products[0].title)}`);
+    list(suggestion)(suggestions, 'suggestions');
     const details = await ok('get', `/products/${sellerProductId}`);
     product(details, 'product');
     assert.equal(details.seller.shopName, 'Gadget House');

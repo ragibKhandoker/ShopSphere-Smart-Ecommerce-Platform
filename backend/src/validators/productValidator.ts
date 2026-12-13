@@ -307,6 +307,11 @@ export const listProductsRequest = {
   ),
 };
 
+// GET /api/products/search-suggestions
+export const suggestionsRequest = {
+  query: z.object({ search: searchText, category: filterFields.category, limit: paging(8, 10).limit }),
+};
+
 const STATUS_FILTERS = ['all', 'active', 'draft', 'archived'] as const satisfies readonly AdminProductQuery['status'][];
 const STOCK_FILTERS = ['all', 'in_stock', 'low_stock', 'out_of_stock'] as const satisfies readonly AdminProductQuery['stock'][];
 export const ADMIN_SORTS = ['newest', 'oldest', 'name', 'price_asc', 'price_desc', 'stock_asc', 'stock_desc'] as const;
