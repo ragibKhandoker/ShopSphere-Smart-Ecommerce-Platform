@@ -3,11 +3,12 @@ import type { ApiMessage, EmailCodeInfo, ForgotPasswordResponse, VerifyResetCode
 import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { isMailConfigured, sendMail } from '../config/mailer.ts';
+import { validated } from '../middleware/validateMiddleware.ts';
 import PasswordReset from '../models/PasswordReset.ts';
 import User from '../models/User.js';
 import { sendSecurityAlert } from '../services/accountNotifications.ts';
 import { revokeAllSessions } from '../services/sessionService.ts';
-import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
+import { fail, type Reply } from '../utils/apiResponse.ts';
 import {
   generateOtp,
   generateTicket,
@@ -19,12 +20,7 @@ import {
   waitMessage,
   type SendBlock,
 } from '../utils/otp.ts';
-import {
-  RESET_TOKEN_RE,
-  validateForgotPassword,
-  validateResetPassword,
-  validateVerifyResetCode,
-} from '../validators/passwordResetValidator.ts';
+import { forgotPasswordRequest, resetPasswordRequest, verifyResetCodeRequest } from '../validators/passwordResetValidator.ts';
 import { passwordResetCodeEmail } from '../views/emails/authEmails.ts';
 
 // Forgot password, in three steps:
@@ -91,8 +87,7 @@ const sendInBackground = (message: Parameters<typeof sendMail>[0], onFailure?: (
 
 // POST /api/auth/forgot-password   { email }
 export const forgotPassword = async (req: Request, res: Reply<ForgotPasswordResponse>) => {
-  const { data, errors } = validateForgotPassword(req.body);
-  if (Object.keys(errors).length) return validationError(res, errors);
+  const { body: data } = validated(req, forgotPasswordRequest);
 
   // Same for every email, so it reveals nothing about accounts.
   if (!isMailConfigured()) {
@@ -164,8 +159,7 @@ export const forgotPassword = async (req: Request, res: Reply<ForgotPasswordResp
 
 // POST /api/auth/verify-reset-code   { email, code }
 export const verifyResetCode = async (req: Request, res: Reply<VerifyResetCodeResponse>) => {
-  const { data, errors } = validateVerifyResetCode(req.body);
-  if (Object.keys(errors).length) return validationError(res, errors);
+  const { body: data } = validated(req, verifyResetCodeRequest);
 
   const cfg = passwordResetConfig();
   const now = new Date();
@@ -227,12 +221,9 @@ export const verifyResetCode = async (req: Request, res: Reply<VerifyResetCodeRe
 
 // POST /api/auth/reset-password   { resetToken, newPassword, confirmPassword }
 export const resetPassword = async (req: Request, res: Reply<ApiMessage>) => {
-  const { data, errors } = validateResetPassword(req.body);
-  if (!data.resetToken) return fail(res, 400, 'RESET_TOKEN_MISSING', 'Your reset session is missing. Please start again.');
-  const invalidToken = () => fail(res, 400, 'RESET_TOKEN_INVALID', 'This reset link is not valid. Please request a new code.');
-  if (!RESET_TOKEN_RE.test(data.resetToken)) return invalidToken();
   // Checked before the token is spent, so a typo doesn't cost the user their reset.
-  if (Object.keys(errors).length) return validationError(res, errors);
+  const { body: data } = validated(req, resetPasswordRequest);
+  const invalidToken = () => fail(res, 400, 'RESET_TOKEN_INVALID', 'This reset link is not valid. Please request a new code.');
 
   const now = new Date();
   const tokenHash = hashTicket(data.resetToken);

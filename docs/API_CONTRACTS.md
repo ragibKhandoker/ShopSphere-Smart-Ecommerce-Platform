@@ -35,7 +35,7 @@ Every error has a `code` to act on and a `message` that can be shown as it is:
 
 | Status | General code | Extra |
 | ------ | ------------ | ----- |
-| 400 | `VALIDATION_ERROR`, `INVALID_QUERY`, `BAD_REQUEST` | `errors`: field → message (with `VALIDATION_ERROR`) |
+| 400 | `VALIDATION_ERROR`, `INVALID_QUERY`, `BAD_REQUEST` | `errors`: field → message (with `VALIDATION_ERROR` and `INVALID_QUERY`) |
 | 401 | `NO_TOKEN`, `TOKEN_EXPIRED`, `TOKEN_INVALID`, `INVALID_CREDENTIALS` | |
 | 403 | `FORBIDDEN` | |
 | 404 | `NOT_FOUND` | |
@@ -51,18 +51,21 @@ The more precise codes (`COUPON_EXPIRED`, `DUPLICATE_SKU`…) are listed in `sha
 
 ```ts
 import type { OrderResponse } from '@shopsphere/shared';
+import { validated } from '../middleware/validateMiddleware.ts';
 import { fail, type Reply } from '../utils/apiResponse.ts';
 import { orderJson } from '../utils/modelJson.ts';
 
 export const getOrderById = async (req: Request, res: Reply<OrderResponse>) => {
-  const order = await Order.findOne({ _id: req.params.id, user: currentUserId(req) });
+  const { id } = validated(req, orderRequest).params;
+  const order = await Order.findOne({ _id: id, user: currentUserId(req) });
   if (!order) return fail(res, 404, 'NOT_FOUND', 'Order not found');
   res.json({ success: true, order: orderJson(order) }); // a missing or wrong field is a type error
 };
 ```
 
 A type does not check what a visitor sends. Request bodies are always checked at run time in
-`backend/src/validators/`; the validators return the contract's request type once the data is clean.
+`backend/src/validators/` (Zod, see [VALIDATION.md](VALIDATION.md)); `satisfies z.ZodType<CreateOrderRequest>` ties a schema
+to the contract's request type.
 
 **Frontend.** Components call `api/*.ts`; those functions carry the types.
 
@@ -101,7 +104,7 @@ Example: `POST /api/products/:id/reviews`.
    ```
 
    Use `IsoDate` for moments: the backend may pass a `Date`, the frontend gets ISO text. A new error code goes in `error.ts`.
-2. **Validator.** `validateReview(body)` returns `{ data: CreateReviewRequest, errors }`.
+2. **Validator.** Write `createReviewRequest` and put `validateRequest(createReviewRequest)` on the route: see [VALIDATION.md](VALIDATION.md).
 3. **Controller.** `res: Reply<SaveReviewResponse>`. If it sends a whole document, add a `reviewJson` to `modelJson.ts`.
 4. **Frontend.** Add the call to `frontend/src/api/`.
 5. **Test.** Add the shape to `backend/test/contracts.test.ts` and call the endpoint. This matters most for

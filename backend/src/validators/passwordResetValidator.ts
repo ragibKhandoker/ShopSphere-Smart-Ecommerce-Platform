@@ -1,59 +1,42 @@
-import type { ForgotPasswordRequest, ResetPasswordRequest, VerifyResetCodeRequest } from '@shopsphere/shared';
-import { EMAIL_RE, passwordIssues } from './authValidator.ts';
+import type { ForgotPasswordRequest, VerifyResetCodeRequest } from '@shopsphere/shared';
+import * as z from 'zod';
+import { email, emailCode, newPassword, refuseWith, samePassword } from './commonValidator.ts';
 
-// Input checks for the forgot-password endpoints. Each returns { data, errors }: `data` holds
-// only the cleaned, allowed fields; `errors` maps field -> message (empty when valid).
+// The three steps of a forgotten password (/api/auth).
 
-type Body = Record<string, unknown> | undefined;
-type Errors = Record<string, string>;
+// POST /api/auth/forgot-password
+export const forgotPasswordRequest = {
+  body: z.strictObject({ email }) satisfies z.ZodType<ForgotPasswordRequest>,
+};
 
-const str = (v: unknown) => (typeof v === 'string' ? v : '');
-
-const emailError = (email: string) =>
-  !email ? 'Email is required' : !EMAIL_RE.test(email) || email.length > 254 ? 'Please enter a valid email address' : '';
-
-const cleanEmail = (body: Body) => str(body?.email).trim().toLowerCase();
+// POST /api/auth/verify-reset-code
+export const verifyResetCodeRequest = {
+  body: z.strictObject({ email, code: emailCode }) satisfies z.ZodType<VerifyResetCodeRequest>,
+};
 
 // Reset tokens are 32 random bytes in base64url (43 characters).
-export const RESET_TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
+const RESET_TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 
-/** POST /api/auth/forgot-password   { email } */
-export const validateForgotPassword = (body: Body) => {
-  const email = cleanEmail(body);
-  const errors: Errors = {};
-  const e = emailError(email);
-  if (e) errors.email = e;
-  return { data: { email } satisfies ForgotPasswordRequest, errors };
-};
-
-/** POST /api/auth/verify-reset-code   { email, code } */
-export const validateVerifyResetCode = (body: Body) => {
-  const email = cleanEmail(body);
-  const code = str(body?.code).replace(/\s+/g, '');
-  const errors: Errors = {};
-  const e = emailError(email);
-  if (e) errors.email = e;
-  if (!code) errors.code = 'Enter the 6-digit code from the email';
-  else if (!/^\d{6}$/.test(code)) errors.code = 'The code is 6 digits';
-  return { data: { email, code } satisfies VerifyResetCodeRequest, errors };
-};
-
-/** POST /api/auth/reset-password   { resetToken, newPassword, confirmPassword } */
-export const validateResetPassword = (body: Body) => {
-  const resetToken = str(body?.resetToken).trim();
-  const newPassword = str(body?.newPassword);
-  const confirmPassword = str(body?.confirmPassword);
-  const errors: Errors = {};
-
-  if (!newPassword) errors.newPassword = 'New password is required';
-  else if (newPassword.length > 128) errors.newPassword = 'Password must be at most 128 characters';
-  else {
-    const issues: string[] = passwordIssues(newPassword);
-    if (issues.length) errors.newPassword = `Password must contain ${issues.join(', ')}`;
-  }
-
-  if (!confirmPassword) errors.confirmPassword = 'Please confirm your new password';
-  else if (confirmPassword !== newPassword) errors.confirmPassword = 'Passwords don’t match';
-
-  return { data: { resetToken, newPassword } satisfies Omit<ResetPasswordRequest, 'confirmPassword'>, errors };
+// POST /api/auth/reset-password
+export const resetPasswordRequest = {
+  body: z
+    .strictObject({
+      // First, so a lost session is told before anything about the password.
+      resetToken: z
+        .unknown()
+        .optional()
+        .transform((v) => (typeof v === 'string' ? v.trim() : ''))
+        .refine((v) => v !== '', {
+          error: 'Your reset session is missing. Please start again.',
+          ...refuseWith('RESET_TOKEN_MISSING'),
+        })
+        .refine((v) => RESET_TOKEN_RE.test(v), {
+          error: 'This reset link is not valid. Please request a new code.',
+          ...refuseWith('RESET_TOKEN_INVALID'),
+        }),
+      newPassword: newPassword('New password is required'),
+      confirmPassword: z.string('Please confirm your new password').min(1, 'Please confirm your new password'),
+    })
+    .refine(...samePassword('newPassword', 'Passwords don’t match'))
+    .transform(({ resetToken, newPassword }) => ({ resetToken, newPassword })),
 };

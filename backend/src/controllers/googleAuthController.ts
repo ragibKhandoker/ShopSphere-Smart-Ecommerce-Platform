@@ -1,12 +1,14 @@
 import type { GoogleLoginResponse } from '@shopsphere/shared';
 import type { Request } from 'express';
 import { OAuth2Client } from 'google-auth-library';
+import { validated } from '../middleware/validateMiddleware.ts';
 import PendingRegistration from '../models/PendingRegistration.ts';
 import User from '../models/User.js';
 import { sendSecurityAlert } from '../services/accountNotifications.ts';
 import { couponView, type CouponDoc } from '../services/coupons.ts';
 import { welcomeNewMember } from '../services/welcome.ts';
 import { fail, type Reply } from '../utils/apiResponse.ts';
+import { googleLoginRequest } from '../validators/authValidator.ts';
 import { openSession, signedInBody } from './sessionController.ts';
 
 let client: OAuth2Client | undefined;
@@ -29,10 +31,7 @@ export const googleAuth = async (req: Request, res: Reply<GoogleLoginResponse>) 
     return fail(res, 503, 'GOOGLE_UNAVAILABLE', 'Google sign-in is not available right now');
   }
 
-  const credential = typeof req.body?.credential === 'string' ? req.body.credential : '';
-  if (!credential) {
-    return fail(res, 400, 'BAD_REQUEST', 'Missing Google credential');
-  }
+  const { credential } = validated(req, googleLoginRequest).body;
 
   let payload;
   try {

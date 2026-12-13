@@ -1,5 +1,5 @@
 import User from '../models/User.js';
-import { passwordIssues, validateLogin } from '../validators/authValidator.ts';
+import * as fields from '../validators/commonValidator.ts';
 import { revokeAllSessions } from './sessionService.ts';
 
 // The store's own admin account, described by ADMIN_EMAIL / ADMIN_PASSWORD / ADMIN_NAME in the
@@ -18,10 +18,11 @@ export type AdminAccountResult =
 export const ensureAdminAccount = async ({ resetPassword = false } = {}): Promise<AdminAccountResult> => {
   if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD) return { status: 'not-configured' };
 
-  const { data, errors } = validateLogin({ email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD });
-  const { email, password } = data;
-  const issues = passwordIssues(password);
-  if (errors.email) return { status: 'invalid', reason: 'ADMIN_EMAIL is not a valid email address' };
+  const address = fields.email.safeParse(process.env.ADMIN_EMAIL);
+  if (!address.success) return { status: 'invalid', reason: 'ADMIN_EMAIL is not a valid email address' };
+  const email = address.data;
+  const password = process.env.ADMIN_PASSWORD;
+  const issues = fields.passwordIssues(password);
   if (issues.length) return { status: 'invalid', reason: `ADMIN_PASSWORD must contain ${issues.join(', ')}` };
 
   const existing = await User.findOne({ email }).select('+password');

@@ -256,9 +256,12 @@ describe('checking a coupon', () => {
 });
 
 describe('ordering with a coupon', () => {
-  it('takes off the server’s discount, whatever the browser says, and marks the coupon used', async () => {
+  it('takes off the server’s discount, never one from the browser, and marks the coupon used', async () => {
     const { code } = await giveCoupon();
-    const res = await place({ couponCode: code, discount: 9999, total: 1 });
+    const forged = await place({ couponCode: code, discount: 9999, total: 1 });
+    assert.equal(forged.status, 400);
+    assert.deepEqual(Object.keys(forged.body.errors), ['discount', 'total']);
+    const res = await place({ couponCode: code });
     assert.equal(res.status, 201, JSON.stringify(res.body));
     const { order } = res.body;
     assert.deepEqual([order.itemsTotal, order.discount, order.shippingFee, order.total, order.couponCode], [1200, 120, 0, 1080, code]);

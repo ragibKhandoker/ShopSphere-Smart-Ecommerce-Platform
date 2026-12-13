@@ -70,7 +70,8 @@ export default function AdminOrdersPage() {
       const { message, fields } = readApiError(err);
       // A mistake in the shipping details: keep the dialog open and show it at the field.
       if (status === 'shipped' && Object.keys(fields).some((k) => k !== 'status')) {
-        setShipErrors(fields as Record<string, string>);
+        // "shipment.trackingUrl" belongs to the dialog's trackingUrl box.
+        setShipErrors(Object.fromEntries(Object.entries(fields).map(([field, text]) => [field.replace(/^shipment\./, ''), text ?? ''])));
         return;
       }
       setToShip(null);

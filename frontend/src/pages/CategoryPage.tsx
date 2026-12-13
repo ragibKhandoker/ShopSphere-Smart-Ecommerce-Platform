@@ -85,7 +85,7 @@ export default function CategoryPage() {
     categoryApi
       .products(slug, {
         ...readFilters(p),
-        page: Math.max(1, Number(p.get('page')) || 1),
+        page: Math.max(1, Math.floor(Number(p.get('page'))) || 1),
         limit: PAGE_SIZE,
         sortBy: sort.by,
         sortOrder: sort.order,

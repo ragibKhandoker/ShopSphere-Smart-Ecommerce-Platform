@@ -2,10 +2,12 @@ import type { SendEmailCodeResponse, UserResponse } from '@shopsphere/shared';
 import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { isMailConfigured, sendMail } from '../config/mailer.ts';
+import { validated } from '../middleware/validateMiddleware.ts';
 import EmailVerification from '../models/EmailVerification.ts';
 import User from '../models/User.js';
 import { fail, type Reply } from '../utils/apiResponse.ts';
 import { generateOtp, hashOtp, otpConfig, safeEqualHex, sendAllowance, waitMessage, type SendBlock } from '../utils/otp.ts';
+import { verifyEmailCodeRequest } from '../validators/accountValidator.ts';
 import { confirmEmailCodeEmail } from '../views/emails/authEmails.ts';
 import { userResponse } from './authController.ts';
 
@@ -113,11 +115,7 @@ export const sendEmailCode = async (req: Request, res: Reply<SendEmailCodeRespon
 
 // POST /api/users/profile/email/verify   { code }
 export const verifyEmailCode = async (req: Request, res: Reply<UserResponse>) => {
-  const raw = (req.body as { code?: unknown } | undefined)?.code;
-  const code = typeof raw === 'string' ? raw.replace(/\s+/g, '') : '';
-  if (!/^\d{6}$/.test(code)) {
-    return fail(res, 400, 'VALIDATION_ERROR', 'Enter the 6-digit code from the email', { errors: { code: 'The code is 6 digits' } });
-  }
+  const { code } = validated(req, verifyEmailCodeRequest).body;
 
   const user = await User.findById(currentUserId(req));
   if (!user) return userNotFound(res);

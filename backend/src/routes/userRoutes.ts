@@ -16,7 +16,18 @@ import {
 } from '../controllers/userController.ts';
 import { authMiddleware } from '../middleware/authMiddleware.ts';
 import { resendOtpLimiter, verifyOtpLimiter } from '../middleware/rateLimitMiddleware.ts';
+import { validateRequest } from '../middleware/validateMiddleware.ts';
 import { MAX_PHOTO_BYTES, PHOTO_TYPES } from '../models/ProfilePhoto.ts';
+import {
+  addAddressRequest,
+  addressRequest,
+  changePasswordRequest,
+  updateAddressRequest,
+  updateProfileRequest,
+  uploadPhotoRequest,
+  userPhotoRequest,
+  verifyEmailCodeRequest,
+} from '../validators/accountValidator.ts';
 
 const router = Router();
 
@@ -24,21 +35,24 @@ const router = Router();
 const photoBody = express.raw({ type: [...PHOTO_TYPES], limit: MAX_PHOTO_BYTES });
 
 // Public: profile pictures are shown wherever the user appears, like on any website.
-router.get('/:userId/photo', getProfilePhoto);
+router.get('/:userId/photo', validateRequest(userPhotoRequest), getProfilePhoto);
 
 // My Account. Every route below needs a valid JWT and acts only on the signed-in user.
 router.use(authMiddleware);
 
-router.route('/profile').get(getProfile).put(updateProfile);
+router.route('/profile').get(getProfile).put(validateRequest(updateProfileRequest), updateProfile);
 router.get('/profile/completion', getProfileCompletion);
-router.route('/profile/photo').put(photoBody, uploadProfilePhoto).delete(removeProfilePhoto);
-router.patch('/profile/avatar', photoBody, uploadProfilePhoto);
+router.route('/profile/photo').put(photoBody, validateRequest(uploadPhotoRequest), uploadProfilePhoto).delete(removeProfilePhoto);
+router.patch('/profile/avatar', photoBody, validateRequest(uploadPhotoRequest), uploadProfilePhoto);
 router.post('/profile/email/send-code', resendOtpLimiter, sendEmailCode);
-router.post('/profile/email/verify', verifyOtpLimiter, verifyEmailCode);
-router.put('/change-password', changePassword);
+router.post('/profile/email/verify', verifyOtpLimiter, validateRequest(verifyEmailCodeRequest), verifyEmailCode);
+router.put('/change-password', validateRequest(changePasswordRequest), changePassword);
 
-router.route('/addresses').get(getAddresses).post(addAddress);
-router.route('/addresses/:addressId').put(updateAddress).delete(deleteAddress);
-router.patch('/addresses/:addressId/default', setDefaultAddress);
+router.route('/addresses').get(getAddresses).post(validateRequest(addAddressRequest), addAddress);
+router
+  .route('/addresses/:addressId')
+  .put(validateRequest(updateAddressRequest), updateAddress)
+  .delete(validateRequest(addressRequest), deleteAddress);
+router.patch('/addresses/:addressId/default', validateRequest(addressRequest), setDefaultAddress);
 
 export default router;

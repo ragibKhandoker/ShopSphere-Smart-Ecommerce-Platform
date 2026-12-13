@@ -50,7 +50,7 @@ export default function AdminProductsPage() {
   const category = params.get('category') || '';
   const sort = params.get('sort') || 'newest';
   const query = params.get('q') || '';
-  const page = Math.max(1, Number(params.get('page')) || 1);
+  const page = Math.max(1, Math.floor(Number(params.get('page'))) || 1);
 
   const [search, setSearch] = useState(query);
   const [categories, setCategories] = useState<AdminCategory[]>([]);

@@ -1,5 +1,5 @@
 import type { ProfileCompletion, ProfileFieldKey } from '@shopsphere/shared';
-import { validateAddress, validateProfile } from '../validators/accountValidator.ts';
+import { savedAddress, savedProfile } from '../validators/accountValidator.ts';
 
 // How complete an account's profile is. This file is the only place that knows what counts and how
 // much: the API sends the result, and the frontend shows it without calculating anything itself.
@@ -29,7 +29,7 @@ interface ProfileField {
 
 const hasValidDefaultAddress = (user: CompletionUser) => {
   const address = [...(user.addresses ?? [])].find((a) => a.isDefault);
-  return Boolean(address) && Object.keys(validateAddress(address as Record<string, unknown>).errors).length === 0;
+  return Boolean(address) && savedAddress.safeParse(address).success;
 };
 
 export const PROFILE_FIELDS: ProfileField[] = [
@@ -44,7 +44,8 @@ export const PROFILE_FIELDS: ProfileField[] = [
 
 export const profileCompletion = (user: CompletionUser, policy = PROFILE_FIELDS): ProfileCompletion => {
   const { name, email, phone, dateOfBirth } = user;
-  const { errors } = validateProfile({ name, email, phone, dateOfBirth });
+  const { error } = savedProfile.safeParse({ name, email, phone, dateOfBirth });
+  const errors: Errors = Object.fromEntries((error?.issues ?? []).map((issue) => [String(issue.path[0]), issue.message]));
 
   const fields = policy.map(({ key, weight, isComplete }) => ({ key, weight, complete: isComplete(user, errors) }));
   const done = fields.filter((f) => f.complete);

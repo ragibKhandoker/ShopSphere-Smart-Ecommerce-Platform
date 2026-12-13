@@ -124,7 +124,7 @@ All write endpoints need `Authorization: Bearer <access token>` (see
 [AUTHENTICATION.md](AUTHENTICATION.md)). Customers get `403`, signed-out users `401`.
 **Photo uploads (multipart) are for admins only.** Approved sellers may still create and edit
 their own products with JSON and a photo link (`image`), as before; admin-only fields
-(`costPrice`, `isFeatured`, `status`, `visibility`, promotions) are ignored for them.
+(`costPrice`, `isFeatured`, `status`, `visibility`, promotions) are refused with `400 VALIDATION_ERROR` when a seller sends them.
 
 ### `POST /api/products`: create
 

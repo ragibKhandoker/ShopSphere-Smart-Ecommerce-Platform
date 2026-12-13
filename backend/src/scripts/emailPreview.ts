@@ -6,7 +6,7 @@ import 'dotenv/config';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { sendMail } from '../config/mailer.ts';
-import { EMAIL_RE } from '../validators/authValidator.ts';
+import { EMAIL_RE } from '../validators/commonValidator.ts';
 import { verificationCodeEmail, passwordResetCodeEmail } from '../views/emails/authEmails.ts';
 import { renderEmail, type RenderedEmail } from '../views/emails/index.ts';
 import type { OrderEmailData } from '../views/emails/orderEmails.ts';

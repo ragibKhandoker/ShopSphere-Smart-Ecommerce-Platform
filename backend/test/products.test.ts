@@ -440,14 +440,17 @@ describe('POST /api/products', () => {
     assert.equal(files.status, 403);
     assert.match(files.body.message, /Only admins can upload/);
 
-    const link = await request(app)
-      .post('/api/products')
-      .set('Authorization', `Bearer ${sellerToken}`)
-      .send({ title: 'Seller earbuds', brand: 'Sound', category: 'audio', price: 999, stock: 3, image: 'https://example.com/e.jpg', isFeatured: true, costPrice: 1 });
+    const earbuds = { title: 'Seller earbuds', brand: 'Sound', category: 'audio', price: 999, stock: 3, image: 'https://example.com/e.jpg' };
+    const sellerSends = (data: object) => request(app).post('/api/products').set('Authorization', `Bearer ${sellerToken}`).send(data);
+    // Admin-only fields are refused for sellers.
+    const promoted = await sellerSends({ ...earbuds, isFeatured: true, costPrice: 1 });
+    assert.equal(promoted.status, 400);
+    assert.deepEqual(Object.keys(promoted.body.errors), ['isFeatured', 'costPrice']);
+
+    const link = await sellerSends(earbuds);
     assert.equal(link.status, 201, JSON.stringify(link.body));
     assert.equal(link.body.product.image, 'https://example.com/e.jpg');
     assert.equal(link.body.product.images[0].provider, 'external');
-    // Admin-only fields are ignored for sellers.
     assert.equal(link.body.product.isFeatured, false);
     assert.equal(link.body.product.costPrice, undefined);
   });

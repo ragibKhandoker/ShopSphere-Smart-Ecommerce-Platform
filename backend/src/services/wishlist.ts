@@ -6,11 +6,12 @@ import Product, { LIVE } from '../models/Product.js';
 import Wishlist, { MAX_WISHLIST_ITEMS } from '../models/Wishlist.ts';
 import type { BeforeJson } from '../utils/apiResponse.ts';
 import { productJson } from '../utils/modelJson.ts';
+import type { WISHLIST_SORT_NAMES } from '../validators/wishlistValidator.ts';
 
 const oid = (id: string) => new mongoose.Types.ObjectId(id);
 
 /** sortBy -> its natural direction. */
-export const WISHLIST_SORTS: Record<string, 1 | -1> = { addedAt: -1, name: 1, price: 1, discount: -1, rating: -1 };
+export const WISHLIST_SORTS: Record<(typeof WISHLIST_SORT_NAMES)[number], 1 | -1> = { addedAt: -1, name: 1, price: 1, discount: -1, rating: -1 };
 
 /** The ids a user has saved, newest first. Products deleted since are dropped from the wishlist. */
 export const savedProductIds = async (userId: string): Promise<string[]> => {

@@ -1,62 +1,71 @@
-import type { BusinessType, ReviewSellerRequest, UpdateShopRequest } from '@shopsphere/shared';
-// Checks for the Seller Center (shop settings, lists) and the admin seller review.
-import { shopNameError, shopSlug } from './authValidator.ts';
+import type { OrderStatus, ReviewSellerRequest, SellerStatus, StockFilter, UpdateShopRequest } from '@shopsphere/shared';
+import * as z from 'zod';
+import { ORDER_STATUSES } from '../models/Order.ts';
+import { businessType, shopName, shopSlug } from './authValidator.ts';
+import { ALWAYS, choice, idInUrl, oneLine, paging, searchText } from './commonValidator.ts';
 
-type Errors = Record<string, string>;
+// The Seller Center (/api/seller) and the admin's seller review (/api/admin/sellers).
 
-const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-const oneLine = (v: unknown) => str(v).replace(/\s+/g, ' ');
+// ---------- Seller Center ----------
 
-export const BUSINESS_TYPES = ['individual', 'company'] as const satisfies readonly BusinessType[];
-export const REVIEW_STATUSES = ['approved', 'rejected'] as const satisfies readonly ReviewSellerRequest['status'][];
+// PUT /api/seller/shop   The shop's status and address can't be set here: the server decides them.
+export const updateShopRequest = {
+  body: z
+    .strictObject({
+      shopName,
+      businessType,
+      description: z
+        .string('About your shop must be at most 500 characters')
+        .trim()
+        .max(500, 'About your shop must be at most 500 characters')
+        .refine((v) => !/[<>{}$]/.test(v), 'About your shop contains invalid characters')
+        .default(''),
+    } satisfies Record<keyof UpdateShopRequest, z.ZodType>)
+    .transform((shop) => ({ ...shop, slug: shopSlug(shop.shopName) })),
+};
 
-// PUT /api/seller/shop
-export const validateShop = (body: Record<string, unknown> = {}) => {
-  const errors: Errors = {};
-  const shopName = oneLine(body.shopName);
-  const businessType = body.businessType;
-  const description = str(body.description);
+export const STOCK_FILTERS = ['all', 'in_stock', 'low_stock', 'out_of_stock', 'hidden'] as const satisfies readonly StockFilter[];
 
-  const nameError = shopNameError(shopName);
-  if (nameError) errors.shopName = nameError;
-  if (!(BUSINESS_TYPES as readonly unknown[]).includes(businessType)) errors.businessType = 'Choose individual or registered business';
-  if (description.length > 500) errors.description = 'About your shop must be at most 500 characters';
-  else if (/[<>{}$]/.test(description)) errors.description = 'About your shop contains invalid characters';
+// GET /api/seller/products
+export const listSellerProductsRequest = {
+  query: z.object({ stock: choice('stock', STOCK_FILTERS, 'all'), search: searchText, ...paging(12) }),
+};
 
-  const data: UpdateShopRequest & { slug: string } = {
-    shopName,
-    slug: shopSlug(shopName),
-    businessType: businessType as BusinessType,
-    description,
-  };
-  return { data, errors };
+// GET /api/seller/products/:id
+export const sellerProductRequest = {
+  params: z.object({ id: idInUrl('Product not found', 'PRODUCT_NOT_FOUND', 404) }),
+};
+
+const ORDER_FILTERS = ['all', ...ORDER_STATUSES] as const satisfies readonly ('all' | OrderStatus)[];
+
+// GET /api/seller/orders
+export const listSellerOrdersRequest = {
+  query: z.object({ status: choice('status', ORDER_FILTERS, 'all'), ...paging(10) }),
+};
+
+// ---------- Admin review ----------
+
+export const SELLER_STATUSES = ['pending', 'approved', 'rejected'] as const satisfies readonly SellerStatus[];
+
+// GET /api/admin/sellers
+export const listSellersRequest = {
+  query: z.object({ status: choice('status', SELLER_STATUSES, 'pending'), search: searchText, ...paging(10) }),
 };
 
 // PATCH /api/admin/sellers/:id/status
-export const validateSellerReview = (body: Record<string, unknown> = {}) => {
-  const errors: Errors = {};
-  const status = body.status as ReviewSellerRequest['status'];
-  const reason = oneLine(body.reason);
-
-  if (!(REVIEW_STATUSES as readonly unknown[]).includes(status)) errors.status = 'Status must be approved or rejected';
-  // The seller sees this, so a rejection always says why.
-  if (status === 'rejected') {
-    if (reason.length < 5) errors.reason = 'Tell the seller why (at least 5 characters)';
-    else if (reason.length > 300) errors.reason = 'Reason must be at most 300 characters';
-  }
-  const data: Required<ReviewSellerRequest> = { status, reason: status === 'rejected' ? reason : '' };
-  return { data, errors };
-};
-
-/** ?page=&limit= with sane bounds. */
-export const pageParams = (query: Record<string, unknown>, defaultLimit: number) => {
-  const limit = Math.min(Math.max(Number(query.limit) || defaultLimit, 1), 50);
-  const page = Math.max(Number(query.page) || 1, 1);
-  return { limit, page, skip: (page - 1) * limit };
-};
-
-/** A value from a fixed list, or the default when absent. Returns null when invalid (-> 400). */
-export const pickOption = <T extends string>(value: unknown, options: readonly T[], fallback: T): T | null => {
-  if (value === undefined || value === '') return fallback;
-  return typeof value === 'string' && (options as readonly string[]).includes(value) ? (value as T) : null;
+export const reviewSellerRequest = {
+  params: z.object({ id: idInUrl('Seller not found', 'NOT_FOUND', 404) }),
+  body: z
+    .strictObject({
+      status: z.enum(['approved', 'rejected'], 'Status must be approved or rejected'),
+      reason: z.string('The reason must be a text').overwrite(oneLine).default(''),
+    } satisfies Record<keyof ReviewSellerRequest, z.ZodType>)
+    // The seller sees this, so a rejection always says why.
+    .superRefine(({ status, reason }, ctx) => {
+      if (status !== 'rejected' || typeof reason !== 'string') return;
+      const problem =
+        reason.length < 5 ? 'Tell the seller why (at least 5 characters)' : reason.length > 300 && 'Reason must be at most 300 characters';
+      if (problem) ctx.addIssue({ code: 'custom', path: ['reason'], message: problem });
+    }, ALWAYS)
+    .transform(({ status, reason }) => ({ status, reason: status === 'rejected' ? reason : '' })),
 };

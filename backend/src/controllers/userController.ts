@@ -8,15 +8,24 @@ import type {
   UserResponse,
 } from '@shopsphere/shared';
 import type { Request, Response } from 'express';
-import mongoose from 'mongoose';
-import ProfilePhoto, { MAX_PHOTO_BYTES, type PhotoType } from '../models/ProfilePhoto.ts';
+import type mongoose from 'mongoose';
+import { validated } from '../middleware/validateMiddleware.ts';
+import ProfilePhoto from '../models/ProfilePhoto.ts';
 import User, { MAX_ADDRESSES } from '../models/User.js';
 import { sendSecurityAlert } from '../services/accountNotifications.ts';
 import { profileCompletion, type CompletionUser } from '../services/profileCompletion.ts';
 import { revokeAllSessions } from '../services/sessionService.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
 import { addressJson } from '../utils/modelJson.ts';
-import { validateAddress, validatePasswordChange, validateProfile } from '../validators/accountValidator.ts';
+import {
+  addAddressRequest,
+  addressRequest,
+  changePasswordRequest,
+  updateAddressRequest,
+  updateProfileRequest,
+  uploadPhotoRequest,
+  userPhotoRequest,
+} from '../validators/accountValidator.ts';
 import { userResponse, type UserRecord } from './authController.ts';
 
 // My Account: profile, saved addresses and password of the signed-in user.
@@ -90,8 +99,7 @@ export const getProfileCompletion = async (req: Request, res: Reply<ProfileCompl
 
 // PUT /api/users/profile   body: { name, email, phone, dateOfBirth? }
 export const updateProfile = async (req: Request, res: Reply<UserResponse>) => {
-  const { data, errors } = validateProfile(req.body);
-  if (Object.keys(errors).length) return validationError(res, errors);
+  const { body: data } = validated(req, updateProfileRequest);
 
   const id = currentUserId(req);
   if (await User.exists({ email: data.email, _id: { $ne: id } })) {
@@ -120,41 +128,19 @@ export const updateProfile = async (req: Request, res: Reply<UserResponse>) => {
 
 // ---------- Profile photo ----------
 
-// The real type comes from the file's first bytes, never from the client's Content-Type.
-const detectImageType = (buf: Buffer): PhotoType | null => {
-  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
-  if (buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
-    return 'image/png';
-  }
-  if (buf.length >= 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') {
-    return 'image/webp';
-  }
-  return null;
-};
-
 // URL saved in user.avatar. `v` changes with every upload, so browsers can cache each version forever.
 const photoUrl = (userId: string) => `/api/users/${userId}/photo?v=${Date.now()}`;
 
 // PUT /api/users/profile/photo (also PATCH /api/users/profile/avatar)   body: the image file itself (JPEG, PNG or WebP, max 300 KB)
 export const uploadProfilePhoto = async (req: Request, res: Reply<UserResponse>) => {
-  const body: unknown = req.body;
-  if (!Buffer.isBuffer(body) || body.length === 0) {
-    return fail(res, 400, 'INVALID_UPLOAD', 'Please choose a JPG, PNG or WebP image');
-  }
-  if (body.length > MAX_PHOTO_BYTES) {
-    return fail(res, 413, 'IMAGE_TOO_LARGE', 'Image is too large. The limit is 300 KB.');
-  }
-  const contentType = detectImageType(body);
-  if (!contentType) {
-    return fail(res, 400, 'UNSUPPORTED_IMAGE_TYPE', 'This file is not a JPG, PNG or WebP image');
-  }
+  const { file, contentType } = validated(req, uploadPhotoRequest).body;
 
   const user = await loadUser(req);
   if (!user) return userNotFound(res);
 
   await ProfilePhoto.findOneAndUpdate(
     { user: user._id },
-    { data: body, contentType, size: body.length },
+    { data: file, contentType, size: file.length },
     { upsert: true, runValidators: true },
   );
   user.set({ avatar: photoUrl(user._id.toString()) });
@@ -177,8 +163,7 @@ export const removeProfilePhoto = async (req: Request, res: Reply<UserResponse>)
 
 // GET /api/users/:userId/photo   (public, like any avatar shown on a website)
 export const getProfilePhoto = async (req: Request, res: Response) => {
-  const userId = String(req.params.userId);
-  const photo = mongoose.isValidObjectId(userId) ? await ProfilePhoto.findOne({ user: userId }) : null;
+  const photo = await ProfilePhoto.findOne({ user: validated(req, userPhotoRequest).params.userId });
   if (!photo) return fail(res, 404, 'NOT_FOUND', 'Photo not found');
   // A hydrated document gives a Node Buffer (a lean query would return a BSON Binary).
   const data = Buffer.from(photo.data);
@@ -206,8 +191,7 @@ export const getAddresses = async (req: Request, res: Reply<AddressesResponse>) 
 
 // POST /api/users/addresses
 export const addAddress = async (req: Request, res: Reply<SaveAddressResponse>) => {
-  const { data, errors } = validateAddress(req.body);
-  if (Object.keys(errors).length) return validationError(res, errors);
+  const { body: data } = validated(req, addAddressRequest);
 
   const user = await loadUser(req, 'addresses');
   if (!user) return userNotFound(res);
@@ -234,9 +218,7 @@ export const addAddress = async (req: Request, res: Reply<SaveAddressResponse>) 
 // Loads the signed-in user's addresses and the one named in the URL. The address is looked
 // up inside that user's own document, which is what proves ownership: another user's
 // address id simply isn't found (404, so it doesn't reveal that the id exists).
-const findOwnAddress = async (req: Request) => {
-  const addressId = String(req.params.addressId);
-  if (!mongoose.isValidObjectId(addressId)) return { user: null, address: null };
+const findOwnAddress = async (req: Request, addressId: string) => {
   const user = await loadUser(req, 'addresses');
   const address = user?.addresses.id(addressId) ?? null;
   return { user, address };
@@ -244,10 +226,8 @@ const findOwnAddress = async (req: Request) => {
 
 // PUT /api/users/addresses/:addressId
 export const updateAddress = async (req: Request, res: Reply<SaveAddressResponse>) => {
-  const { data, errors } = validateAddress(req.body);
-  if (Object.keys(errors).length) return validationError(res, errors);
-
-  const { user, address } = await findOwnAddress(req);
+  const { params, body: data } = validated(req, updateAddressRequest);
+  const { user, address } = await findOwnAddress(req, params.addressId);
   if (!user || !address) return addressNotFound(res);
 
   // The default can be moved to another address, but not simply switched off.
@@ -261,7 +241,7 @@ export const updateAddress = async (req: Request, res: Reply<SaveAddressResponse
 
 // DELETE /api/users/addresses/:addressId
 export const deleteAddress = async (req: Request, res: Reply<AddressesChangedResponse>) => {
-  const { user, address } = await findOwnAddress(req);
+  const { user, address } = await findOwnAddress(req, validated(req, addressRequest).params.addressId);
   if (!user || !address) return addressNotFound(res);
 
   const wasDefault = address.isDefault;
@@ -277,7 +257,7 @@ export const deleteAddress = async (req: Request, res: Reply<AddressesChangedRes
 
 // PATCH /api/users/addresses/:addressId/default
 export const setDefaultAddress = async (req: Request, res: Reply<AddressesChangedResponse>) => {
-  const { user, address } = await findOwnAddress(req);
+  const { user, address } = await findOwnAddress(req, validated(req, addressRequest).params.addressId);
   if (!user || !address) return addressNotFound(res);
 
   makeDefault(user.addresses, address._id.toString());
@@ -294,9 +274,11 @@ export const changePassword = async (req: Request, res: Reply<ChangePasswordResp
   if (!user) return userNotFound(res);
 
   const hasPassword = Boolean(user.password);
-  const { data, errors } = validatePasswordChange(req.body, hasPassword);
-  if (Object.keys(errors).length) return validationError(res, errors);
-
+  const { body: data } = validated(req, changePasswordRequest);
+  if (hasPassword && !data.currentPassword) return validationError(res, { currentPassword: 'Current password is required' });
+  if (hasPassword && data.newPassword === data.currentPassword) {
+    return validationError(res, { newPassword: 'New password must be different from your current password' });
+  }
   if (hasPassword && !(await user.comparePassword(data.currentPassword))) {
     return validationError(res, { currentPassword: 'Current password is incorrect' });
   }

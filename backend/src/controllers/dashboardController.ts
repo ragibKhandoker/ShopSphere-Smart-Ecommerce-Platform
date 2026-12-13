@@ -1,9 +1,10 @@
 import type { BucketUnit, DashboardRange, DashboardStatsResponse, OrderStatus, PaymentMethod, PaymentStatus } from '@shopsphere/shared';
 import type { Request } from 'express';
+import { validated } from '../middleware/validateMiddleware.ts';
 import Order, { ORDER_STATUSES } from '../models/Order.ts';
 import User from '../models/User.js';
-import { validationError, type Reply } from '../utils/apiResponse.ts';
-import { validateDashboardQuery } from '../validators/dashboardValidator.ts';
+import type { Reply } from '../utils/apiResponse.ts';
+import { dashboardStatsRequest } from '../validators/dashboardValidator.ts';
 
 // Admin dashboard: every number is computed here, from real orders and users, with
 // MongoDB aggregation. Nothing is estimated or filled in on the frontend.
@@ -247,8 +248,7 @@ const recentOrders = async () => {
 
 // GET /api/admin/dashboard/stats?range=7d|30d|90d|year   (admin only)
 export const getDashboardStats = async (req: Request, res: Reply<DashboardStatsResponse>) => {
-  const { range, errors } = validateDashboardQuery(req.query as Record<string, unknown>);
-  if (Object.keys(errors).length) return validationError(res, errors);
+  const { range } = validated(req, dashboardStatsRequest).query;
 
   const now = new Date();
   const w = buildWindow(range, now);

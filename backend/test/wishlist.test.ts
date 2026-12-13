@@ -182,7 +182,8 @@ describe('one wishlist per account', () => {
     const laptop = await product('Laptop');
     const a = (await User.findOne({ email: 'a@example.com' }))!.id;
     await add('a', phone);
-    await call('post', `/add?userId=${a}`, 'b').send({ productId: laptop, userId: a });
+    assert.equal((await call('post', '/add', 'b').send({ productId: laptop, userId: a })).status, 400);
+    await call('post', `/add?userId=${a}`, 'b').send({ productId: laptop });
 
     assert.deepEqual(titles(await list('a')), ['Galaxy Phone']);
     assert.deepEqual(titles(await list('b', `userId=${a}`)), ['Laptop']);

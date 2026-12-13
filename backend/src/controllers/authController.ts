@@ -2,9 +2,10 @@ import type { BusinessType, CurrentUserResponse, LoginResponse, SellerInfo, Sell
 import bcrypt from 'bcrypt';
 import type { Request, Response } from 'express';
 import type { AuthUser } from '../middleware/authMiddleware.ts';
+import { validated } from '../middleware/validateMiddleware.ts';
 import User from '../models/User.js';
-import { fail, validationError, type BeforeJson, type Reply } from '../utils/apiResponse.ts';
-import { validateLogin } from '../validators/authValidator.ts';
+import { fail, type BeforeJson, type Reply } from '../utils/apiResponse.ts';
+import { loginRequest } from '../validators/authValidator.ts';
 import { pendingSignInReply } from './registrationController.ts';
 import { openSession, signedInBody } from './sessionController.ts';
 
@@ -83,8 +84,7 @@ export const shopNameTaken = (res: Response) =>
 // loginAs: 'admin' (the form's Admin option) lets only admin accounts in.
 // Sets the refresh-token cookie and returns { data: { accessToken, user } }.
 export const login = async (req: Request, res: Reply<LoginResponse>) => {
-  const { data, errors } = validateLogin(req.body);
-  if (Object.keys(errors).length) return validationError(res, errors);
+  const { body: data } = validated(req, loginRequest);
 
   const user = await User.findOne({ email: data.email }).select('+password');
 
@@ -116,8 +116,7 @@ export const login = async (req: Request, res: Reply<LoginResponse>) => {
     return fail(res, 403, 'NOT_ADMIN', 'This account doesn’t have admin access. Choose Buyer or Seller to sign in.');
   }
 
-  // "Keep me signed in" is on unless the form explicitly turned it off.
-  const accessToken = await openSession(req, res, user, { persistent: req.body?.remember !== false });
+  const accessToken = await openSession(req, res, user, { persistent: data.remember });
   res.json(signedInBody('Login successful', accessToken, user));
 };
 

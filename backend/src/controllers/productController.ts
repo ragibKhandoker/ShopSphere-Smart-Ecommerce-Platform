@@ -1,8 +1,8 @@
-import type { ApiMessage, BrandListResponse, ImageLayoutEntry, ProductListResponse, ProductResponse, SaveProductResponse } from '@shopsphere/shared';
+import type { ApiMessage, BrandListResponse, ImageLayoutEntry, ProductListResponse, ProductResponse, SaveProductResponse, ValidationErrors } from '@shopsphere/shared';
 import type { Request, Response } from 'express';
-import mongoose from 'mongoose';
 import { uploadConfig } from '../config/uploadConfig.ts';
 import { uploadedImages } from '../middleware/uploadMiddleware.ts';
+import { validated } from '../middleware/validateMiddleware.ts';
 import Product, { LISTED, LIVE } from '../models/Product.js';
 import {
   ImageError,
@@ -20,11 +20,18 @@ import {
   type ExistingImage,
 } from '../utils/productImages.ts';
 import { loadCategoryTree, visibleSubtree } from '../services/categoryTree.ts';
-import { SORTS, escapeRegex, listProductPage, parseProductFilters, parseSort } from '../services/productListing.ts';
+import { SORTS, escapeRegex, listProductPage, productFilter, productSort } from '../services/productListing.ts';
 import { forgetProduct } from '../services/wishlist.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
 import { productJson } from '../utils/modelJson.ts';
-import { priceRuleError, validateProduct } from '../validators/productValidator.ts';
+import {
+  createProductRequest,
+  listProductsRequest,
+  priceRuleError,
+  productPageRequest,
+  productRequest,
+  updateProductRequest,
+} from '../validators/productValidator.ts';
 
 // Products: anyone can browse; admins and approved sellers manage them.
 // A seller can only change their own products; admins can change any product.
@@ -42,50 +49,44 @@ const authUser = (req: Request) => (req as Request & { user: AuthUser }).user;
 const notFound = (res: Response) => fail(res, 404, 'PRODUCT_NOT_FOUND', 'Product not found');
 
 /**
- * The categories a product may be put in. Sellers choose from the visible ones; `current`
+ * The schema has checked that the category exists. Sellers choose from the visible ones; `current`
  * lets them still edit a product whose category an admin has hidden since.
  */
-const allowedCategories = async (admin: boolean, current?: string) =>
-  (await loadCategoryTree()).all.filter((c) => admin || c.visible || c.slug === current).map((c) => c.slug);
+const hiddenCategory = async (slug: string | undefined, admin: boolean, current?: string) =>
+  !admin && slug !== undefined && slug !== current && !(await loadCategoryTree()).bySlug.get(slug)?.visible;
+
+const NOT_IN_LIST = 'Choose a category from the list';
 
 // GET /api/products
 // Query: search, category (slug; its sub-categories are included), flashSale, bestSeller, newArrival,
 // featured (=true), ids (comma-separated), sort, page, limit, and the filters and sorting of the
 // category pages (minPrice, maxPrice, brand, rating, inStock, sortBy, sortOrder)
 export const getProducts = async (req: Request, res: Reply<ProductListResponse>) => {
-  const q = req.query as Record<string, string | undefined>;
-  const { filter: chosen, error: filterError } = parseProductFilters(req.query);
-  const { sort, error: sortError } = parseSort(req.query);
-  if (filterError || sortError) return fail(res, 400, 'INVALID_QUERY', (filterError ?? sortError)!);
-  const filter: Record<string, unknown> = { ...LISTED, ...chosen };
+  const { query: q } = validated(req, listProductsRequest);
+  const filter: Record<string, unknown> = { ...LISTED, ...productFilter(q) };
 
   // A specific set of products, e.g. the items saved in a wishlist. Invalid ids are ignored.
-  if (typeof q.ids === 'string') {
-    const valid = q.ids
-      .split(',')
-      .map((s) => s.trim())
-      .filter((s) => mongoose.isValidObjectId(s))
-      .slice(0, 100);
-    filter._id = { $in: valid };
+  if (q.ids) {
+    filter._id = { $in: q.ids };
     // A saved item stays visible even when unlisted: the customer already has its link.
     delete filter.visibility;
   }
 
-  if (typeof q.search === 'string' && q.search.trim()) {
-    const re = new RegExp(escapeRegex(q.search.trim().slice(0, 80)), 'i');
-    filter.$or = [{ title: re }, { brand: re }, { category: re }, { tags: q.search.trim().toLowerCase() }];
+  if (q.search) {
+    const re = new RegExp(escapeRegex(q.search), 'i');
+    filter.$or = [{ title: re }, { brand: re }, { category: re }, { tags: q.search.toLowerCase() }];
   }
-  if (typeof q.category === 'string' && q.category) {
+  if (q.category) {
     // An unknown or hidden category has no products to show.
-    const node = (await loadCategoryTree()).bySlug.get(q.category.toLowerCase());
+    const node = (await loadCategoryTree()).bySlug.get(q.category);
     filter.categoryId = { $in: node?.visible ? visibleSubtree(node).map((c) => c._id) : [] };
   }
-  if (q.flashSale === 'true') filter.isFlashSale = true;
-  if (q.bestSeller === 'true') filter.isBestSeller = true;
-  if (q.newArrival === 'true') filter.isNewArrival = true;
-  if (q.featured === 'true') filter.isFeatured = true;
+  if (q.flashSale) filter.isFlashSale = true;
+  if (q.bestSeller) filter.isBestSeller = true;
+  if (q.newArrival) filter.isNewArrival = true;
+  if (q.featured) filter.isFeatured = true;
 
-  res.json(await listProductPage(filter, sort ?? SORTS[q.sort ?? ''] ?? { reviews: -1 }, q, 50));
+  res.json(await listProductPage(filter, productSort(q) ?? (q.sort ? SORTS[q.sort] : { reviews: -1 }), q));
 };
 
 // GET /api/products/brands
@@ -101,9 +102,9 @@ export const getBrands = async (_req: Request, res: Reply<BrandListResponse>) =>
 
 // GET /api/products/:id   (adds "Sold by": the seller's shop name only, and where it sits in the categories)
 export const getProductById = async (req: Request, res: Reply<ProductResponse>) => {
-  if (!mongoose.isValidObjectId(req.params.id)) return notFound(res);
+  const { id } = validated(req, productPageRequest).params;
   const [product, tree] = await Promise.all([
-    Product.findOne({ _id: req.params.id, ...LIVE }).populate('seller', 'seller.shopName seller.slug'),
+    Product.findOne({ _id: id, ...LIVE }).populate('seller', 'seller.shopName seller.slug'),
     loadCategoryTree(),
   ]);
   if (!product) return notFound(res);
@@ -121,23 +122,6 @@ export const getProductById = async (req: Request, res: Reply<ProductResponse>) 
 };
 
 // ---------- Create / update helpers ----------
-
-/**
- * The product fields of a request. Multipart requests from the admin form carry them as one
- * JSON text field, "data" (so numbers, lists and true/false keep their types); plain form
- * fields are read as they are.
- */
-const readBody = (req: Request): { body: Record<string, unknown>; error?: string } => {
-  const raw = (req.body ?? {}) as Record<string, unknown>;
-  if (typeof raw.data !== 'string') return { body: raw };
-  try {
-    const parsed = JSON.parse(raw.data) as unknown;
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { body: {}, error: 'The product data could not be read' };
-    return { body: parsed as Record<string, unknown> };
-  } catch {
-    return { body: {}, error: 'The product data could not be read' };
-  }
-};
 
 const imageErrorResponse = (res: Response, err: ImageError) =>
   fail(res, err.status, err.code, err.message, { errors: { images: err.message } });
@@ -214,29 +198,23 @@ const existingImages = (product: Doc): ExistingImage[] => {
 export const createProduct = async (req: Request, res: Reply<SaveProductResponse>) => {
   const { id, role } = authUser(req);
   const admin = role === 'admin';
-  const { body, error: bodyError } = readBody(req);
-  if (bodyError) return validationError(res, { data: bodyError });
+  const { product: data, imageLayout } = validated(req, createProductRequest).body;
 
   const files = checkFiles(req, res);
   if (!files) return;
 
-  const { data, errors, priceField } = validateProduct(body, {
-    canPromote: admin,
-    requireDescription: admin && req.is('multipart/form-data') !== false,
-    categories: await allowedCategories(admin),
-  });
-  const priceError = priceRuleError(data.price, data.oldPrice, priceField === 'discountPrice');
-  if (priceError) errors[priceField] = priceError;
+  const errors: ValidationErrors = {};
+  if (await hiddenCategory(data.category, admin)) errors.category = NOT_IN_LIST;
 
   // Photos: uploaded files (in layout order) or a photo link.
   let layout: ImageLayoutEntry[] = defaultImageLayout([], files.length);
-  if (files.length && body.imageLayout !== undefined) {
-    const parsed = parseImageLayout(body.imageLayout, { existingIds: [], fileCount: files.length, max: uploadConfig().maxImages });
+  if (files.length && imageLayout !== undefined) {
+    const parsed = parseImageLayout(imageLayout, { existingIds: [], fileCount: files.length, max: uploadConfig().maxImages });
     if ('error' in parsed) errors.images = parsed.error;
     else layout = parsed.layout;
   }
   const status = data.status ?? 'active';
-  if (!files.length && !data.image && status !== 'draft' && !errors.image) {
+  if (!files.length && !data.image && status !== 'draft') {
     errors.images = 'Add at least one product photo, or save the product as a draft';
   }
   if (Object.keys(errors).length) return validationError(res, errors);
@@ -245,7 +223,7 @@ export const createProduct = async (req: Request, res: Reply<SaveProductResponse
   const upload = await storeImages(res, files);
   if (!upload) return;
 
-  const { image, sku, ...fields } = data;
+  const { image, sku, oldPrice, costPrice, ...fields } = data;
   const images = files.length
     ? reorderProductImages([], upload.images, layout).images
     : image
@@ -257,6 +235,8 @@ export const createProduct = async (req: Request, res: Reply<SaveProductResponse
     product = await Product.create({
       ...fields,
       ...(sku && { sku }),
+      ...(oldPrice != null && { oldPrice }),
+      ...(costPrice != null && { costPrice }),
       images,
       ...(role === 'seller' && { seller: id }),
       isActive: true,
@@ -282,10 +262,9 @@ export const createProduct = async (req: Request, res: Reply<SaveProductResponse
 
 // Loads a product the current user may change: any product for admins, own products for sellers.
 // Someone else's product looks "not found" to a seller, so they can't learn which ids exist.
-const loadEditable = async (req: Request) => {
-  if (!mongoose.isValidObjectId(req.params.id)) return null;
+const loadEditable = async (req: Request, productId: string) => {
   const { id, role } = authUser(req);
-  const query = Product.findOne({ _id: req.params.id, ...(role === 'seller' && { seller: id }) });
+  const query = Product.findOne({ _id: productId, ...(role === 'seller' && { seller: id }) });
   return role === 'admin' ? query.select('+costPrice') : query;
 };
 
@@ -293,39 +272,31 @@ const loadEditable = async (req: Request) => {
 // Photos: "imageLayout" lists the photos to keep and the new files, in order (see utils/productImages.ts).
 // Without it, existing photos stay as they are and new files are added at the end.
 export const updateProduct = async (req: Request, res: Reply<SaveProductResponse>) => {
-  if (!mongoose.isValidObjectId(req.params.id)) {
-    return fail(res, 400, 'INVALID_PRODUCT_ID', 'Invalid product id');
-  }
-  const product = await loadEditable(req);
+  const { params, body } = validated(req, updateProductRequest);
+  const product = await loadEditable(req, params.id);
   if (!product) return notFound(res);
 
   const { role } = authUser(req);
   const admin = role === 'admin';
-  const { body, error: bodyError } = readBody(req);
-  if (bodyError) return validationError(res, { data: bodyError });
+  const { product: data, imageLayout, formPrices } = body;
 
   const files = checkFiles(req, res);
   if (!files) return;
 
-  const { data, errors, clear, priceField } = validateProduct(body, {
-    partial: true,
-    canPromote: admin,
-    categories: await allowedCategories(admin, product.category),
-  });
-  const priceError = priceRuleError(
-    data.price ?? product.price,
-    clear.oldPrice ? null : (data.oldPrice ?? (product.oldPrice as number | undefined)),
-    priceField === 'discountPrice',
-  );
-  if (priceError) errors[priceField] = priceError;
+  const errors: ValidationErrors = {};
+  if (await hiddenCategory(data.category, admin, product.category)) errors.category = NOT_IN_LIST;
+  // Again, now with the saved price in place of the one that wasn't sent.
+  const regular = data.oldPrice === undefined ? (product.oldPrice as number | undefined) : data.oldPrice;
+  const priceError = priceRuleError(data.price ?? product.price, regular, formPrices);
+  if (priceError) errors[formPrices ? 'discountPrice' : 'oldPrice'] = priceError;
 
   // The new photo list.
   const existing = existingImages(product);
   const { maxImages } = uploadConfig();
   let layout: ImageLayoutEntry[] | null = null;
   let linkImage: StoredImage | null = null;
-  if (body.imageLayout !== undefined) {
-    const parsed = parseImageLayout(body.imageLayout, { existingIds: existing.map((i) => i.id), fileCount: files.length, max: maxImages });
+  if (imageLayout !== undefined) {
+    const parsed = parseImageLayout(imageLayout, { existingIds: existing.map((i) => i.id), fileCount: files.length, max: maxImages });
     if ('error' in parsed) errors.images = parsed.error;
     else layout = parsed.layout;
   } else if (files.length) {
@@ -348,13 +319,13 @@ export const updateProduct = async (req: Request, res: Reply<SaveProductResponse
   if (!upload) return;
 
   // 3. Save. The old photos are untouched until this succeeds.
-  const { image: _image, sku, ...fields } = data;
+  const { image: _image, sku, oldPrice, costPrice, ...fields } = data;
   let removed: StoredImage[] = [];
   product.set(fields);
-  if (sku) product.set('sku', sku);
-  if (clear.sku) product.set('sku', undefined);
-  if (clear.oldPrice) product.set('oldPrice', undefined);
-  if (clear.costPrice) product.set('costPrice', undefined);
+  // Sent empty: the value is removed. Not sent: it stays.
+  if (sku !== undefined) product.set('sku', sku || undefined);
+  if (oldPrice !== undefined) product.set('oldPrice', oldPrice ?? undefined);
+  if (costPrice !== undefined) product.set('costPrice', costPrice ?? undefined);
   if (layout) {
     const next = reorderProductImages(existing, upload.images, layout);
     product.set('images', next.images);
@@ -391,10 +362,7 @@ export const updateProduct = async (req: Request, res: Reply<SaveProductResponse
 
 // DELETE /api/products/:id   (past orders keep their own copy of the product's details)
 export const deleteProduct = async (req: Request, res: Reply<ApiMessage>) => {
-  if (!mongoose.isValidObjectId(req.params.id)) {
-    return fail(res, 400, 'INVALID_PRODUCT_ID', 'Invalid product id');
-  }
-  const product = await loadEditable(req);
+  const product = await loadEditable(req, validated(req, productRequest).params.id);
   if (!product) return notFound(res);
   const images = existingImages(product);
   await product.deleteOne();

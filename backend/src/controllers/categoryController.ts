@@ -14,9 +14,9 @@ import type {
   SaveCategoryResponse,
 } from '@shopsphere/shared';
 import type { Request, Response } from 'express';
-import mongoose from 'mongoose';
 import { uploadConfig } from '../config/uploadConfig.ts';
 import { uploadedImages } from '../middleware/uploadMiddleware.ts';
+import { validated } from '../middleware/validateMiddleware.ts';
 import Banner from '../models/Banner.js';
 import Category, { MAX_CATEGORY_LEVELS } from '../models/Category.js';
 import Product, { LISTED } from '../models/Product.js';
@@ -32,9 +32,20 @@ import {
   type CategoryTree,
 } from '../services/categoryTree.ts';
 import { ImageError, cleanupUploadedImages, uploadImage, validateImageFiles, type StoredImage } from '../services/imageStorage.ts';
-import { listProductPage, parseProductFilters, parseSort, productFacets } from '../services/productListing.ts';
-import { fail, validationError, type BeforeJson, type Reply } from '../utils/apiResponse.ts';
-import { slugFromName, validateCategory } from '../validators/categoryValidator.ts';
+import { listProductPage, productFacets, productFilter, productSort } from '../services/productListing.ts';
+import { fail, type BeforeJson, type Reply } from '../utils/apiResponse.ts';
+import {
+  categoryBySlugRequest,
+  categoryProductsBySlugRequest,
+  categoryProductsRequest,
+  categoryRequest,
+  categoryStatusRequest,
+  createCategoryRequest,
+  deleteCategoryRequest,
+  slugFromName,
+  updateCategoryRequest,
+} from '../validators/categoryValidator.ts';
+import type { ProductFilterQuery } from '../validators/productValidator.ts';
 
 // Categories. Everyone can read the active ones; only admins change them (the routes check the
 // role). Admins see the hidden ones too, through /api/admin/categories.
@@ -96,14 +107,9 @@ const adminCategory = (node: CategoryNode, counts: Counts): BeforeJson<AdminCate
 // ---------- Reading (public) ----------
 
 /** The category named in the URL by :id or :slug, when customers may see it. Answers and returns null otherwise. */
-const findVisible = async (req: Request, res: Response) => {
-  const { id, slug } = req.params;
-  if (id !== undefined && !mongoose.isValidObjectId(id)) {
-    fail(res, 400, 'INVALID_CATEGORY_ID', 'Invalid category id');
-    return null;
-  }
+const findVisible = async (res: Response, named: { id: string } | { slug: string }) => {
   const tree = await loadCategoryTree();
-  const node = id !== undefined ? tree.byId.get(String(id).toLowerCase()) : tree.bySlug.get(String(slug).toLowerCase());
+  const node = 'id' in named ? tree.byId.get(named.id) : tree.bySlug.get(named.slug);
   if (!node?.visible) {
     notFound(res);
     return null;
@@ -123,9 +129,9 @@ export const getCategoryTree = async (_req: Request, res: Reply<CategoryTreeResp
   res.json({ success: true, categories: publicTree(tree.roots, counts) });
 };
 
-// GET /api/categories/:id and /api/categories/slug/:slug   Everything the category page's header needs.
-export const getCategory = async (req: Request, res: Reply<CategoryDetailsResponse>) => {
-  const node = await findVisible(req, res);
+// Everything the category page's header needs.
+const sendCategory = async (res: Reply<CategoryDetailsResponse>, named: { id: string } | { slug: string }) => {
+  const node = await findVisible(res, named);
   if (!node) return;
   const counts = await countListedProducts();
   res.json({
@@ -136,9 +142,14 @@ export const getCategory = async (req: Request, res: Reply<CategoryDetailsRespon
   });
 };
 
+// GET /api/categories/:id and /api/categories/slug/:slug
+export const getCategory = (req: Request, res: Reply<CategoryDetailsResponse>) => sendCategory(res, validated(req, categoryRequest).params);
+export const getCategoryBySlug = (req: Request, res: Reply<CategoryDetailsResponse>) =>
+  sendCategory(res, validated(req, categoryBySlugRequest).params);
+
 // GET /api/categories/:id/children
 export const getCategoryChildren = async (req: Request, res: Reply<CategoryChildrenResponse>) => {
-  const node = await findVisible(req, res);
+  const node = await findVisible(res, validated(req, categoryRequest).params);
   if (!node) return;
   const counts = await countListedProducts();
   res.json({ success: true, categories: visibleChildren(node).map((c) => publicCategory(c, counts)) });
@@ -148,19 +159,28 @@ export const getCategoryChildren = async (req: Request, res: Reply<CategoryChild
 // Query: page, limit, minPrice, maxPrice, brand, rating, inStock, sortBy, sortOrder
 // Includes the products of every visible sub-category. `facets` describes the whole category,
 // whatever the filters, so the filter panel doesn't lose options as it is used.
-export const getCategoryProducts = async (req: Request, res: Reply<CategoryProductsResponse>) => {
-  const { filter, error: filterError } = parseProductFilters(req.query);
-  const { sort, error: sortError } = parseSort(req.query);
-  if (filterError || sortError) return fail(res, 400, 'INVALID_QUERY', (filterError ?? sortError)!);
-
-  const node = await findVisible(req, res);
+const sendProducts = async (
+  res: Reply<CategoryProductsResponse>,
+  named: { id: string } | { slug: string },
+  query: ProductFilterQuery,
+) => {
+  const node = await findVisible(res, named);
   if (!node) return;
   const ids = visibleSubtree(node).map((c) => c._id);
   const [result, facets] = await Promise.all([
-    listProductPage({ ...LISTED, ...filter, categoryId: { $in: ids } }, sort ?? { sold: -1 }, req.query, 24),
+    listProductPage({ ...LISTED, ...productFilter(query), categoryId: { $in: ids } }, productSort(query) ?? { sold: -1 }, query),
     productFacets(ids, LISTED),
   ]);
   res.json({ success: true, ...result, facets });
+};
+
+export const getCategoryProducts = (req: Request, res: Reply<CategoryProductsResponse>) => {
+  const { params, query } = validated(req, categoryProductsRequest);
+  return sendProducts(res, params, query);
+};
+export const getCategoryProductsBySlug = (req: Request, res: Reply<CategoryProductsResponse>) => {
+  const { params, query } = validated(req, categoryProductsBySlugRequest);
+  return sendProducts(res, params, query);
 };
 
 // ---------- Reading (admin) ----------
@@ -173,9 +193,9 @@ export const listAdminCategories = async (_req: Request, res: Reply<AdminCategor
 
 // GET /api/admin/categories/:id
 export const getAdminCategory = async (req: Request, res: Reply<AdminCategoryResponse>) => {
-  if (!mongoose.isValidObjectId(req.params.id)) return fail(res, 400, 'INVALID_CATEGORY_ID', 'Invalid category id');
+  const { id } = validated(req, categoryRequest).params;
   const [tree, counts] = await Promise.all([loadCategoryTree(), countProducts({})]);
-  const node = tree.byId.get(String(req.params.id).toLowerCase());
+  const node = tree.byId.get(id);
   if (!node) return notFound(res);
   res.json({ success: true, category: adminCategory(node, counts) });
 };
@@ -195,18 +215,6 @@ const sendSaved = async (
 };
 
 // ---------- Changing (admin) ----------
-
-/** The form sends its fields as JSON in "data" next to the picture; plain JSON works too. */
-const readBody = (req: Request): Record<string, unknown> | null => {
-  const raw = (req.body ?? {}) as Record<string, unknown>;
-  if (typeof raw.data !== 'string') return raw;
-  try {
-    const parsed = JSON.parse(raw.data) as unknown;
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
-};
 
 /** Why `parentId` can't be the parent of `node` (undefined: a new category), or ''. */
 const parentError = (tree: CategoryTree, parentId: string | null, node?: CategoryNode) => {
@@ -264,16 +272,13 @@ const pictureFields = ({ public_id, provider, secure_url }: StoredImage) => ({
 
 // POST /api/categories   (admin)   JSON, or multipart/form-data with the picture in "images".
 export const createCategory = async (req: Request, res: Reply<SaveCategoryResponse>) => {
-  const body = readBody(req);
-  if (!body) return fail(res, 400, 'VALIDATION_ERROR', 'The category data could not be read');
-  const { data, errors } = validateCategory(body);
-  if (Object.keys(errors).length) return validationError(res, errors);
+  const { body: data } = validated(req, createCategoryRequest);
 
   const tree = await loadCategoryTree();
   const parentId = data.parentId ?? null;
   const badParent = parentError(tree, parentId);
   if (badParent) return fieldError(res, 400, 'INVALID_PARENT', 'parentId', badParent);
-  if (nameTaken(tree, data.name!, parentId)) return nameTakenError(res);
+  if (nameTaken(tree, data.name, parentId)) return nameTakenError(res);
   if (data.slug && tree.bySlug.has(data.slug)) return slugTaken(res);
 
   const stored = await storePicture(req, res);
@@ -284,7 +289,7 @@ export const createCategory = async (req: Request, res: Reply<SaveCategoryRespon
     const category = await Category.create({
       ...data,
       parentId,
-      slug: data.slug || freeSlug(tree, data.name!, parentId),
+      slug: data.slug || freeSlug(tree, data.name, parentId),
       ...(stored.image && pictureFields(stored.image)),
     });
     id = String(category._id);
@@ -298,14 +303,10 @@ export const createCategory = async (req: Request, res: Reply<SaveCategoryRespon
 
 // PUT /api/categories/:id   (admin)   Only the fields sent are changed. image: '' removes the picture.
 export const updateCategory = async (req: Request, res: Reply<SaveCategoryResponse>) => {
-  if (!mongoose.isValidObjectId(req.params.id)) return fail(res, 400, 'INVALID_CATEGORY_ID', 'Invalid category id');
-  const body = readBody(req);
-  if (!body) return fail(res, 400, 'VALIDATION_ERROR', 'The category data could not be read');
-  const { data, errors } = validateCategory(body, { partial: true });
-  if (Object.keys(errors).length) return validationError(res, errors);
+  const { params, body: data } = validated(req, updateCategoryRequest);
 
   const tree = await loadCategoryTree();
-  const node = tree.byId.get(String(req.params.id).toLowerCase());
+  const node = tree.byId.get(params.id);
   if (!node) return notFound(res);
 
   const parentId = data.parentId !== undefined ? data.parentId : node.parentId;
@@ -363,12 +364,11 @@ export const updateCategory = async (req: Request, res: Reply<SaveCategoryRespon
 
 // PATCH /api/categories/:id/status   (admin)   body: { isActive }
 export const updateCategoryStatus = async (req: Request, res: Reply<SaveCategoryResponse>) => {
-  if (!mongoose.isValidObjectId(req.params.id)) return fail(res, 400, 'INVALID_CATEGORY_ID', 'Invalid category id');
-  const isActive: unknown = req.body?.isActive;
-  if (typeof isActive !== 'boolean') return fieldError(res, 400, 'VALIDATION_ERROR', 'isActive', 'isActive must be true or false');
-  const result = await Category.updateOne({ _id: req.params.id }, { $set: { isActive } });
+  const { params, body } = validated(req, categoryStatusRequest);
+  const { isActive } = body;
+  const result = await Category.updateOne({ _id: params.id }, { $set: { isActive } });
   if (!result.matchedCount) return notFound(res);
-  await sendSaved(res, 200, String(req.params.id).toLowerCase(), isActive ? 'Category activated' : 'Category deactivated');
+  await sendSaved(res, 200, params.id, isActive ? 'Category activated' : 'Category deactivated');
 };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -376,9 +376,9 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 // DELETE /api/categories/:id?moveProductsTo=<category id>   (admin)
 // Refused while the category has sub-categories, or products that aren't being moved elsewhere.
 export const deleteCategory = async (req: Request, res: Reply<DeleteCategoryResponse>) => {
-  if (!mongoose.isValidObjectId(req.params.id)) return fail(res, 400, 'INVALID_CATEGORY_ID', 'Invalid category id');
+  const { params, query } = validated(req, deleteCategoryRequest);
   const tree = await loadCategoryTree();
-  const node = tree.byId.get(String(req.params.id).toLowerCase());
+  const node = tree.byId.get(params.id);
   if (!node) return notFound(res);
 
   if (node.children.length) {
@@ -392,8 +392,8 @@ export const deleteCategory = async (req: Request, res: Reply<DeleteCategoryResp
   }
 
   let target: CategoryNode | undefined;
-  if (req.query.moveProductsTo !== undefined) {
-    target = tree.byId.get(String(req.query.moveProductsTo).toLowerCase());
+  if (query.moveProductsTo !== undefined) {
+    target = tree.byId.get(query.moveProductsTo);
     if (!target || target.id === node.id) {
       return fieldError(res, 400, 'INVALID_TARGET', 'moveProductsTo', 'Choose another existing category to move the products to');
     }

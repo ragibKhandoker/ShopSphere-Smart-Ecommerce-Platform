@@ -2,6 +2,7 @@ import type { AdminOrderListResponse, OrderCounts, OrderListResponse, OrderRespo
 import { randomInt } from 'node:crypto';
 import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
+import { validated } from '../middleware/validateMiddleware.ts';
 import Order, { NEXT_STATUSES, type OrderEvent } from '../models/Order.ts';
 import Product, { ORDERABLE } from '../models/Product.js';
 import User from '../models/User.js';
@@ -10,7 +11,14 @@ import { queueOrderEmails } from '../services/orderNotifications.ts';
 import { orderTotals } from '../services/orderTotals.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
 import { orderJson } from '../utils/modelJson.ts';
-import { validatePlaceOrder, validateShipment, validateStatus } from '../validators/orderValidator.ts';
+import { skipFor } from '../validators/commonValidator.ts';
+import {
+  listOrdersRequest,
+  myOrdersRequest,
+  orderRequest,
+  placeOrderRequest,
+  updateOrderStatusRequest,
+} from '../validators/orderValidator.ts';
 import { couponRefused } from './couponController.ts';
 
 // Orders: customers place orders and see only their own; admins list all orders and move
@@ -22,12 +30,6 @@ type AuthUser = { id: string; role: 'customer' | 'admin' };
 const authUser = (req: Request) => (req as Request & { user: AuthUser }).user;
 
 const orderNotFound = (res: Response) => fail(res, 404, 'NOT_FOUND', 'Order not found');
-
-const pageParams = (req: Request, defaultLimit: number) => {
-  const limit = Math.min(Math.max(Number(req.query.limit) || defaultLimit, 1), 50);
-  const page = Math.max(Number(req.query.page) || 1, 1);
-  return { limit, page, skip: (page - 1) * limit };
-};
 
 // e.g. SS-261210-48213
 const newOrderNumber = () => {
@@ -55,9 +57,7 @@ const releaseStock = (items: { product: mongoose.Types.ObjectId | string; quanti
 // Sending the same requestId again (a double click, a retry after a lost answer) returns the order
 // that already exists, with 200 instead of 201.
 export const placeOrder = async (req: Request, res: Reply<SaveOrderResponse>) => {
-  const { data, errors } = validatePlaceOrder(req.body);
-  if (Object.keys(errors).length) return validationError(res, errors);
-
+  const { body: data } = validated(req, placeOrderRequest);
   const { id: userId } = authUser(req);
   const existingOrder = async () =>
     data.requestId ? Order.findOne({ user: userId, requestId: data.requestId }) : null;
@@ -175,11 +175,11 @@ export const placeOrder = async (req: Request, res: Reply<SaveOrderResponse>) =>
 // GET /api/orders/my-orders?page=1&limit=10   (newest first)
 export const getMyOrders = async (req: Request, res: Reply<OrderListResponse>) => {
   const { id: userId } = authUser(req);
-  const { limit, page, skip } = pageParams(req, 10);
+  const { page, limit } = validated(req, myOrdersRequest).query;
   const filter = { user: userId };
 
   const [orders, total] = await Promise.all([
-    Order.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
+    Order.find(filter).sort({ createdAt: -1 }).skip(skipFor({ page, limit })).limit(limit),
     Order.countDocuments(filter),
   ]);
 
@@ -188,9 +188,7 @@ export const getMyOrders = async (req: Request, res: Reply<OrderListResponse>) =
 
 // GET /api/orders/:id   Customers get only their own orders; admins can open any.
 export const getOrderById = async (req: Request, res: Reply<OrderResponse>) => {
-  const id = String(req.params.id);
-  if (!mongoose.isValidObjectId(id)) return orderNotFound(res);
-
+  const { id } = validated(req, orderRequest).params;
   const { id: userId, role } = authUser(req);
   // Someone else's order answers exactly like a missing one, so ids can't be probed.
   const order = await Order.findOne(role === 'admin' ? { _id: id } : { _id: id, user: userId });
@@ -203,12 +201,11 @@ export const getOrderById = async (req: Request, res: Reply<OrderResponse>) => {
 
 // GET /api/orders?status=placed&page=1&limit=20   (admin)
 export const getAllOrders = async (req: Request, res: Reply<AdminOrderListResponse>) => {
-  const { limit, page, skip } = pageParams(req, 20);
-  const { data, errors } = validateStatus({ status: req.query.status });
-  const filter = req.query.status && !Object.keys(errors).length ? { status: data.status } : {};
+  const { status, page, limit } = validated(req, listOrdersRequest).query;
+  const filter = status ? { status } : {};
 
   const [orders, total, counts] = await Promise.all([
-    Order.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).populate('user', 'name email'),
+    Order.find(filter).sort({ createdAt: -1 }).skip(skipFor({ page, limit })).limit(limit).populate('user', 'name email'),
     Order.countDocuments(filter),
     Order.aggregate<{ _id: OrderStatus; count: number }>([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
   ]);
@@ -226,13 +223,8 @@ export const getAllOrders = async (req: Request, res: Reply<AdminOrderListRespon
 // PATCH /api/orders/:id/status   body: { status, shipment? }   (admin)
 // shipment: { courier, trackingNumber, trackingUrl, estimatedDelivery }, all optional, when marking as shipped
 export const updateOrderStatus = async (req: Request, res: Reply<SaveOrderResponse>) => {
-  const id = String(req.params.id);
-  if (!mongoose.isValidObjectId(id)) return orderNotFound(res);
-
-  const { data, errors } = validateStatus(req.body);
-  const shipment = data.status === 'shipped' ? validateShipment(req.body?.shipment) : { data: undefined, errors: {} };
-  Object.assign(errors, shipment.errors);
-  if (Object.keys(errors).length) return validationError(res, errors);
+  const { params, body: data } = validated(req, updateOrderStatusRequest);
+  const { id } = params;
 
   const current = await Order.findById(id).select('status paymentMethod items couponCode');
   if (!current) return orderNotFound(res);
@@ -250,7 +242,7 @@ export const updateOrderStatus = async (req: Request, res: Reply<SaveOrderRespon
     );
   }
 
-  const set: Record<string, unknown> = { status: data.status, ...(shipment.data && { shipment: shipment.data }) };
+  const set: Record<string, unknown> = { status: data.status, ...(data.shipment && { shipment: data.shipment }) };
   const emails: OrderEvent[] = [data.status];
   if (data.status === 'delivered' && current.paymentMethod === 'cod') {
     set.paymentStatus = 'paid';

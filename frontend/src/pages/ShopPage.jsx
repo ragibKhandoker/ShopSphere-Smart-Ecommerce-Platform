@@ -26,7 +26,9 @@ export default function ShopPage() {
   const q = params.get('q') || '';
   const category = params.get('category') || '';
   const deal = DEALS[params.get('deal')];
-  const sort = params.get('sort') || '';
+  // An old or mistyped link: the default order, rather than an error.
+  const wanted = params.get('sort') || '';
+  const sort = SORT_OPTIONS.some((o) => o.value === wanted) ? wanted : '';
 
   const { data, loading, error } = useApi(
     () => api.getProducts({ search: q, category, sort, limit: 60, ...(deal?.params || {}) }),

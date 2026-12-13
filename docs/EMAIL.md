@@ -86,7 +86,7 @@ returns the order that already exists with `200` instead of creating a second on
 ```
 
 Every field is optional, and only what is given is shown to the customer. The link must be http(s) and the date
-can't be in the past. The order then has a `shipment` field.
+can't be in the past; a problem is reported as `shipment.trackingUrl` and so on. The order then has a `shipment` field.
 
 ## Previewing and testing
 

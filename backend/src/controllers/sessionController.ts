@@ -1,5 +1,6 @@
 import type { ApiErrorCode, ApiMessage, LoginResponse, LogoutAllResponse, RefreshResponse, RevokeSessionResponse, SessionsResponse } from '@shopsphere/shared';
 import type { Request, Response } from 'express';
+import { validated } from '../middleware/validateMiddleware.ts';
 import User from '../models/User.js';
 import {
   clientInfo,
@@ -13,6 +14,7 @@ import {
 import { signAccessToken } from '../utils/accessToken.ts';
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from '../utils/refreshCookie.ts';
 import { fail, type BeforeJson, type Reply } from '../utils/apiResponse.ts';
+import { sessionRequest } from '../validators/authValidator.ts';
 import { userResponse, type SavedUser } from './authController.ts';
 
 // Session endpoints:
@@ -108,16 +110,11 @@ export const getSessions = async (req: Request, res: Reply<SessionsResponse>) =>
   res.json({ success: true, data: { sessions: await listSessions(id, sessionId) } });
 };
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 // DELETE /api/auth/sessions/:id   (protected; only the user's own sessions)
 export const revokeSession = async (req: Request, res: Reply<RevokeSessionResponse>) => {
   const { id: userId, sessionId } = (req as AuthedRequest).user;
-  const id = String(req.params.id ?? '');
-  const notFound = () => fail(res, 404, 'NOT_FOUND', 'Session not found');
-  if (!UUID_RE.test(id)) return notFound();
-
-  if (!(await revokeFamily(id, 'session_revoked', userId))) return notFound();
+  const { id } = validated(req, sessionRequest).params;
+  if (!(await revokeFamily(id, 'session_revoked', userId))) return fail(res, 404, 'NOT_FOUND', 'Session not found');
   const current = id === sessionId;
   if (current) clearRefreshCookie(res);
   res.json({ success: true, message: current ? 'Signed out' : 'Device signed out', data: { current } });

@@ -1,7 +1,7 @@
 import type mongoose from 'mongoose';
 import { isMailConfigured, sendMail } from '../config/mailer.ts';
 import EmailJob from '../models/EmailJob.ts';
-import { EMAIL_RE } from '../validators/authValidator.ts';
+import { EMAIL_RE } from '../validators/commonValidator.ts';
 import { EMAIL_TEMPLATES, renderEmail, type EmailData, type EmailTemplate } from '../views/emails/index.ts';
 
 // Sends the emails that tell people something happened (welcome, orders, security alerts).

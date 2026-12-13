@@ -1,122 +1,89 @@
-// Input validation for the order endpoints. Same contract as the other validators:
-// returns { data, errors } with only the allowed, cleaned fields.
-import type { CreateOrderRequest, OrderStatus, PaymentMethod, Shipment } from '@shopsphere/shared';
-import mongoose from 'mongoose';
-import {
-  MAX_ITEM_QTY,
-  MAX_ORDER_ITEMS,
-  ORDER_STATUSES,
-  PAYMENT_METHODS,
-} from '../models/Order.ts';
+import type { CreateOrderRequest, OrderStatus, Shipment } from '@shopsphere/shared';
+import * as z from 'zod';
+import { ORDER_STATUSES, PAYMENT_METHODS } from '../models/Order.ts';
+import { cartItems } from './cartValidator.ts';
+import { idInUrl, objectId, oneLine, optionalInUrl, paging } from './commonValidator.ts';
 import { cleanCouponCode } from './couponValidator.ts';
 
-type Body = Record<string, unknown>;
-type Errors = Record<string, string>;
+// What the order endpoints (/api/orders) accept.
 
-const REQUEST_ID_RE = /^[\w-]{16,64}$/;
+const REQUEST_ID = 'requestId must be 16 to 64 letters, digits or dashes';
 
-/** The cart as the browser sends it: which products, and how many. `error` is '' when it is fine. */
-export const validateItems = (raw: unknown) => {
-  const rawItems = Array.isArray(raw) ? raw : [];
-  let error = '';
-
-  // Merge repeated products, so the same product can't dodge the quantity limit.
-  const quantities = new Map<string, number>();
-  for (const raw of rawItems) {
-    const item = (raw ?? {}) as Body;
-    const productId = typeof item.productId === 'string' ? item.productId : '';
-    const quantity = Number(item.quantity);
-    if (!mongoose.isValidObjectId(productId) || !Number.isInteger(quantity) || quantity < 1) {
-      error = 'Your cart has an item that is not valid. Please remove it and try again.';
-      continue;
-    }
-    quantities.set(productId, (quantities.get(productId) ?? 0) + quantity);
-  }
-  const items = [...quantities].map(([productId, quantity]) => ({ productId, quantity }));
-
-  if (!error) {
-    if (items.length === 0) error = 'Your cart is empty';
-    else if (items.length > MAX_ORDER_ITEMS) error = `An order can have up to ${MAX_ORDER_ITEMS} different products`;
-    else if (items.some((i) => i.quantity > MAX_ITEM_QTY)) {
-      error = `You can order up to ${MAX_ITEM_QTY} of each product`;
-    }
-  }
-  return { items, error };
+// POST /api/orders
+// No prices, discount, total or payment status: those are refused, and worked out by the server.
+export const placeOrderRequest = {
+  body: z.strictObject({
+    items: cartItems,
+    addressId: objectId('Please choose a delivery address'),
+    paymentMethod: z.enum(PAYMENT_METHODS, 'Please choose a payment method').default('cod'),
+    couponCode: z.preprocess(
+      (v) => v || undefined,
+      z.string('Invalid coupon code.').overwrite(cleanCouponCode).min(1, 'Invalid coupon code.').optional(),
+    ),
+    requestId: z.string(REQUEST_ID).regex(/^[\w-]{16,64}$/, REQUEST_ID).optional(),
+  }) satisfies z.ZodType<CreateOrderRequest>,
 };
 
-// POST /api/orders   body: { items: [{ productId, quantity }], addressId, paymentMethod, couponCode?, requestId? }
-// Prices and the discount are never read from the request: the server works them out.
-export const validatePlaceOrder = (body: Body = {}) => {
-  const errors: Errors = {};
-  const { items, error } = validateItems(body.items);
-  if (error) errors.items = error;
+const orderParams = z.object({ id: idInUrl('Order not found', 'NOT_FOUND', 404) });
 
-  const addressId = typeof body.addressId === 'string' ? body.addressId : '';
-  if (!mongoose.isValidObjectId(addressId)) errors.addressId = 'Please choose a delivery address';
+// GET /api/orders/:id
+export const orderRequest = { params: orderParams };
 
-  const method = typeof body.paymentMethod === 'string' ? body.paymentMethod : 'cod';
-  if (!(PAYMENT_METHODS as readonly string[]).includes(method)) errors.paymentMethod = 'Please choose a payment method';
+// GET /api/orders/my-orders
+export const myOrdersRequest = { query: z.object(paging(10)) };
 
-  const requestId = typeof body.requestId === 'string' && REQUEST_ID_RE.test(body.requestId) ? body.requestId : undefined;
-  if (body.requestId !== undefined && !requestId) errors.requestId = 'requestId must be 16 to 64 letters, digits or dashes';
+// ---------- Admin ----------
 
-  const couponCode = body.couponCode ? cleanCouponCode(body.couponCode) : undefined;
-  if (couponCode === '') errors.couponCode = 'Invalid coupon code.';
+const lowerCase = (v: unknown) => (typeof v === 'string' ? v.toLowerCase() : v);
 
-  const data: CreateOrderRequest = { items, addressId, paymentMethod: method as PaymentMethod, ...(requestId && { requestId }), ...(couponCode && { couponCode }) };
-  return { data, errors };
-};
+const orderStatus = z.preprocess(lowerCase, z.enum(ORDER_STATUSES, `Status must be one of: ${ORDER_STATUSES.join(', ')}`));
 
-// PATCH /api/orders/:id/status   body: { status }
-export const validateStatus = (body: Body = {}) => {
-  const status = typeof body.status === 'string' ? body.status.toLowerCase() : '';
-  const errors: Errors = {};
-  if (!(ORDER_STATUSES as readonly string[]).includes(status)) {
-    errors.status = `Status must be one of: ${ORDER_STATUSES.join(', ')}`;
-  }
-  return { data: { status: status as OrderStatus }, errors };
+// GET /api/orders
+export const listOrdersRequest = {
+  query: z.object({ status: optionalInUrl(orderStatus.optional()), ...paging(20) }),
 };
 
 /** Today in Bangladesh, as YYYY-MM-DD. */
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
 
-const isCalendarDay = (value: string) => {
-  const date = new Date(`${value}T00:00:00Z`);
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+/** A box of the shipping form. Left empty: undefined. */
+const optionalText = (message: string, max: number) =>
+  z
+    .string(message)
+    .overwrite(oneLine)
+    .max(max, message)
+    .transform((v) => v || undefined)
+    .optional();
+
+const LINK = 'Tracking link must start with http:// or https://';
+
+const shipmentDetails = z.strictObject({
+  courier: optionalText('Courier name can be up to 60 characters', 60),
+  trackingNumber: optionalText('Tracking number can be up to 60 characters', 60),
+  trackingUrl: optionalText(LINK, 500).pipe(z.url({ protocol: /^https?$/, error: LINK }).optional()),
+  estimatedDelivery: optionalText('Please enter a valid date', 10).pipe(
+    z.iso
+      .date('Please enter a valid date')
+      .refine((day) => day >= today(), 'Expected delivery can’t be in the past')
+      .optional(),
+  ),
+});
+
+/** Without the empty boxes; undefined when nothing was filled in. */
+const filledIn = (details: Record<string, string | undefined> = {}): Shipment | undefined => {
+  const filled = Object.entries(details).filter(([, value]) => value);
+  return filled.length ? Object.fromEntries(filled) : undefined;
 };
 
-const isWebUrl = (value: string) => {
-  try {
-    return ['http:', 'https:'].includes(new URL(value).protocol);
-  } catch {
-    return false;
-  }
-};
-
-// The optional `shipment` of PATCH /api/orders/:id/status, read when an order is marked as shipped.
-// Empty fields are left out; `data` is undefined when nothing was filled in.
-export const validateShipment = (raw: unknown) => {
-  const body = (raw && typeof raw === 'object' ? raw : {}) as Body;
-  const text = (value: unknown) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '');
-  const courier = text(body.courier);
-  const trackingNumber = text(body.trackingNumber);
-  const trackingUrl = text(body.trackingUrl);
-  const estimatedDelivery = text(body.estimatedDelivery);
-
-  const errors: Errors = {};
-  if (courier.length > 60) errors.courier = 'Courier name can be up to 60 characters';
-  if (trackingNumber.length > 60) errors.trackingNumber = 'Tracking number can be up to 60 characters';
-  if (trackingUrl && (trackingUrl.length > 500 || !isWebUrl(trackingUrl))) {
-    errors.trackingUrl = 'Tracking link must start with http:// or https://';
-  }
-  if (estimatedDelivery && !isCalendarDay(estimatedDelivery)) errors.estimatedDelivery = 'Please enter a valid date';
-  else if (estimatedDelivery && estimatedDelivery < today()) errors.estimatedDelivery = 'Expected delivery can’t be in the past';
-
-  const data: Shipment = {
-    ...(courier && { courier }),
-    ...(trackingNumber && { trackingNumber }),
-    ...(trackingUrl && { trackingUrl }),
-    ...(estimatedDelivery && { estimatedDelivery }),
-  };
-  return { data: Object.keys(data).length ? data : undefined, errors };
+// PATCH /api/orders/:id/status
+// Which status may follow which depends on the order, so that is checked in the controller.
+export const updateOrderStatusRequest = {
+  params: orderParams,
+  body: z
+    .strictObject({ status: orderStatus, shipment: shipmentDetails.optional() })
+    // Shipping details belong to the moment an order is shipped.
+    .transform(({ status, shipment }): { status: OrderStatus; shipment?: Shipment } => ({
+      status,
+      shipment: status === 'shipped' ? filledIn(shipment) : undefined,
+    })),
 };

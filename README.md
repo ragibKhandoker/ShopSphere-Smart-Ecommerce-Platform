@@ -91,6 +91,11 @@ What counts, and the API: [docs/PROFILE.md](docs/PROFILE.md).
 The request and response types of the API live in `shared/` and are used by both the backend and the frontend, so the
 two can't drift apart. How to use and extend them: [docs/API_CONTRACTS.md](docs/API_CONTRACTS.md).
 
+## Request validation
+
+Every request with input is checked against a Zod schema before its controller runs; unknown fields are refused.
+Adding a schema to a new endpoint: [docs/VALIDATION.md](docs/VALIDATION.md).
+
 ## Architecture (MVC)
 
 ```
@@ -104,8 +109,8 @@ backend/                       # Model + Controller
     controllers/               # C: request handling / business logic
     routes/                    # URL -> controller mapping only
     services/                  # sessionService: refresh-token sessions (rotation, reuse detection)
-    middleware/                # authMiddleware (access token), CSRF guard, rate limits, 404 / errors
-    validators/                # request validation (auth)
+    middleware/                # authMiddleware (access token), CSRF guard, rate limits, request validation, 404 / errors
+    validators/                # Zod schemas: what each endpoint accepts
     utils/                     # access token, refresh cookie, OTP helpers, typed replies (apiResponse)
     seed/                      # demo data (real Unsplash photos) + seed script
 frontend/src/                  # View

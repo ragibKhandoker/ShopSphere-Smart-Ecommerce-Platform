@@ -1,8 +1,10 @@
 import type { Testimonial as PublicTestimonial, TestimonialListResponse } from '@shopsphere/shared';
 import type { Request } from 'express';
+import { validated } from '../middleware/validateMiddleware.ts';
 import Testimonial from '../models/Testimonial.js';
 import type { Reply } from '../utils/apiResponse.ts';
 import { testimonialJson } from '../utils/modelJson.ts';
+import { createTestimonialRequest } from '../validators/contentValidator.ts';
 
 // GET /api/testimonials
 export const getTestimonials = async (_req: Request, res: Reply<TestimonialListResponse>) => {
@@ -12,6 +14,6 @@ export const getTestimonials = async (_req: Request, res: Reply<TestimonialListR
 
 // POST /api/testimonials
 export const createTestimonial = async (req: Request, res: Reply<PublicTestimonial>) => {
-  const testimonial = await Testimonial.create(req.body);
+  const testimonial = await Testimonial.create(validated(req, createTestimonialRequest).body);
   res.status(201).json(testimonialJson(testimonial));
 };

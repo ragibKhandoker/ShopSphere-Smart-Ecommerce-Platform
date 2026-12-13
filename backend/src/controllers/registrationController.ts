@@ -4,11 +4,12 @@ import bcrypt from 'bcrypt';
 import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { sendMail } from '../config/mailer.ts';
+import { validated } from '../middleware/validateMiddleware.ts';
 import PendingRegistration from '../models/PendingRegistration.ts';
 import User from '../models/User.js';
 import { couponView } from '../services/coupons.ts';
 import { welcomeNewMember } from '../services/welcome.ts';
-import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
+import { fail, type Reply } from '../utils/apiResponse.ts';
 import {
   generateOtp,
   generateTicket,
@@ -19,8 +20,8 @@ import {
   sendAllowance,
   waitMessage,
 } from '../utils/otp.ts';
-import { validateRegister } from '../validators/authValidator.ts';
-import { validateResendOtp, validateVerifyOtp } from '../validators/registrationValidator.ts';
+import { registerRequest } from '../validators/authValidator.ts';
+import { resendOtpRequest, verifyOtpRequest } from '../validators/registrationValidator.ts';
 import { accountExistsEmail, verificationCodeEmail } from '../views/emails/authEmails.ts';
 import { shopNameTaken } from './authController.ts';
 import { openSession, signedInBody } from './sessionController.ts';
@@ -141,8 +142,7 @@ const issueNewCode = async (prev: Pending, now: Date, cfg: Config, extraSet: Rec
 // body: { name, email, password, confirmPassword, accountType: 'buyer' | 'customer' | 'seller', phone?,
 //         shopName?, businessType? }
 export const register = async (req: Request, res: Reply<RegisterResponse>) => {
-  const { data, errors } = validateRegister(req.body);
-  if (Object.keys(errors).length) return validationError(res, errors);
+  const { body: data } = validated(req, registerRequest);
 
   const isSeller = data.accountType === 'seller';
   // Shop names are public (they're on every product), so saying one is taken reveals nothing.
@@ -217,10 +217,7 @@ export const register = async (req: Request, res: Reply<RegisterResponse>) => {
 
 // POST /api/auth/verify-otp   body: { email, ticket, otp }
 export const verifyOtp = async (req: Request, res: Reply<VerifyEmailResponse>) => {
-  const { data, errors } = validateVerifyOtp(req.body);
-  if (Object.keys(errors).length) {
-    return errors.ticket && !errors.otp ? sessionInvalid(res) : validationError(res, errors);
-  }
+  const { body: data } = validated(req, verifyOtpRequest);
 
   const cfg = otpConfig();
   const now = new Date();
@@ -311,8 +308,7 @@ export const verifyOtp = async (req: Request, res: Reply<VerifyEmailResponse>) =
 
 // POST /api/auth/resend-otp   body: { email, ticket }
 export const resendOtp = async (req: Request, res: Reply<RegisterResponse>) => {
-  const { data, errors } = validateResendOtp(req.body);
-  if (Object.keys(errors).length) return errors.ticket ? sessionInvalid(res) : validationError(res, errors);
+  const { body: data } = validated(req, resendOtpRequest);
 
   const prev = (await PendingRegistration.findOne({ email: data.email, ticketHash: hashTicket(data.ticket) }).lean()) as
     | Pending

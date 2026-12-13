@@ -414,7 +414,7 @@ describe('order emails', () => {
     for (const [field, value] of [['trackingUrl', 'javascript:alert(1)'], ['estimatedDelivery', '2020-01-01'], ['estimatedDelivery', '2099-02-31'], ['courier', 'x'.repeat(61)]]) {
       const res = await setStatus(id, { status: 'shipped', shipment: { [field]: value } });
       assert.equal(res.status, 400);
-      assert.ok(res.body.errors[field], field);
+      assert.ok(res.body.errors[`shipment.${field}`], field);
     }
     await settle();
     assert.equal((await Order.findById(id))?.status, 'placed');
@@ -439,7 +439,10 @@ describe('order emails', () => {
   });
 
   it('no payment email before the money is there, and none for a customer’s own request', async () => {
-    const { id } = (await place({ paymentStatus: 'paid', paidAt: new Date() })).body.order;
+    const forged = await place({ paymentStatus: 'paid', paidAt: new Date() });
+    assert.equal(forged.status, 400);
+    assert.deepEqual(Object.keys(forged.body.errors), ['paymentStatus', 'paidAt']);
+    const { id } = (await place()).body.order;
     assert.equal((await setStatus(id, { status: 'delivered' }, customer.token)).status, 403);
     await setStatus(id, { status: 'shipped' });
     await settle();

@@ -1,236 +1,312 @@
-import type { ProductAvailability, ProductStatus, ProductVisibility } from '@shopsphere/shared';
-
-// Checks for creating / editing a product. Only the fields listed here are ever saved:
-// rating, reviews, sold, seller, slug and isActive can't be set from the request.
+import type { AdminProductQuery, CreateProductRequest, ProductAvailability, ProductSort, ProductStatus, ProductVisibility, SellerProductRequest } from '@shopsphere/shared';
+import type { Request } from 'express';
+import * as z from 'zod';
+import type { AuthUser } from '../middleware/authMiddleware.ts';
 import { PRODUCT_AVAILABILITIES, PRODUCT_STATUSES, PRODUCT_VISIBILITIES } from '../models/Product.js';
+import { loadCategoryTree } from '../services/categoryTree.ts';
+import {
+  ALWAYS,
+  OBJECT_ID_RE,
+  choice,
+  flag,
+  formWithFiles,
+  idInUrl,
+  lineOfText,
+  numeric,
+  oneLine,
+  onlySent,
+  optionalInUrl,
+  paging,
+  searchText,
+  sortOrder,
+  webLink,
+  wholeNumber,
+} from './commonValidator.ts';
 
-export const MAX_PRICE = 10_000_000;
-export const MAX_STOCK = 100_000;
-export const MAX_HIGHLIGHTS = 8;
-export const MAX_TAGS = 20;
+// What the product endpoints (/api/products, /api/admin/products) accept. Rating, reviews, sold,
+// seller, slug and isActive are never read from a request: sending them is refused.
 
-/** The cleaned fields, named as the database stores them. The requests are in the contract: Create- and SellerProductRequest. */
-export interface ProductInput {
-  title: string;
-  brand: string;
-  category: string;
-  subcategory: string;
-  sku?: string;
-  shortDescription: string;
-  description: string;
-  highlights: string[];
-  tags: string[];
-  price: number;
-  oldPrice?: number;
-  stock: number;
-  lowStockThreshold: number;
-  availability: ProductAvailability;
-  image: string;
-  // Admin only.
-  costPrice?: number;
-  isFeatured?: boolean;
-  status?: ProductStatus;
-  visibility?: ProductVisibility;
-  isFlashSale?: boolean;
-  isBestSeller?: boolean;
-  isNewArrival?: boolean;
-}
+const MAX_PRICE = 10_000_000;
+const MAX_STOCK = 100_000;
+const MAX_HIGHLIGHTS = 8;
+const MAX_TAGS = 20;
 
-type Errors = Record<string, string>;
-
-const str = (v: unknown) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '');
-const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
-const bool = (v: unknown) => v === true || v === 'true';
-const isBlank = (v: unknown) => v === null || v === undefined || v === '';
-const money = (n: number) => Math.round(n * 100) / 100;
-const HTML_RE = /[<>{}$]/;
 const SKU_RE = /^[A-Z0-9][A-Z0-9._-]{1,39}$/;
 const TAG_RE = /^[\p{L}\p{N}][\p{L}\p{N} &+.'-]{0,29}$/u;
 
-/**
- * The admin form names prices "regular" and "discount": the customer pays the discount
- * price when there is one. The product stores them as price (what's paid) and oldPrice
- * (the regular price, crossed out). Sellers' requests send price / oldPrice directly.
- */
-export const normalizePricing = (body: Record<string, unknown>) => {
-  if (body.regularPrice === undefined && body.discountPrice === undefined) return body;
-  const { regularPrice, discountPrice, ...rest } = body;
-  const hasDiscount = !isBlank(discountPrice);
-  return {
-    ...rest,
-    price: hasDiscount ? discountPrice : regularPrice,
-    oldPrice: hasDiscount ? regularPrice : null,
-    // Remembered to word the error under the field the admin actually typed in.
-    __adminPricing: true,
-  };
+// ---------- Fields ----------
+
+const money = (message: string) =>
+  numeric(message)
+    .transform((v) => Math.round(v * 100) / 100)
+    .refine((v) => v <= MAX_PRICE, message);
+
+const ENTER_PRICE = 'Enter a price between ৳1 and ৳1,00,00,000';
+const ENTER_REGULAR = 'Enter a valid regular price';
+
+const price = (message: string) => money(message).refine((v) => v > 0, message);
+
+/** null or '' : no such price (an edit removes it). Left out: unchanged. */
+const noneOr = <S extends z.ZodType>(schema: S) => z.preprocess((v) => (v === '' ? null : v), schema.nullable().optional());
+
+const oneOf = <T extends string>(options: string[], message: string) => z.enum(options as [T, ...T[]], message);
+
+const PICK_CATEGORY = 'Choose a category from the list';
+
+/** The slug of an existing category. Hidden ones are for admins only: see productController. */
+const category = z
+  .string(PICK_CATEGORY)
+  .overwrite((v) => oneLine(v).toLowerCase())
+  .refine(async (slug) => (await loadCategoryTree()).bySlug.has(slug), PICK_CATEGORY);
+
+const BAD_HIGHLIGHTS = 'Highlights must be a list';
+const BAD_TAGS = 'Tags must be 1–30 letters or numbers each';
+
+const description = z
+  .string('Description must be a text')
+  .trim()
+  .max(3000, 'Description must be at most 3000 characters');
+
+/** Fields sellers and admins share. */
+const shared = {
+  title: lineOfText('Product name', { min: 3, max: 120 }),
+  brand: lineOfText('Brand', { min: 1, max: 40 }),
+  category,
+  subcategory: lineOfText('Subcategory', { max: 60 }).optional(),
+  // '' removes it.
+  sku: z
+    .string('SKU must be a text')
+    .overwrite((v) => oneLine(v).toUpperCase())
+    .refine((v) => !v || SKU_RE.test(v), 'SKU must be 2–40 letters, numbers, dots, dashes or underscores')
+    .optional(),
+  shortDescription: lineOfText('Short description', { max: 300 }).optional(),
+  description,
+  highlights: z
+    .array(z.string('Each highlight must be a text').overwrite(oneLine).max(120, 'Each highlight must be at most 120 characters'), BAD_HIGHLIGHTS)
+    .transform((list) => list.filter(Boolean))
+    .refine((list) => list.length <= MAX_HIGHLIGHTS, `Add at most ${MAX_HIGHLIGHTS} highlights`),
+  // A list, or text with commas. Lowercase, without repeats.
+  tags: z
+    .preprocess(
+      (v) => (typeof v === 'string' ? v.split(',') : v),
+      z
+        .array(z.string(BAD_TAGS), BAD_TAGS)
+        .transform((list) => [...new Set(list.map((t) => oneLine(t).toLowerCase()).filter(Boolean))])
+        .refine((list) => list.length <= MAX_TAGS, `Add at most ${MAX_TAGS} tags`)
+        .refine((list) => list.every((t) => TAG_RE.test(t)), BAD_TAGS),
+    )
+    .optional(),
+  stock: wholeNumber(0, MAX_STOCK, `Stock must be a whole number from 0 to ${MAX_STOCK}`),
+  lowStockThreshold: wholeNumber(0, 10_000, 'Low stock alert must be a whole number from 0 to 10000').optional(),
+  availability: oneOf<ProductAvailability>(PRODUCT_AVAILABILITIES, 'Choose an availability from the list').optional(),
+  // What the customer pays, and the regular (crossed-out) price.
+  price: price(ENTER_PRICE),
+  oldPrice: noneOr(price(ENTER_REGULAR)),
 };
 
-/** Tags from a list or a comma-separated text: trimmed, lowercase, without repeats. */
-const readTags = (v: unknown) => {
-  const raw = Array.isArray(v) ? v : typeof v === 'string' ? v.split(',') : [];
-  return [...new Set(raw.map((t) => str(t).toLowerCase()).filter(Boolean))];
-};
+const photoLink = webLink('Enter an image link starting with https://');
+
+const sellerFields = { ...shared, image: photoLink } satisfies Record<keyof SellerProductRequest, z.ZodType>;
+
+const promotion = flag('Choose yes or no').optional();
+
+const adminFields = {
+  ...shared,
+  // The admin form uploads files instead of sending a link.
+  image: photoLink.optional(),
+  // The form names the prices "regular" and "discount": see sellingPrice.
+  price: shared.price.optional(),
+  regularPrice: price(ENTER_PRICE).optional(),
+  discountPrice: noneOr(price(ENTER_PRICE)),
+  costPrice: noneOr(money('Enter a valid cost price').refine((v) => v >= 0, 'Enter a valid cost price')),
+  isFeatured: promotion,
+  isFlashSale: promotion,
+  isBestSeller: promotion,
+  isNewArrival: promotion,
+  status: oneOf<ProductStatus>(PRODUCT_STATUSES, 'Status must be active, draft or archived').optional(),
+  visibility: oneOf<ProductVisibility>(PRODUCT_VISIBILITIES, 'Visibility must be public or unlisted').optional(),
+  // Which photos, in what order. Checked against the uploaded files and the product's own photos
+  // in utils/productImages.ts.
+  imageLayout: z.unknown().optional(),
+} satisfies Record<keyof CreateProductRequest | keyof SellerProductRequest, z.ZodType>;
+
+// ---------- Prices ----------
+
+interface Prices {
+  price?: number;
+  oldPrice?: number | null;
+  regularPrice?: number;
+  discountPrice?: number | null;
+}
+
+const usesFormPrices = (p: Prices) => p.regularPrice !== undefined || p.discountPrice !== undefined;
 
 /**
- * `partial`: an edit, where only the fields sent are checked and changed.
- * `canPromote`: an admin, who may also set promotions, featured, status, visibility and cost price.
- * `requireDescription`: the admin form requires a description; sellers' may be empty.
+ * The customer pays the discount price when there is one. The product stores that as `price`, and
+ * the regular price, crossed out, as `oldPrice`.
  */
-export const validateProduct = (
-  input: Record<string, unknown> = {},
-  { partial = false, canPromote = false, requireDescription = false, categories = [] as string[] } = {},
-) => {
-  const body = normalizePricing(input);
-  const adminPricing = body.__adminPricing === true;
-  const errors: Errors = {};
-  const data: Partial<ProductInput> = {};
-  const has = (key: string) => !partial || body[key] !== undefined;
-
-  if (has('title')) {
-    const title = str(body.title);
-    if (title.length < 3 || title.length > 120) errors.title = 'Product name must be 3–120 characters';
-    else if (HTML_RE.test(title)) errors.title = 'Product name contains invalid characters';
-    else data.title = title;
-  }
-
-  if (has('brand')) {
-    const brand = str(body.brand);
-    if (brand.length < 1 || brand.length > 40) errors.brand = 'Brand must be 1–40 characters';
-    else if (HTML_RE.test(brand)) errors.brand = 'Brand contains invalid characters';
-    else data.brand = brand;
-  }
-
-  if (has('category')) {
-    const category = str(body.category).toLowerCase();
-    if (!categories.includes(category)) errors.category = 'Choose a category from the list';
-    else data.category = category;
-  }
-
-  if (body.subcategory !== undefined) {
-    const subcategory = str(body.subcategory);
-    if (subcategory.length > 60) errors.subcategory = 'Subcategory must be at most 60 characters';
-    else if (HTML_RE.test(subcategory)) errors.subcategory = 'Subcategory contains invalid characters';
-    else data.subcategory = subcategory;
-  }
-
-  if (body.sku !== undefined) {
-    const sku = str(body.sku).toUpperCase();
-    if (sku && !SKU_RE.test(sku)) errors.sku = 'SKU must be 2–40 letters, numbers, dots, dashes or underscores';
-    // An empty SKU removes it.
-    else data.sku = sku;
-  }
-
-  if (body.shortDescription !== undefined) {
-    const short = str(body.shortDescription);
-    if (short.length > 300) errors.shortDescription = 'Short description must be at most 300 characters';
-    else if (HTML_RE.test(short)) errors.shortDescription = 'Short description contains invalid characters';
-    else data.shortDescription = short;
-  }
-
-  if (has('description') || (requireDescription && !partial)) {
-    const description = typeof body.description === 'string' ? body.description.trim() : '';
-    if (description.length > 3000) errors.description = 'Description must be at most 3000 characters';
-    else if (requireDescription && description.length < 10) errors.description = 'Describe the product in at least 10 characters';
-    else data.description = description;
-  }
-
-  if (has('highlights')) {
-    const list = Array.isArray(body.highlights) ? body.highlights.map(str).filter(Boolean) : [];
-    if (body.highlights !== undefined && !Array.isArray(body.highlights)) errors.highlights = 'Highlights must be a list';
-    else if (list.length > MAX_HIGHLIGHTS) errors.highlights = `Add at most ${MAX_HIGHLIGHTS} highlights`;
-    else if (list.some((h) => h.length > 120)) errors.highlights = 'Each highlight must be at most 120 characters';
-    else data.highlights = list;
-  }
-
-  if (body.tags !== undefined) {
-    const tags = readTags(body.tags);
-    if (tags.length > MAX_TAGS) errors.tags = `Add at most ${MAX_TAGS} tags`;
-    else if (tags.some((t) => !TAG_RE.test(t))) errors.tags = 'Tags must be 1–30 letters or numbers each';
-    else data.tags = tags;
-  }
-
-  const priceField = adminPricing && !isBlank(body.oldPrice) ? 'discountPrice' : adminPricing ? 'regularPrice' : 'price';
-  if (has('price')) {
-    const price = num(body.price);
-    if (!Number.isFinite(price) || price <= 0 || price > MAX_PRICE) errors[priceField] = 'Enter a price between ৳1 and ৳1,00,00,000';
-    else data.price = money(price);
-  }
-
-  if (has('oldPrice') && !isBlank(body.oldPrice)) {
-    const oldPrice = num(body.oldPrice);
-    if (!Number.isFinite(oldPrice) || oldPrice <= 0 || oldPrice > MAX_PRICE) {
-      errors[adminPricing ? 'regularPrice' : 'oldPrice'] = 'Enter a valid regular price';
-    } else data.oldPrice = money(oldPrice);
-  }
-
-  if (has('stock')) {
-    const stock = num(body.stock);
-    if (!Number.isInteger(stock) || stock < 0 || stock > MAX_STOCK) errors.stock = `Stock must be a whole number from 0 to ${MAX_STOCK}`;
-    else data.stock = stock;
-  }
-
-  if (body.lowStockThreshold !== undefined) {
-    const threshold = num(body.lowStockThreshold);
-    if (!Number.isInteger(threshold) || threshold < 0 || threshold > 10_000) {
-      errors.lowStockThreshold = 'Low stock alert must be a whole number from 0 to 10000';
-    } else data.lowStockThreshold = threshold;
-  }
-
-  if (body.availability !== undefined) {
-    if (!PRODUCT_AVAILABILITIES.includes(body.availability as string)) errors.availability = 'Choose an availability from the list';
-    else data.availability = body.availability as ProductAvailability;
-  }
-
-  // A photo link (sellers' form). The admin form uploads files instead.
-  if (has('image') && !(canPromote && body.image === undefined)) {
-    const image = str(body.image);
-    let ok = false;
-    try {
-      const url = new URL(image);
-      ok = (url.protocol === 'https:' || url.protocol === 'http:') && image.length <= 500;
-    } catch {
-      ok = false;
-    }
-    if (!ok) errors.image = 'Enter an image link starting with https://';
-    else data.image = image;
-  }
-
-  if (canPromote) {
-    for (const flag of ['isFlashSale', 'isBestSeller', 'isNewArrival', 'isFeatured'] as const) {
-      if (body[flag] !== undefined) data[flag] = bool(body[flag]);
-    }
-    if (body.status !== undefined) {
-      if (!PRODUCT_STATUSES.includes(body.status as string)) errors.status = 'Status must be active, draft or archived';
-      else data.status = body.status as ProductStatus;
-    }
-    if (body.visibility !== undefined) {
-      if (!PRODUCT_VISIBILITIES.includes(body.visibility as string)) errors.visibility = 'Visibility must be public or unlisted';
-      else data.visibility = body.visibility as ProductVisibility;
-    }
-    if (body.costPrice !== undefined && !isBlank(body.costPrice)) {
-      const cost = num(body.costPrice);
-      if (!Number.isFinite(cost) || cost < 0 || cost > MAX_PRICE) errors.costPrice = 'Enter a valid cost price';
-      else data.costPrice = money(cost);
-    }
-  }
-
-  return {
-    data,
-    errors,
-    /** Fields the request asks to clear (sent empty). */
-    clear: {
-      oldPrice: body.oldPrice === null || body.oldPrice === '',
-      costPrice: canPromote && (body.costPrice === null || body.costPrice === ''),
-      sku: data.sku === '',
-    },
-    priceField: adminPricing ? 'discountPrice' : 'oldPrice',
-  };
+const sellingPrice = (p: Prices): Pick<Prices, 'price' | 'oldPrice'> => {
+  if (!usesFormPrices(p)) return { price: p.price, oldPrice: p.oldPrice };
+  return p.discountPrice == null ? { price: p.regularPrice, oldPrice: null } : { price: p.discountPrice, oldPrice: p.regularPrice };
 };
 
 /** The regular (crossed-out) price must be above the selling price. */
-export const priceRuleError = (price?: number, oldPrice?: number | null, adminPricing = false) =>
-  oldPrice && price && oldPrice <= price
-    ? adminPricing
-      ? 'Discount price must be lower than the regular price'
-      : 'Regular price must be higher than the selling price'
-    : '';
+export const priceRuleError = (price?: number, oldPrice?: number | null, formPrices = false) => {
+  if (!oldPrice || !price || oldPrice > price) return '';
+  return formPrices ? 'Discount price must be lower than the regular price' : 'Regular price must be higher than the selling price';
+};
+
+const priceRules = (prices: Prices, ctx: z.RefinementCtx, creating: boolean) => {
+  const { price, oldPrice } = sellingPrice(prices);
+  if (creating && price === undefined) {
+    ctx.addIssue({ code: 'custom', path: [prices.discountPrice === undefined ? 'price' : 'regularPrice'], message: ENTER_PRICE });
+  }
+  const formPrices = usesFormPrices(prices);
+  // A price that isn't a number already has its own error.
+  const problem = typeof price === 'number' && typeof oldPrice === 'number' && priceRuleError(price, oldPrice, formPrices);
+  if (problem) ctx.addIssue({ code: 'custom', path: [formPrices ? 'discountPrice' : 'oldPrice'], message: problem });
+};
+
+// ---------- What the controller gets ----------
+
+/**
+ * The fields to save, named as the database stores them, apart from what only the controller can
+ * finish: the photo order, and the price rule of an edit (which needs the saved prices).
+ * In an edit, null (or '' for the SKU) removes a value and a field that isn't there stays as it is.
+ */
+const toProduct = <T extends Prices & { imageLayout?: unknown }>({ imageLayout, regularPrice, discountPrice, price, oldPrice, ...rest }: T) => {
+  const prices = { regularPrice, discountPrice, price, oldPrice };
+  return { product: onlySent({ ...rest, ...sellingPrice(prices) }), imageLayout, formPrices: usesFormPrices(prices) };
+};
+
+const UNREADABLE = 'The product data could not be read';
+
+const onCreate = (prices: Prices, ctx: z.RefinementCtx) => priceRules(prices, ctx, true);
+const onEdit = (prices: Prices, ctx: z.RefinementCtx) => priceRules(prices, ctx, false);
+
+const defaults = { description: description.default(''), highlights: shared.highlights.default([]) };
+// The admin form asks for a description; sellers and links may leave it empty.
+const SHORT_DESCRIPTION = 'Describe the product in at least 10 characters';
+const describedFields = { ...adminFields, ...defaults, description: z.string(SHORT_DESCRIPTION).trim().min(10, SHORT_DESCRIPTION).pipe(description) };
+
+const updateByAdmin = formWithFiles(z.strictObject(adminFields).partial().superRefine(onEdit, ALWAYS).transform(toProduct), UNREADABLE);
+const createByAdmin = formWithFiles(z.strictObject({ ...adminFields, ...defaults }).superRefine(onCreate, ALWAYS).transform(toProduct), UNREADABLE);
+const createByAdminForm = formWithFiles(z.strictObject(describedFields).superRefine(onCreate, ALWAYS).transform(toProduct), UNREADABLE);
+// Sellers can't set the admin's fields (featured, status, cost price…): those are refused.
+const updateBySeller = z.strictObject(sellerFields).partial().superRefine(onEdit, ALWAYS).transform(toProduct);
+const createBySeller = z.strictObject({ ...sellerFields, ...defaults }).superRefine(onCreate, ALWAYS).transform(toProduct);
+
+/** The product fields of a request, checked and cleaned. */
+export type ProductChanges = z.output<typeof updateByAdmin>;
+
+const isAdmin = (req: Request) => (req as Request & { user: AuthUser }).user.role === 'admin';
+
+const inUrl = z.object({ id: idInUrl('Invalid product id', 'INVALID_PRODUCT_ID') });
+
+// Both are picked per request, so they go after authMiddleware and the photo upload.
+
+// POST /api/products
+export const createProductRequest = (req: Request): { body: z.ZodType<ProductChanges> } => ({
+  body: !isAdmin(req) ? createBySeller : req.is('multipart/form-data') ? createByAdminForm : createByAdmin,
+});
+
+// PUT /api/products/:id   Only the fields sent are changed.
+export const updateProductRequest = (req: Request): { params: typeof inUrl; body: z.ZodType<ProductChanges> } => ({
+  params: inUrl,
+  body: isAdmin(req) ? updateByAdmin : updateBySeller,
+});
+
+// DELETE /api/products/:id and GET /api/admin/products/:id
+export const productRequest = { params: inUrl };
+
+// GET /api/products/:id   To customers, a malformed id is a product that doesn't exist.
+export const productPageRequest = {
+  params: z.object({ id: idInUrl('Product not found', 'PRODUCT_NOT_FOUND', 404) }),
+};
+
+// ---------- Lists ----------
+
+export const SHOP_SORTS = ['price_asc', 'price_desc', 'rating', 'newest', 'popular'] as const satisfies readonly ProductSort[];
+export const SORT_FIELDS = ['price', 'newest', 'popularity', 'rating'] as const;
+
+const MAX_BRANDS = 30;
+
+const amount = (name: string) => {
+  const message = `${name} must be a number, 0 or more`;
+  return optionalInUrl(z.string(message).trim().transform(Number).pipe(z.number(message).min(0, message)).optional());
+};
+
+const RATING = 'rating must be a number from 0 to 5';
+const yesOrNo = (name: string) => optionalInUrl(flag(`${name} must be true or false`).optional());
+
+/** The filters and sorting every product list understands. */
+const filterFields = {
+  minPrice: amount('minPrice'),
+  maxPrice: amount('maxPrice'),
+  // brand=Apple&brand=Samsung, or brand=Apple,Samsung. A single value is tried whole as well, for a
+  // brand name that contains a comma.
+  brand: z
+    .union([z.string().transform((v) => [v, ...v.split(',')]), z.array(z.string())], 'brand must be a brand name')
+    .default([])
+    .transform((list) => [...new Set(list.map((b) => b.trim()).filter(Boolean))].slice(0, MAX_BRANDS)),
+  rating: optionalInUrl(z.string(RATING).trim().transform(Number).pipe(z.number(RATING).min(0, RATING).max(5, RATING)).optional()),
+  inStock: yesOrNo('inStock'),
+  sortBy: optionalInUrl(z.enum(SORT_FIELDS, `sortBy must be one of: ${SORT_FIELDS.join(', ')}`).optional()),
+  sortOrder,
+};
+
+const withPriceRange = <S extends z.ZodType<{ minPrice?: number; maxPrice?: number }>>(query: S) =>
+  query.refine(({ minPrice, maxPrice }) => minPrice === undefined || maxPrice === undefined || minPrice <= maxPrice, {
+    error: 'minPrice can’t be higher than maxPrice',
+    path: ['minPrice'],
+  });
+
+/** The query of a category's products. */
+export const productFilterQuery = (defaultLimit: number) =>
+  withPriceRange(z.object({ ...filterFields, ...paging(defaultLimit, 100) }));
+
+export type ProductFilterQuery = z.output<ReturnType<typeof productFilterQuery>>;
+
+// GET /api/products
+export const listProductsRequest = {
+  query: withPriceRange(
+    z.object({
+      search: searchText,
+      category: optionalInUrl(z.string('category must be one category').toLowerCase().optional()),
+      flashSale: yesOrNo('flashSale'),
+      bestSeller: yesOrNo('bestSeller'),
+      newArrival: yesOrNo('newArrival'),
+      featured: yesOrNo('featured'),
+      // Saved by a browser, maybe long ago: entries that can't be an id are skipped.
+      ids: z
+        .string('ids must be a list of product ids with commas')
+        .transform((v) =>
+          v
+            .split(',')
+            .map((id) => id.trim())
+            .filter((id) => OBJECT_ID_RE.test(id))
+            .slice(0, 100),
+        )
+        .optional(),
+      sort: optionalInUrl(z.enum(SHOP_SORTS, `sort must be one of: ${SHOP_SORTS.join(', ')}`).optional()),
+      ...filterFields,
+      ...paging(50, 100),
+    }),
+  ),
+};
+
+const STATUS_FILTERS = ['all', 'active', 'draft', 'archived'] as const satisfies readonly AdminProductQuery['status'][];
+const STOCK_FILTERS = ['all', 'in_stock', 'low_stock', 'out_of_stock'] as const satisfies readonly AdminProductQuery['stock'][];
+export const ADMIN_SORTS = ['newest', 'oldest', 'name', 'price_asc', 'price_desc', 'stock_asc', 'stock_desc'] as const;
+
+// GET /api/admin/products
+export const listAdminProductsRequest = {
+  query: z.object({
+    search: searchText,
+    status: choice('status', STATUS_FILTERS, 'all'),
+    stock: choice('stock', STOCK_FILTERS, 'all'),
+    category: optionalInUrl(z.string('category must be one category').toLowerCase().optional()),
+    sort: choice('sort', ADMIN_SORTS, 'newest'),
+    ...paging(10),
+  }),
+};

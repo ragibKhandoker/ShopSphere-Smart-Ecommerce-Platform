@@ -42,7 +42,7 @@ Each item has a `status`: `available`, `out_of_stock`, `coming_soon`, `discontin
 | Error code | Status | Meaning |
 | --- | --- | --- |
 | `INVALID_PRODUCT_ID` | 400 | Not a product id |
-| `INVALID_QUERY` | 400 | Unknown `sortBy` or `sortOrder` |
+| `INVALID_QUERY` | 400 | Unknown `sortBy` or `sortOrder`, or a `page` / `limit` that isn't a whole number from 1 |
 | `PRODUCT_NOT_FOUND` | 404 | The product doesn't exist or isn't on sale |
 | `WISHLIST_FULL` | 409 | 500 products are saved already |
 
