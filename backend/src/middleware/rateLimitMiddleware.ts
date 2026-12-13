@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
+import { fail } from '../utils/apiResponse.ts';
 
 // Per-IP limits for the sign-up and sign-in endpoints. They sit in front of the per-email limits in
 // registrationController (60 s cooldown, codes per hour, 5 tries per code), so one address
@@ -21,7 +22,7 @@ const limiter = (envName: string, fallbackMax: number, message: string, { skipSu
     handler: (req: Request, res: Response, _next, options) => {
       const resetTime = (req as Request & { rateLimit?: { resetTime?: Date } }).rateLimit?.resetTime;
       const retryAfter = resetTime ? Math.max(1, Math.ceil((resetTime.getTime() - Date.now()) / 1000)) : 900;
-      res.status(options.statusCode).json({ success: false, code: 'RATE_LIMITED', message, retryAfter });
+      fail(res, options.statusCode, 'RATE_LIMITED', message, { retryAfter });
     },
   });
 

@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { isSameOrigin, isTrustedOrigin } from '../config/cors.ts';
+import { fail } from '../utils/apiResponse.ts';
 
 // Guards for the endpoints that act on the refresh-token cookie (/refresh, /logout).
 // A cookie is sent by the browser whatever page triggers the request, so these endpoints also
@@ -10,7 +11,7 @@ import { isSameOrigin, isTrustedOrigin } from '../config/cors.ts';
 // SameSite on the cookie is a third layer, where the deployment allows it.
 
 const forbidden = (res: Response) =>
-  res.status(403).json({ success: false, code: 'CSRF_REJECTED', message: 'This request was blocked for your security.' });
+  fail(res, 403, 'CSRF_REJECTED', 'This request was blocked for your security.');
 
 export const requireCsrfHeader = (req: Request, res: Response, next: NextFunction) => {
   if (req.get('x-requested-with') !== 'XMLHttpRequest') return forbidden(res);

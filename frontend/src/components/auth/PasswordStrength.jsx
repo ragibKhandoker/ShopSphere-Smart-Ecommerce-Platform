@@ -1,4 +1,4 @@
-// Mirrors the backend password rules (backend/src/validators/authValidator.js).
+// Mirrors the backend password rules (backend/src/validators/authValidator.ts).
 export const PASSWORD_RULES = [
   { id: 'length', label: '8+ characters', test: (p) => p.length >= 8 },
   { id: 'lower', label: 'Lowercase letter', test: (p) => /[a-z]/.test(p) },

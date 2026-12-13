@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api } from '../../api/client.js';
+import { api } from '../../api/client.ts';
 
 export default function Newsletter() {
   const [email, setEmail] = useState('');

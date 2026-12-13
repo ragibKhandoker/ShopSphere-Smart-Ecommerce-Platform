@@ -1,27 +1,17 @@
 // Input validation for the order endpoints. Same contract as the other validators:
 // returns { data, errors } with only the allowed, cleaned fields.
+import type { CreateOrderRequest, OrderStatus, PaymentMethod, Shipment } from '@shopsphere/shared';
 import mongoose from 'mongoose';
 import {
   MAX_ITEM_QTY,
   MAX_ORDER_ITEMS,
   ORDER_STATUSES,
   PAYMENT_METHODS,
-  type OrderStatus,
-  type PaymentMethod,
 } from '../models/Order.ts';
 import { cleanCouponCode } from './couponValidator.ts';
 
 type Body = Record<string, unknown>;
 type Errors = Record<string, string>;
-
-export interface PlaceOrderInput {
-  items: { productId: string; quantity: number }[];
-  addressId: string;
-  paymentMethod: PaymentMethod;
-  /** Optional: names this checkout, so a repeated request can't create a second order. */
-  requestId?: string;
-  couponCode?: string;
-}
 
 const REQUEST_ID_RE = /^[\w-]{16,64}$/;
 
@@ -73,7 +63,7 @@ export const validatePlaceOrder = (body: Body = {}) => {
   const couponCode = body.couponCode ? cleanCouponCode(body.couponCode) : undefined;
   if (couponCode === '') errors.couponCode = 'Invalid coupon code.';
 
-  const data: PlaceOrderInput = { items, addressId, paymentMethod: method as PaymentMethod, ...(requestId && { requestId }), ...(couponCode && { couponCode }) };
+  const data: CreateOrderRequest = { items, addressId, paymentMethod: method as PaymentMethod, ...(requestId && { requestId }), ...(couponCode && { couponCode }) };
   return { data, errors };
 };
 
@@ -103,13 +93,6 @@ const isWebUrl = (value: string) => {
   }
 };
 
-export interface ShipmentInput {
-  courier?: string;
-  trackingNumber?: string;
-  trackingUrl?: string;
-  estimatedDelivery?: string;
-}
-
 // The optional `shipment` of PATCH /api/orders/:id/status, read when an order is marked as shipped.
 // Empty fields are left out; `data` is undefined when nothing was filled in.
 export const validateShipment = (raw: unknown) => {
@@ -129,7 +112,7 @@ export const validateShipment = (raw: unknown) => {
   if (estimatedDelivery && !isCalendarDay(estimatedDelivery)) errors.estimatedDelivery = 'Please enter a valid date';
   else if (estimatedDelivery && estimatedDelivery < today()) errors.estimatedDelivery = 'Expected delivery can’t be in the past';
 
-  const data: ShipmentInput = {
+  const data: Shipment = {
     ...(courier && { courier }),
     ...(trackingNumber && { trackingNumber }),
     ...(trackingUrl && { trackingUrl }),

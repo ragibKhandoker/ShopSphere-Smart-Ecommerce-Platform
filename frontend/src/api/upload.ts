@@ -1,10 +1,11 @@
 // Sends multipart/form-data (photo uploads) with upload progress.
 //
 // fetch() can't report upload progress, so this uses XMLHttpRequest, with the same rules as
-// client.js: the in-memory access token, the CSRF header, one refresh-and-retry on an
+// client.ts: the in-memory access token, the CSRF header, one refresh-and-retry on an
 // expired token, and the session ended when the server says it's over.
+import type { ApiError as ApiErrorBody } from '@shopsphere/shared';
 import { accessToken, sessionHint } from '../utils/accessToken.ts';
-import { ApiError, RENEWABLE, SESSION_GONE } from './client.js';
+import { ApiError, isRenewable, isSessionGone, unreachable } from './client.ts';
 import { API_BASE_URL, CSRF_HEADER, endSession, refreshAccessToken, sessionEndReason } from './session.ts';
 
 export interface UploadProgress {
@@ -17,10 +18,9 @@ export interface UploadProgress {
 interface RawResponse {
   status: number;
   isJson: boolean;
-  data: Record<string, unknown>;
+  /** The endpoint's response when the status is 2xx, an ApiError body otherwise. */
+  data: unknown;
 }
-
-const unreachable = () => new ApiError('Can’t reach the server. Check your connection and try again.', 0);
 
 const xhrSend = (method: string, path: string, body: FormData, onProgress?: (p: UploadProgress) => void) =>
   new Promise<RawResponse>((resolve, reject) => {
@@ -41,10 +41,10 @@ const xhrSend = (method: string, path: string, body: FormData, onProgress?: (p: 
     };
     xhr.onload = () => {
       const isJson = (xhr.getResponseHeader('content-type') || '').includes('application/json');
-      let data: Record<string, unknown> = {};
+      let data: unknown = {};
       if (isJson) {
         try {
-          data = JSON.parse(xhr.responseText) as Record<string, unknown>;
+          data = JSON.parse(xhr.responseText);
         } catch {
           data = {};
         }
@@ -66,8 +66,8 @@ export async function sendForm<T>(
   let res = await xhrSend(method, path, body, onProgress);
 
   if (res.status === 401 && (accessToken.get() || sessionHint.has())) {
-    const code = res.data.code as string | undefined;
-    if (code && RENEWABLE.has(code)) {
+    const { code } = res.data as Partial<ApiErrorBody>;
+    if (isRenewable(code)) {
       let token: string | null;
       try {
         token = await refreshAccessToken();
@@ -78,7 +78,7 @@ export async function sendForm<T>(
         onProgress?.({ loaded: 0, total: 0, percent: 0 });
         res = await xhrSend(method, path, body, onProgress);
       }
-    } else if (code && SESSION_GONE.has(code)) {
+    } else if (isSessionGone(code)) {
       endSession(sessionEndReason(code));
     }
   }
@@ -90,7 +90,8 @@ export async function sendForm<T>(
     );
   }
   if (res.status < 200 || res.status >= 300) {
-    throw new ApiError((res.data.message as string) || `Request failed (${res.status})`, res.status, res.data.errors ?? {}, res.data);
+    const data = res.data as Partial<ApiErrorBody>;
+    throw new ApiError(data.message || `Request failed (${res.status})`, res.status, data);
   }
   return res.data as T;
 }

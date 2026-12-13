@@ -1,7 +1,7 @@
 import { BadgeCheck, Minus, Plus, Store } from 'lucide-react';
 import { Fragment, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api } from '../api/client.js';
+import { api } from '../api/client.ts';
 import ProductCard from '../components/product/ProductCard.tsx';
 import ProductGallery from '../components/product/ProductGallery.jsx';
 import Rating from '../components/product/Rating.jsx';

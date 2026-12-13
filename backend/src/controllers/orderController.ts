@@ -1,12 +1,15 @@
+import type { AdminOrderListResponse, OrderCounts, OrderListResponse, OrderResponse, OrderStatus, SaveOrderResponse } from '@shopsphere/shared';
 import { randomInt } from 'node:crypto';
 import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
-import Order, { NEXT_STATUSES, type OrderEvent, type OrderStatus } from '../models/Order.ts';
+import Order, { NEXT_STATUSES, type OrderEvent } from '../models/Order.ts';
 import Product, { ORDERABLE } from '../models/Product.js';
 import User from '../models/User.js';
 import { redeemCoupon, releaseCoupon } from '../services/coupons.ts';
 import { queueOrderEmails } from '../services/orderNotifications.ts';
 import { orderTotals } from '../services/orderTotals.ts';
+import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
+import { orderJson } from '../utils/modelJson.ts';
 import { validatePlaceOrder, validateShipment, validateStatus } from '../validators/orderValidator.ts';
 import { couponRefused } from './couponController.ts';
 
@@ -15,14 +18,10 @@ import { couponRefused } from './couponController.ts';
 // verified JWT (req.user), never from the request body or URL.
 
 type AuthUser = { id: string; role: 'customer' | 'admin' };
-type Errors = Record<string, string>;
 
 const authUser = (req: Request) => (req as Request & { user: AuthUser }).user;
 
-const validationError = (res: Response, errors: Errors, status = 400) =>
-  res.status(status).json({ success: false, message: Object.values(errors)[0], errors });
-
-const orderNotFound = (res: Response) => res.status(404).json({ success: false, message: 'Order not found' });
+const orderNotFound = (res: Response) => fail(res, 404, 'NOT_FOUND', 'Order not found');
 
 const pageParams = (req: Request, defaultLimit: number) => {
   const limit = Math.min(Math.max(Number(req.query.limit) || defaultLimit, 1), 50);
@@ -55,14 +54,14 @@ const releaseStock = (items: { product: mongoose.Types.ObjectId | string; quanti
 // POST /api/orders   body: { items: [{ productId, quantity }], addressId, paymentMethod, couponCode?, requestId? }
 // Sending the same requestId again (a double click, a retry after a lost answer) returns the order
 // that already exists, with 200 instead of 201.
-export const placeOrder = async (req: Request, res: Response) => {
+export const placeOrder = async (req: Request, res: Reply<SaveOrderResponse>) => {
   const { data, errors } = validatePlaceOrder(req.body);
   if (Object.keys(errors).length) return validationError(res, errors);
 
   const { id: userId } = authUser(req);
   const existingOrder = async () =>
     data.requestId ? Order.findOne({ user: userId, requestId: data.requestId }) : null;
-  const alreadyPlaced = (order: unknown) => res.json({ success: true, message: 'Order placed', order });
+  const alreadyPlaced = (order: Parameters<typeof orderJson>[0]) => res.json({ success: true, message: 'Order placed', order: orderJson(order) });
 
   const earlier = await existingOrder();
   if (earlier) return alreadyPlaced(earlier);
@@ -94,7 +93,7 @@ export const placeOrder = async (req: Request, res: Response) => {
         : current.stock > 0
           ? `Only ${current.stock} left of “${current.title}”. Please lower the quantity.`
           : `“${current.title}” is out of stock. Please remove it from your cart.`;
-      return res.status(409).json({ success: false, message, productId });
+      return fail(res, 409, 'PRODUCT_UNAVAILABLE', message, { productId });
     }
     reserved.push({
       product: product._id,
@@ -163,7 +162,7 @@ export const placeOrder = async (req: Request, res: Response) => {
     }
     // In the background: the customer doesn't wait for the confirmation email.
     void queueOrderEmails(order._id);
-    res.status(201).json({ success: true, message: 'Order placed', order });
+    res.status(201).json({ success: true, message: 'Order placed', order: orderJson(order) });
   } catch (err) {
     await releaseStock(reserved);
     if (data.couponCode) await releaseCoupon(data.couponCode, orderId);
@@ -174,7 +173,7 @@ export const placeOrder = async (req: Request, res: Response) => {
 };
 
 // GET /api/orders/my-orders?page=1&limit=10   (newest first)
-export const getMyOrders = async (req: Request, res: Response) => {
+export const getMyOrders = async (req: Request, res: Reply<OrderListResponse>) => {
   const { id: userId } = authUser(req);
   const { limit, page, skip } = pageParams(req, 10);
   const filter = { user: userId };
@@ -184,11 +183,11 @@ export const getMyOrders = async (req: Request, res: Response) => {
     Order.countDocuments(filter),
   ]);
 
-  res.json({ success: true, orders, total, page, pages: Math.ceil(total / limit) });
+  res.json({ success: true, orders: orders.map(orderJson), total, page, pages: Math.ceil(total / limit) });
 };
 
 // GET /api/orders/:id   Customers get only their own orders; admins can open any.
-export const getOrderById = async (req: Request, res: Response) => {
+export const getOrderById = async (req: Request, res: Reply<OrderResponse>) => {
   const id = String(req.params.id);
   if (!mongoose.isValidObjectId(id)) return orderNotFound(res);
 
@@ -197,13 +196,13 @@ export const getOrderById = async (req: Request, res: Response) => {
   const order = await Order.findOne(role === 'admin' ? { _id: id } : { _id: id, user: userId });
   if (!order) return orderNotFound(res);
 
-  res.json({ success: true, order });
+  res.json({ success: true, order: orderJson(order) });
 };
 
 // ---------- Admin ----------
 
 // GET /api/orders?status=placed&page=1&limit=20   (admin)
-export const getAllOrders = async (req: Request, res: Response) => {
+export const getAllOrders = async (req: Request, res: Reply<AdminOrderListResponse>) => {
   const { limit, page, skip } = pageParams(req, 20);
   const { data, errors } = validateStatus({ status: req.query.status });
   const filter = req.query.status && !Object.keys(errors).length ? { status: data.status } : {};
@@ -216,17 +215,17 @@ export const getAllOrders = async (req: Request, res: Response) => {
 
   res.json({
     success: true,
-    orders,
+    orders: orders.map(orderJson),
     total,
     page,
     pages: Math.ceil(total / limit),
-    counts: Object.fromEntries(counts.map((c) => [c._id, c.count])),
+    counts: Object.fromEntries(counts.map((c) => [c._id, c.count])) as OrderCounts,
   });
 };
 
 // PATCH /api/orders/:id/status   body: { status, shipment? }   (admin)
 // shipment: { courier, trackingNumber, trackingUrl, estimatedDelivery }, all optional, when marking as shipped
-export const updateOrderStatus = async (req: Request, res: Response) => {
+export const updateOrderStatus = async (req: Request, res: Reply<SaveOrderResponse>) => {
   const id = String(req.params.id);
   if (!mongoose.isValidObjectId(id)) return orderNotFound(res);
 
@@ -279,5 +278,5 @@ export const updateOrderStatus = async (req: Request, res: Response) => {
   }
   void queueOrderEmails(order._id);
 
-  res.json({ success: true, message: `Order marked as ${data.status}`, order });
+  res.json({ success: true, message: `Order marked as ${data.status}`, order: orderJson(order) });
 };

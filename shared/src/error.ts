@@ -1,0 +1,125 @@
+import type { PendingVerification } from './auth.ts';
+import type { SellerStatus } from './user.ts';
+
+/** Field name -> what is wrong with it, for showing next to the form's boxes. */
+export type ValidationErrors = Record<string, string>;
+
+/** Use one of these when no more precise code is needed. */
+type GeneralCode =
+  | 'VALIDATION_ERROR' // 400, with `errors`
+  | 'INVALID_QUERY' // 400
+  | 'BAD_REQUEST' // 4xx without a better name, e.g. a body that isn't JSON
+  | 'FORBIDDEN' // 403
+  | 'NOT_FOUND' // 404
+  | 'CONFLICT' // 409
+  | 'PAYLOAD_TOO_LARGE' // 413
+  | 'RATE_LIMITED' // 429, with `retryAfter`
+  | 'INTERNAL_ERROR'; // 500
+
+/** 401 on a protected endpoint. The first three are fixed by a new access token. */
+type SessionCode =
+  | 'NO_TOKEN'
+  | 'TOKEN_EXPIRED'
+  | 'TOKEN_INVALID'
+  | 'USER_NOT_FOUND'
+  | 'ACCOUNT_DISABLED'
+  | 'SESSION_REVOKED'
+  | 'REFRESH_TOKEN_MISSING'
+  | 'REFRESH_TOKEN_INVALID'
+  | 'REFRESH_TOKEN_EXPIRED'
+  | 'REFRESH_TOKEN_REUSED'
+  | 'CSRF_REJECTED';
+
+type SignInCode =
+  | 'INVALID_CREDENTIALS'
+  | 'EMAIL_NOT_VERIFIED' // with `verification`
+  | 'NOT_ADMIN'
+  | 'PASSWORD_REQUIRED'
+  | 'GOOGLE_SIGN_IN_FAILED'
+  | 'GOOGLE_UNAVAILABLE';
+
+/** Emailed codes: sign-up, email confirmation and password reset. */
+type EmailCodeCode =
+  | 'OTP_INVALID' // with `attemptsLeft`
+  | 'OTP_EXPIRED'
+  | 'OTP_USED'
+  | 'OTP_LOCKED' // with `attemptsLeft`
+  | 'OTP_COOLDOWN' // with `retryAfter`
+  | 'OTP_LIMIT' // with `retryAfter`
+  | 'SESSION_INVALID'
+  | 'ACCOUNT_EXISTS'
+  | 'SHOP_NAME_TAKEN'
+  | 'EMAIL_ALREADY_VERIFIED'
+  | 'EMAIL_SEND_FAILED'
+  | 'EMAIL_UNAVAILABLE'
+  | 'RESET_TOKEN_MISSING'
+  | 'RESET_TOKEN_INVALID'
+  | 'RESET_TOKEN_USED'
+  | 'RESET_TOKEN_EXPIRED';
+
+type CatalogCode =
+  | 'PRODUCT_NOT_FOUND'
+  | 'INVALID_PRODUCT_ID'
+  | 'PRODUCT_UNAVAILABLE'
+  | 'DUPLICATE_SKU'
+  | 'EDIT_CONFLICT'
+  | 'SELLER_NOT_APPROVED' // with `sellerStatus`
+  | 'CATEGORY_NOT_FOUND'
+  | 'INVALID_CATEGORY_ID'
+  | 'DUPLICATE_SLUG'
+  | 'DUPLICATE_NAME'
+  | 'INVALID_PARENT'
+  | 'INVALID_TARGET'
+  | 'CATEGORY_HAS_CHILDREN'
+  | 'CATEGORY_HAS_PRODUCTS'
+  | 'CATEGORY_IN_USE'
+  | 'WISHLIST_FULL';
+
+/** Product and category photos. */
+type UploadCode =
+  | 'TOO_MANY_IMAGES'
+  | 'IMAGE_TOO_LARGE'
+  | 'EMPTY_IMAGE'
+  | 'DUPLICATE_IMAGE'
+  | 'IMAGE_DIMENSIONS'
+  | 'UNSUPPORTED_IMAGE_TYPE'
+  | 'UNEXPECTED_FILE'
+  | 'INVALID_UPLOAD'
+  | 'IMAGE_UPLOAD_FAILED'
+  | 'STORAGE_UNAVAILABLE'
+  | 'STORAGE_NOT_CONFIGURED';
+
+type CouponCode =
+  | 'COUPON_INVALID'
+  | 'COUPON_NOT_YOURS'
+  | 'COUPON_USED'
+  | 'COUPON_DISABLED'
+  | 'COUPON_EXPIRED'
+  | 'COUPON_MIN_PURCHASE';
+
+/** Every reason the API can give for refusing a request. */
+export type ApiErrorCode = GeneralCode | SessionCode | SignInCode | EmailCodeCode | CatalogCode | UploadCode | CouponCode;
+
+/** Facts that come with certain codes. */
+export interface ApiErrorDetails {
+  errors?: ValidationErrors;
+  /** Seconds to wait before trying again. */
+  retryAfter?: number;
+  /** Tries left for the emailed code. */
+  attemptsLeft?: number;
+  /** EMAIL_NOT_VERIFIED: what the code page needs. */
+  verification?: PendingVerification;
+  /** The product an order couldn't be placed for. */
+  productId?: string;
+  sellerStatus?: SellerStatus;
+  childCount?: number;
+  productCount?: number;
+}
+
+/** The body of every failed request (status 400 and up). */
+export interface ApiError extends ApiErrorDetails {
+  success: false;
+  code: ApiErrorCode;
+  /** Written for the user: can be shown as it is. */
+  message: string;
+}

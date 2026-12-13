@@ -1,3 +1,12 @@
+import type {
+  AddressesChangedResponse,
+  AddressesResponse,
+  ChangePasswordResponse,
+  ProfileCompletionResponse,
+  ProfileResponse,
+  SaveAddressResponse,
+  UserResponse,
+} from '@shopsphere/shared';
 import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import ProfilePhoto, { MAX_PHOTO_BYTES, type PhotoType } from '../models/ProfilePhoto.ts';
@@ -5,25 +14,21 @@ import User, { MAX_ADDRESSES } from '../models/User.js';
 import { sendSecurityAlert } from '../services/accountNotifications.ts';
 import { profileCompletion, type CompletionUser } from '../services/profileCompletion.ts';
 import { revokeAllSessions } from '../services/sessionService.ts';
+import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
+import { addressJson } from '../utils/modelJson.ts';
 import { validateAddress, validatePasswordChange, validateProfile } from '../validators/accountValidator.ts';
-import { userResponse } from './authController.js';
+import { userResponse, type UserRecord } from './authController.ts';
 
 // My Account: profile, saved addresses and password of the signed-in user.
 // Every handler runs after authMiddleware and only ever loads the user whose id is in the
 // verified JWT (req.user.id). No id from the URL or body is used to pick the user, so one
 // account can never read or change another's data.
 
-type Errors = Record<string, string>;
-
 const currentUserId = (req: Request) => (req as Request & { user: { id: string } }).user.id;
 
-const validationError = (res: Response, errors: Errors) =>
-  res.status(400).json({ success: false, message: Object.values(errors)[0], errors });
+const userNotFound = (res: Response) => fail(res, 404, 'USER_NOT_FOUND', 'User not found');
 
-const userNotFound = (res: Response) => res.status(404).json({ success: false, message: 'User not found' });
-
-const addressNotFound = (res: Response) =>
-  res.status(404).json({ success: false, message: 'Address not found' });
+const addressNotFound = (res: Response) => fail(res, 404, 'NOT_FOUND', 'Address not found');
 
 interface AddressDoc {
   _id: mongoose.Types.ObjectId;
@@ -31,15 +36,13 @@ interface AddressDoc {
   createdAt?: Date;
   set(values: object): void;
   deleteOne(): void;
+  toJSON(): unknown;
 }
 
 // The User model is plain JS, so its inferred types are loose. This is the part of a
 // loaded user document that the account handlers use.
-interface AccountUser {
+interface AccountUser extends UserRecord {
   _id: mongoose.Types.ObjectId;
-  name: string;
-  email: string;
-  avatar?: string;
   password?: string;
   passwordChangedAt?: Date;
   addresses: mongoose.Types.DocumentArray<AddressDoc>;
@@ -60,6 +63,8 @@ const sortedAddresses = (addresses: AddressDoc[]) =>
     (a, b) => Number(b.isDefault) - Number(a.isDefault) || (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0),
   );
 
+const addressList = (addresses: AddressDoc[]) => sortedAddresses(addresses).map(addressJson);
+
 const makeDefault = (addresses: AddressDoc[], id: string) => {
   for (const a of addresses) a.isDefault = a._id.toString() === id;
 };
@@ -67,7 +72,7 @@ const makeDefault = (addresses: AddressDoc[], id: string) => {
 // ---------- Profile ----------
 
 // GET /api/users/profile
-export const getProfile = async (req: Request, res: Response) => {
+export const getProfile = async (req: Request, res: Reply<ProfileResponse>) => {
   // The hash is loaded only to tell whether a password exists; userResponse never includes it.
   const user = await loadUser(req, '+password');
   if (!user) return userNotFound(res);
@@ -76,7 +81,7 @@ export const getProfile = async (req: Request, res: Response) => {
 };
 
 // GET /api/users/profile/completion   How complete the profile is, and what is missing.
-export const getProfileCompletion = async (req: Request, res: Response) => {
+export const getProfileCompletion = async (req: Request, res: Reply<ProfileCompletionResponse>) => {
   const user = await loadUser(req);
   if (!user) return userNotFound(res);
 
@@ -84,17 +89,14 @@ export const getProfileCompletion = async (req: Request, res: Response) => {
 };
 
 // PUT /api/users/profile   body: { name, email, phone, dateOfBirth? }
-export const updateProfile = async (req: Request, res: Response) => {
+export const updateProfile = async (req: Request, res: Reply<UserResponse>) => {
   const { data, errors } = validateProfile(req.body);
   if (Object.keys(errors).length) return validationError(res, errors);
 
   const id = currentUserId(req);
   if (await User.exists({ email: data.email, _id: { $ne: id } })) {
-    return res.status(409).json({
-      success: false,
-      message: 'An account with this email already exists',
-      errors: { email: 'An account with this email already exists' },
-    });
+    const message = 'An account with this email already exists';
+    return fail(res, 409, 'ACCOUNT_EXISTS', message, { errors: { email: message } });
   }
 
   const user = await loadUser(req);
@@ -134,17 +136,17 @@ const detectImageType = (buf: Buffer): PhotoType | null => {
 const photoUrl = (userId: string) => `/api/users/${userId}/photo?v=${Date.now()}`;
 
 // PUT /api/users/profile/photo (also PATCH /api/users/profile/avatar)   body: the image file itself (JPEG, PNG or WebP, max 300 KB)
-export const uploadProfilePhoto = async (req: Request, res: Response) => {
+export const uploadProfilePhoto = async (req: Request, res: Reply<UserResponse>) => {
   const body: unknown = req.body;
   if (!Buffer.isBuffer(body) || body.length === 0) {
-    return res.status(400).json({ success: false, message: 'Please choose a JPG, PNG or WebP image' });
+    return fail(res, 400, 'INVALID_UPLOAD', 'Please choose a JPG, PNG or WebP image');
   }
   if (body.length > MAX_PHOTO_BYTES) {
-    return res.status(413).json({ success: false, message: 'Image is too large. The limit is 300 KB.' });
+    return fail(res, 413, 'IMAGE_TOO_LARGE', 'Image is too large. The limit is 300 KB.');
   }
   const contentType = detectImageType(body);
   if (!contentType) {
-    return res.status(400).json({ success: false, message: 'This file is not a JPG, PNG or WebP image' });
+    return fail(res, 400, 'UNSUPPORTED_IMAGE_TYPE', 'This file is not a JPG, PNG or WebP image');
   }
 
   const user = await loadUser(req);
@@ -162,7 +164,7 @@ export const uploadProfilePhoto = async (req: Request, res: Response) => {
 };
 
 // DELETE /api/users/profile/photo   (also clears a photo that came from Google)
-export const removeProfilePhoto = async (req: Request, res: Response) => {
+export const removeProfilePhoto = async (req: Request, res: Reply<UserResponse>) => {
   const user = await loadUser(req);
   if (!user) return userNotFound(res);
 
@@ -177,7 +179,7 @@ export const removeProfilePhoto = async (req: Request, res: Response) => {
 export const getProfilePhoto = async (req: Request, res: Response) => {
   const userId = String(req.params.userId);
   const photo = mongoose.isValidObjectId(userId) ? await ProfilePhoto.findOne({ user: userId }) : null;
-  if (!photo) return res.status(404).json({ success: false, message: 'Photo not found' });
+  if (!photo) return fail(res, 404, 'NOT_FOUND', 'Photo not found');
   // A hydrated document gives a Node Buffer (a lean query would return a BSON Binary).
   const data = Buffer.from(photo.data);
 
@@ -195,15 +197,15 @@ export const getProfilePhoto = async (req: Request, res: Response) => {
 // ---------- Saved addresses ----------
 
 // GET /api/users/addresses
-export const getAddresses = async (req: Request, res: Response) => {
+export const getAddresses = async (req: Request, res: Reply<AddressesResponse>) => {
   const user = await loadUser(req, 'addresses');
   if (!user) return userNotFound(res);
 
-  res.json({ success: true, addresses: sortedAddresses(user.addresses) });
+  res.json({ success: true, addresses: addressList(user.addresses) });
 };
 
 // POST /api/users/addresses
-export const addAddress = async (req: Request, res: Response) => {
+export const addAddress = async (req: Request, res: Reply<SaveAddressResponse>) => {
   const { data, errors } = validateAddress(req.body);
   if (Object.keys(errors).length) return validationError(res, errors);
 
@@ -211,10 +213,7 @@ export const addAddress = async (req: Request, res: Response) => {
   if (!user) return userNotFound(res);
 
   if (user.addresses.length >= MAX_ADDRESSES) {
-    return res.status(400).json({
-      success: false,
-      message: `You can save up to ${MAX_ADDRESSES} addresses. Delete one to add another.`,
-    });
+    return fail(res, 400, 'BAD_REQUEST', `You can save up to ${MAX_ADDRESSES} addresses. Delete one to add another.`);
   }
 
   // The first address is always the default.
@@ -227,8 +226,8 @@ export const addAddress = async (req: Request, res: Response) => {
   res.status(201).json({
     success: true,
     message: 'Address saved',
-    address: added,
-    addresses: sortedAddresses(user.addresses),
+    address: addressJson(added),
+    addresses: addressList(user.addresses),
   });
 };
 
@@ -244,7 +243,7 @@ const findOwnAddress = async (req: Request) => {
 };
 
 // PUT /api/users/addresses/:addressId
-export const updateAddress = async (req: Request, res: Response) => {
+export const updateAddress = async (req: Request, res: Reply<SaveAddressResponse>) => {
   const { data, errors } = validateAddress(req.body);
   if (Object.keys(errors).length) return validationError(res, errors);
 
@@ -257,11 +256,11 @@ export const updateAddress = async (req: Request, res: Response) => {
   if (isDefault) makeDefault(user.addresses, address._id.toString());
   await user.save();
 
-  res.json({ success: true, message: 'Address updated', address, addresses: sortedAddresses(user.addresses) });
+  res.json({ success: true, message: 'Address updated', address: addressJson(address), addresses: addressList(user.addresses) });
 };
 
 // DELETE /api/users/addresses/:addressId
-export const deleteAddress = async (req: Request, res: Response) => {
+export const deleteAddress = async (req: Request, res: Reply<AddressesChangedResponse>) => {
   const { user, address } = await findOwnAddress(req);
   if (!user || !address) return addressNotFound(res);
 
@@ -273,24 +272,24 @@ export const deleteAddress = async (req: Request, res: Response) => {
   }
   await user.save();
 
-  res.json({ success: true, message: 'Address deleted', addresses: sortedAddresses(user.addresses) });
+  res.json({ success: true, message: 'Address deleted', addresses: addressList(user.addresses) });
 };
 
 // PATCH /api/users/addresses/:addressId/default
-export const setDefaultAddress = async (req: Request, res: Response) => {
+export const setDefaultAddress = async (req: Request, res: Reply<AddressesChangedResponse>) => {
   const { user, address } = await findOwnAddress(req);
   if (!user || !address) return addressNotFound(res);
 
   makeDefault(user.addresses, address._id.toString());
   await user.save();
 
-  res.json({ success: true, message: 'Default address updated', addresses: sortedAddresses(user.addresses) });
+  res.json({ success: true, message: 'Default address updated', addresses: addressList(user.addresses) });
 };
 
 // ---------- Password ----------
 
 // PUT /api/users/change-password   body: { currentPassword, newPassword, confirmPassword }
-export const changePassword = async (req: Request, res: Response) => {
+export const changePassword = async (req: Request, res: Reply<ChangePasswordResponse>) => {
   const user = await loadUser(req, '+password');
   if (!user) return userNotFound(res);
 

@@ -1,7 +1,8 @@
+import type { DashboardRange } from '@shopsphere/shared';
+
 // Query checks for the admin dashboard. Unknown values are rejected (400), never guessed.
 
-export const DASHBOARD_RANGES = ['7d', '30d', '90d', 'year'] as const;
-export type DashboardRange = (typeof DASHBOARD_RANGES)[number];
+export const DASHBOARD_RANGES = ['7d', '30d', '90d', 'year'] as const satisfies readonly DashboardRange[];
 
 const ALLOWED_PARAMS = new Set(['range']);
 

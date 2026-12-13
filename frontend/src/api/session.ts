@@ -7,6 +7,7 @@
 // - When the session is over (refresh refused) every listener is told once, so the app can
 //   sign out and send the user to the login page.
 
+import type { ApiError, ApiErrorCode, RefreshResponse } from '@shopsphere/shared';
 import { accessToken, sessionHint } from '../utils/accessToken.ts';
 
 export const API_BASE_URL = `${import.meta.env.VITE_API_URL || ''}/api`;
@@ -17,7 +18,7 @@ export const CSRF_HEADER = { 'X-Requested-With': 'XMLHttpRequest' } as const;
 /** expired: the session timed out or was never valid; revoked: signed out elsewhere / for safety. */
 export type SessionEndReason = 'expired' | 'revoked';
 
-const REVOKED_CODES = new Set(['SESSION_REVOKED', 'REFRESH_TOKEN_REUSED', 'ACCOUNT_DISABLED', 'USER_NOT_FOUND']);
+const REVOKED_CODES: ApiErrorCode[] = ['SESSION_REVOKED', 'REFRESH_TOKEN_REUSED', 'ACCOUNT_DISABLED', 'USER_NOT_FOUND'];
 
 type Listener = (reason: SessionEndReason) => void;
 const listeners = new Set<Listener>();
@@ -36,8 +37,8 @@ export const endSession = (reason: SessionEndReason) => {
   listeners.forEach((listener) => listener(reason));
 };
 
-export const sessionEndReason = (code: unknown): SessionEndReason =>
-  typeof code === 'string' && REVOKED_CODES.has(code) ? 'revoked' : 'expired';
+export const sessionEndReason = (code?: ApiErrorCode): SessionEndReason =>
+  code !== undefined && REVOKED_CODES.includes(code) ? 'revoked' : 'expired';
 
 /** Thrown when the server can't be reached: the session may still be fine, so nothing is cleared. */
 export class RefreshUnavailableError extends Error {}
@@ -49,7 +50,7 @@ const doRefresh = async (): Promise<string | null> => {
   } catch {
     throw new RefreshUnavailableError('Can’t reach the server.');
   }
-  const body = (await res.json().catch(() => ({}))) as { code?: string; data?: { accessToken?: string } };
+  const body = (await res.json().catch(() => ({}))) as Partial<RefreshResponse> & Pick<Partial<ApiError>, 'code'>;
 
   if (res.ok && body.data?.accessToken) {
     accessToken.set(body.data.accessToken);

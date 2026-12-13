@@ -1,18 +1,9 @@
+import type { CreateCategoryRequest } from '@shopsphere/shared';
 // Checks for creating / editing a category. Only the fields listed here are ever saved.
 import { slugify } from '../models/Product.js';
 
-export interface CategoryInput {
-  name: string;
-  /** '' or absent: made from the name. */
-  slug: string;
-  description: string;
-  image: string;
-  parentId: string | null;
-  isActive: boolean;
-  order: number;
-  seoTitle: string;
-  seoDescription: string;
-}
+/** The cleaned fields. displayOrder is called `order` in the database. */
+export type CategoryInput = Required<Omit<CreateCategoryRequest, 'displayOrder'>> & { order: number };
 
 type Errors = Record<string, string>;
 

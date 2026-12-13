@@ -2,15 +2,16 @@
 // drafts too, with the cost price); saving goes to /api/products, as multipart/form-data
 // so photos can be uploaded with progress. The server checks the admin role on every call.
 import type {
-  AdminProduct,
-  AdminProductCounts,
-  AdminProductPayload,
+  AdminProductListResponse,
   AdminProductQuery,
-  SaveProductResult,
-} from '../types/adminProduct.ts';
-import type { Paged } from '../types/seller.ts';
-import type { UploadLimits } from '../utils/productImages.ts';
-import { request } from './client.js';
+  AdminProductResponse,
+  ApiMessage,
+  CreateProductRequest,
+  ProductSettingsResponse,
+  SaveProductResponse,
+  UpdateProductRequest,
+} from '@shopsphere/shared';
+import { request, send } from './client.ts';
 import { sendForm, type UploadProgress } from './upload.ts';
 
 const query = (params: AdminProductQuery) => {
@@ -23,7 +24,7 @@ const query = (params: AdminProductQuery) => {
 };
 
 /** The request body: product fields as JSON in "data", new photos in "images" (in the order of the layout's file numbers). */
-const productForm = (payload: AdminProductPayload, files: File[]) => {
+const productForm = (payload: UpdateProductRequest, files: File[]) => {
   const form = new FormData();
   form.append('data', JSON.stringify(payload));
   for (const file of files) form.append('images', file, file.name);
@@ -31,19 +32,19 @@ const productForm = (payload: AdminProductPayload, files: File[]) => {
 };
 
 export const productAdminApi = {
-  list: (params: AdminProductQuery = {}): Promise<Paged & { products: AdminProduct[]; counts: AdminProductCounts }> =>
-    request(`/admin/products${query(params)}`),
+  list: (params: AdminProductQuery = {}) =>
+    request<AdminProductListResponse>(`/admin/products${query(params)}`),
 
-  get: (id: string): Promise<{ product: AdminProduct }> => request(`/admin/products/${encodeURIComponent(id)}`),
+  get: (id: string) => request<AdminProductResponse>(`/admin/products/${encodeURIComponent(id)}`),
 
   /** Photo limits (count, size, where they are stored) as configured on the server. */
-  settings: (): Promise<{ images: UploadLimits & { types: string[] } }> => request('/admin/product-settings'),
+  settings: () => request<ProductSettingsResponse>('/admin/product-settings'),
 
-  create: (payload: AdminProductPayload, files: File[], onProgress?: (p: UploadProgress) => void) =>
-    sendForm<SaveProductResult>('POST', '/products', productForm(payload, files), onProgress),
+  create: (payload: CreateProductRequest, files: File[], onProgress?: (p: UploadProgress) => void) =>
+    sendForm<SaveProductResponse>('POST', '/products', productForm(payload, files), onProgress),
 
-  update: (id: string, payload: AdminProductPayload, files: File[], onProgress?: (p: UploadProgress) => void) =>
-    sendForm<SaveProductResult>('PUT', `/products/${encodeURIComponent(id)}`, productForm(payload, files), onProgress),
+  update: (id: string, payload: UpdateProductRequest, files: File[], onProgress?: (p: UploadProgress) => void) =>
+    sendForm<SaveProductResponse>('PUT', `/products/${encodeURIComponent(id)}`, productForm(payload, files), onProgress),
 
-  remove: (id: string): Promise<{ message: string }> => request(`/products/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  remove: (id: string) => send<ApiMessage>('DELETE', `/products/${encodeURIComponent(id)}`),
 };

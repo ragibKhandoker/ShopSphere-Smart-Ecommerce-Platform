@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { createTestimonial, getTestimonials } from '../controllers/testimonialController.js';
+import { createTestimonial, getTestimonials } from '../controllers/testimonialController.ts';
 
 const router = Router();
 

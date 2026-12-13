@@ -1,6 +1,7 @@
 import { AlertCircle, Clock3, Loader2, RefreshCw, Send } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { accountApi } from '../../api/accountApi.ts';
+import { ApiError } from '../../api/client.ts';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useShop } from '../../context/ShopContext.tsx';
 import useNow from '../../hooks/useNow.ts';
@@ -50,7 +51,7 @@ export default function EmailVerifyForm({ onVerified, onChangeEmail }: EmailVeri
       setDead(false);
       setFocusKey((n) => n + 1);
     } catch (err) {
-      const retryAfter = Number((err as { data?: { retryAfter?: number } }).data?.retryAfter);
+      const retryAfter = err instanceof ApiError ? (err.data.retryAfter ?? 0) : 0;
       if (retryAfter > 0) setResendAt(Date.now() + retryAfter * 1000);
       setError(readApiError(err).message);
     } finally {
@@ -68,7 +69,7 @@ export default function EmailVerifyForm({ onVerified, onChangeEmail }: EmailVeri
       notify(`${res.user.email} is confirmed.`, { title: 'Email verified' });
       onVerified();
     } catch (err) {
-      const reason = (err as { code?: string }).code;
+      const reason = err instanceof ApiError ? err.code : undefined;
       if (reason === 'OTP_LOCKED' || reason === 'OTP_EXPIRED') setDead(true);
       setError(readApiError(err).message);
       setCode('');

@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ApiError } from '../api/client.js';
+import { ApiError } from '../api/client.ts';
 import { passwordResetApi } from '../api/passwordResetApi.ts';
 import AuthLayout from '../components/auth/AuthLayout.jsx';
 import FormField from '../components/auth/FormField.jsx';
@@ -37,10 +37,9 @@ type Step = 'email' | 'code' | 'password' | 'done';
 type Notice = { tone: 'error' | 'info' | 'success'; text: string } | null;
 /** Why the code can't be entered right now. */
 type CodeBlock = 'expired' | 'locked' | null;
-type FailedRequest = ApiError & { code?: string; data?: Record<string, unknown>; errors?: FieldErrors };
 
 const OFFLINE = 'Can’t reach the server. Check your connection and try again.';
-const asApiError = (err: unknown) => (err instanceof ApiError ? (err as FailedRequest) : null);
+const asApiError = (err: unknown) => (err instanceof ApiError ? err : null);
 
 const STEPS: { key: Exclude<Step, 'done'>; label: string; icon: typeof Mail }[] = [
   { key: 'email', label: 'Enter your email', icon: Mail },
@@ -164,7 +163,7 @@ export default function ForgotPasswordPage() {
       const text = apiErr?.message ?? OFFLINE;
       switch (apiErr?.code) {
         case 'OTP_INVALID':
-          setAttemptsLeft(Number(apiErr.data?.attemptsLeft ?? 0));
+          setAttemptsLeft(apiErr.data.attemptsLeft ?? 0);
           setShake((n) => n + 1);
           setFocusKey((n) => n + 1);
           break;
@@ -206,7 +205,7 @@ export default function ForgotPasswordPage() {
       setFocusKey((n) => n + 1);
     } catch (err) {
       const apiErr = asApiError(err);
-      const retryAfter = Number(apiErr?.data?.retryAfter);
+      const retryAfter = apiErr?.data.retryAfter ?? 0;
       if (retryAfter > 0) setPending(pendingReset.put({ ...pending, resendAt: Date.now() + retryAfter * 1000 }));
       setNotice({ tone: 'error', text: apiErr?.message ?? OFFLINE });
     } finally {

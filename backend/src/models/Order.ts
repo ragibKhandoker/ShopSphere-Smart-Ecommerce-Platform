@@ -1,7 +1,7 @@
+import type { OrderStatus, PaymentMethod, PaymentStatus } from '@shopsphere/shared';
 import mongoose from 'mongoose';
 
-export const ORDER_STATUSES = ['placed', 'shipped', 'delivered', 'cancelled'] as const;
-export type OrderStatus = (typeof ORDER_STATUSES)[number];
+export const ORDER_STATUSES = ['placed', 'shipped', 'delivered', 'cancelled'] as const satisfies readonly OrderStatus[];
 
 // Which status may follow which. Delivered and cancelled are final.
 // Only admins change status (customers can't), and only along these steps.
@@ -13,8 +13,8 @@ export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
 };
 
 /** Only cash on delivery for now: card / bKash / Nagad need a payment gateway first. */
-export const PAYMENT_METHODS = ['cod'] as const;
-export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+export const PAYMENT_METHODS = ['cod'] as const satisfies readonly PaymentMethod[];
+const PAYMENT_STATUSES = ['pending', 'paid', 'refunded'] as const satisfies readonly PaymentStatus[];
 
 /** What the customer is emailed about (services/orderNotifications.ts). */
 export const ORDER_EVENTS = ['placed', 'shipped', 'delivered', 'cancelled', 'paid'] as const;
@@ -87,7 +87,7 @@ const orderSchema = new mongoose.Schema(
     },
     shippingAddress: { type: shippingAddressSchema, required: true },
     paymentMethod: { type: String, enum: PAYMENT_METHODS, required: true, default: 'cod' },
-    paymentStatus: { type: String, enum: ['pending', 'paid', 'refunded'], default: 'pending' },
+    paymentStatus: { type: String, enum: PAYMENT_STATUSES, default: 'pending' },
     // When the money was received (Cash on Delivery: the moment it is delivered). Sales reports count revenue on this date.
     paidAt: { type: Date },
     itemsTotal: { type: Number, required: true, min: 0 },

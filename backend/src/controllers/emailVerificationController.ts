@@ -1,11 +1,13 @@
+import type { SendEmailCodeResponse, UserResponse } from '@shopsphere/shared';
 import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { isMailConfigured, sendMail } from '../config/mailer.ts';
 import EmailVerification from '../models/EmailVerification.ts';
 import User from '../models/User.js';
+import { fail, type Reply } from '../utils/apiResponse.ts';
 import { generateOtp, hashOtp, otpConfig, safeEqualHex, sendAllowance, waitMessage, type SendBlock } from '../utils/otp.ts';
 import { confirmEmailCodeEmail } from '../views/emails/authEmails.ts';
-import { userResponse } from './authController.js';
+import { userResponse } from './authController.ts';
 
 // Confirming the email address of the signed-in user:
 //
@@ -27,9 +29,6 @@ interface VerificationDoc {
 
 const currentUserId = (req: Request) => (req as Request & { user: { id: string } }).user.id;
 
-const fail = (res: Response, status: number, code: string, message: string, extra: Record<string, unknown> = {}) =>
-  res.status(status).json({ success: false, code, message, ...extra });
-
 const tooMany = (res: Response, block: SendBlock) => {
   const retryAfter = Math.max(1, Math.ceil(block.wait / 1000));
   res.set('Retry-After', String(retryAfter));
@@ -45,7 +44,7 @@ const codeHash = (id: string, otp: string) => hashOtp(`email:${id}`, otp);
 const HOUR_MS = 60 * 60_000;
 
 // POST /api/users/profile/email/send-code
-export const sendEmailCode = async (req: Request, res: Response) => {
+export const sendEmailCode = async (req: Request, res: Reply<SendEmailCodeResponse>) => {
   const user = await User.findById(currentUserId(req));
   if (!user) return userNotFound(res);
   if (user.isEmailVerified) return alreadyVerified(res);
@@ -113,7 +112,7 @@ export const sendEmailCode = async (req: Request, res: Response) => {
 };
 
 // POST /api/users/profile/email/verify   { code }
-export const verifyEmailCode = async (req: Request, res: Response) => {
+export const verifyEmailCode = async (req: Request, res: Reply<UserResponse>) => {
   const raw = (req.body as { code?: unknown } | undefined)?.code;
   const code = typeof raw === 'string' ? raw.replace(/\s+/g, '') : '';
   if (!/^\d{6}$/.test(code)) {

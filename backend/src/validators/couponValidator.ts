@@ -1,5 +1,6 @@
 // Input checks for the coupon endpoints: { data, errors } with only the cleaned fields.
-import { WELCOME_COUPON_LIMITS, type WelcomeCouponRules } from '../config/couponConfig.ts';
+import type { WelcomeCouponSettings } from '@shopsphere/shared';
+import { WELCOME_COUPON_LIMITS } from '../config/couponConfig.ts';
 
 type Body = Record<string, unknown>;
 type Errors = Record<string, string>;
@@ -13,7 +14,7 @@ export const cleanCouponCode = (value: unknown) => {
 // PUT /api/admin/coupons/settings
 export const validateWelcomeRules = (body: Body = {}) => {
   const errors: Errors = {};
-  const data = { enabled: body.enabled } as WelcomeCouponRules;
+  const data = { enabled: body.enabled } as WelcomeCouponSettings;
   if (typeof body.enabled !== 'boolean') errors.enabled = 'Choose whether new members get a coupon';
 
   for (const [name, { min, max, label }] of Object.entries(WELCOME_COUPON_LIMITS)) {

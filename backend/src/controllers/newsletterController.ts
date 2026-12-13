@@ -1,7 +1,10 @@
+import type { SubscribeResponse } from '@shopsphere/shared';
+import type { Request } from 'express';
 import Subscriber from '../models/Subscriber.js';
+import type { Reply } from '../utils/apiResponse.ts';
 
 // POST /api/newsletter  { email }
-export const subscribe = async (req, res) => {
+export const subscribe = async (req: Request, res: Reply<SubscribeResponse>) => {
   const email = String(req.body?.email || '').trim().toLowerCase();
 
   const existing = await Subscriber.findOne({ email });

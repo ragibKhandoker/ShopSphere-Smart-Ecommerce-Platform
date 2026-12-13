@@ -9,7 +9,7 @@ import {
   mergeWishlist,
   removeFromWishlist,
 } from '../controllers/wishlistController.ts';
-import { authMiddleware } from '../middleware/authMiddleware.js';
+import { authMiddleware } from '../middleware/authMiddleware.ts';
 import { wishlistWriteLimiter } from '../middleware/rateLimitMiddleware.ts';
 
 // Every wishlist route needs a signed-in user, and only ever touches that user's wishlist.

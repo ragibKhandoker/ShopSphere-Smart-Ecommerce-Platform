@@ -1,32 +1,36 @@
 // Coupons (/api/coupons). The server knows whose they are from the access token.
 import type {
-  AdminCouponPage,
-  Coupon,
-  CouponFilter,
-  CouponQuote,
+  AdminCouponListResponse,
+  AdminCouponQuery,
+  CartLine,
+  CouponListResponse,
+  CouponSettingsResponse,
+  SaveCouponSettingsResponse,
+  ValidateCouponRequest,
+  ValidateCouponResponse,
   WelcomeCouponSettings,
-  WelcomeOffer,
-} from '../types/coupon.ts';
-import { request } from './client.js';
+  WelcomeOfferResponse,
+} from '@shopsphere/shared';
+import { request, send } from './client.ts';
 
 export const couponApi = {
   /** The signed-in customer's coupons, newest first. */
-  mine: (): Promise<{ coupons: Coupon[] }> => request('/coupons/my-coupons'),
+  mine: () => request<CouponListResponse>('/coupons/my-coupons'),
 
   /** What the code takes off this cart. Doesn't use the coupon up; placing the order does. */
-  validate: (code: string, items: { productId: string; quantity: number }[]): Promise<CouponQuote> =>
-    request('/coupons/validate', { method: 'POST', body: JSON.stringify({ code, items }) }),
+  validate: (code: string, items: CartLine[]) =>
+    send<ValidateCouponResponse>('POST', '/coupons/validate', { code, items } satisfies ValidateCouponRequest),
 
   /** Public: what new members get, or null when there is no offer. */
-  welcomeOffer: (): Promise<{ offer: WelcomeOffer | null }> => request('/coupons/welcome-offer'),
+  welcomeOffer: () => request<WelcomeOfferResponse>('/coupons/welcome-offer'),
 
   // ---------- Admin ----------
-  all: (params: { status: CouponFilter; search?: string; page?: number }): Promise<AdminCouponPage> => {
+  all: (params: AdminCouponQuery & Required<Pick<AdminCouponQuery, 'status'>>) => {
     const q = new URLSearchParams({ status: params.status, page: String(params.page ?? 1) });
     if (params.search) q.set('search', params.search);
-    return request(`/admin/coupons?${q}`);
+    return request<AdminCouponListResponse>(`/admin/coupons?${q}`);
   },
-  settings: (): Promise<{ settings: WelcomeCouponSettings }> => request('/admin/coupons/settings'),
-  saveSettings: (settings: WelcomeCouponSettings): Promise<{ settings: WelcomeCouponSettings; message: string }> =>
-    request('/admin/coupons/settings', { method: 'PUT', body: JSON.stringify(settings) }),
+  settings: () => request<CouponSettingsResponse>('/admin/coupons/settings'),
+  saveSettings: (settings: WelcomeCouponSettings) =>
+    send<SaveCouponSettingsResponse>('PUT', '/admin/coupons/settings', settings),
 };

@@ -1,4 +1,5 @@
-import { EMAIL_RE, passwordIssues } from './authValidator.js';
+import type { ForgotPasswordRequest, ResetPasswordRequest, VerifyResetCodeRequest } from '@shopsphere/shared';
+import { EMAIL_RE, passwordIssues } from './authValidator.ts';
 
 // Input checks for the forgot-password endpoints. Each returns { data, errors }: `data` holds
 // only the cleaned, allowed fields; `errors` maps field -> message (empty when valid).
@@ -22,7 +23,7 @@ export const validateForgotPassword = (body: Body) => {
   const errors: Errors = {};
   const e = emailError(email);
   if (e) errors.email = e;
-  return { data: { email }, errors };
+  return { data: { email } satisfies ForgotPasswordRequest, errors };
 };
 
 /** POST /api/auth/verify-reset-code   { email, code } */
@@ -34,7 +35,7 @@ export const validateVerifyResetCode = (body: Body) => {
   if (e) errors.email = e;
   if (!code) errors.code = 'Enter the 6-digit code from the email';
   else if (!/^\d{6}$/.test(code)) errors.code = 'The code is 6 digits';
-  return { data: { email, code }, errors };
+  return { data: { email, code } satisfies VerifyResetCodeRequest, errors };
 };
 
 /** POST /api/auth/reset-password   { resetToken, newPassword, confirmPassword } */
@@ -54,5 +55,5 @@ export const validateResetPassword = (body: Body) => {
   if (!confirmPassword) errors.confirmPassword = 'Please confirm your new password';
   else if (confirmPassword !== newPassword) errors.confirmPassword = 'Passwords don’t match';
 
-  return { data: { resetToken, newPassword }, errors };
+  return { data: { resetToken, newPassword } satisfies Omit<ResetPasswordRequest, 'confirmPassword'>, errors };
 };

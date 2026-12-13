@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { api } from '../api/client.js';
+import { api } from '../api/client.ts';
 import ProductGrid from '../components/product/ProductGrid.jsx';
 import { useCategories } from '../context/CategoryContext.tsx';
 import useApi from '../hooks/useApi.js';

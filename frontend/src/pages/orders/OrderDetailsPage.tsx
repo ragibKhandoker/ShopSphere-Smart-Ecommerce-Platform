@@ -2,7 +2,7 @@ import { AlertCircle, ArrowLeft, CheckCircle2, MapPin, PackageSearch, RefreshCw,
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { ordersApi } from '../../api/ordersApi.ts';
-import { ApiError } from '../../api/client.js';
+import { ApiError } from '../../api/client.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
 import OrderStatusBadge from '../../components/orders/OrderStatusBadge.tsx';
 import OrderTimeline from '../../components/orders/OrderTimeline.tsx';
@@ -43,7 +43,7 @@ export default function OrderDetailsPage() {
         setError('');
         setNotFound(false);
       } catch (err) {
-        if (err instanceof ApiError && (err as ApiError & { status: number }).status === 404) setNotFound(true);
+        if (err instanceof ApiError && err.status === 404) setNotFound(true);
         else setError(readApiError(err).message);
       } finally {
         setLoading(false);

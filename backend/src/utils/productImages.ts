@@ -1,3 +1,4 @@
+import type { ImageLayoutEntry } from '@shopsphere/shared';
 import type { StoredImage } from '../services/imageStorage.ts';
 
 // A product's photo list: which photos it keeps, in what order, and which one is the main
@@ -22,8 +23,6 @@ export interface ExistingImage extends ProductImage {
   id: string;
 }
 
-export type LayoutEntry = { id: string; primary?: boolean } | { file: number; primary?: boolean };
-
 /**
  * Checks a layout sent by the form. Every new file must appear exactly once, every
  * existing photo at most once, and the total must stay within `max`.
@@ -31,7 +30,7 @@ export type LayoutEntry = { id: string; primary?: boolean } | { file: number; pr
 export const parseImageLayout = (
   raw: unknown,
   { existingIds, fileCount, max }: { existingIds: string[]; fileCount: number; max: number },
-): { layout: LayoutEntry[] } | { error: string } => {
+): { layout: ImageLayoutEntry[] } | { error: string } => {
   let value = raw;
   if (typeof value === 'string') {
     try {
@@ -45,7 +44,7 @@ export const parseImageLayout = (
 
   const usedIds = new Set<string>();
   const usedFiles = new Set<number>();
-  const layout: LayoutEntry[] = [];
+  const layout: ImageLayoutEntry[] = [];
   for (const entry of value) {
     if (!entry || typeof entry !== 'object') return { error: 'The photo order could not be read' };
     const { id, file, primary } = entry as Record<string, unknown>;
@@ -68,7 +67,7 @@ export const parseImageLayout = (
 };
 
 /** The default layout: kept photos in their current order, then the new files. */
-export const defaultImageLayout = (existing: ExistingImage[], fileCount: number): LayoutEntry[] => [
+export const defaultImageLayout = (existing: ExistingImage[], fileCount: number): ImageLayoutEntry[] => [
   ...existing.map((img) => ({ id: img.id, primary: img.isPrimary })),
   ...Array.from({ length: fileCount }, (_, file) => ({ file })),
 ];
@@ -78,7 +77,7 @@ export const defaultImageLayout = (existing: ExistingImage[], fileCount: number)
  * with exactly one primary photo (the first marked one, else the first photo).
  * Returns the list and the existing photos that were left out (to delete after saving).
  */
-export const reorderProductImages = (existing: ExistingImage[], uploaded: StoredImage[], layout: LayoutEntry[]) => {
+export const reorderProductImages = (existing: ExistingImage[], uploaded: StoredImage[], layout: ImageLayoutEntry[]) => {
   const byId = new Map(existing.map((img) => [img.id, img]));
   const picked = layout.map((entry) => {
     const source = 'id' in entry ? byId.get(entry.id) : uploaded[entry.file];

@@ -1,3 +1,4 @@
+import type { AdminProductListResponse, AdminProductQuery, AdminProductResponse, ProductStatus, ProductSettingsResponse } from '@shopsphere/shared';
 import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { isCloudinaryConfigured } from '../config/cloudinary.ts';
@@ -5,13 +6,15 @@ import { IMAGE_MIME_TYPES, uploadConfig } from '../config/uploadConfig.ts';
 import Product, { DEFAULT_LOW_STOCK, PRODUCT_STATUSES } from '../models/Product.js';
 import { loadCategoryTree, subtree } from '../services/categoryTree.ts';
 import { escapeRegex } from '../services/productListing.ts';
+import { fail, type Reply } from '../utils/apiResponse.ts';
+import { productJson } from '../utils/modelJson.ts';
 import { pageParams, pickOption } from '../validators/sellerValidator.ts';
 
 // Admin product management: every product (drafts, archived, unlisted and sellers' too),
 // with the admin-only fields (cost price). Creating / editing goes through /api/products.
 
-const STATUS_FILTERS = ['all', ...PRODUCT_STATUSES] as const;
-const STOCK_FILTERS = ['all', 'in_stock', 'low_stock', 'out_of_stock'] as const;
+const STATUS_FILTERS: NonNullable<AdminProductQuery['status']>[] = ['all', ...(PRODUCT_STATUSES as ProductStatus[])];
+const STOCK_FILTERS: NonNullable<AdminProductQuery['stock']>[] = ['all', 'in_stock', 'low_stock', 'out_of_stock'];
 const SORT_OPTIONS = ['newest', 'oldest', 'name', 'price_asc', 'price_desc', 'stock_asc', 'stock_desc'] as const;
 
 const SORTS: Record<(typeof SORT_OPTIONS)[number], Record<string, 1 | -1>> = {
@@ -24,12 +27,18 @@ const SORTS: Record<(typeof SORT_OPTIONS)[number], Record<string, 1 | -1>> = {
   stock_desc: { stock: -1 },
 };
 
-const badQuery = (res: Response, message: string) => res.status(400).json({ success: false, code: 'INVALID_QUERY', message });
+const badQuery = (res: Response, message: string) => fail(res, 400, 'INVALID_QUERY', message);
+
+/** With the shop's name in place of the seller's id. */
+const withShop = (product: InstanceType<typeof Product>) => {
+  const shopName = (product.seller as unknown as { seller?: { shopName?: string } } | null)?.seller?.shopName;
+  return { ...productJson(product), seller: shopName ? { shopName } : null };
+};
 
 const threshold = { $ifNull: ['$lowStockThreshold', DEFAULT_LOW_STOCK] };
 
 // GET /api/admin/products?search=&status=&stock=&category=&sort=&page=&limit=
-export const listProducts = async (req: Request, res: Response) => {
+export const listProducts = async (req: Request, res: Reply<AdminProductListResponse>) => {
   const status = pickOption(req.query.status, STATUS_FILTERS, 'all');
   if (!status) return badQuery(res, `status must be one of: ${STATUS_FILTERS.join(', ')}`);
   const stock = pickOption(req.query.stock, STOCK_FILTERS, 'all');
@@ -78,12 +87,7 @@ export const listProducts = async (req: Request, res: Response) => {
   const byStatus = Object.fromEntries(counts.map((c: { _id: string; n: number }) => [c._id, c.n]));
   res.json({
     success: true,
-    products: products.map((p) => {
-      const json = p.toJSON() as Record<string, unknown>;
-      const shop = (p.seller as unknown as { seller?: { shopName?: string } } | null)?.seller?.shopName;
-      json.seller = shop ? { shopName: shop } : null;
-      return json;
-    }),
+    products: products.map(withShop),
     total,
     page,
     pages: Math.max(1, Math.ceil(total / limit)),
@@ -97,25 +101,23 @@ export const listProducts = async (req: Request, res: Response) => {
 };
 
 // GET /api/admin/products/:id   (fills the edit form)
-export const getProduct = async (req: Request, res: Response) => {
+export const getProduct = async (req: Request, res: Reply<AdminProductResponse>) => {
   const id = String(req.params.id);
   if (!mongoose.isValidObjectId(id)) {
-    return res.status(400).json({ success: false, code: 'INVALID_PRODUCT_ID', message: 'Invalid product id' });
+    return fail(res, 400, 'INVALID_PRODUCT_ID', 'Invalid product id');
   }
   const product = await Product.findById(id).select('+costPrice').populate('seller', 'seller.shopName');
-  if (!product) return res.status(404).json({ success: false, code: 'PRODUCT_NOT_FOUND', message: 'Product not found' });
-  const json = product.toJSON() as Record<string, unknown>;
-  const shop = (product.seller as unknown as { seller?: { shopName?: string } } | null)?.seller?.shopName;
-  json.seller = shop ? { shopName: shop } : null;
+  if (!product) return fail(res, 404, 'PRODUCT_NOT_FOUND', 'Product not found');
+  const json = withShop(product);
   res.json({ success: true, data: { product: json }, product: json });
 };
 
 // GET /api/admin/product-settings   (photo limits for the form; no secrets)
-export const getProductSettings = (_req: Request, res: Response) => {
+export const getProductSettings = (_req: Request, res: Reply<ProductSettingsResponse>) => {
   const cfg = uploadConfig();
   const storage = cfg.provider === 'local' ? 'local' : isCloudinaryConfigured() ? 'cloudinary' : cfg.localFallback ? 'local' : 'none';
   res.json({
     success: true,
-    images: { maxImages: cfg.maxImages, maxBytes: cfg.maxBytes, types: IMAGE_MIME_TYPES, storage },
+    images: { maxImages: cfg.maxImages, maxBytes: cfg.maxBytes, types: [...IMAGE_MIME_TYPES], storage },
   });
 };

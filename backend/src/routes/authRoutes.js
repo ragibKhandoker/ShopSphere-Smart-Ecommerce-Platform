@@ -1,10 +1,10 @@
 import { Router } from 'express';
-import { getMe, login } from '../controllers/authController.js';
+import { getMe, login } from '../controllers/authController.ts';
 import { googleAuth } from '../controllers/googleAuthController.ts';
 import { forgotPassword, resetPassword, verifyResetCode } from '../controllers/passwordResetController.ts';
 import { register, resendOtp, verifyOtp } from '../controllers/registrationController.ts';
 import { getSessions, logout, logoutAll, refresh, revokeSession } from '../controllers/sessionController.ts';
-import { authMiddleware } from '../middleware/authMiddleware.js';
+import { authMiddleware } from '../middleware/authMiddleware.ts';
 import { noStore, requireCsrfHeader } from '../middleware/cookieAuthMiddleware.ts';
 import {
   forgotPasswordLimiter,

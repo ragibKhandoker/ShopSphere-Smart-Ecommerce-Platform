@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { createBanner, getBanners } from '../controllers/bannerController.js';
+import { createBanner, getBanners } from '../controllers/bannerController.ts';
 
 const router = Router();
 

@@ -1,7 +1,7 @@
 import { AlertCircle, Loader2, RefreshCw, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { api, ApiError } from '../api/client.js';
+import { api, ApiError } from '../api/client.ts';
 import { wishlistApi } from '../api/wishlistApi.ts';
 import AccountPanel, { EmptyState } from '../components/account/AccountPanel.tsx';
 import ConfirmDialog from '../components/common/ConfirmDialog.tsx';
@@ -12,7 +12,6 @@ import WishlistProductCard, { STATUS_LABELS } from '../components/wishlist/Wishl
 import WishlistSortDropdown, { WISHLIST_SORTS } from '../components/wishlist/WishlistSortDropdown.tsx';
 import { useShop } from '../context/ShopContext.tsx';
 import { useWishlist } from '../context/WishlistContext.tsx';
-import type { Product } from '../types/catalog.ts';
 import type { WishlistItem, WishlistPageData } from '../types/wishlist.ts';
 import { readApiError } from '../utils/accountValidation.ts';
 
@@ -94,7 +93,7 @@ export default function WishlistPage() {
     setAdding((s) => new Set(s).add(id));
     const sorry = (message: string) => notify(message, { title: 'Not added to the cart', variant: 'info' });
     try {
-      const product = (await api.getProduct(id)) as Product;
+      const product = await api.getProduct(id);
       if (product.availability && product.availability !== 'available') sorry(`“${title}”: ${STATUS_LABELS[product.availability].toLowerCase()}.`);
       else if (product.stock <= 0) sorry(`“${title}” is out of stock right now.`);
       else if (inCart(id) >= product.stock) sorry(`Your cart already has all ${product.stock} of “${title}” we have in stock.`);

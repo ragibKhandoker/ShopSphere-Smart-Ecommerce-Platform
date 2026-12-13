@@ -1,8 +1,9 @@
+import type { AddressType, ChangePasswordRequest, SaveAddressRequest, UpdateUserRequest } from '@shopsphere/shared';
 // Input validation & sanitising for the My Account endpoints (/api/users).
-// Same contract as authValidator.js: each validator returns { data, errors }, where `data`
+// Same contract as authValidator.ts: each validator returns { data, errors }, where `data`
 // holds only the allowed, cleaned fields and `errors` maps field name -> message.
 import { ADDRESS_TYPES } from '../models/User.js';
-import { EMAIL_RE, PHONE_RE, passwordIssues } from './authValidator.js';
+import { EMAIL_RE, PHONE_RE, passwordIssues } from './authValidator.ts';
 
 type Body = Record<string, unknown>;
 type Errors = Record<string, string>;
@@ -45,18 +46,10 @@ const dateOfBirthError = (value: string) => {
   return value > yearsAgo(MIN_AGE) ? `You must be at least ${MIN_AGE} years old` : '';
 };
 
-export interface ProfileInput {
-  name: string;
-  email: string;
-  phone: string;
-  /** Only present when it was sent: clients that don't know the field leave it as it is. */
-  dateOfBirth?: string;
-}
-
 // PUT /api/users/profile. Only these fields can ever be changed here: role, password,
 // avatar (uploaded separately), addresses and anything else in the body are ignored.
 export const validateProfile = (body: Body = {}) => {
-  const data: ProfileInput = {
+  const data: UpdateUserRequest = {
     name: clean(body.name),
     email: str(body.email).trim().toLowerCase(),
     phone: normalizePhone(body.phone),
@@ -83,24 +76,10 @@ export const validateProfile = (body: Body = {}) => {
   return { data, errors };
 };
 
-export type AddressType = 'home' | 'office' | 'other';
-
-export interface AddressInput {
-  fullName: string;
-  phone: string;
-  street: string;
-  city: string;
-  state: string;
-  postalCode: string;
-  country: string;
-  type: AddressType;
-  isDefault: boolean;
-}
-
 // POST /api/users/addresses and PUT /api/users/addresses/:addressId
 export const validateAddress = (body: Body = {}) => {
   const rawType = str(body.type).toLowerCase();
-  const data: AddressInput = {
+  const data: SaveAddressRequest = {
     fullName: clean(body.fullName),
     phone: normalizePhone(body.phone),
     street: clean(body.street),
@@ -150,11 +129,6 @@ export const validateAddress = (body: Body = {}) => {
   return { data, errors };
 };
 
-export interface PasswordInput {
-  currentPassword: string;
-  newPassword: string;
-}
-
 // PUT /api/users/change-password
 // `hasPassword` is false for accounts created with Google that have never set one:
 // they set a first password without a current one.
@@ -179,5 +153,5 @@ export const validatePasswordChange = (body: Body = {}, hasPassword = true) => {
   if (!confirmPassword) errors.confirmPassword = 'Please confirm your new password';
   else if (newPassword && confirmPassword !== newPassword) errors.confirmPassword = 'Passwords do not match';
 
-  return { data: { currentPassword, newPassword } satisfies PasswordInput, errors };
+  return { data: { currentPassword, newPassword } satisfies Omit<ChangePasswordRequest, 'confirmPassword'>, errors };
 };

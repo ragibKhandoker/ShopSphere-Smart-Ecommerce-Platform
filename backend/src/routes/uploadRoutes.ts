@@ -1,5 +1,6 @@
 import express, { Router } from 'express';
 import { uploadConfig } from '../config/uploadConfig.ts';
+import { fail } from '../utils/apiResponse.ts';
 
 // Serves product photos saved on this server (IMAGE_STORAGE_PROVIDER=local, or the local
 // fallback) at /api/uploads/products/<file>. Only file names this app generates are served:
@@ -8,7 +9,7 @@ const router = Router();
 
 const NAME_RE = /^\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$/;
 
-const missing = (res: express.Response) => res.status(404).json({ success: false, message: 'Image not found' });
+const missing = (res: express.Response) => fail(res, 404, 'NOT_FOUND', 'Image not found');
 
 router.use((req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return missing(res);

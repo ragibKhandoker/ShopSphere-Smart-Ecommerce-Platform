@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import type { ApiMessage, EmailCodeInfo, ForgotPasswordResponse, VerifyResetCodeResponse } from '@shopsphere/shared';
 import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { isMailConfigured, sendMail } from '../config/mailer.ts';
@@ -6,6 +7,7 @@ import PasswordReset from '../models/PasswordReset.ts';
 import User from '../models/User.js';
 import { sendSecurityAlert } from '../services/accountNotifications.ts';
 import { revokeAllSessions } from '../services/sessionService.ts';
+import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
 import {
   generateOtp,
   generateTicket,
@@ -59,12 +61,6 @@ interface ResetDoc {
 
 const GENERIC_SENT = 'If an account exists with this email, a password reset code has been sent.';
 
-const fail = (res: Response, status: number, code: string, message: string, extra: Record<string, unknown> = {}) =>
-  res.status(status).json({ success: false, code, message, ...extra });
-
-const validationError = (res: Response, errors: Record<string, string>) =>
-  fail(res, 400, 'VALIDATION_ERROR', Object.values(errors)[0], { errors });
-
 const tooMany = (res: Response, block: SendBlock) => {
   const retryAfter = Math.max(1, Math.ceil(block.wait / 1000));
   res.set('Retry-After', String(retryAfter));
@@ -77,7 +73,7 @@ const codeHash = (id: string, otp: string) => hashOtp(`reset:${id}`, otp);
 const unguessableHash = (id: string) => codeHash(id, crypto.randomBytes(32).toString('hex'));
 
 /** What the code page needs. Relative times, so countdowns are right whatever the browser's clock. */
-const verificationInfo = (email: string, sentAt: Date, now: Date, cfg: Config) => ({
+const verificationInfo = (email: string, sentAt: Date, now: Date, cfg: Config): EmailCodeInfo => ({
   email,
   codeLength: cfg.codeLength,
   expiresIn: Math.max(0, Math.round((sentAt.getTime() + cfg.expiryMs - now.getTime()) / 1000)),
@@ -94,7 +90,7 @@ const sendInBackground = (message: Parameters<typeof sendMail>[0], onFailure?: (
 };
 
 // POST /api/auth/forgot-password   { email }
-export const forgotPassword = async (req: Request, res: Response) => {
+export const forgotPassword = async (req: Request, res: Reply<ForgotPasswordResponse>) => {
   const { data, errors } = validateForgotPassword(req.body);
   if (Object.keys(errors).length) return validationError(res, errors);
 
@@ -167,7 +163,7 @@ export const forgotPassword = async (req: Request, res: Response) => {
 };
 
 // POST /api/auth/verify-reset-code   { email, code }
-export const verifyResetCode = async (req: Request, res: Response) => {
+export const verifyResetCode = async (req: Request, res: Reply<VerifyResetCodeResponse>) => {
   const { data, errors } = validateVerifyResetCode(req.body);
   if (Object.keys(errors).length) return validationError(res, errors);
 
@@ -230,7 +226,7 @@ export const verifyResetCode = async (req: Request, res: Response) => {
 };
 
 // POST /api/auth/reset-password   { resetToken, newPassword, confirmPassword }
-export const resetPassword = async (req: Request, res: Response) => {
+export const resetPassword = async (req: Request, res: Reply<ApiMessage>) => {
   const { data, errors } = validateResetPassword(req.body);
   if (!data.resetToken) return fail(res, 400, 'RESET_TOKEN_MISSING', 'Your reset session is missing. Please start again.');
   const invalidToken = () => fail(res, 400, 'RESET_TOKEN_INVALID', 'This reset link is not valid. Please request a new code.');

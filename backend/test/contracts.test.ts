@@ -1,0 +1,609 @@
+// The API contract (shared/src): does the running API really answer with what the types promise?
+//
+//   npm test
+//
+// TypeScript only checks our code; what a model's toJSON leaves in or out it can't see. So each
+// main type has a shape here, and real replies are compared with it. The shapes are tied to the
+// types: a field added to the contract and not here fails `npm run typecheck`.
+
+import type {
+  Address,
+  AdminCategory,
+  AdminCoupon,
+  AdminProduct,
+  ApiError,
+  ApiErrorCode,
+  Banner,
+  Category,
+  Coupon,
+  CouponQuote,
+  Order,
+  OrderItem,
+  PaginationMeta,
+  Product,
+  ProductImage,
+  ProfileCompletion,
+  SellerApplication,
+  SellerInfo,
+  SellerOrder,
+  SellerProduct,
+  ShippingAddress,
+  SignInSession,
+  Testimonial,
+  User,
+  VerificationInfo,
+  WishlistItem,
+} from '@shopsphere/shared';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { after, before, describe, it, mock } from 'node:test';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import mongoose from 'mongoose';
+import request from 'supertest';
+
+process.env.NODE_ENV = 'test';
+process.env.JWT_ACCESS_SECRET = crypto.randomBytes(48).toString('hex');
+for (const name of ['LOGIN_RATE_LIMIT', 'REGISTER_RATE_LIMIT', 'COUPON_CHECK_RATE_LIMIT']) process.env[name] = '100000';
+for (const name of ['CLIENT_URL', 'JWT_SECRET']) delete process.env[name];
+
+mock.module(new URL('../src/config/mailer.ts', import.meta.url).href, {
+  namedExports: { sendMail: async () => {}, isMailConfigured: () => true, verifyMailer: async () => true },
+});
+
+const { default: app } = await import('../src/app.js');
+const { default: User_ } = await import('../src/models/User.js');
+const { default: Product_ } = await import('../src/models/Product.js');
+const { default: Banner_ } = await import('../src/models/Banner.js');
+const { default: Testimonial_ } = await import('../src/models/Testimonial.js');
+const { issueWelcomeCoupon } = await import('../src/services/coupons.ts');
+
+// ---------- Shapes ----------
+
+/** Fails with the path of the value when it isn't a T. */
+type Check<T> = { (value: unknown, path: string): void; readonly type?: T };
+type Shape<T> = { [K in keyof T]-?: Check<T[K]> };
+
+const typeOf =
+  <T>(name: 'string' | 'number' | 'boolean'): Check<T> =>
+  (value, path) =>
+    assert.equal(typeof value, name, `${path} should be a ${name}, got ${JSON.stringify(value)}`);
+const str = typeOf<string>('string');
+const num = typeOf<number>('number');
+const bool = typeOf<boolean>('boolean');
+const iso: Check<string> = (value, path) =>
+  assert.match(String(value), /^\d{4}-\d\d-\d\dT[\d:.]+Z$/, `${path} should be an ISO date, got ${JSON.stringify(value)}`);
+const oneOf =
+  <const T extends string>(...values: T[]): Check<T> =>
+  (value, path) =>
+    assert.ok((values as unknown[]).includes(value), `${path}: unexpected ${JSON.stringify(value)}`);
+const orNull =
+  <T>(check: Check<T>): Check<T | null> =>
+  (value, path) => {
+    if (value !== null) check(value, path);
+  };
+/** For fields the contract marks with `?`. */
+const opt =
+  <T>(check: Check<T>): Check<T | undefined> =>
+  (value, path) => {
+    if (value !== undefined) check(value, path);
+  };
+const list =
+  <T>(check: Check<T>): Check<T[]> =>
+  (value, path) => {
+    assert.ok(Array.isArray(value), `${path} should be a list`);
+    value.forEach((item, i) => check(item, `${path}[${i}]`));
+  };
+const obj =
+  <T extends object>(shape: Shape<T>): Check<T> =>
+  (value, path) => {
+    assert.ok(value && typeof value === 'object', `${path} should be an object, got ${JSON.stringify(value)}`);
+    for (const key of Object.keys(shape) as (keyof T & string)[]) {
+      (shape[key] as Check<unknown>)((value as Record<string, unknown>)[key], `${path}.${key}`);
+    }
+  };
+
+const sellerInfo = obj<SellerInfo>({
+  shopName: str,
+  slug: str,
+  businessType: oneOf('individual', 'company'),
+  description: str,
+  status: oneOf('pending', 'approved', 'rejected'),
+  statusReason: str,
+  appliedAt: iso,
+  reviewedAt: orNull(iso),
+});
+const user = obj<User>({
+  id: str,
+  name: str,
+  email: str,
+  phone: str,
+  avatar: str,
+  dateOfBirth: str,
+  role: oneOf('customer', 'seller', 'admin'),
+  emailVerified: bool,
+  seller: orNull(sellerInfo),
+  createdAt: iso,
+});
+const shippingAddress: Shape<ShippingAddress> = { fullName: str, phone: str, street: str, city: str, state: str, postalCode: str, country: str };
+const address = obj<Address>({ ...shippingAddress, id: str, type: oneOf('home', 'office', 'other'), isDefault: bool, createdAt: iso, updatedAt: iso });
+const session = obj<SignInSession>({
+  id: str,
+  device: obj({ browser: str, os: str, type: oneOf('desktop', 'mobile', 'tablet') }),
+  ip: str,
+  signedInAt: iso,
+  lastActiveAt: iso,
+  expiresAt: iso,
+  current: bool,
+});
+const verification = obj<VerificationInfo>({ email: str, ticket: str, codeLength: num, expiresIn: num, resendIn: num, maxAttempts: num });
+const fieldKey = oneOf('fullName', 'email', 'profilePicture', 'phoneNumber', 'dateOfBirth', 'shippingAddress');
+const completion = obj<ProfileCompletion>({
+  completionPercentage: num,
+  completedFields: list(fieldKey),
+  incompleteFields: list(fieldKey),
+  isComplete: bool,
+  fields: list(obj({ key: fieldKey, weight: num, complete: bool })),
+});
+
+const image = obj<ProductImage>({
+  id: str,
+  public_id: str,
+  secure_url: str,
+  provider: oneOf('cloudinary', 'local', 'external'),
+  width: opt(num),
+  height: opt(num),
+  format: opt(str),
+  bytes: opt(num),
+  isPrimary: bool,
+  order: num,
+});
+const breadcrumb = { id: str, name: str, slug: str, path: str };
+const availability = oneOf('available', 'coming_soon', 'discontinued');
+const sellerOfProduct: Check<Product['seller']> = (value, path) => {
+  if (value && typeof value === 'object') obj({ shopName: str, slug: str })(value, path);
+  else if (value !== null && value !== undefined) str(value, path);
+};
+const product = obj<Product>({
+  id: str,
+  title: str,
+  slug: opt(str),
+  brand: str,
+  category: str,
+  categoryPath: opt(list(obj(breadcrumb))),
+  shortDescription: opt(str),
+  description: opt(str),
+  highlights: opt(list(str)),
+  tags: opt(list(str)),
+  price: num,
+  oldPrice: opt(num),
+  discount: num,
+  rating: num,
+  reviews: num,
+  stock: num,
+  availability: opt(availability),
+  sold: num,
+  image: str,
+  images: opt(list(image)),
+  isFlashSale: opt(bool),
+  isBestSeller: opt(bool),
+  isNewArrival: opt(bool),
+  isFeatured: opt(bool),
+  seller: sellerOfProduct,
+});
+const adminProductFields: Shape<Omit<AdminProduct, 'seller'>> = {
+  id: str,
+  title: str,
+  slug: opt(str),
+  brand: str,
+  category: str,
+  subcategory: opt(str),
+  sku: opt(str),
+  shortDescription: opt(str),
+  description: opt(str),
+  highlights: opt(list(str)),
+  tags: list(str),
+  price: num,
+  oldPrice: opt(num),
+  regularPrice: num,
+  discountPrice: orNull(num),
+  discount: num,
+  costPrice: opt(num),
+  stock: num,
+  lowStockThreshold: num,
+  stockStatus: oneOf('in_stock', 'low_stock', 'out_of_stock'),
+  sold: num,
+  rating: num,
+  image: opt(str),
+  images: list(image),
+  isFeatured: bool,
+  isFlashSale: bool,
+  isBestSeller: bool,
+  isNewArrival: bool,
+  status: oneOf('active', 'draft', 'archived'),
+  visibility: oneOf('public', 'unlisted'),
+  availability,
+  isActive: bool,
+  createdAt: iso,
+  updatedAt: iso,
+};
+const adminProduct = obj<AdminProduct>({ ...adminProductFields, seller: orNull(obj({ shopName: str })) });
+const sellerProduct = obj<SellerProduct>({
+  _id: str,
+  id: str,
+  title: str,
+  brand: str,
+  category: str,
+  description: str,
+  highlights: list(str),
+  price: num,
+  oldPrice: opt(num),
+  discount: num,
+  stock: num,
+  sold: num,
+  rating: num,
+  image: str,
+  isActive: bool,
+  createdAt: iso,
+  updatedAt: iso,
+});
+
+const category = obj<Category>({
+  ...breadcrumb,
+  description: str,
+  image: str,
+  parentId: orNull(str),
+  level: num,
+  displayOrder: num,
+  isActive: bool,
+  productCount: num,
+});
+const adminCategory = obj<AdminCategory>({
+  ...breadcrumb,
+  description: str,
+  image: str,
+  parentId: orNull(str),
+  parentName: orNull(str),
+  level: num,
+  displayOrder: num,
+  isActive: bool,
+  visible: bool,
+  seoTitle: str,
+  seoDescription: str,
+  childCount: num,
+  productCount: num,
+  totalProductCount: num,
+  createdAt: opt(iso),
+  updatedAt: opt(iso),
+});
+
+const orderStatus = oneOf('placed', 'shipped', 'delivered', 'cancelled');
+const paymentStatus = oneOf('pending', 'paid', 'refunded');
+const order = (customer: Check<Order['user']>) =>
+  obj<Order>({
+    id: str,
+    orderNumber: str,
+    user: customer,
+    items: list(obj<OrderItem>({ product: str, title: str, brand: str, image: str, price: num, quantity: num, seller: opt(str) })),
+    shippingAddress: obj(shippingAddress),
+    paymentMethod: oneOf('cod'),
+    paymentStatus,
+    paidAt: opt(iso),
+    itemsTotal: num,
+    shippingFee: num,
+    discount: num,
+    couponCode: opt(str),
+    total: num,
+    status: orderStatus,
+    statusHistory: list(obj({ status: orderStatus, at: iso })),
+    shipment: opt(obj({ courier: opt(str), trackingNumber: opt(str), trackingUrl: opt(str), estimatedDelivery: opt(str) })),
+    createdAt: iso,
+    updatedAt: iso,
+  });
+const ownOrder = order(str);
+const adminOrder = order(orNull(obj<Exclude<Order['user'], string | null>>({ id: str, name: str, email: str })));
+const sellerOrder = obj<SellerOrder>({
+  id: str,
+  orderNumber: str,
+  createdAt: iso,
+  status: orderStatus,
+  paymentStatus,
+  customerName: str,
+  city: str,
+  items: list(obj({ productId: str, title: str, image: str, price: num, quantity: num })),
+  subtotal: num,
+});
+
+const couponTerms = {
+  id: str,
+  code: str,
+  state: oneOf('active', 'used', 'expired', 'disabled'),
+  type: oneOf('percentage', 'fixed'),
+  value: num,
+  maxDiscount: orNull(num),
+  minPurchase: num,
+  createdAt: iso,
+  expiresAt: iso,
+  redeemedAt: orNull(iso),
+  redeemedDiscount: orNull(num),
+};
+const coupon = obj<Coupon>({ ...couponTerms, category: oneOf('welcome'), description: str, usageLimit: num, usedCount: num, redeemedOrderId: orNull(str) });
+const adminCoupon = obj<AdminCoupon>({
+  ...couponTerms,
+  customer: orNull(obj({ id: str, name: str, email: str })),
+  order: orNull(obj({ id: str, orderNumber: str })),
+});
+const quote = obj<CouponQuote>({ coupon, itemsTotal: num, discount: num, shippingFee: num, total: num });
+
+const sellerApplication = obj<SellerApplication>({ id: str, name: str, email: str, phone: str, avatar: str, createdAt: iso, products: num, seller: sellerInfo });
+const banner = obj<Banner>({
+  _id: str,
+  placement: oneOf('hero', 'side', 'promo', 'wide'),
+  tag: str,
+  title: str,
+  subtitle: str,
+  cta: str,
+  category: str,
+  image: str,
+  theme: oneOf('light', 'dark'),
+  active: bool,
+  order: num,
+});
+const testimonial = obj<Testimonial>({ _id: str, name: str, location: str, rating: num, text: str, product: str, active: bool });
+const paging = obj<PaginationMeta>({ total: num, page: num, pages: num });
+
+/** Never in any reply, at any depth. */
+const SECRET = /^(password|passwordHash|passwordChangedAt|googleId|otpHash|tokenHash|refreshToken|requestId|pendingEmails|stack)$/;
+const noSecrets = (value: unknown, path = 'body'): void => {
+  if (!value || typeof value !== 'object') return;
+  for (const [key, inner] of Object.entries(value)) {
+    if (key === 'errors') continue; // field names with messages, e.g. errors.password
+    assert.doesNotMatch(key, SECRET, `${path}.${key} must not be sent`);
+    noSecrets(inner, `${path}.${key}`);
+  }
+};
+
+// ---------- Helpers ----------
+
+const PASSWORD = 'Secret123';
+const ADDRESS = { fullName: 'Rahim Ahmed', phone: '+8801712345678', street: 'House 12, Road 5', city: 'Dhaka', state: 'Dhaka', postalCode: '1212', country: 'Bangladesh', type: 'home', isDefault: true };
+
+type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
+const tokens = { customer: '', seller: '', admin: '' };
+type Who = keyof typeof tokens;
+
+const send = (method: Method, path: string, who?: Who, body?: object) => {
+  const r = request(app)[method](`/api${path}`);
+  if (who) r.set('Authorization', `Bearer ${tokens[who]}`);
+  return body ? r.send(body) : r;
+};
+/** A call that must work. Returns the body. */
+const ok = async (method: Method, path: string, who?: Who, body?: object) => {
+  const res = await send(method, path, who, body);
+  assert.ok(res.status < 300, `${method} ${path}: ${res.status} ${JSON.stringify(res.body)}`);
+  noSecrets(res.body);
+  return res.body;
+};
+/** A call that must be refused, in the one format every error has. */
+const refused = async (status: number, code: ApiErrorCode, method: Method, path: string, who?: Who, body?: object): Promise<ApiError> => {
+  const res = await send(method, path, who, body);
+  assert.equal(res.status, status, JSON.stringify(res.body));
+  assert.equal(res.body.success, false);
+  assert.equal(res.body.code, code);
+  str(res.body.message, 'message');
+  noSecrets(res.body);
+  return res.body;
+};
+
+const adminPayload = {
+  title: 'Desk Lamp',
+  shortDescription: 'A lamp',
+  description: 'A warm desk lamp.',
+  sku: 'LAMP-1',
+  brand: 'Acme',
+  category: 'home',
+  regularPrice: 900,
+  discountPrice: 700,
+  costPrice: 400,
+  stock: 20,
+  lowStockThreshold: 5,
+  availability: 'available',
+  tags: ['lamp'],
+  highlights: ['Warm light'],
+  status: 'draft',
+  visibility: 'public',
+  imageLayout: [],
+};
+
+let mongod: MongoMemoryServer;
+let customerId = '';
+let addressId = '';
+let productId = '';
+let sellerProductId = '';
+let orderId = '';
+
+before(async () => {
+  mongod = await MongoMemoryServer.create();
+  await mongoose.connect(mongod.getUri());
+  const base = { name: 'Rahim Ahmed', password: PASSWORD, phone: '+8801712345678', isEmailVerified: true };
+  const shop = { shopName: 'Gadget House', slug: 'gadget-house', businessType: 'individual', status: 'approved' };
+  const [customer, seller] = await Promise.all([
+    User_.create({ ...base, email: 'customer@example.com', role: 'customer' }),
+    User_.create({ ...base, email: 'seller@example.com', role: 'seller', seller: shop }),
+    User_.create({ ...base, email: 'admin@example.com', role: 'admin' }),
+  ]);
+  customerId = customer.id;
+  for (const who of Object.keys(tokens) as Who[]) {
+    tokens[who] = (await ok('post', '/auth/login', undefined, { email: `${who}@example.com`, password: PASSWORD })).data.accessToken;
+  }
+  await ok('post', '/categories', 'admin', { name: 'Home' });
+  const photo = 'https://example.com/p.jpg';
+  const own = await Product_.create({ title: 'Phone', brand: 'Acme', category: 'home', image: photo, price: 600, oldPrice: 800, stock: 50 });
+  const theirs = await Product_.create({ title: 'Cable', brand: 'Acme', category: 'home', image: photo, price: 200, stock: 3, seller: seller._id });
+  productId = own.id;
+  sellerProductId = theirs.id;
+});
+after(async () => {
+  await mongoose.disconnect();
+  await mongod.stop();
+});
+
+// ---------- Replies ----------
+
+describe('replies match the contract', () => {
+  it('sign-up, sign-in and sessions', async () => {
+    const signUp = { accountType: 'buyer', name: 'Karim Uddin', email: 'new@example.com', password: PASSWORD, confirmPassword: PASSWORD, phone: '01712345678' };
+    verification((await ok('post', '/auth/register', undefined, signUp)).verification, 'verification');
+    const signedIn = await ok('post', '/auth/login', undefined, { email: 'seller@example.com', password: PASSWORD });
+    str(signedIn.data.accessToken, 'accessToken');
+    user(signedIn.data.user, 'user');
+    sellerInfo(signedIn.data.user.seller, 'user.seller');
+    user((await ok('get', '/auth/me', 'customer')).user, 'me');
+    list(session)((await ok('get', '/auth/sessions', 'customer')).data.sessions, 'sessions');
+  });
+
+  it('profile and addresses', async () => {
+    const profile = await ok('get', '/users/profile', 'customer');
+    user(profile.user, 'user');
+    bool(profile.hasPassword, 'hasPassword');
+    completion(await ok('get', '/users/profile/completion', 'customer'), 'completion');
+    const saved = await ok('post', '/users/addresses', 'customer', ADDRESS);
+    address(saved.address, 'address');
+    list(address)((await ok('get', '/users/addresses', 'customer')).addresses, 'addresses');
+    addressId = saved.address.id;
+  });
+
+  it('products, for customers, sellers and admins', async () => {
+    const page = await ok('get', '/products');
+    paging(page, 'page');
+    assert.equal(page.products.length, 2);
+    list(product)(page.products, 'products');
+    const details = await ok('get', `/products/${sellerProductId}`);
+    product(details, 'product');
+    assert.equal(details.seller.shopName, 'Gadget House');
+
+    const saved = await ok('post', '/products', 'admin', adminPayload);
+    obj(adminProductFields)(saved.data.product, 'saved');
+    assert.equal(saved.data.product.costPrice, 400);
+
+    const all = await ok('get', '/admin/products', 'admin');
+    paging(all, 'page');
+    assert.equal(all.products.length, 3);
+    list(adminProduct)(all.products, 'admin products');
+    adminProduct((await ok('get', `/admin/products/${sellerProductId}`, 'admin')).product, 'admin product');
+    list(sellerProduct)((await ok('get', '/seller/products', 'seller')).products, 'seller products');
+  });
+
+  it('never send the cost price outside the admin pages', async () => {
+    await Product_.updateMany({}, { costPrice: 123 });
+    for (const [path, who] of [['/products'], [`/products/${productId}`], ['/seller/products', 'seller'], [`/seller/products/${sellerProductId}`, 'seller']] as [string, Who?][]) {
+      assert.doesNotMatch(JSON.stringify(await ok('get', path, who)), /costPrice/, path);
+    }
+    const edited = await ok('put', `/products/${sellerProductId}`, 'seller', { stock: 30 });
+    assert.doesNotMatch(JSON.stringify(edited), /costPrice/);
+    sellerProduct(edited.product, 'saved by seller');
+  });
+
+  it('categories', async () => {
+    list(category)(await ok('get', '/categories'), 'categories');
+    const { categories } = await ok('get', '/categories/tree');
+    list(category)(categories, 'tree');
+    assert.ok(Array.isArray(categories[0].children));
+    const details = await ok('get', '/categories/slug/home');
+    category(details.category, 'category');
+    list(obj(breadcrumb))(details.breadcrumbs, 'breadcrumbs');
+    const products = await ok('get', '/categories/slug/home/products');
+    paging(products, 'page');
+    list(product)(products.products, 'products');
+    list(obj({ name: str, count: num }))(products.facets.brands, 'facets.brands');
+    list(adminCategory)((await ok('get', '/admin/categories', 'admin')).categories, 'admin categories');
+  });
+
+  it('wishlist', async () => {
+    await ok('post', '/wishlist/add', 'customer', { productId });
+    const page = await ok('get', '/wishlist', 'customer');
+    paging(page, 'page');
+    const [item] = page.items as WishlistItem[];
+    assert.equal(item.status, 'available');
+    iso(item.addedAt, 'addedAt');
+    product(item.product, 'product');
+  });
+
+  it('coupons and orders, for the customer, the seller and the admin', async () => {
+    const { code } = (await issueWelcomeCoupon(customerId))!;
+    list(coupon)((await ok('get', '/coupons/my-coupons', 'customer')).coupons, 'coupons');
+    const items = [{ productId, quantity: 2 }, { productId: sellerProductId, quantity: 1 }];
+    quote(await ok('post', '/coupons/validate', 'customer', { code, items }), 'quote');
+
+    const placed = await ok('post', '/orders', 'customer', { items, addressId, paymentMethod: 'cod', couponCode: code });
+    ownOrder(placed.order, 'order');
+    orderId = placed.order.id;
+    const mine = await ok('get', '/orders/my-orders', 'customer');
+    paging(mine, 'page');
+    list(ownOrder)(mine.orders, 'my orders');
+
+    const shipped = await ok('patch', `/orders/${orderId}/status`, 'admin', { status: 'shipped', shipment: { courier: 'Pathao' } });
+    adminOrder(shipped.order, 'shipped order');
+    assert.equal(shipped.order.shipment.courier, 'Pathao');
+    const all = await ok('get', '/orders', 'admin');
+    assert.equal(all.orders.length, 1);
+    list(adminOrder)(all.orders, 'admin orders');
+    const sold = await ok('get', '/seller/orders', 'seller');
+    assert.equal(sold.orders.length, 1);
+    list(sellerOrder)(sold.orders, 'seller orders');
+    list(adminCoupon)((await ok('get', '/admin/coupons', 'admin')).coupons, 'admin coupons');
+  });
+
+  it('seller center, seller review, dashboard and the home page', async () => {
+    const overview = await ok('get', '/seller/overview', 'seller');
+    sellerInfo(overview.seller, 'seller');
+    list(sellerOrder)(overview.recentOrders, 'recentOrders');
+    const review = await ok('get', '/admin/sellers?status=approved', 'admin');
+    assert.equal(review.sellers.length, 1);
+    list(sellerApplication)(review.sellers, 'sellers');
+    const stats = await ok('get', '/admin/dashboard/stats?range=7d', 'admin');
+    iso(stats.generatedAt, 'generatedAt');
+    assert.equal(stats.recentOrders[0].id, orderId);
+
+    await Banner_.create({ placement: 'hero', title: 'Sale', image: 'https://example.com/b.jpg' });
+    await Testimonial_.create({ name: 'Rahim', text: 'Great' });
+    list(banner)(await ok('get', '/banners?placement=hero'), 'banners');
+    list(testimonial)(await ok('get', '/testimonials'), 'testimonials');
+    str((await ok('post', '/newsletter', undefined, { email: 'reader@example.com' })).message, 'message');
+  });
+});
+
+// ---------- Errors ----------
+
+describe('errors all have the same format', () => {
+  it('validation: each field with its message', async () => {
+    const { errors } = await refused(400, 'VALIDATION_ERROR', 'post', '/auth/login', undefined, { email: 'nope' });
+    str(errors?.email, 'errors.email');
+    str(errors?.password, 'errors.password');
+  });
+
+  it('unauthorized, forbidden, not found and conflict', async () => {
+    await refused(401, 'NO_TOKEN', 'get', '/orders/my-orders');
+    await refused(401, 'INVALID_CREDENTIALS', 'post', '/auth/login', undefined, { email: 'customer@example.com', password: 'Wrong1234' });
+    await refused(403, 'FORBIDDEN', 'get', '/admin/products', 'customer');
+    await refused(404, 'NOT_FOUND', 'get', '/no-such-page');
+    await refused(404, 'PRODUCT_NOT_FOUND', 'get', `/products/${new mongoose.Types.ObjectId()}`);
+    await refused(409, 'DUPLICATE_SKU', 'post', '/products', 'admin', adminPayload);
+  });
+
+  it('a body that is not JSON', async () => {
+    const res = await request(app).post('/api/auth/login').set('Content-Type', 'application/json').send('{"email":');
+    assert.equal(res.status, 400);
+    assert.equal(res.body.code, 'BAD_REQUEST');
+    noSecrets(res.body);
+  });
+
+  it('an internal error tells the visitor nothing about the server', async (t) => {
+    const log = t.mock.method(console, 'error', () => {});
+    t.mock.method(Banner_, 'find', () => {
+      throw new Error('connect ECONNREFUSED mongodb://admin:hunter2@db.internal');
+    });
+    const body = await refused(500, 'INTERNAL_ERROR', 'get', '/banners');
+    assert.doesNotMatch(JSON.stringify(body), /mongodb|hunter2|ECONN/);
+    assert.equal(log.mock.callCount(), 1, 'but it is in the server log');
+  });
+});

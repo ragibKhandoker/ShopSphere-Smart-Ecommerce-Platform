@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import Product from '../models/Product.js';
+import { productJson } from '../utils/modelJson.ts';
 
 // Filtering, sorting and paging of product lists, shared by the shop (GET /api/products) and
 // the category pages (GET /api/categories/.../products).
@@ -96,7 +97,7 @@ export const listProductPage = async (filter: Record<string, unknown>, sort: Sor
       .limit(limit),
     Product.countDocuments(filter),
   ]);
-  return { products, total, page, limit, pages: Math.ceil(total / limit) };
+  return { products: products.map(productJson), total, page, limit, pages: Math.ceil(total / limit) };
 };
 
 /** What the filter panel offers for a set of products: brands with counts, and the price range. */

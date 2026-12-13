@@ -6,7 +6,7 @@ import {
   placeOrder,
   updateOrderStatus,
 } from '../controllers/orderController.ts';
-import { authMiddleware, authorize } from '../middleware/authMiddleware.js';
+import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
 
 // Every order route needs a signed-in user.
 const router = Router();

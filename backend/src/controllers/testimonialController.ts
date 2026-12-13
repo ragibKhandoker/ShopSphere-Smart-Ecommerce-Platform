@@ -1,0 +1,17 @@
+import type { Testimonial as PublicTestimonial, TestimonialListResponse } from '@shopsphere/shared';
+import type { Request } from 'express';
+import Testimonial from '../models/Testimonial.js';
+import type { Reply } from '../utils/apiResponse.ts';
+import { testimonialJson } from '../utils/modelJson.ts';
+
+// GET /api/testimonials
+export const getTestimonials = async (_req: Request, res: Reply<TestimonialListResponse>) => {
+  const testimonials = await Testimonial.find({ active: true }).sort({ createdAt: -1 }).limit(12);
+  res.json(testimonials.map(testimonialJson));
+};
+
+// POST /api/testimonials
+export const createTestimonial = async (req: Request, res: Reply<PublicTestimonial>) => {
+  const testimonial = await Testimonial.create(req.body);
+  res.status(201).json(testimonialJson(testimonial));
+};

@@ -1,9 +1,10 @@
+import type { SellerStatus } from '@shopsphere/shared';
 import type { NextFunction, Request, Response } from 'express';
 import User from '../models/User.js';
+import { fail } from '../utils/apiResponse.ts';
+import type { AuthUser } from './authMiddleware.ts';
 
-type AuthUser = { id: string; role: 'customer' | 'seller' | 'admin' };
-
-const MESSAGES: Record<string, string> = {
+const MESSAGES: Record<Exclude<SellerStatus, 'approved'>, string> = {
   pending: 'Your seller account is waiting for approval. You can add products once an admin approves your shop.',
   rejected: 'Your seller application was not approved, so you can’t list products.',
 };
@@ -14,10 +15,10 @@ export const requireApprovedSeller = async (req: Request, res: Response, next: N
   const { id, role } = (req as Request & { user: AuthUser }).user;
   if (role === 'admin') return next();
 
-  const user = (await User.findById(id).select('seller.status').lean()) as { seller?: { status?: string } } | null;
+  const user = (await User.findById(id).select('seller.status').lean()) as { seller?: { status?: SellerStatus } } | null;
   const status = user?.seller?.status ?? 'pending';
   if (status !== 'approved') {
-    return res.status(403).json({ success: false, message: MESSAGES[status] ?? MESSAGES.pending, sellerStatus: status });
+    return fail(res, 403, 'SELLER_NOT_APPROVED', MESSAGES[status], { sellerStatus: status });
   }
   next();
 };

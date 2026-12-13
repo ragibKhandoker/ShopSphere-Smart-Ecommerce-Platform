@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { getMyOrders, getMyProduct, getMyProducts, getOverview, updateShop } from '../controllers/sellerController.ts';
-import { authMiddleware, authorize } from '../middleware/authMiddleware.js';
+import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
 
 // Seller Center API: signed-in sellers only (pending ones too, so they can see their status).
 // Adding / editing products goes through /api/products, which also requires an approved shop.

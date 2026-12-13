@@ -1,22 +1,36 @@
+import type {
+  OrderCounts,
+  OrderStatus,
+  PaymentStatus,
+  SellerInfoResponse,
+  SellerOrder,
+  SellerOrderListResponse,
+  SellerOverviewResponse,
+  SellerProductListResponse,
+  SellerProductResponse,
+  StockFilter,
+} from '@shopsphere/shared';
 import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
-import Order, { ORDER_STATUSES, type OrderStatus } from '../models/Order.ts';
+import Order, { ORDER_STATUSES } from '../models/Order.ts';
 import Product from '../models/Product.js';
 import User from '../models/User.js';
-import { sellerResponse, shopNameTaken } from './authController.js';
+import { fail, validationError, type BeforeJson, type Reply } from '../utils/apiResponse.ts';
+import { productJson } from '../utils/modelJson.ts';
+import { sellerResponse, shopNameTaken } from './authController.ts';
 import { pageParams, pickOption, validateShop } from '../validators/sellerValidator.ts';
 
 // Seller Center: a seller's own shop, products and the orders that include their products.
 // The seller always comes from the verified JWT; nothing here can reach another seller's data.
 
 const LOW_STOCK = 5;
-const STOCK_FILTERS = ['all', 'in_stock', 'low_stock', 'out_of_stock', 'hidden'] as const;
-type StockFilter = (typeof STOCK_FILTERS)[number];
+const STOCK_FILTERS = ['all', 'in_stock', 'low_stock', 'out_of_stock', 'hidden'] as const satisfies readonly StockFilter[];
 
 type AuthUser = { id: string; role: string };
 const sellerId = (req: Request) => new mongoose.Types.ObjectId((req as Request & { user: AuthUser }).user.id);
 
-const badQuery = (res: Response, message: string) => res.status(400).json({ success: false, message });
+const badQuery = (res: Response, message: string) => fail(res, 400, 'INVALID_QUERY', message);
+const sellerNotFound = (res: Response) => fail(res, 404, 'NOT_FOUND', 'Seller account not found');
 
 interface SellerDoc {
   _id: mongoose.Types.ObjectId;
@@ -32,14 +46,14 @@ interface OrderRow {
   orderNumber: string;
   createdAt: Date;
   status: OrderStatus;
-  paymentStatus: string;
+  paymentStatus: PaymentStatus;
   shippingAddress?: { city?: string };
   user?: { name?: string } | null;
   items: { product: mongoose.Types.ObjectId; title: string; image: string; price: number; quantity: number; seller?: mongoose.Types.ObjectId }[];
 }
 
 // Only this seller's lines of the order, and only what they need to fulfil it (no customer contact details).
-const sellerOrder = (o: OrderRow, me: mongoose.Types.ObjectId) => {
+const sellerOrder = (o: OrderRow, me: mongoose.Types.ObjectId): BeforeJson<SellerOrder> => {
   const items = o.items
     .filter((i) => i.seller && i.seller.equals(me))
     .map((i) => ({ productId: String(i.product), title: i.title, image: i.image, price: i.price, quantity: i.quantity }));
@@ -63,10 +77,10 @@ const findSellerOrders = (filter: Record<string, unknown>) =>
     .populate('user', 'name');
 
 // GET /api/seller/overview
-export const getOverview = async (req: Request, res: Response) => {
+export const getOverview = async (req: Request, res: Reply<SellerOverviewResponse>) => {
   const me = sellerId(req);
   const user = await loadSeller(req);
-  if (!user?.seller) return res.status(404).json({ success: false, message: 'Seller account not found' });
+  if (!user?.seller) return sellerNotFound(res);
 
   const [productStats, salesStats, recent, lowStock] = await Promise.all([
     Product.aggregate([
@@ -131,12 +145,12 @@ export const getOverview = async (req: Request, res: Response) => {
       revenue: Math.round(s.revenue * 100) / 100,
     },
     recentOrders: (recent as unknown as OrderRow[]).map((o) => sellerOrder(o, me)),
-    lowStock: lowStock.map((x) => ({ id: String(x._id), title: x.title, image: x.image, stock: x.stock, price: x.price })),
+    lowStock: lowStock.map((x) => ({ id: String(x._id), title: x.title, image: x.image ?? '', stock: x.stock, price: x.price })),
   });
 };
 
 // GET /api/seller/products?search=&stock=all|in_stock|low_stock|out_of_stock|hidden&page=&limit=
-export const getMyProducts = async (req: Request, res: Response) => {
+export const getMyProducts = async (req: Request, res: Reply<SellerProductListResponse>) => {
   const stock = pickOption<StockFilter>(req.query.stock, STOCK_FILTERS, 'all');
   if (!stock) return badQuery(res, `stock must be one of: ${STOCK_FILTERS.join(', ')}`);
   const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 80) : '';
@@ -157,19 +171,19 @@ export const getMyProducts = async (req: Request, res: Response) => {
     Product.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
     Product.countDocuments(filter),
   ]);
-  res.json({ success: true, products, total, page, pages: Math.max(1, Math.ceil(total / limit)) });
+  res.json({ success: true, products: products.map(productJson), total, page, pages: Math.max(1, Math.ceil(total / limit)) });
 };
 
 // GET /api/seller/products/:id   (to fill the edit form; own products only)
-export const getMyProduct = async (req: Request, res: Response) => {
+export const getMyProduct = async (req: Request, res: Reply<SellerProductResponse>) => {
   const id = String(req.params.id);
   const product = mongoose.isValidObjectId(id) ? await Product.findOne({ _id: id, seller: sellerId(req) }) : null;
-  if (!product) return res.status(404).json({ success: false, message: 'Product not found' });
-  res.json({ success: true, product });
+  if (!product) return fail(res, 404, 'PRODUCT_NOT_FOUND', 'Product not found');
+  res.json({ success: true, product: productJson(product) });
 };
 
 // GET /api/seller/orders?status=&page=&limit=
-export const getMyOrders = async (req: Request, res: Response) => {
+export const getMyOrders = async (req: Request, res: Reply<SellerOrderListResponse>) => {
   const status = pickOption<OrderStatus | 'all'>(req.query.status, ['all', ...ORDER_STATUSES], 'all');
   if (!status) return badQuery(res, `status must be one of: all, ${ORDER_STATUSES.join(', ')}`);
   const { limit, page, skip } = pageParams(req.query, 10);
@@ -188,22 +202,20 @@ export const getMyOrders = async (req: Request, res: Response) => {
     total,
     page,
     pages: Math.max(1, Math.ceil(total / limit)),
-    counts: Object.fromEntries(counts.map((c: { _id: string; n: number }) => [c._id, c.n])),
+    counts: Object.fromEntries(counts.map((c: { _id: string; n: number }) => [c._id, c.n])) as OrderCounts,
   });
 };
 
 // PUT /api/seller/shop   body: { shopName, businessType, description }
-export const updateShop = async (req: Request, res: Response) => {
+export const updateShop = async (req: Request, res: Reply<SellerInfoResponse>) => {
   const { data, errors } = validateShop(req.body);
-  if (Object.keys(errors).length) {
-    return res.status(400).json({ success: false, message: Object.values(errors)[0], errors });
-  }
+  if (Object.keys(errors).length) return validationError(res, errors);
 
   const me = sellerId(req);
   if (await User.exists({ _id: { $ne: me }, 'seller.slug': data.slug })) return shopNameTaken(res);
 
   const current = (await User.findOne({ _id: me, role: 'seller' }).select('seller.status').lean()) as SellerDoc | null;
-  if (!current?.seller) return res.status(404).json({ success: false, message: 'Seller account not found' });
+  if (!current?.seller) return sellerNotFound(res);
   // A rejected seller who fixes their details applies again: back to the admin's review list.
   const reapply = current.seller.status === 'rejected';
 
@@ -223,7 +235,7 @@ export const updateShop = async (req: Request, res: Response) => {
     )
       .select('seller')
       .lean()) as SellerDoc | null;
-    if (!user?.seller) return res.status(404).json({ success: false, message: 'Seller account not found' });
+    if (!user?.seller) return sellerNotFound(res);
     res.json({
       success: true,
       message: reapply ? 'Shop details saved and sent for review again' : 'Shop details saved',

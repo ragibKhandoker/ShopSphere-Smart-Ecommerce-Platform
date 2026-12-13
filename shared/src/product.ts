@@ -1,0 +1,253 @@
+// /api/products, and the admin's lists under /api/admin/products
+import type { Breadcrumb } from './category.ts';
+import type { ApiOk, ApiResponse, FilterOptions, IsoDate, PageOptions, PaginatedResponse, PaginationMeta, SortOptions } from './common.ts';
+
+export type ProductStatus = 'active' | 'draft' | 'archived';
+export type ProductVisibility = 'public' | 'unlisted';
+export type ProductAvailability = 'available' | 'coming_soon' | 'discontinued';
+export type StockStatus = 'in_stock' | 'low_stock' | 'out_of_stock';
+export type ImageProvider = 'cloudinary' | 'local' | 'external';
+
+/** A photo the product already has. */
+export interface ProductImage {
+  /** "legacy" for the one photo of a product made before multi-photo support. */
+  id: string;
+  public_id: string;
+  secure_url: string;
+  provider: ImageProvider;
+  width?: number;
+  height?: number;
+  format?: string;
+  bytes?: number;
+  isPrimary: boolean;
+  order: number;
+}
+
+/** A product as customers get it. */
+export interface Product {
+  id: string;
+  title: string;
+  slug?: string;
+  brand: string;
+  /** Slug of the category it is in. */
+  category: string;
+  /** Product page: that category and the ones above it, main category first. */
+  categoryPath?: Breadcrumb[];
+  shortDescription?: string;
+  description?: string;
+  highlights?: string[];
+  tags?: string[];
+  /** What the customer pays. */
+  price: number;
+  /** Regular price, when higher than `price`. */
+  oldPrice?: number;
+  discount: number;
+  rating: number;
+  reviews: number;
+  stock: number;
+  /** Only 'available' products can be ordered (missing on older products: available). */
+  availability?: ProductAvailability;
+  sold: number;
+  /** The main photo. */
+  image: string;
+  images?: ProductImage[];
+  isFlashSale?: boolean;
+  isBestSeller?: boolean;
+  isNewArrival?: boolean;
+  isFeatured?: boolean;
+  /** Product page: the shop selling it (null = ShopSphere's own). Lists send just the seller's id. */
+  seller?: { shopName: string; slug: string } | string | null;
+}
+
+export type ProductSort = 'price_asc' | 'price_desc' | 'rating' | 'newest' | 'popular';
+
+/** Query of GET /products */
+export interface ProductQuery extends PageOptions, SortOptions {
+  search?: string;
+  category?: string;
+  flashSale?: boolean;
+  bestSeller?: boolean;
+  newArrival?: boolean;
+  featured?: boolean;
+  /** Comma-separated product ids. */
+  ids?: string;
+  sort?: ProductSort;
+  minPrice?: string;
+  maxPrice?: string;
+  brand?: string;
+  rating?: string;
+  inStock?: boolean;
+}
+
+export interface ProductList extends PaginationMeta {
+  products: Product[];
+  limit: number;
+}
+
+/** GET /products. Sent without `success`. */
+export type ProductListResponse = ProductList;
+
+/** GET /products/:id. Sent bare. */
+export type ProductResponse = Product;
+
+/** GET /products/brands. Sent bare. */
+export type BrandListResponse = { name: string; count: number }[];
+
+// ---------- Creating and editing: sellers ----------
+
+/** POST /products by a seller, as JSON with a photo link. */
+export interface SellerProductRequest {
+  title: string;
+  brand: string;
+  category: string;
+  description: string;
+  highlights: string[];
+  price: number;
+  /** null clears the regular (crossed-out) price. */
+  oldPrice: number | null;
+  stock: number;
+  image: string;
+}
+
+// ---------- Creating and editing: admins ----------
+
+/** One photo's place in the final gallery: an existing photo (by id) or the n-th new file. */
+export type ImageLayoutEntry = { id: string; primary?: boolean } | { file: number; primary?: boolean };
+
+/** POST /products by an admin: these fields as JSON in "data", the new photos in "images" (multipart). */
+export interface CreateProductRequest {
+  title: string;
+  shortDescription: string;
+  description: string;
+  sku: string;
+  brand: string;
+  category: string;
+  regularPrice: number;
+  /** null: no discount. */
+  discountPrice: number | null;
+  costPrice: number | null;
+  stock: number;
+  lowStockThreshold: number;
+  availability: ProductAvailability;
+  tags: string[];
+  highlights: string[];
+  isFeatured: boolean;
+  isFlashSale: boolean;
+  isBestSeller: boolean;
+  isNewArrival: boolean;
+  status: ProductStatus;
+  visibility: ProductVisibility;
+  imageLayout: ImageLayoutEntry[];
+}
+
+/** PUT /products/:id by an admin. Only the fields sent are changed. */
+export type UpdateProductRequest = Partial<CreateProductRequest>;
+
+/** PUT /products/:id by a seller. Only the fields sent are changed. */
+export type UpdateSellerProductRequest = Partial<SellerProductRequest>;
+
+/** A product as admins get it. */
+export interface AdminProduct {
+  id: string;
+  title: string;
+  slug?: string;
+  brand: string;
+  category: string;
+  subcategory?: string;
+  sku?: string;
+  shortDescription?: string;
+  description?: string;
+  highlights?: string[];
+  tags: string[];
+  /** What the customer pays. */
+  price: number;
+  /** Regular price, when higher than `price`. */
+  oldPrice?: number;
+  regularPrice: number;
+  discountPrice: number | null;
+  discount: number;
+  costPrice?: number;
+  stock: number;
+  lowStockThreshold: number;
+  stockStatus: StockStatus;
+  sold: number;
+  rating: number;
+  /** Missing on a draft without photos. */
+  image?: string;
+  images: ProductImage[];
+  isFeatured: boolean;
+  isFlashSale: boolean;
+  isBestSeller: boolean;
+  isNewArrival: boolean;
+  status: ProductStatus;
+  visibility: ProductVisibility;
+  availability: ProductAvailability;
+  isActive: boolean;
+  /** null: ShopSphere's own. */
+  seller: { shopName: string } | null;
+  createdAt: IsoDate;
+  updatedAt: IsoDate;
+}
+
+/** A product as its seller gets it. */
+export interface SellerProduct {
+  _id: string;
+  id: string;
+  title: string;
+  brand: string;
+  category: string;
+  description: string;
+  highlights: string[];
+  price: number;
+  oldPrice?: number;
+  discount: number;
+  stock: number;
+  sold: number;
+  rating: number;
+  image: string;
+  isActive: boolean;
+  createdAt: IsoDate;
+  updatedAt: IsoDate;
+}
+
+/** A product as saving it answers: with the seller's user id instead of the shop's name. */
+export type SavedProduct = Omit<AdminProduct, 'seller'> & { seller?: string };
+
+/** POST /products (201) and PUT /products/:id. `product` is also at the top level, for older clients. */
+export type SaveProductResponse<P = SavedProduct> = ApiResponse<{ product: P }> & {
+  message: string;
+  product: P;
+  /** Present when Cloudinary failed and photos were saved on the server instead. */
+  storage?: { fallback: number; warning: string };
+  /** Old photos that couldn't be deleted from storage. */
+  cleanup?: { failed: number };
+};
+
+// ---------- Admin lists ----------
+
+/** Query of GET /admin/products */
+export interface AdminProductQuery extends FilterOptions<'all' | ProductStatus> {
+  stock?: 'all' | StockStatus;
+  category?: string;
+  sort?: string;
+}
+
+export type AdminProductCounts = Record<'all' | ProductStatus, number>;
+
+/** GET /admin/products */
+export type AdminProductListResponse = PaginatedResponse<'products', AdminProduct> & { counts: AdminProductCounts };
+
+/** GET /admin/products/:id */
+export type AdminProductResponse = ApiResponse<{ product: AdminProduct }> & { product: AdminProduct };
+
+/** Photo limits, as configured on the server. */
+export interface ImageSettings {
+  maxImages: number;
+  maxBytes: number;
+  types: string[];
+  /** Where photos go; none: uploads will fail. */
+  storage: 'cloudinary' | 'local' | 'none';
+}
+
+/** GET /admin/product-settings */
+export type ProductSettingsResponse = ApiOk<{ images: ImageSettings }>;

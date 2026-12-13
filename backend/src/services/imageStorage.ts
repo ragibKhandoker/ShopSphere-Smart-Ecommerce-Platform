@@ -1,3 +1,4 @@
+import type { ApiErrorCode, ProductImage } from '@shopsphere/shared';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -30,24 +31,14 @@ export interface CheckedImage extends IncomingImage {
   label: string;
 }
 
-export type ImageProvider = 'cloudinary' | 'local' | 'external';
-
 /** A stored photo, as saved in the product. */
-export interface StoredImage {
-  public_id: string;
-  secure_url: string;
-  provider: ImageProvider;
-  width?: number;
-  height?: number;
-  format?: string;
-  bytes?: number;
-}
+export type StoredImage = Omit<ProductImage, 'id' | 'isPrimary' | 'order'>;
 
 /** A photo problem the admin can fix (or a storage outage): becomes a JSON error response. */
 export class ImageError extends Error {
   status: number;
-  code: string;
-  constructor(status: number, code: string, message: string) {
+  code: ApiErrorCode;
+  constructor(status: number, code: ApiErrorCode, message: string) {
     super(message);
     this.name = 'ImageError';
     this.status = status;

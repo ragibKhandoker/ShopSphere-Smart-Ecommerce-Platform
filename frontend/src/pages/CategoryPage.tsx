@@ -2,6 +2,7 @@ import { PackageSearch, RefreshCw, SearchX, SlidersHorizontal, X } from 'lucide-
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { categoryApi } from '../api/categoryApi.ts';
+import { ApiError } from '../api/client.ts';
 import CategoryImage from '../components/category/CategoryImage.tsx';
 import ProductFilters, { type FilterValues } from '../components/category/ProductFilters.tsx';
 import Pagination from '../components/common/Pagination.tsx';
@@ -20,10 +21,10 @@ const SORTS = [
   { value: 'price-asc', label: 'Price: low to high', by: 'price', order: 'asc' },
   { value: 'price-desc', label: 'Price: high to low', by: 'price', order: 'desc' },
   { value: 'rating', label: 'Highest rated', by: 'rating', order: 'desc' },
-];
+] as const;
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Something went wrong. Please try again.');
-const isMissing = (err: unknown) => (err as { status?: number } | null)?.status === 404;
+const isMissing = (err: unknown) => err instanceof ApiError && err.status === 404;
 
 const readFilters = (p: URLSearchParams): FilterValues => ({
   minPrice: p.get('min') ?? '',

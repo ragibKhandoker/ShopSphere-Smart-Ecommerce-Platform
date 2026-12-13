@@ -7,7 +7,7 @@ import {
   getProducts,
   updateProduct,
 } from '../controllers/productController.ts';
-import { authMiddleware, authorize } from '../middleware/authMiddleware.js';
+import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
 import { productWriteLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { requireApprovedSeller } from '../middleware/sellerMiddleware.ts';
 import { productImageUpload } from '../middleware/uploadMiddleware.ts';

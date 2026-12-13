@@ -1,0 +1,153 @@
+// /api/auth: sign-up, sign-in, sessions, forgot password.
+import type { ApiOk, ApiResponse, IsoDate } from './common.ts';
+import type { Coupon } from './coupon.ts';
+import type { BusinessType, User } from './user.ts';
+
+export type AccountType = 'buyer' | 'seller';
+
+// ---------- Sign-up ----------
+
+/** POST /auth/register */
+export interface RegisterRequest {
+  name: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+  phone?: string;
+  accountType: AccountType;
+  /** Seller accounts only. */
+  shopName?: string;
+  businessType?: BusinessType;
+}
+
+/** The emailed code that is waiting to be entered. Times are seconds from when the reply arrived. */
+export interface EmailCodeInfo {
+  email: string;
+  codeLength: number;
+  expiresIn: number;
+  resendIn: number;
+  maxAttempts: number;
+}
+
+export interface VerificationInfo extends EmailCodeInfo {
+  /** Secret for this sign-up session; sent back with the code. */
+  ticket: string;
+}
+
+/** Sent with EMAIL_NOT_VERIFIED when someone signs in before entering their sign-up code. */
+export interface PendingVerification extends VerificationInfo {
+  name: string;
+  role: 'customer' | 'seller';
+}
+
+/** POST /auth/register (202) and /auth/resend-otp. The account doesn't exist until the code is entered. */
+export type RegisterResponse = ApiOk<{ message: string; verification: VerificationInfo }>;
+
+/** POST /auth/verify-otp */
+export interface VerifyEmailRequest {
+  email: string;
+  ticket: string;
+  otp: string;
+}
+
+/** POST /auth/resend-otp */
+export type ResendCodeRequest = Pick<VerifyEmailRequest, 'email' | 'ticket'>;
+
+// ---------- Sign-in ----------
+
+/** POST /auth/login */
+export interface LoginRequest {
+  email: string;
+  password: string;
+  /** false: signed out when the browser closes. */
+  remember?: boolean;
+  /** Refuses accounts that aren't admins. */
+  loginAs?: 'admin';
+}
+
+/** POST /auth/google */
+export interface GoogleLoginRequest {
+  /** The ID token from Google Identity Services. */
+  credential: string;
+}
+
+interface SignedIn {
+  accessToken: string;
+  user: User;
+}
+
+/** A successful sign-in. The refresh token is only ever in the httpOnly cookie. */
+export type LoginResponse = ApiResponse<SignedIn>;
+
+interface NewMember {
+  /** null: no offer right now, or not a new account. */
+  welcomeCoupon: Coupon | null;
+}
+
+// The extras are sent twice, at the top and in `data`, as older clients read either.
+/** POST /auth/verify-otp (201) */
+export type VerifyEmailResponse = ApiResponse<SignedIn & NewMember> & NewMember;
+
+/** POST /auth/google */
+export type GoogleLoginResponse = ApiResponse<SignedIn & NewMember & { isNewUser: boolean }> & NewMember & { isNewUser: boolean };
+
+/** GET /auth/me */
+export type CurrentUserResponse = ApiOk<{ user: User }>;
+
+// ---------- Sessions ----------
+
+/** POST /auth/refresh */
+export type RefreshResponse = ApiResponse<{ accessToken: string }>;
+
+/** POST /auth/logout-all */
+export type LogoutAllResponse = ApiResponse<{ sessionsRevoked: number }>;
+
+export interface DeviceInfo {
+  browser: string;
+  os: string;
+  type: 'desktop' | 'mobile' | 'tablet';
+}
+
+/** A device the user is signed in on. */
+export interface SignInSession {
+  id: string;
+  device: DeviceInfo;
+  ip: string;
+  signedInAt: IsoDate;
+  lastActiveAt: IsoDate;
+  expiresAt: IsoDate;
+  /** The session of this browser. */
+  current: boolean;
+}
+
+/** GET /auth/sessions */
+export type SessionsResponse = ApiResponse<{ sessions: SignInSession[] }>;
+
+/** DELETE /auth/sessions/:id */
+export type RevokeSessionResponse = ApiResponse<{ current: boolean }> & { message: string };
+
+// ---------- Forgot password ----------
+
+/** POST /auth/forgot-password */
+export interface ForgotPasswordRequest {
+  email: string;
+}
+
+/** The same whether or not the email has an account. */
+export type ForgotPasswordResponse = ApiOk<{ message: string; verification: EmailCodeInfo }>;
+
+/** POST /auth/verify-reset-code */
+export interface VerifyResetCodeRequest {
+  email: string;
+  code: string;
+}
+
+/** A one-time token, valid for `expiresIn` seconds. */
+export type VerifyResetCodeResponse = ApiResponse<{ resetToken: string; expiresIn: number }>;
+
+/** POST /auth/reset-password */
+export interface ResetPasswordRequest {
+  resetToken: string;
+  newPassword: string;
+  confirmPassword: string;
+}

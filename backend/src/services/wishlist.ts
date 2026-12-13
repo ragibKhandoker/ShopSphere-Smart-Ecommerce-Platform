@@ -1,13 +1,13 @@
 // Reading and changing wishlists. `userId` always comes from the verified access token
 // (authMiddleware), never from the request's body or URL.
+import type { WishlistItem, WishlistItemStatus, WishlistPageData } from '@shopsphere/shared';
 import mongoose, { type PipelineStage } from 'mongoose';
 import Product, { LIVE } from '../models/Product.js';
 import Wishlist, { MAX_WISHLIST_ITEMS } from '../models/Wishlist.ts';
+import type { BeforeJson } from '../utils/apiResponse.ts';
+import { productJson } from '../utils/modelJson.ts';
 
 const oid = (id: string) => new mongoose.Types.ObjectId(id);
-
-/** available: can be ordered now. unavailable: taken off sale (draft, archived, seller not approved). */
-export type WishlistItemStatus = 'available' | 'out_of_stock' | 'coming_soon' | 'discontinued' | 'unavailable';
 
 /** sortBy -> its natural direction. */
 export const WISHLIST_SORTS: Record<string, 1 | -1> = { addedAt: -1, name: 1, price: 1, discount: -1, rating: -1 };
@@ -85,6 +85,7 @@ export const clearWishlist = (userId: string) => Wishlist.updateOne({ userId }, 
 export const forgetProduct = (productId: mongoose.Types.ObjectId) =>
   Wishlist.updateMany({ 'items.productId': productId }, { $pull: { items: { productId } } });
 
+/** unavailable: taken off sale (draft, archived, seller not approved). */
 const statusOf = (p: { isActive?: boolean; status?: string; availability?: string; stock?: number }): WishlistItemStatus => {
   if (p.isActive === false || p.status === 'draft' || p.status === 'archived') return 'unavailable';
   if (p.availability === 'coming_soon' || p.availability === 'discontinued') return p.availability;
@@ -95,7 +96,7 @@ const statusOf = (p: { isActive?: boolean; status?: string; availability?: strin
 export const wishlistPage = async (
   userId: string,
   { sortBy, direction, page, limit }: { sortBy: string; direction: 1 | -1; page: number; limit: number },
-) => {
+): Promise<BeforeJson<WishlistPageData>> => {
   const isNumber = (field: string) => ({ $in: [{ $type: field }, ['int', 'long', 'double', 'decimal']] });
   // What each option sorts by. null (no price, no rating, or off sale) always comes last.
   const values: Record<string, unknown> = {
@@ -146,13 +147,14 @@ export const wishlistPage = async (
   const total: number = result.total[0]?.n ?? 0;
 
   const products = new Map((await Product.find({ _id: { $in: rows.map((r) => r.productId) } })).map((p) => [String(p._id), p]));
-  const items = rows.flatMap(({ productId, addedAt }) => {
+  const items = rows.flatMap(({ productId, addedAt }): BeforeJson<WishlistItem>[] => {
     const product = products.get(String(productId));
     if (!product) return []; // deleted between the two queries
     const status = statusOf(product as Parameters<typeof statusOf>[0]);
-    const { id, title, brand, image } = product;
+    if (status !== 'unavailable') return [{ product: productJson(product), addedAt, status }];
     // Off sale: enough to recognise it. Its other details are the shop's business now.
-    return [{ product: status === 'unavailable' ? { id, title, brand, image: image ?? '' } : product.toJSON(), addedAt, status }];
+    const { id, title, brand, image } = product;
+    return [{ product: { id, title, brand, image: image ?? '' }, addedAt, status }];
   });
   return { items, total, page, limit, pages: Math.ceil(total / limit) };
 };

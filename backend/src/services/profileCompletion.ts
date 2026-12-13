@@ -1,3 +1,4 @@
+import type { ProfileCompletion, ProfileFieldKey } from '@shopsphere/shared';
 import { validateAddress, validateProfile } from '../validators/accountValidator.ts';
 
 // How complete an account's profile is. This file is the only place that knows what counts and how
@@ -20,7 +21,7 @@ export interface CompletionUser {
 type Errors = Record<string, string>;
 
 interface ProfileField {
-  key: 'fullName' | 'email' | 'profilePicture' | 'phoneNumber' | 'dateOfBirth' | 'shippingAddress';
+  key: ProfileFieldKey;
   weight: number;
   /** `errors`: what the profile form's own rules say about the saved values. */
   isComplete: (user: CompletionUser, errors: Errors) => boolean;
@@ -41,7 +42,7 @@ export const PROFILE_FIELDS: ProfileField[] = [
   { key: 'shippingAddress', weight: 30, isComplete: hasValidDefaultAddress },
 ];
 
-export const profileCompletion = (user: CompletionUser, policy = PROFILE_FIELDS) => {
+export const profileCompletion = (user: CompletionUser, policy = PROFILE_FIELDS): ProfileCompletion => {
   const { name, email, phone, dateOfBirth } = user;
   const { errors } = validateProfile({ name, email, phone, dateOfBirth });
 

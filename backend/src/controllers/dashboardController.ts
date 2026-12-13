@@ -1,7 +1,9 @@
-import type { Request, Response } from 'express';
-import Order, { ORDER_STATUSES, type OrderStatus } from '../models/Order.ts';
+import type { BucketUnit, DashboardRange, DashboardStatsResponse, OrderStatus, PaymentMethod, PaymentStatus } from '@shopsphere/shared';
+import type { Request } from 'express';
+import Order, { ORDER_STATUSES } from '../models/Order.ts';
 import User from '../models/User.js';
-import { validateDashboardQuery, type DashboardRange } from '../validators/dashboardValidator.ts';
+import { validationError, type Reply } from '../utils/apiResponse.ts';
+import { validateDashboardQuery } from '../validators/dashboardValidator.ts';
 
 // Admin dashboard: every number is computed here, from real orders and users, with
 // MongoDB aggregation. Nothing is estimated or filled in on the frontend.
@@ -17,8 +19,6 @@ const TZ_OFFSET_MS = 6 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RECENT_ORDERS = 8;
 
-type Unit = 'day' | 'week' | 'month';
-
 interface Bucket {
   start: Date;
   end: Date;
@@ -29,7 +29,7 @@ interface Window {
   end: Date;
   prevStart: Date;
   prevEnd: Date;
-  unit: Unit;
+  unit: BucketUnit;
   stepMs: number; // day and week buckets only
   buckets: Bucket[];
 }
@@ -64,7 +64,7 @@ const buildWindow = (range: DashboardRange, now: Date): Window => {
   const start = new Date(dhakaMidnight(now).getTime() - (days - 1) * DAY_MS);
   const prevStart = new Date(start.getTime() - days * DAY_MS);
   // 90 days are shown as weeks so the chart stays readable; the last week may be shorter.
-  const unit: Unit = range === '90d' ? 'week' : 'day';
+  const unit: BucketUnit = range === '90d' ? 'week' : 'day';
   const stepMs = unit === 'week' ? 7 * DAY_MS : DAY_MS;
   const buckets: Bucket[] = [];
   for (let t = start.getTime(); t <= now.getTime(); t += stepMs) {
@@ -137,8 +137,8 @@ interface RecentOrderRow {
   items: { quantity: number }[];
   total: number;
   status: OrderStatus;
-  paymentStatus: string;
-  paymentMethod: string;
+  paymentStatus: PaymentStatus;
+  paymentMethod: PaymentMethod;
   createdAt: Date;
 }
 
@@ -246,11 +246,9 @@ const recentOrders = async () => {
 };
 
 // GET /api/admin/dashboard/stats?range=7d|30d|90d|year   (admin only)
-export const getDashboardStats = async (req: Request, res: Response) => {
+export const getDashboardStats = async (req: Request, res: Reply<DashboardStatsResponse>) => {
   const { range, errors } = validateDashboardQuery(req.query as Record<string, unknown>);
-  if (Object.keys(errors).length) {
-    return res.status(400).json({ success: false, message: Object.values(errors)[0], errors });
-  }
+  if (Object.keys(errors).length) return validationError(res, errors);
 
   const now = new Date();
   const w = buildWindow(range, now);

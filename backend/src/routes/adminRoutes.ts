@@ -4,7 +4,7 @@ import { listSellers, reviewSeller } from '../controllers/adminSellerController.
 import { getAdminCategory, listAdminCategories } from '../controllers/categoryController.ts';
 import { getCouponSettings, listCoupons, updateCouponSettings } from '../controllers/couponController.ts';
 import { getDashboardStats } from '../controllers/dashboardController.ts';
-import { authMiddleware, authorize } from '../middleware/authMiddleware.js';
+import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
 
 // Admin-only API. The check runs here on the server for every request,
 // so hiding the page in the frontend is never the only protection.

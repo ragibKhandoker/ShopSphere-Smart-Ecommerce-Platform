@@ -268,7 +268,7 @@ export default function AdminCategoriesPage() {
                     </div>
                   </td>
                   <td data-label="Created">
-                    <span className="admin-products-table__date">{formatDate(c.createdAt)}</span>
+                    <span className="admin-products-table__date">{c.createdAt ? formatDate(c.createdAt) : '—'}</span>
                   </td>
                   <td className="admin-table__actions">
                     {c.visible && (

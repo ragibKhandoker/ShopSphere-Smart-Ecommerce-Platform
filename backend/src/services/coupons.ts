@@ -1,14 +1,15 @@
 import { randomInt } from 'node:crypto';
+import type { ApiErrorCode, Coupon as CouponContract, CouponState, WelcomeCouponSettings } from '@shopsphere/shared';
 import type mongoose from 'mongoose';
 import {
   WELCOME_CODE_PREFIX,
   WELCOME_COUPON_DEFAULTS,
   WELCOME_USAGE_LIMIT,
-  type WelcomeCouponRules,
 } from '../config/couponConfig.ts';
 import Coupon from '../models/Coupon.ts';
 import CouponSettings, { WELCOME_SETTINGS_ID } from '../models/CouponSettings.ts';
 import Order from '../models/Order.ts';
+import type { BeforeJson } from '../utils/apiResponse.ts';
 
 // Coupons: handing them out, checking them, and using them up.
 //
@@ -41,13 +42,13 @@ const taka = (n: number) => `৳${n.toLocaleString('en-IN')}`;
 // ---------- Rules ----------
 
 /** The rules for new welcome coupons: what an admin saved, or the defaults. */
-export const getWelcomeRules = async (): Promise<WelcomeCouponRules> => {
-  const saved = (await CouponSettings.findById(WELCOME_SETTINGS_ID).lean()) as Partial<WelcomeCouponRules> | null;
+export const getWelcomeRules = async (): Promise<WelcomeCouponSettings> => {
+  const saved = (await CouponSettings.findById(WELCOME_SETTINGS_ID).lean()) as Partial<WelcomeCouponSettings> | null;
   const { enabled, discountPercent, maxDiscount, minPurchase, validityDays } = { ...WELCOME_COUPON_DEFAULTS, ...saved };
   return { enabled, discountPercent, maxDiscount, minPurchase, validityDays };
 };
 
-export const saveWelcomeRules = async (rules: WelcomeCouponRules, adminId: string) => {
+export const saveWelcomeRules = async (rules: WelcomeCouponSettings, adminId: string) => {
   await CouponSettings.updateOne({ _id: WELCOME_SETTINGS_ID }, { $set: { ...rules, updatedBy: adminId } }, { upsert: true });
   return getWelcomeRules();
 };
@@ -102,8 +103,6 @@ export const issueWelcomeCoupon = async (userId: Id): Promise<CouponDoc | null> 
 
 // ---------- What the customer sees ----------
 
-export type CouponState = 'active' | 'used' | 'expired' | 'disabled';
-
 export const couponState = (c: CouponDoc, now = new Date()): CouponState => {
   if (c.usedCount >= c.usageLimit) return 'used';
   if (c.status !== 'active') return 'disabled';
@@ -116,7 +115,7 @@ const describe = (c: CouponDoc) =>
   (c.type === 'percentage' && c.maxDiscount ? `, up to ${taka(c.maxDiscount)}.` : '.');
 
 /** A coupon as its owner gets it from the API. */
-export const couponView = (c: CouponDoc) => ({
+export const couponView = (c: CouponDoc): BeforeJson<CouponContract> => ({
   id: String(c._id),
   code: c.code,
   category: c.category,
@@ -143,7 +142,7 @@ export const couponDiscount = (c: Pick<CouponDoc, 'type' | 'value' | 'maxDiscoun
 
 export interface CouponProblem {
   status: number;
-  code: string;
+  code: ApiErrorCode;
   message: string;
 }
 

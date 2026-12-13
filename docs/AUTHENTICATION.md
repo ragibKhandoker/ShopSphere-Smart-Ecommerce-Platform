@@ -19,11 +19,11 @@ appears in a JSON response.
 |---|---|---|
 | Model | `backend/src/models/RefreshToken.ts` | One document per refresh token; `family` = session |
 | Service | `backend/src/services/sessionService.ts` | Start, rotate (reuse detection), revoke, list sessions |
-| Controllers | `controllers/authController.js` (login), `registrationController.ts` (sign-up), `googleAuthController.ts`, `sessionController.ts` (refresh, logout, sessions) | HTTP in and out |
+| Controllers | `controllers/authController.ts` (login), `registrationController.ts` (sign-up), `googleAuthController.ts`, `sessionController.ts` (refresh, logout, sessions) | HTTP in and out |
 | Routes | `backend/src/routes/authRoutes.js` | URL → middleware → controller |
-| Middleware | `authMiddleware.js` (access token), `cookieAuthMiddleware.ts` (CSRF guard, `no-store`), `rateLimitMiddleware.ts` | |
+| Middleware | `authMiddleware.ts` (access token), `cookieAuthMiddleware.ts` (CSRF guard, `no-store`), `rateLimitMiddleware.ts` | |
 | Config / utils | `config/authConfig.ts`, `config/cors.ts`, `utils/accessToken.ts`, `utils/refreshCookie.ts`, `utils/userAgent.ts` | |
-| Frontend | `utils/accessToken.ts` (memory store), `api/session.ts` (refresh), `api/client.js` (retry), `context/AuthContext.jsx`, `components/account/SessionList.tsx` | |
+| Frontend | `utils/accessToken.ts` (memory store), `api/session.ts` (refresh), `api/client.ts` (retry), `context/AuthContext.jsx`, `components/account/SessionList.tsx` | |
 
 ## Workflows
 
@@ -176,14 +176,14 @@ Example login reply:
 - Token responses are sent with `Cache-Control: no-store`.
 - Tokens from before this system (7-day JWTs without `sid`) are rejected.
 - `TTL` index on `expiresAt` deletes old tokens; indexes on `tokenHash` (unique), `family`, `user`.
-- In production, error responses carry no stack traces.
+- Error responses never carry stack traces or internal error messages; those go to the server's log.
 
 ## Frontend
 
 - `utils/accessToken.ts` keeps the access token in a module variable. A non-secret flag
   (`localStorage.ss_session = 1`) records that this browser may have a session, so guests don't
   call `/refresh` on every page load.
-- `api/client.js` sends `credentials: 'include'` and the CSRF header on every call. On a renewable
+- `api/client.ts` sends `credentials: 'include'` and the CSRF header on every call. On a renewable
   `401` it calls `refreshAccessToken()` and retries the request **once**. Auth endpoints are never
   retried, so a refresh can't loop.
 - `api/session.ts` runs at most one refresh at a time: parallel failing requests wait for the same

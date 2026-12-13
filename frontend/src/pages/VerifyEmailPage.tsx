@@ -15,7 +15,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import AuthLayout from '../components/auth/AuthLayout.jsx';
 import OtpInput from '../components/auth/OtpInput.tsx';
-import { ApiError } from '../api/client.js';
+import { ApiError } from '../api/client.ts';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useShop } from '../context/ShopContext.tsx';
 import useNow from '../hooks/useNow.ts';
@@ -92,11 +92,11 @@ export default function VerifyEmailPage() {
     } catch (err) {
       setVerifying(false);
       setCode('');
-      const e = err instanceof ApiError ? (err as ApiError & { code?: string; data?: Record<string, unknown> }) : null;
+      const e = err instanceof ApiError ? err : null;
       const message = e?.message ?? 'Can’t reach the server. Check your connection and try again.';
       switch (e?.code) {
         case 'OTP_INVALID':
-          setAttemptsLeft(Number(e.data?.attemptsLeft ?? 0));
+          setAttemptsLeft(e.data.attemptsLeft ?? 0);
           setNotice({ tone: 'error', text: message });
           setShake((n) => n + 1);
           setFocusKey((n) => n + 1);
@@ -149,8 +149,8 @@ export default function VerifyEmailPage() {
       setNotice({ tone: 'success', text: message });
       setFocusKey((n) => n + 1);
     } catch (err) {
-      const e = err instanceof ApiError ? (err as ApiError & { code?: string; data?: Record<string, unknown> }) : null;
-      const retryAfter = Number(e?.data?.retryAfter);
+      const e = err instanceof ApiError ? err : null;
+      const retryAfter = e?.data.retryAfter ?? 0;
       if ((e?.code === 'OTP_COOLDOWN' || e?.code === 'OTP_LIMIT' || e?.code === 'RATE_LIMITED') && retryAfter > 0) {
         // Trust the server's wait time over ours.
         setPending(pendingSignup.put({ ...pending, resendAt: Date.now() + retryAfter * 1000 }));

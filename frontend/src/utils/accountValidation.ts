@@ -1,7 +1,7 @@
 // Client-side checks for the My Account forms. They mirror the backend rules in
 // backend/src/validators/accountValidator.ts so mistakes show up before a request is sent;
 // the backend still validates everything again.
-import { ApiError } from '../api/client.js';
+import { ApiError } from '../api/client.ts';
 import { PASSWORD_RULES } from '../components/auth/PasswordStrength.jsx';
 import type { AddressInput, FieldErrors, PasswordInput, ProfileInput } from '../types/account.ts';
 
@@ -125,7 +125,7 @@ export function validatePassword(p: PasswordInput, hasPassword: boolean): FieldE
 /** Turns a failed API call into a form-level message and per-field errors. */
 export function readApiError(err: unknown): { message: string; fields: FieldErrors } {
   if (err instanceof ApiError) {
-    return { message: err.message, fields: ((err as { errors?: FieldErrors }).errors ?? {}) as FieldErrors };
+    return { message: err.message, fields: err.errors };
   }
   return { message: 'Could not reach the server. Check your connection and try again.', fields: {} };
 }

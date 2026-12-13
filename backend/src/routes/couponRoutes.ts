@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { getCoupon, getMyCoupons, getWelcomeOffer, validateCoupon } from '../controllers/couponController.ts';
-import { authMiddleware } from '../middleware/authMiddleware.js';
+import { authMiddleware } from '../middleware/authMiddleware.ts';
 import { couponCheckLimiter } from '../middleware/rateLimitMiddleware.ts';
 
 const router = Router();

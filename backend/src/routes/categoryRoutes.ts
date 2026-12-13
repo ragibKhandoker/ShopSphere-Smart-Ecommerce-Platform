@@ -10,7 +10,7 @@ import {
   updateCategory,
   updateCategoryStatus,
 } from '../controllers/categoryController.ts';
-import { authMiddleware, authorize } from '../middleware/authMiddleware.js';
+import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
 import { categoryWriteLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { categoryImageUpload } from '../middleware/uploadMiddleware.ts';
 

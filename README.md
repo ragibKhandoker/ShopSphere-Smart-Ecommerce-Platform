@@ -86,9 +86,15 @@ Admins set the rules and see every coupon at `/admin/coupons`. Rules and full AP
 The account overview shows how complete the profile is, what is missing, and a form for each missing part.
 What counts, and the API: [docs/PROFILE.md](docs/PROFILE.md).
 
+## API contracts (shared types)
+
+The request and response types of the API live in `shared/` and are used by both the backend and the frontend, so the
+two can't drift apart. How to use and extend them: [docs/API_CONTRACTS.md](docs/API_CONTRACTS.md).
+
 ## Architecture (MVC)
 
 ```
+shared/src/                    # API contract: types only, used by both sides (@shopsphere/shared)
 backend/                       # Model + Controller
   server.js                    # entry: connects to Atlas, starts Express
   src/
@@ -100,10 +106,10 @@ backend/                       # Model + Controller
     services/                  # sessionService: refresh-token sessions (rotation, reuse detection)
     middleware/                # authMiddleware (access token), CSRF guard, rate limits, 404 / errors
     validators/                # request validation (auth)
-    utils/                     # access token, refresh cookie, OTP helpers
+    utils/                     # access token, refresh cookie, OTP helpers, typed replies (apiResponse)
     seed/                      # demo data (real Unsplash photos) + seed script
 frontend/src/                  # View
-  api/client.js                # every backend call goes through here (auto token refresh + retry)
+  api/client.ts                # every backend call goes through here (auto token refresh + retry)
   api/session.ts               # POST /auth/refresh: one at a time, across tabs
   context/AuthContext.jsx      # signed-in user, login / register / logout
   context/ShopContext.tsx      # cart (saved in localStorage), toasts
@@ -177,3 +183,4 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | `backend`  | `npm test`             | Backend tests (in-memory MongoDB, never touches Atlas) |
 | `frontend` | `npm run dev`          | Start React dev server                     |
 | `frontend` | `npm run build`        | Production build into `frontend/dist`      |
+| both       | `npm run typecheck`    | Check the types, shared contract included  |

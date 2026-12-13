@@ -1,19 +1,10 @@
+import type { WelcomeCouponSettings } from '@shopsphere/shared';
+
 // The rules of the welcome coupon, in one place.
 // These are the starting values: an admin can change them on /admin/coupons, and what is saved there
 // (models/CouponSettings.ts) wins. A coupon keeps the rules it was created with.
 
-export interface WelcomeCouponRules {
-  /** Off: new members get the welcome email without a coupon. */
-  enabled: boolean;
-  discountPercent: number;
-  /** The most one coupon can take off, in taka. */
-  maxDiscount: number;
-  /** The products in the order must cost at least this much, before delivery. */
-  minPurchase: number;
-  validityDays: number;
-}
-
-export const WELCOME_COUPON_DEFAULTS: WelcomeCouponRules = {
+export const WELCOME_COUPON_DEFAULTS: WelcomeCouponSettings = {
   enabled: true,
   discountPercent: 10,
   maxDiscount: 500,

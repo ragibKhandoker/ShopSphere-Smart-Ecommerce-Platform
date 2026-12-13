@@ -1,3 +1,4 @@
+import type { ApiMessage, BrandListResponse, ImageLayoutEntry, ProductListResponse, ProductResponse, SaveProductResponse } from '@shopsphere/shared';
 import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { uploadConfig } from '../config/uploadConfig.ts';
@@ -17,11 +18,12 @@ import {
   parseImageLayout,
   reorderProductImages,
   type ExistingImage,
-  type LayoutEntry,
 } from '../utils/productImages.ts';
 import { loadCategoryTree, visibleSubtree } from '../services/categoryTree.ts';
 import { SORTS, escapeRegex, listProductPage, parseProductFilters, parseSort } from '../services/productListing.ts';
 import { forgetProduct } from '../services/wishlist.ts';
+import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
+import { productJson } from '../utils/modelJson.ts';
 import { priceRuleError, validateProduct } from '../validators/productValidator.ts';
 
 // Products: anyone can browse; admins and approved sellers manage them.
@@ -37,10 +39,7 @@ type AuthUser = { id: string; role: 'customer' | 'seller' | 'admin' };
 type Doc = InstanceType<typeof Product>;
 const authUser = (req: Request) => (req as Request & { user: AuthUser }).user;
 
-const notFound = (res: Response) => res.status(404).json({ success: false, code: 'PRODUCT_NOT_FOUND', message: 'Product not found' });
-
-const validationError = (res: Response, errors: Record<string, string>, code = 'VALIDATION_ERROR') =>
-  res.status(400).json({ success: false, code, message: Object.values(errors)[0], errors });
+const notFound = (res: Response) => fail(res, 404, 'PRODUCT_NOT_FOUND', 'Product not found');
 
 /**
  * The categories a product may be put in. Sellers choose from the visible ones; `current`
@@ -53,11 +52,11 @@ const allowedCategories = async (admin: boolean, current?: string) =>
 // Query: search, category (slug; its sub-categories are included), flashSale, bestSeller, newArrival,
 // featured (=true), ids (comma-separated), sort, page, limit, and the filters and sorting of the
 // category pages (minPrice, maxPrice, brand, rating, inStock, sortBy, sortOrder)
-export const getProducts = async (req: Request, res: Response) => {
+export const getProducts = async (req: Request, res: Reply<ProductListResponse>) => {
   const q = req.query as Record<string, string | undefined>;
   const { filter: chosen, error: filterError } = parseProductFilters(req.query);
   const { sort, error: sortError } = parseSort(req.query);
-  if (filterError || sortError) return res.status(400).json({ success: false, code: 'INVALID_QUERY', message: filterError ?? sortError });
+  if (filterError || sortError) return fail(res, 400, 'INVALID_QUERY', (filterError ?? sortError)!);
   const filter: Record<string, unknown> = { ...LISTED, ...chosen };
 
   // A specific set of products, e.g. the items saved in a wishlist. Invalid ids are ignored.
@@ -90,7 +89,7 @@ export const getProducts = async (req: Request, res: Response) => {
 };
 
 // GET /api/products/brands
-export const getBrands = async (_req: Request, res: Response) => {
+export const getBrands = async (_req: Request, res: Reply<BrandListResponse>) => {
   const brands = await Product.aggregate([
     { $match: LISTED },
     { $group: { _id: '$brand', count: { $sum: 1 } } },
@@ -101,7 +100,7 @@ export const getBrands = async (_req: Request, res: Response) => {
 };
 
 // GET /api/products/:id   (adds "Sold by": the seller's shop name only, and where it sits in the categories)
-export const getProductById = async (req: Request, res: Response) => {
+export const getProductById = async (req: Request, res: Reply<ProductResponse>) => {
   if (!mongoose.isValidObjectId(req.params.id)) return notFound(res);
   const [product, tree] = await Promise.all([
     Product.findOne({ _id: req.params.id, ...LIVE }).populate('seller', 'seller.shopName seller.slug'),
@@ -109,15 +108,16 @@ export const getProductById = async (req: Request, res: Response) => {
   ]);
   if (!product) return notFound(res);
 
-  const json = product.toJSON() as Record<string, unknown>;
   const shop = (product.seller as unknown as { seller?: { shopName: string; slug: string } } | null)?.seller;
-  json.seller = shop ? { shopName: shop.shopName, slug: shop.slug } : null;
   // Main category first. Hidden categories are left out: their pages don't open.
   const node = product.categoryId ? tree.byId.get(String(product.categoryId)) : undefined;
-  json.categoryPath = node
-    ? [...node.ancestors, node].filter((c) => c.visible).map((c) => ({ id: c.id, name: c.name, slug: c.slug, path: c.path }))
-    : [];
-  res.json(json);
+  res.json({
+    ...productJson(product),
+    seller: shop ? { shopName: shop.shopName, slug: shop.slug } : null,
+    categoryPath: node
+      ? [...node.ancestors, node].filter((c) => c.visible).map((c) => ({ id: c.id, name: c.name, slug: c.slug, path: c.path }))
+      : [],
+  });
 };
 
 // ---------- Create / update helpers ----------
@@ -140,7 +140,7 @@ const readBody = (req: Request): { body: Record<string, unknown>; error?: string
 };
 
 const imageErrorResponse = (res: Response, err: ImageError) =>
-  res.status(err.status).json({ success: false, code: err.code, message: err.message, errors: { images: err.message } });
+  fail(res, err.status, err.code, err.message, { errors: { images: err.message } });
 
 /** Checks the uploaded files. Responds and returns null when they aren't acceptable. */
 const checkFiles = (req: Request, res: Response): CheckedImage[] | null => {
@@ -159,13 +159,10 @@ const checkFiles = (req: Request, res: Response): CheckedImage[] | null => {
 const skuTaken = (sku: string | undefined, exceptId?: unknown) =>
   sku ? Product.exists({ sku, ...(exceptId ? { _id: { $ne: exceptId } } : {}) }) : Promise.resolve(null);
 
-const duplicateSku = (res: Response) =>
-  res.status(409).json({
-    success: false,
-    code: 'DUPLICATE_SKU',
-    message: 'Another product already uses this SKU',
-    errors: { sku: 'Another product already uses this SKU' },
-  });
+const duplicateSku = (res: Response) => {
+  const message = 'Another product already uses this SKU';
+  return fail(res, 409, 'DUPLICATE_SKU', message, { errors: { sku: message } });
+};
 
 const isDuplicateKey = (err: unknown, field: string) =>
   (err as { code?: number; keyPattern?: Record<string, unknown> })?.code === 11000 &&
@@ -196,7 +193,7 @@ const storageNote = (fallback: number) =>
     : {};
 
 const saved = (product: Doc, admin: boolean) => {
-  const json = product.toJSON() as Record<string, unknown>;
+  const json = productJson(product);
   if (!admin) delete json.costPrice;
   return json;
 };
@@ -214,7 +211,7 @@ const existingImages = (product: Doc): ExistingImage[] => {
 
 // POST /api/products   (admin, or an approved seller: requireApprovedSeller runs first)
 // JSON (sellers / admins with a photo link) or multipart/form-data with photos (admins).
-export const createProduct = async (req: Request, res: Response) => {
+export const createProduct = async (req: Request, res: Reply<SaveProductResponse>) => {
   const { id, role } = authUser(req);
   const admin = role === 'admin';
   const { body, error: bodyError } = readBody(req);
@@ -232,7 +229,7 @@ export const createProduct = async (req: Request, res: Response) => {
   if (priceError) errors[priceField] = priceError;
 
   // Photos: uploaded files (in layout order) or a photo link.
-  let layout: LayoutEntry[] = defaultImageLayout([], files.length);
+  let layout: ImageLayoutEntry[] = defaultImageLayout([], files.length);
   if (files.length && body.imageLayout !== undefined) {
     const parsed = parseImageLayout(body.imageLayout, { existingIds: [], fileCount: files.length, max: uploadConfig().maxImages });
     if ('error' in parsed) errors.images = parsed.error;
@@ -295,9 +292,9 @@ const loadEditable = async (req: Request) => {
 // PUT /api/products/:id
 // Photos: "imageLayout" lists the photos to keep and the new files, in order (see utils/productImages.ts).
 // Without it, existing photos stay as they are and new files are added at the end.
-export const updateProduct = async (req: Request, res: Response) => {
+export const updateProduct = async (req: Request, res: Reply<SaveProductResponse>) => {
   if (!mongoose.isValidObjectId(req.params.id)) {
-    return res.status(400).json({ success: false, code: 'INVALID_PRODUCT_ID', message: 'Invalid product id' });
+    return fail(res, 400, 'INVALID_PRODUCT_ID', 'Invalid product id');
   }
   const product = await loadEditable(req);
   if (!product) return notFound(res);
@@ -325,7 +322,7 @@ export const updateProduct = async (req: Request, res: Response) => {
   // The new photo list.
   const existing = existingImages(product);
   const { maxImages } = uploadConfig();
-  let layout: LayoutEntry[] | null = null;
+  let layout: ImageLayoutEntry[] | null = null;
   let linkImage: StoredImage | null = null;
   if (body.imageLayout !== undefined) {
     const parsed = parseImageLayout(body.imageLayout, { existingIds: existing.map((i) => i.id), fileCount: files.length, max: maxImages });
@@ -373,11 +370,7 @@ export const updateProduct = async (req: Request, res: Response) => {
     await cleanupUploadedImages(upload.images, { checkReferences: false });
     if (isDuplicateKey(err, 'sku')) return duplicateSku(res);
     if ((err as Error)?.name === 'VersionError') {
-      return res.status(409).json({
-        success: false,
-        code: 'EDIT_CONFLICT',
-        message: 'Someone else saved this product a moment ago. Reload the page to see their changes, then try again.',
-      });
+      return fail(res, 409, 'EDIT_CONFLICT', 'Someone else saved this product a moment ago. Reload the page to see their changes, then try again.');
     }
     throw err;
   }
@@ -397,9 +390,9 @@ export const updateProduct = async (req: Request, res: Response) => {
 };
 
 // DELETE /api/products/:id   (past orders keep their own copy of the product's details)
-export const deleteProduct = async (req: Request, res: Response) => {
+export const deleteProduct = async (req: Request, res: Reply<ApiMessage>) => {
   if (!mongoose.isValidObjectId(req.params.id)) {
-    return res.status(400).json({ success: false, code: 'INVALID_PRODUCT_ID', message: 'Invalid product id' });
+    return fail(res, 400, 'INVALID_PRODUCT_ID', 'Invalid product id');
   }
   const product = await loadEditable(req);
   if (!product) return notFound(res);

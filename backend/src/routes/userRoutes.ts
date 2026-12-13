@@ -14,7 +14,7 @@ import {
   updateProfile,
   uploadProfilePhoto,
 } from '../controllers/userController.ts';
-import { authMiddleware } from '../middleware/authMiddleware.js';
+import { authMiddleware } from '../middleware/authMiddleware.ts';
 import { resendOtpLimiter, verifyOtpLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { MAX_PHOTO_BYTES, PHOTO_TYPES } from '../models/ProfilePhoto.ts';
 

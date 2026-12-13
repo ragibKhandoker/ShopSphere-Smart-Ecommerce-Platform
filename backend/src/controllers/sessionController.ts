@@ -1,3 +1,4 @@
+import type { ApiErrorCode, ApiMessage, LoginResponse, LogoutAllResponse, RefreshResponse, RevokeSessionResponse, SessionsResponse } from '@shopsphere/shared';
 import type { Request, Response } from 'express';
 import User from '../models/User.js';
 import {
@@ -11,7 +12,8 @@ import {
 } from '../services/sessionService.ts';
 import { signAccessToken } from '../utils/accessToken.ts';
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from '../utils/refreshCookie.ts';
-import { userResponse } from './authController.js';
+import { fail, type BeforeJson, type Reply } from '../utils/apiResponse.ts';
+import { userResponse, type SavedUser } from './authController.ts';
 
 // Session endpoints:
 //   POST   /api/auth/refresh        cookie -> new access token + rotated refresh cookie
@@ -38,16 +40,14 @@ export const openSession = async (req: Request, res: Response, user: SessionUser
 };
 
 /** The JSON reply for every successful sign-in. The refresh token is never in it. */
-export const signedInBody = (message: string, accessToken: string, user: Parameters<typeof userResponse>[0], extra: Record<string, unknown> = {}) => ({
-  success: true,
-  message,
-  ...extra,
-  data: { accessToken, user: userResponse(user), ...extra },
-});
+export const signedInBody = <Extra extends object = object>(message: string, accessToken: string, user: SavedUser, extra?: Extra) => {
+  const data: BeforeJson<LoginResponse['data']> = { accessToken, user: userResponse(user) };
+  return { success: true as const, message, ...(extra as Extra), data: { ...data, ...(extra as Extra) } };
+};
 
-const sessionEnded = (res: Response, code: string, message = 'Your session has ended. Please sign in again.') => {
+const sessionEnded = (res: Response, code: ApiErrorCode, message = 'Your session has ended. Please sign in again.') => {
   clearRefreshCookie(res);
-  return res.status(401).json({ success: false, code, message });
+  return fail(res, 401, code, message);
 };
 
 const REFRESH_FAILURES = {
@@ -58,7 +58,7 @@ const REFRESH_FAILURES = {
 } as const;
 
 // POST /api/auth/refresh   (cookie: ss_refresh; header: X-Requested-With)
-export const refresh = async (req: Request, res: Response) => {
+export const refresh = async (req: Request, res: Reply<RefreshResponse>) => {
   const raw = readRefreshCookie(req);
   if (!raw) return sessionEnded(res, 'REFRESH_TOKEN_MISSING', 'You are not signed in.');
 
@@ -88,7 +88,7 @@ export const refresh = async (req: Request, res: Response) => {
 };
 
 // POST /api/auth/logout   (cookie; works with an expired access token, or none)
-export const logout = async (req: Request, res: Response) => {
+export const logout = async (req: Request, res: Reply<ApiMessage>) => {
   const raw = readRefreshCookie(req);
   if (raw) await revokeSessionByToken(raw, 'logout');
   clearRefreshCookie(res);
@@ -96,14 +96,14 @@ export const logout = async (req: Request, res: Response) => {
 };
 
 // POST /api/auth/logout-all   (protected)
-export const logoutAll = async (req: Request, res: Response) => {
+export const logoutAll = async (req: Request, res: Reply<LogoutAllResponse>) => {
   const count = await revokeAllSessions((req as AuthedRequest).user.id, 'logout_all');
   clearRefreshCookie(res);
   res.json({ success: true, message: 'Signed out on all devices', data: { sessionsRevoked: count } });
 };
 
 // GET /api/auth/sessions   (protected)
-export const getSessions = async (req: Request, res: Response) => {
+export const getSessions = async (req: Request, res: Reply<SessionsResponse>) => {
   const { id, sessionId } = (req as AuthedRequest).user;
   res.json({ success: true, data: { sessions: await listSessions(id, sessionId) } });
 };
@@ -111,10 +111,10 @@ export const getSessions = async (req: Request, res: Response) => {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // DELETE /api/auth/sessions/:id   (protected; only the user's own sessions)
-export const revokeSession = async (req: Request, res: Response) => {
+export const revokeSession = async (req: Request, res: Reply<RevokeSessionResponse>) => {
   const { id: userId, sessionId } = (req as AuthedRequest).user;
   const id = String(req.params.id ?? '');
-  const notFound = () => res.status(404).json({ success: false, message: 'Session not found' });
+  const notFound = () => fail(res, 404, 'NOT_FOUND', 'Session not found');
   if (!UUID_RE.test(id)) return notFound();
 
   if (!(await revokeFamily(id, 'session_revoked', userId))) return notFound();

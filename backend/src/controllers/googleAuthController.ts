@@ -1,10 +1,12 @@
-import type { Request, Response } from 'express';
+import type { GoogleLoginResponse } from '@shopsphere/shared';
+import type { Request } from 'express';
 import { OAuth2Client } from 'google-auth-library';
 import PendingRegistration from '../models/PendingRegistration.ts';
 import User from '../models/User.js';
 import { sendSecurityAlert } from '../services/accountNotifications.ts';
 import { couponView, type CouponDoc } from '../services/coupons.ts';
 import { welcomeNewMember } from '../services/welcome.ts';
+import { fail, type Reply } from '../utils/apiResponse.ts';
 import { openSession, signedInBody } from './sessionController.ts';
 
 let client: OAuth2Client | undefined;
@@ -21,15 +23,15 @@ const cleanName = (name: string | undefined, email: string) => {
 // POST /api/auth/google   body: { credential }   (the ID token from Google Identity Services)
 // Signs in the Google account's user, linking it to an existing account with the same
 // email, or creates a new customer account.
-export const googleAuth = async (req: Request, res: Response) => {
+export const googleAuth = async (req: Request, res: Reply<GoogleLoginResponse>) => {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   if (!clientId) {
-    return res.status(503).json({ success: false, message: 'Google sign-in is not available right now' });
+    return fail(res, 503, 'GOOGLE_UNAVAILABLE', 'Google sign-in is not available right now');
   }
 
   const credential = typeof req.body?.credential === 'string' ? req.body.credential : '';
   if (!credential) {
-    return res.status(400).json({ success: false, message: 'Missing Google credential' });
+    return fail(res, 400, 'BAD_REQUEST', 'Missing Google credential');
   }
 
   let payload;
@@ -38,11 +40,11 @@ export const googleAuth = async (req: Request, res: Response) => {
     const ticket = await getClient().verifyIdToken({ idToken: credential, audience: clientId });
     payload = ticket.getPayload();
   } catch {
-    return res.status(401).json({ success: false, message: 'Google sign-in failed. Please try again.' });
+    return fail(res, 401, 'GOOGLE_SIGN_IN_FAILED', 'Google sign-in failed. Please try again.');
   }
 
   if (!payload?.sub || !payload.email || !payload.email_verified) {
-    return res.status(401).json({ success: false, message: 'Your Google account email is not verified' });
+    return fail(res, 401, 'GOOGLE_SIGN_IN_FAILED', 'Your Google account email is not verified');
   }
 
   const email = payload.email.toLowerCase();
@@ -55,11 +57,7 @@ export const googleAuth = async (req: Request, res: Response) => {
     if (user?.role === 'admin' && !user.isEmailVerified) {
       // Nobody has proved they own an admin's unverified address (e.g. ADMIN_EMAIL), so owning
       // that inbox must not open the store's admin account.
-      return res.status(403).json({
-        success: false,
-        code: 'PASSWORD_REQUIRED',
-        message: 'Please sign in to this account with its email and password.',
-      });
+      return fail(res, 403, 'PASSWORD_REQUIRED', 'Please sign in to this account with its email and password.');
     }
     if (user) {
       // Same, Google-verified email: link Google to the existing account.
@@ -91,11 +89,7 @@ export const googleAuth = async (req: Request, res: Response) => {
   }
 
   if (user.isActive === false) {
-    return res.status(403).json({
-      success: false,
-      code: 'ACCOUNT_DISABLED',
-      message: 'This account has been deactivated. Please contact support.',
-    });
+    return fail(res, 403, 'ACCOUNT_DISABLED', 'This account has been deactivated. Please contact support.');
   }
 
   const accessToken = await openSession(req, res, user);

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import type { ApiError, ApiErrorCode, RegisterResponse, VerificationInfo, VerifyEmailResponse } from '@shopsphere/shared';
 import bcrypt from 'bcrypt';
 import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
@@ -7,6 +8,7 @@ import PendingRegistration from '../models/PendingRegistration.ts';
 import User from '../models/User.js';
 import { couponView } from '../services/coupons.ts';
 import { welcomeNewMember } from '../services/welcome.ts';
+import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
 import {
   generateOtp,
   generateTicket,
@@ -17,10 +19,10 @@ import {
   sendAllowance,
   waitMessage,
 } from '../utils/otp.ts';
-import { validateRegister } from '../validators/authValidator.js';
+import { validateRegister } from '../validators/authValidator.ts';
 import { validateResendOtp, validateVerifyOtp } from '../validators/registrationValidator.ts';
 import { accountExistsEmail, verificationCodeEmail } from '../views/emails/authEmails.ts';
-import { shopNameTaken } from './authController.js';
+import { shopNameTaken } from './authController.ts';
 import { openSession, signedInBody } from './sessionController.ts';
 
 // Email sign-up with a one-time code, for customers and sellers.
@@ -50,13 +52,7 @@ interface Pending {
   attempts: number;
 }
 
-const fail = (res: Response, status: number, code: string, message: string, extra: Record<string, unknown> = {}) =>
-  res.status(status).json({ success: false, code, message, ...extra });
-
-const validationError = (res: Response, errors: Record<string, string>) =>
-  res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: Object.values(errors)[0], errors });
-
-const tooMany = (res: Response, code: string, message: string, retryAfterMs: number) => {
+const tooMany = (res: Response, code: ApiErrorCode, message: string, retryAfterMs: number) => {
   const retryAfter = Math.max(1, Math.ceil(retryAfterMs / 1000));
   res.set('Retry-After', String(retryAfter));
   return fail(res, 429, code, message, { retryAfter });
@@ -69,7 +65,7 @@ const sessionInvalid = (res: Response) =>
  * What the browser needs to show the code page. Times are relative (seconds from now), so the
  * countdowns are right even if the visitor's clock is off.
  */
-const verificationInfo = (email: string, ticket: string, sentAt: Date, now: Date, cfg: Config) => ({
+const verificationInfo = (email: string, ticket: string, sentAt: Date, now: Date, cfg: Config): VerificationInfo => ({
   email,
   ticket,
   codeLength: cfg.codeLength,
@@ -144,18 +140,8 @@ const issueNewCode = async (prev: Pending, now: Date, cfg: Config, extraSet: Rec
 // POST /api/auth/register
 // body: { name, email, password, confirmPassword, accountType: 'buyer' | 'customer' | 'seller', phone?,
 //         shopName?, businessType? }
-export const register = async (req: Request, res: Response) => {
-  const { data, errors } = validateRegister(req.body) as {
-    data: {
-      name: string;
-      email: string;
-      password: string;
-      phone: string;
-      accountType: 'buyer' | 'seller';
-      seller?: { shopName: string; slug: string; businessType: string };
-    };
-    errors: Record<string, string>;
-  };
+export const register = async (req: Request, res: Reply<RegisterResponse>) => {
+  const { data, errors } = validateRegister(req.body);
   if (Object.keys(errors).length) return validationError(res, errors);
 
   const isSeller = data.accountType === 'seller';
@@ -230,7 +216,7 @@ export const register = async (req: Request, res: Response) => {
 };
 
 // POST /api/auth/verify-otp   body: { email, ticket, otp }
-export const verifyOtp = async (req: Request, res: Response) => {
+export const verifyOtp = async (req: Request, res: Reply<VerifyEmailResponse>) => {
   const { data, errors } = validateVerifyOtp(req.body);
   if (Object.keys(errors).length) {
     return errors.ticket && !errors.otp ? sessionInvalid(res) : validationError(res, errors);
@@ -324,7 +310,7 @@ export const verifyOtp = async (req: Request, res: Response) => {
 };
 
 // POST /api/auth/resend-otp   body: { email, ticket }
-export const resendOtp = async (req: Request, res: Response) => {
+export const resendOtp = async (req: Request, res: Reply<RegisterResponse>) => {
   const { data, errors } = validateResendOtp(req.body);
   if (Object.keys(errors).length) return errors.ticket ? sessionInvalid(res) : validationError(res, errors);
 
@@ -377,13 +363,11 @@ export const pendingSignInReply = async (email: string, password: string) => {
       : `Your email isn’t verified yet. Enter the code we sent to ${email}.`;
   }
 
-  return {
-    checked: true as const,
-    reply: {
-      success: false,
-      code: 'EMAIL_NOT_VERIFIED',
-      message,
-      verification: { ...verificationInfo(email, ticket, sentAt, now, cfg), name: pending.name, role: pending.role },
-    },
+  const reply: ApiError = {
+    success: false,
+    code: 'EMAIL_NOT_VERIFIED',
+    message,
+    verification: { ...verificationInfo(email, ticket, sentAt, now, cfg), name: pending.name, role: pending.role },
   };
+  return { checked: true as const, reply };
 };

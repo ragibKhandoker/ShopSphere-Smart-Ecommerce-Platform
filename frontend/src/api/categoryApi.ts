@@ -1,14 +1,17 @@
 // Category pages (public) and category management (admins; the server checks the role on every call).
 import type {
-  AdminCategory,
-  CategoryDetails,
-  CategoryNode,
-  CategoryPayload,
+  AdminCategoryListResponse,
+  CategoryDetailsResponse,
   CategoryProductQuery,
-  CategoryProducts,
-  SaveCategoryResult,
-} from '../types/category.ts';
-import { request } from './client.js';
+  CategoryProductsResponse,
+  CategoryTreeResponse,
+  CreateCategoryRequest,
+  DeleteCategoryResponse,
+  SaveCategoryResponse,
+  UpdateCategoryRequest,
+  UpdateCategoryStatusRequest,
+} from '@shopsphere/shared';
+import { request, send } from './client.ts';
 import { sendForm } from './upload.ts';
 
 const enc = encodeURIComponent;
@@ -22,7 +25,7 @@ const productQuery = ({ brand = [], ...rest }: CategoryProductQuery) => {
 };
 
 /** The fields as JSON in "data", and the new picture (if any) in "images". */
-const categoryForm = (payload: CategoryPayload, picture: File | null) => {
+const categoryForm = (payload: UpdateCategoryRequest, picture: File | null) => {
   const form = new FormData();
   form.append('data', JSON.stringify(payload));
   if (picture) form.append('images', picture, picture.name);
@@ -30,20 +33,20 @@ const categoryForm = (payload: CategoryPayload, picture: File | null) => {
 };
 
 export const categoryApi = {
-  tree: (): Promise<{ categories: CategoryNode[] }> => request('/categories/tree'),
-  bySlug: (slug: string): Promise<CategoryDetails> => request(`/categories/slug/${enc(slug)}`),
-  products: (slug: string, query: CategoryProductQuery): Promise<CategoryProducts> =>
-    request(`/categories/slug/${enc(slug)}/products${productQuery(query)}`),
+  tree: () => request<CategoryTreeResponse>('/categories/tree'),
+  bySlug: (slug: string) => request<CategoryDetailsResponse>(`/categories/slug/${enc(slug)}`),
+  products: (slug: string, query: CategoryProductQuery) =>
+    request<CategoryProductsResponse>(`/categories/slug/${enc(slug)}/products${productQuery(query)}`),
 
   // ---------- Admin ----------
-  adminList: (): Promise<{ categories: AdminCategory[]; maxLevels: number }> => request('/admin/categories'),
-  create: (payload: CategoryPayload, picture: File | null) =>
-    sendForm<SaveCategoryResult>('POST', '/categories', categoryForm(payload, picture)),
-  update: (id: string, payload: CategoryPayload, picture: File | null) =>
-    sendForm<SaveCategoryResult>('PUT', `/categories/${enc(id)}`, categoryForm(payload, picture)),
-  setStatus: (id: string, isActive: boolean): Promise<SaveCategoryResult> =>
-    request(`/categories/${enc(id)}/status`, { method: 'PATCH', body: JSON.stringify({ isActive }) }),
+  adminList: () => request<AdminCategoryListResponse>('/admin/categories'),
+  create: (payload: CreateCategoryRequest, picture: File | null) =>
+    sendForm<SaveCategoryResponse>('POST', '/categories', categoryForm(payload, picture)),
+  update: (id: string, payload: UpdateCategoryRequest, picture: File | null) =>
+    sendForm<SaveCategoryResponse>('PUT', `/categories/${enc(id)}`, categoryForm(payload, picture)),
+  setStatus: (id: string, isActive: boolean) =>
+    send<SaveCategoryResponse>('PATCH', `/categories/${enc(id)}/status`, { isActive } satisfies UpdateCategoryStatusRequest),
   /** `moveProductsTo`: the category that takes over its products. */
-  remove: (id: string, moveProductsTo?: string): Promise<{ message: string }> =>
-    request(`/categories/${enc(id)}${moveProductsTo ? `?moveProductsTo=${enc(moveProductsTo)}` : ''}`, { method: 'DELETE' }),
+  remove: (id: string, moveProductsTo?: string) =>
+    send<DeleteCategoryResponse>('DELETE', `/categories/${enc(id)}${moveProductsTo ? `?moveProductsTo=${enc(moveProductsTo)}` : ''}`),
 };

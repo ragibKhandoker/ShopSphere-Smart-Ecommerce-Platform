@@ -1,18 +1,15 @@
 // The admin form's photo list: photos the product already has and new files to upload,
 // in display order, with one primary photo. Checked here for quick feedback; the server
 // checks everything again (including each file's real bytes).
+import type { ImageSettings } from '@shopsphere/shared';
 import type { ImageLayoutEntry, ProductImage } from '../types/adminProduct.ts';
 
 export const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const ACCEPTED_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
 export const ACCEPT_ATTR = '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp';
 
-export interface UploadLimits {
-  maxImages: number;
-  maxBytes: number;
-  /** Where photos go: cloudinary, local (this server's disk), or none (uploads will fail). */
-  storage?: 'cloudinary' | 'local' | 'none';
-}
+/** The server's photo settings; before they have loaded, just the default limits. */
+export type UploadLimits = Pick<ImageSettings, 'maxImages' | 'maxBytes'> & Partial<Pick<ImageSettings, 'storage'>>;
 
 export const DEFAULT_LIMITS: UploadLimits = { maxImages: 5, maxBytes: 5 * 1024 * 1024 };
 

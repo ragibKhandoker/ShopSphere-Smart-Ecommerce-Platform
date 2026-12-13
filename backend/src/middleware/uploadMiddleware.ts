@@ -1,3 +1,4 @@
+import type { ApiErrorCode } from '@shopsphere/shared';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -5,6 +6,7 @@ import type { NextFunction, Request, Response } from 'express';
 import multer from 'multer';
 import { IMAGE_EXTENSIONS, IMAGE_MIME_TYPES, uploadConfig } from '../config/uploadConfig.ts';
 import { safeFileLabel, type IncomingImage } from '../services/imageStorage.ts';
+import { fail } from '../utils/apiResponse.ts';
 
 // Receives product photos sent as multipart/form-data (field "images", up to
 // MAX_PRODUCT_IMAGES files of MAX_IMAGE_SIZE_MB each). JSON requests pass straight through.
@@ -16,8 +18,8 @@ import { safeFileLabel, type IncomingImage } from '../services/imageStorage.ts';
 
 type AuthUser = { id: string; role: string };
 
-const reject = (res: Response, status: number, code: string, message: string) =>
-  res.status(status).json({ success: false, code, message, errors: { images: message } });
+const reject = (res: Response, status: number, code: ApiErrorCode, message: string) =>
+  fail(res, status, code, message, { errors: { images: message } });
 
 const tooMany = (max: number) => `You can upload at most ${max} ${max === 1 ? 'photo' : 'photos per product'}`;
 
@@ -52,7 +54,7 @@ const imageUpload = (maxFiles?: number) => (req: Request, res: Response, next: N
   if (!req.is('multipart/form-data')) return next();
   const { role } = (req as Request & { user: AuthUser }).user;
   if (role !== 'admin') {
-    return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Only admins can upload photos. Use a photo link instead.' });
+    return fail(res, 403, 'FORBIDDEN', 'Only admins can upload photos. Use a photo link instead.');
   }
 
   const cfg = { ...uploadConfig(), ...(maxFiles && { maxImages: maxFiles }) };

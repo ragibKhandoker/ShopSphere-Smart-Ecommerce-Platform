@@ -1,3 +1,5 @@
+import type { ProductAvailability, ProductStatus, ProductVisibility } from '@shopsphere/shared';
+
 // Checks for creating / editing a product. Only the fields listed here are ever saved:
 // rating, reviews, sold, seller, slug and isActive can't be set from the request.
 import { PRODUCT_AVAILABILITIES, PRODUCT_STATUSES, PRODUCT_VISIBILITIES } from '../models/Product.js';
@@ -7,8 +9,7 @@ export const MAX_STOCK = 100_000;
 export const MAX_HIGHLIGHTS = 8;
 export const MAX_TAGS = 20;
 
-export type ProductStatus = 'active' | 'draft' | 'archived';
-
+/** The cleaned fields, named as the database stores them. The requests are in the contract: Create- and SellerProductRequest. */
 export interface ProductInput {
   title: string;
   brand: string;
@@ -23,13 +24,13 @@ export interface ProductInput {
   oldPrice?: number;
   stock: number;
   lowStockThreshold: number;
-  availability: string;
+  availability: ProductAvailability;
   image: string;
   // Admin only.
   costPrice?: number;
   isFeatured?: boolean;
   status?: ProductStatus;
-  visibility?: string;
+  visibility?: ProductVisibility;
   isFlashSale?: boolean;
   isBestSeller?: boolean;
   isNewArrival?: boolean;
@@ -177,7 +178,7 @@ export const validateProduct = (
 
   if (body.availability !== undefined) {
     if (!PRODUCT_AVAILABILITIES.includes(body.availability as string)) errors.availability = 'Choose an availability from the list';
-    else data.availability = body.availability as string;
+    else data.availability = body.availability as ProductAvailability;
   }
 
   // A photo link (sellers' form). The admin form uploads files instead.
@@ -204,7 +205,7 @@ export const validateProduct = (
     }
     if (body.visibility !== undefined) {
       if (!PRODUCT_VISIBILITIES.includes(body.visibility as string)) errors.visibility = 'Visibility must be public or unlisted';
-      else data.visibility = body.visibility as string;
+      else data.visibility = body.visibility as ProductVisibility;
     }
     if (body.costPrice !== undefined && !isBlank(body.costPrice)) {
       const cost = num(body.costPrice);

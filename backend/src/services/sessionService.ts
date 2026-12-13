@@ -1,8 +1,10 @@
+import type { SignInSession } from '@shopsphere/shared';
 import crypto from 'node:crypto';
 import type { Request } from 'express';
 import mongoose from 'mongoose';
 import { authConfig } from '../config/authConfig.ts';
 import RefreshToken, { type RevokeReason } from '../models/RefreshToken.ts';
+import type { BeforeJson } from '../utils/apiResponse.ts';
 import { describeDevice } from '../utils/userAgent.ts';
 
 // Refresh-token sessions: sign-in, rotation with reuse detection, sign-out, listing.
@@ -177,18 +179,8 @@ export const rotateRefreshToken = async (raw: string, client: ClientInfo): Promi
   return { ok: false, reason: 'reused', userId };
 };
 
-export interface SessionSummary {
-  id: string;
-  device: ReturnType<typeof describeDevice>;
-  ip: string;
-  signedInAt: Date;
-  lastActiveAt: Date;
-  expiresAt: Date;
-  current: boolean;
-}
-
 /** The user's signed-in sessions, most recently active first. */
-export const listSessions = async (userId: UserId, currentSessionId?: string): Promise<SessionSummary[]> => {
+export const listSessions = async (userId: UserId, currentSessionId?: string): Promise<BeforeJson<SignInSession>[]> => {
   // Each live session has exactly one active token: the latest of its chain.
   const tokens = (await RefreshToken.find({ user: userId, revokedAt: null, rotatedAt: null, expiresAt: { $gt: new Date() } })
     .sort({ createdAt: -1 })

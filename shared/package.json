@@ -1,0 +1,13 @@
+{
+  "name": "@shopsphere/shared",
+  "version": "1.0.0",
+  "description": "ShopSphere API contract: the request, response and error types used by both the frontend and the backend",
+  "private": true,
+  "type": "module",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts"
+    }
+  }
+}

@@ -2,7 +2,7 @@ import { AlertCircle, Banknote, Loader2, Lock, MapPin, Plus, ShoppingBag } from 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { accountApi } from '../api/accountApi.ts';
-import { ApiError } from '../api/client.js';
+import { ApiError } from '../api/client.ts';
 import { couponApi } from '../api/couponApi.ts';
 import { ordersApi } from '../api/ordersApi.ts';
 import AddressForm, { emptyAddress } from '../components/account/AddressForm.tsx';
@@ -141,7 +141,7 @@ export default function CheckoutPage() {
     } catch (err) {
       const { message } = readApiError(err);
       // The coupon was refused after all (used or expired meanwhile): show the price without it.
-      if (err instanceof ApiError && String((err as ApiError & { code?: string }).code).startsWith('COUPON_')) {
+      if (err instanceof ApiError && err.code?.startsWith('COUPON_')) {
         removeCoupon();
         setCouponError(message);
         setError('Your coupon couldn’t be used, so the total has changed. Please check it and place the order again.');

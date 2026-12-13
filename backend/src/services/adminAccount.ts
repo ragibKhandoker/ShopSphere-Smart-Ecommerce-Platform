@@ -1,5 +1,5 @@
 import User from '../models/User.js';
-import { passwordIssues, validateLogin } from '../validators/authValidator.js';
+import { passwordIssues, validateLogin } from '../validators/authValidator.ts';
 import { revokeAllSessions } from './sessionService.ts';
 
 // The store's own admin account, described by ADMIN_EMAIL / ADMIN_PASSWORD / ADMIN_NAME in the

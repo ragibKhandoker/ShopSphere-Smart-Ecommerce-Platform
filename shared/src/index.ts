@@ -1,0 +1,14 @@
+// The ShopSphere API contract. Import everything from '@shopsphere/shared', always with `import type`:
+// this package has no code, only types. How to use and extend it: docs/API_CONTRACTS.md.
+export type * from './common.ts';
+export type * from './error.ts';
+export type * from './auth.ts';
+export type * from './user.ts';
+export type * from './category.ts';
+export type * from './product.ts';
+export type * from './order.ts';
+export type * from './coupon.ts';
+export type * from './wishlist.ts';
+export type * from './seller.ts';
+export type * from './dashboard.ts';
+export type * from './content.ts';

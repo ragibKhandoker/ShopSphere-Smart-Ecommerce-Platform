@@ -1,3 +1,13 @@
+import type {
+  AdminCouponListResponse,
+  CouponFilter,
+  CouponListResponse,
+  CouponResponse,
+  CouponSettingsResponse,
+  SaveCouponSettingsResponse,
+  ValidateCouponResponse,
+  WelcomeOfferResponse,
+} from '@shopsphere/shared';
 import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import Coupon from '../models/Coupon.ts';
@@ -14,6 +24,7 @@ import {
   type CouponProblem,
 } from '../services/coupons.ts';
 import { orderTotals } from '../services/orderTotals.ts';
+import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
 import { cleanCouponCode, validateWelcomeRules } from '../validators/couponValidator.ts';
 import { validateItems } from '../validators/orderValidator.ts';
 import { pageParams, pickOption } from '../validators/sellerValidator.ts';
@@ -25,33 +36,30 @@ const currentUserId = (req: Request) => (req as Request & { user: { id: string }
 
 /** The same reply wherever a coupon is refused (here and when an order is placed). */
 export const couponRefused = (res: Response, { status, code, message }: CouponProblem) =>
-  res.status(status).json({ success: false, code, message, errors: { couponCode: message } });
-
-const validationError = (res: Response, errors: Record<string, string>) =>
-  res.status(400).json({ success: false, message: Object.values(errors)[0], errors });
+  fail(res, status, code, message, { errors: { couponCode: message } });
 
 // GET /api/coupons/welcome-offer   (public) What a new member gets, for the sign-up page. Null: nothing.
-export const getWelcomeOffer = async (_req: Request, res: Response) => {
+export const getWelcomeOffer = async (_req: Request, res: Reply<WelcomeOfferResponse>) => {
   const { enabled, ...offer } = await getWelcomeRules();
   res.json({ success: true, offer: enabled ? offer : null });
 };
 
 // GET /api/coupons/my-coupons   Newest first.
-export const getMyCoupons = async (req: Request, res: Response) => {
+export const getMyCoupons = async (req: Request, res: Reply<CouponListResponse>) => {
   res.json({ success: true, coupons: (await couponsOf(currentUserId(req))).map(couponView) });
 };
 
 // GET /api/coupons/:id   Someone else's coupon answers exactly like a missing one.
-export const getCoupon = async (req: Request, res: Response) => {
+export const getCoupon = async (req: Request, res: Reply<CouponResponse>) => {
   const coupon = (await couponsOf(currentUserId(req))).find((c) => String(c._id) === req.params.id);
-  if (!coupon) return res.status(404).json({ success: false, message: 'Coupon not found' });
+  if (!coupon) return fail(res, 404, 'NOT_FOUND', 'Coupon not found');
   res.json({ success: true, coupon: couponView(coupon) });
 };
 
 // POST /api/coupons/validate   body: { code, items: [{ productId, quantity }] }
 // Tells what the coupon would take off this cart, with the prices from the database. The coupon is not
 // used up: that happens when the order is placed, where everything is checked again.
-export const validateCoupon = async (req: Request, res: Response) => {
+export const validateCoupon = async (req: Request, res: Reply<ValidateCouponResponse>) => {
   const { items, error } = validateItems(req.body?.items);
   if (error) return validationError(res, { items: error });
 
@@ -63,10 +71,7 @@ export const validateCoupon = async (req: Request, res: Response) => {
   for (const { productId, quantity } of items) {
     const price = prices.get(productId.toLowerCase());
     if (price === undefined) {
-      return res.status(409).json({
-        success: false,
-        message: 'A product in your cart is no longer available. Please remove it and try again.',
-      });
+      return fail(res, 409, 'PRODUCT_UNAVAILABLE', 'A product in your cart is no longer available. Please remove it and try again.');
     }
     itemsTotal += price * quantity;
   }
@@ -78,10 +83,10 @@ export const validateCoupon = async (req: Request, res: Response) => {
 
 // ---------- Admin ----------
 
-const LIST_STATES = ['all', 'active', 'used', 'expired'] as const;
+const LIST_STATES = ['all', 'active', 'used', 'expired'] as const satisfies readonly CouponFilter[];
 
 /** The same states as couponState(), as a database filter. */
-const stateFilter = (state: (typeof LIST_STATES)[number], now: Date): Record<string, unknown> => {
+const stateFilter = (state: CouponFilter, now: Date): Record<string, unknown> => {
   const used = { $gte: ['$usedCount', '$usageLimit'] };
   if (state === 'used') return { $expr: used };
   if (state === 'active') return { $expr: { $not: used }, status: 'active', expiresAt: { $gt: now } };
@@ -96,9 +101,9 @@ type AdminCoupon = Omit<CouponDoc, 'user' | 'redeemedOrder'> & {
 
 // GET /api/admin/coupons?status=all|active|used|expired&search=&page=&limit=
 // search: part of a coupon code or an email, or a whole user id.
-export const listCoupons = async (req: Request, res: Response) => {
+export const listCoupons = async (req: Request, res: Reply<AdminCouponListResponse>) => {
   const state = pickOption(req.query.status, LIST_STATES, 'all');
-  if (!state) return res.status(400).json({ success: false, message: `status must be one of: ${LIST_STATES.join(', ')}` });
+  if (!state) return fail(res, 400, 'INVALID_QUERY', `status must be one of: ${LIST_STATES.join(', ')}`);
   const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 80) : '';
   const { limit, page, skip } = pageParams(req.query, 20);
 
@@ -143,18 +148,18 @@ export const listCoupons = async (req: Request, res: Response) => {
     total,
     page,
     pages: Math.max(1, Math.ceil(total / limit)),
-    counts: Object.fromEntries(LIST_STATES.map((s, i) => [s, counts[i]])),
+    counts: Object.fromEntries(LIST_STATES.map((s, i) => [s, counts[i]])) as Record<CouponFilter, number>,
   });
 };
 
 // GET /api/admin/coupons/settings
-export const getCouponSettings = async (_req: Request, res: Response) => {
+export const getCouponSettings = async (_req: Request, res: Reply<CouponSettingsResponse>) => {
   res.json({ success: true, settings: await getWelcomeRules() });
 };
 
 // PUT /api/admin/coupons/settings   body: { enabled, discountPercent, maxDiscount, minPurchase, validityDays }
 // Applies to coupons created from now on.
-export const updateCouponSettings = async (req: Request, res: Response) => {
+export const updateCouponSettings = async (req: Request, res: Reply<SaveCouponSettingsResponse>) => {
   const { data, errors } = validateWelcomeRules(req.body);
   if (Object.keys(errors).length) return validationError(res, errors);
   res.json({ success: true, message: 'Welcome coupon settings saved', settings: await saveWelcomeRules(data, currentUserId(req)) });

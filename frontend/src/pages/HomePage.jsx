@@ -1,4 +1,4 @@
-import { api } from '../api/client.js';
+import { api } from '../api/client.ts';
 import BrandStrip from '../components/home/BrandStrip.jsx';
 import CategorySection from '../components/home/CategorySection.tsx';
 import FlashDeals from '../components/home/FlashDeals.jsx';

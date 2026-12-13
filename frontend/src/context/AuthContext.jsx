@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api } from '../api/client.js';
+import { api } from '../api/client.ts';
 import { onSessionEnded, refreshAccessToken } from '../api/session.ts';
 import { accessToken, sessionHint } from '../utils/accessToken.ts';
 
