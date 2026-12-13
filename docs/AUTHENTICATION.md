@@ -101,9 +101,34 @@ Each `401` has a `code`:
 - `POST /api/auth/logout`: revokes the cookie's session (all its tokens) and clears the cookie. It
   needs no access token, so it works after the access token expired.
 - `POST /api/auth/logout-all` (access token): revokes every session of the user.
-- `GET /api/auth/sessions` / `DELETE /api/auth/sessions/:id`: list and sign out single devices
-  (Account → Password & security).
+- Single sessions, and everywhere else: see [Active sessions](#active-sessions).
 - Changing the password revokes every other session.
+
+### Active sessions
+
+**My account → Password & security → Active sessions** lists where the account is signed in, with "Sign out" for each
+and "Sign out everywhere else".
+
+- A session is a token family in `RefreshToken`: there is no separate collection. Its id (`family`) is the `sid` of its
+  access tokens and stays the same through every rotation, so a refresh never adds a session.
+- It is **active** while it has a token that isn't rotated, revoked or expired. Only active ones are listed. A session
+  starts after every required step, so not before the code of two-step sign-in.
+- `DELETE /api/auth/sessions/:id` ends one of the caller's own sessions. Someone else's id, an unknown one and one that
+  has already ended all answer the same `404`.
+- `POST /api/auth/sessions/revoke-others` ends all except the one of the access token used. The request can't name
+  another one to keep. Calling it again changes nothing and answers `sessionsRevoked: 0`.
+- **At once:** `authMiddleware` checks the session on every request, so the access token of an ended session stops
+  immediately, and its refresh token gets `SESSION_REVOKED`. A refresh running at that moment is undone.
+- **Signing in again in the same browser** ends the session it replaces (`replaced`). That browser has lost the old cookie,
+  for example because it was closed without "Keep me signed in", and the old session would look like another device.
+  Sign-ins within the same minute leave each other alone.
+- "Last active" is the latest sign-in or refresh, so it can be up to 15 minutes behind. The location is only known when
+  [it is set up](DEVICES.md#approximate-location-optional).
+- **Clean-up:** MongoDB deletes every token when it expires (TTL index on `expiresAt`), also revoked ones. No job is
+  needed.
+
+[Recognised devices](DEVICES.md) is the list below it. Signing out ends a session; the browser stays recognised. Revoking a
+device also means that its next sign-in is emailed to the owner.
 
 ### Forgot password
 
@@ -151,7 +176,8 @@ countdowns are in `sessionStorage` (`utils/pendingReset.ts`) so a refresh on the
 | POST | `/api/auth/refresh` | cookie + CSRF header | `200 { data: { accessToken } }` + rotated cookie |
 | POST | `/api/auth/logout` | cookie + CSRF header | `200`, cookie cleared |
 | POST | `/api/auth/logout-all` | Bearer | `200 { data: { sessionsRevoked } }`, cookie cleared |
-| GET | `/api/auth/sessions` | Bearer | `200 { data: { sessions: [{ id, device, ip, signedInAt, lastActiveAt, expiresAt, current }] } }` |
+| GET | `/api/auth/sessions` | Bearer | `200 { data: { sessions: [{ id, device, browserVersion, ip, location, signedInAt, lastActiveAt, expiresAt, current }] } }` |
+| POST | `/api/auth/sessions/revoke-others` | Bearer | `200 { message, data: { sessionsRevoked } }`; this session stays |
 | DELETE | `/api/auth/sessions/:id` | Bearer | `200 { data: { current } }`; `404` for unknown / other users' sessions |
 | | `/api/auth/devices/*` | Bearer | see [DEVICES.md](DEVICES.md) |
 | GET | `/api/auth/me` | Bearer | `200 { user }` |
@@ -180,7 +206,8 @@ Example login reply:
 - **CORS**: credentials are allowed only for the origins in `CLIENT_URL` (in development also any
   `http://localhost:*` / `http://127.0.0.1:*`). Other origins can read only the public API, without cookies.
 - **Rate limits** per IP per 15 minutes: failed logins 10 (`LOGIN_RATE_LIMIT`), refresh 60
-  (`REFRESH_RATE_LIMIT`), plus the existing sign-up limits. Also 15 wrong passwords per IP for one email per day.
+  (`REFRESH_RATE_LIMIT`), plus the existing sign-up limits. Also 15 wrong passwords per IP for one email per day,
+  and 100 requests per account to the sessions and devices endpoints (`DEVICE_RATE_LIMIT`).
 - Token responses are sent with `Cache-Control: no-store`.
 - Tokens from before this system (7-day JWTs without `sid`) are rejected.
 - `TTL` index on `expiresAt` deletes old tokens; indexes on `tokenHash` (unique), `family`, `user`.

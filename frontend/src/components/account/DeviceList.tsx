@@ -5,7 +5,7 @@ import { useShop } from '../../context/ShopContext.tsx';
 import useSignOut from '../../hooks/useSignOut.ts';
 import type { DeviceDetails, RecognizedDevice } from '../../types/account.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
-import { DEVICE_ICONS, deviceName, displayIp } from '../../utils/device.ts';
+import { browserText, DEVICE_ICONS, deviceName, displayIp } from '../../utils/device.ts';
 import { shortDate, timeAgo } from '../../utils/relativeTime.ts';
 import ConfirmDialog from '../common/ConfirmDialog.tsx';
 import AccountPanel, { EmptyState } from './AccountPanel.tsx';
@@ -59,8 +59,8 @@ function Details({ device }: { device: RecognizedDevice }) {
 
   const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
   const facts: [string, string][] = [
-    ['Browser', `${device.device.browser} ${device.browserVersion}`.trim()],
-    ['Operating system', device.device.os],
+    ['Browser', browserText(device) || 'Unknown'],
+    ['Operating system', device.device.os.replace('Unknown system', 'Unknown')],
     ['Approximate location', device.location || 'Unavailable'],
     ['IP address', displayIp(device.ip) || 'Local network'],
     ['First seen', when(device.firstSeenAt)],

@@ -12,6 +12,7 @@ import type {
   ProfileResponse,
   RecognizedDevice,
   RevokeDevicesResponse,
+  RevokeOtherSessionsResponse,
   RevokeSessionResponse,
   SaveAddressRequest,
   SaveAddressResponse,
@@ -51,6 +52,8 @@ export const accountApi = {
   // Where the user is signed in (/api/auth/sessions).
   getSessions: async (): Promise<SignInSession[]> => (await request<SessionsResponse>('/auth/sessions')).data.sessions,
   revokeSession: (id: string) => send<RevokeSessionResponse>('DELETE', `/auth/sessions/${encodeURIComponent(id)}`),
+  /** Signs out everywhere except here. */
+  revokeOtherSessions: () => send<RevokeOtherSessionsResponse>('POST', '/auth/sessions/revoke-others'),
 
   // The devices the account has signed in from (/api/auth/devices).
   getDevices: async (): Promise<RecognizedDevice[]> => (await request<DevicesResponse>('/auth/devices')).data.devices,

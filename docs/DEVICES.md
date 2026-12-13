@@ -55,7 +55,7 @@ No migration is needed: missing fields count as empty, and the indexes are creat
 ## API
 
 All need an access token and only see the caller's own devices: an unknown id, a malformed one and someone else's all
-answer the same `404`. Limit: 100 requests per account per 15 minutes.
+answer the same `404`. Limit: 100 requests per account per 15 minutes, shared with `/api/auth/sessions`.
 
 | Method | Path | |
 |---|---|---|

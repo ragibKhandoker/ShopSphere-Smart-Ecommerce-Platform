@@ -2,12 +2,13 @@ import { AlertCircle, LogOut, Monitor, ShieldAlert } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { accountApi } from '../../api/accountApi.ts';
+import { ApiError } from '../../api/client.ts';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useShop } from '../../context/ShopContext.tsx';
 import useSignOut from '../../hooks/useSignOut.ts';
 import type { SignInSession } from '../../types/account.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
-import { DEVICE_ICONS, deviceName, displayIp } from '../../utils/device.ts';
+import { browserText, DEVICE_ICONS, deviceKind, deviceName, displayIp } from '../../utils/device.ts';
 import { shortDate, timeAgo } from '../../utils/relativeTime.ts';
 import ConfirmDialog from '../common/ConfirmDialog.tsx';
 import AccountPanel, { EmptyState } from './AccountPanel.tsx';
@@ -19,8 +20,10 @@ interface Props {
   onChanged?: () => void;
 }
 
-// "Where you're signed in": every device with a live session, with sign-out per device and
-// for all of them at once.
+const devicesText = (n: number) => (n === 1 ? '1 other device' : `${n} other devices`);
+
+// "Active sessions": everywhere the account is signed in, with sign-out per session, everywhere else, and
+// everywhere.
 export default function SessionList({ reloadKey = 0, onChanged }: Props) {
   const { logoutAll } = useAuth();
   const { notify } = useShop();
@@ -30,7 +33,7 @@ export default function SessionList({ reloadKey = 0, onChanged }: Props) {
   const [sessions, setSessions] = useState<SignInSession[] | null>(null);
   const [loadError, setLoadError] = useState('');
   const [retryKey, setRetryKey] = useState(0);
-  const [confirm, setConfirm] = useState<SignInSession | 'all' | null>(null);
+  const [confirm, setConfirm] = useState<SignInSession | 'others' | 'all' | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
 
@@ -67,9 +70,21 @@ export default function SessionList({ reloadKey = 0, onChanged }: Props) {
         navigate('/login', { replace: true });
         return;
       }
-      await accountApi.revokeSession(confirm.id);
-      setSessions((list) => list?.filter((s) => s.id !== confirm.id) ?? null);
-      notify(`${deviceName(confirm)} has been signed out.`, { title: 'Device signed out' });
+      if (confirm === 'others') {
+        const { data } = await accountApi.revokeOtherSessions();
+        setSessions((list) => list?.filter((s) => s.current) ?? null);
+        notify(
+          data.sessionsRevoked ? `${devicesText(data.sessionsRevoked)} signed out. You’re still signed in here.` : 'You weren’t signed in anywhere else any more.',
+          { title: 'Signed out everywhere else' },
+        );
+      } else {
+        // 404: it had ended in the meantime, which is what was wanted.
+        await accountApi.revokeSession(confirm.id).catch((err) => {
+          if (!(err instanceof ApiError && err.status === 404)) throw err;
+        });
+        setSessions((list) => list?.filter((s) => s.id !== confirm.id) ?? null);
+        notify(`${deviceName(confirm)} has been signed out.`, { title: 'Device signed out' });
+      }
       setConfirm(null);
       onChanged?.();
     } catch (err) {
@@ -80,21 +95,50 @@ export default function SessionList({ reloadKey = 0, onChanged }: Props) {
   };
 
   const others = sessions?.filter((s) => !s.current).length ?? 0;
+  const dialog =
+    confirm === 'others'
+      ? {
+          title: 'Sign out everywhere else?',
+          message: `This ends your session on ${devicesText(others)}. This device stays signed in.`,
+          label: 'Sign out everywhere else',
+        }
+      : confirm === 'all'
+        ? {
+            title: 'Sign out of all devices?',
+            message: `You’ll be signed out here and on ${others === 0 ? 'any other device' : devicesText(others)}. You can sign in again at any time.`,
+            label: 'Sign out everywhere',
+          }
+        : confirm
+          ? {
+              title: 'Sign out this device?',
+              message: `${deviceName(confirm)} will be signed out right away and will need your password to get back in.`,
+              label: 'Sign out device',
+            }
+          : { title: '', message: '', label: '' };
 
   return (
     <AccountPanel
-      title="Where you’re signed in"
-      description="Devices with access to your account. Sign out any you don’t use or don’t recognise."
+      title={
+        <>
+          Active sessions
+          {sessions && sessions.length > 0 && (
+            <span className="session-count" aria-label={`${sessions.length} in total`}>
+              {sessions.length}
+            </span>
+          )}
+        </>
+      }
+      description="Where your account is signed in right now. Sign out any you don’t use or don’t recognise."
       action={
-        sessions && sessions.length > 0 ? (
-          <button type="button" className="btn btn--ghost btn--sm session-list__all" onClick={() => setConfirm('all')}>
-            <LogOut size={15} aria-hidden="true" /> Sign out of all devices
+        others > 0 ? (
+          <button type="button" className="btn btn--danger btn--sm" onClick={() => setConfirm('others')}>
+            <LogOut size={15} aria-hidden="true" /> Sign out everywhere else
           </button>
         ) : null
       }
     >
       {sessions === null && !loadError ? (
-        <ul className="session-list" aria-busy="true" aria-label="Loading your devices">
+        <ul className="session-list" aria-busy="true" aria-label="Loading your active sessions">
           {[0, 1].map((i) => (
             <li key={i} className="session-row session-row--skeleton">
               <span className="session-row__icon skeleton" />
@@ -108,7 +152,7 @@ export default function SessionList({ reloadKey = 0, onChanged }: Props) {
       ) : loadError ? (
         <EmptyState
           icon={<AlertCircle size={26} />}
-          title="Couldn’t load your devices"
+          title="Couldn’t load your sessions"
           action={
             <button type="button" className="btn btn--ghost" onClick={() => setRetryKey((k) => k + 1)}>
               Try again
@@ -118,7 +162,7 @@ export default function SessionList({ reloadKey = 0, onChanged }: Props) {
           {loadError}
         </EmptyState>
       ) : sessions!.length === 0 ? (
-        <EmptyState icon={<Monitor size={26} />} title="No other devices">
+        <EmptyState icon={<Monitor size={26} />} title="No active sessions">
           You’re not signed in anywhere else.
         </EmptyState>
       ) : (
@@ -127,6 +171,7 @@ export default function SessionList({ reloadKey = 0, onChanged }: Props) {
             {sessions!.map((s) => {
               const Icon = DEVICE_ICONS[s.device.type] ?? Monitor;
               const ip = displayIp(s.ip);
+              const about = [deviceKind(s), browserText(s), s.location, ip && `IP ${ip}`].filter(Boolean).join(' · ');
               return (
                 <li key={s.id} className={`session-row ${s.current ? 'session-row--current' : ''}`}>
                   <span className="session-row__icon" aria-hidden="true">
@@ -135,12 +180,12 @@ export default function SessionList({ reloadKey = 0, onChanged }: Props) {
                   <div>
                     <strong>
                       {deviceName(s)}
-                      {s.current && <span className="session-row__badge">This device</span>}
+                      <span className={s.current ? 'session-row__badge' : 'device-badge'}>{s.current ? 'This device' : 'Active'}</span>
                     </strong>
+                    {about && <small>{about}</small>}
                     <small>
                       {s.current ? 'Active now' : `Last active ${timeAgo(s.lastActiveAt)}`}
                       {' · '}Signed in {shortDate(s.signedInAt)}
-                      {ip && ` · IP ${ip}`}
                     </small>
                   </div>
                   <button
@@ -161,7 +206,10 @@ export default function SessionList({ reloadKey = 0, onChanged }: Props) {
               {others > 0
                 ? 'Don’t recognise a device? Sign it out, then change your password.'
                 : 'You’re only signed in on this device.'}{' '}
-              Changing your password signs out every other device automatically.
+              Changing your password signs out every other device automatically.{' '}
+              <button type="button" className="session-list__everywhere" onClick={() => setConfirm('all')}>
+                Sign out of all devices, including this one
+              </button>
             </span>
           </p>
         </>
@@ -170,15 +218,9 @@ export default function SessionList({ reloadKey = 0, onChanged }: Props) {
       <ConfirmDialog
         open={confirm !== null}
         tone="danger"
-        title={confirm === 'all' ? 'Sign out of all devices?' : 'Sign out this device?'}
-        message={
-          confirm === 'all'
-            ? `You’ll be signed out here and on ${others === 0 ? 'any other device' : others === 1 ? '1 other device' : `${others} other devices`}. You can sign in again at any time.`
-            : confirm
-              ? `${deviceName(confirm)} will be signed out right away and will need your password to get back in.`
-              : ''
-        }
-        confirmLabel={confirm === 'all' ? 'Sign out everywhere' : 'Sign out device'}
+        title={dialog.title}
+        message={dialog.message}
+        confirmLabel={dialog.label}
         busy={busy}
         onConfirm={onConfirm}
         onCancel={closeDialog}

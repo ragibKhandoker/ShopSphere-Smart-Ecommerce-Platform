@@ -115,7 +115,7 @@ export const twoFactorSettingsLimiter = limiter(
   { keyGenerator: (req) => (req as Request & { user: { id: string } }).user.id },
 );
 
-/** /api/auth/devices: 100 per account per 15 minutes. Goes after authMiddleware. */
+/** /api/auth/sessions and /api/auth/devices: 100 per account per 15 minutes. Goes after authMiddleware. */
 export const deviceLimiter = limiter('DEVICE_RATE_LIMIT', 100, 'Too many requests. Please wait a few minutes and try again.', {
   keyGenerator: (req) => (req as Request & { user: { id: string } }).user.id,
 });

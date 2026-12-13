@@ -1,4 +1,4 @@
-import type { ApiErrorCode, ApiMessage, LoginResponse, LogoutAllResponse, RefreshResponse, RevokeSessionResponse, SessionsResponse } from '@shopsphere/shared';
+import type { ApiErrorCode, ApiMessage, LoginResponse, LogoutAllResponse, RefreshResponse, RevokeOtherSessionsResponse, RevokeSessionResponse, SessionsResponse } from '@shopsphere/shared';
 import type { Request, Response } from 'express';
 import { validated } from '../middleware/validateMiddleware.ts';
 import User from '../models/User.js';
@@ -6,6 +6,7 @@ import type { AccountUser } from '../services/accountNotifications.ts';
 import { deviceTtlMs, recognizeDevice, reportNewDevice, touchDevice } from '../services/deviceService.ts';
 import {
   clientInfo,
+  endReplacedSessions,
   listSessions,
   revokeAllSessions,
   revokeFamily,
@@ -28,6 +29,7 @@ import { userResponse, type SavedUser } from './authController.ts';
 //   POST   /api/auth/logout-all     (signed in) every session of the user revoked
 //   GET    /api/auth/sessions       (signed in) where the user is signed in
 //   DELETE /api/auth/sessions/:id   (signed in) sign one of them out
+//   POST   /api/auth/sessions/revoke-others   (signed in) sign out everywhere else
 
 type AuthedRequest = Request & { user: { id: string; role: string; sessionId: string } };
 
@@ -60,6 +62,11 @@ export const openSession = async (req: Request, res: Response, user: SessionUser
   const device = await identifyDevice(req, res, user._id.toString(), client);
   const issued = await startSession(user._id.toString(), persistent, client, device?.deviceId);
   setRefreshCookie(res, issued.token, issued);
+  if (device && !device.isNew) {
+    await endReplacedSessions(user._id.toString(), device.deviceId, issued.sessionId).catch((err: Error) =>
+      console.error('[auth] Replaced sessions not ended:', err.message),
+    );
+  }
   // Not awaited: neither the email nor the location lookup may delay the sign-in. It never throws.
   if (device?.isNew && !newAccount) void reportNewDevice(user, device.deviceId, client);
   return signAccessToken(user, issued.sessionId);
@@ -147,6 +154,15 @@ export const logoutAll = async (req: Request, res: Reply<LogoutAllResponse>) => 
 export const getSessions = async (req: Request, res: Reply<SessionsResponse>) => {
   const { id, sessionId } = (req as AuthedRequest).user;
   res.json({ success: true, data: { sessions: await listSessions(id, sessionId) } });
+};
+
+// POST /api/auth/sessions/revoke-others   (protected)
+// The session to keep is the access token's own, never one named by the request.
+export const revokeOtherSessions = async (req: Request, res: Reply<RevokeOtherSessionsResponse>) => {
+  const { id, sessionId } = (req as AuthedRequest).user;
+  const count = await revokeAllSessions(id, 'session_revoked', sessionId);
+  const message = count ? `Signed out on ${count} other ${count === 1 ? 'device' : 'devices'}` : 'You’re not signed in anywhere else';
+  res.json({ success: true, message, data: { sessionsRevoked: count } });
 };
 
 // DELETE /api/auth/sessions/:id   (protected; only the user's own sessions)

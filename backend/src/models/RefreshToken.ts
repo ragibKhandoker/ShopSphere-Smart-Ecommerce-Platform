@@ -16,6 +16,7 @@ export const REVOKE_REASONS = [
   'logout',
   'logout_all',
   'session_revoked',
+  'replaced',
   'password_changed',
   'password_reset',
   'reuse_detected',

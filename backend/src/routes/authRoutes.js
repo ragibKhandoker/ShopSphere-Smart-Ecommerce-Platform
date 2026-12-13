@@ -11,7 +11,7 @@ import {
 import { googleAuth } from '../controllers/googleAuthController.ts';
 import { forgotPassword, resetPassword, verifyResetCode } from '../controllers/passwordResetController.ts';
 import { register, resendOtp, verifyOtp } from '../controllers/registrationController.ts';
-import { getSessions, logout, logoutAll, refresh, revokeSession } from '../controllers/sessionController.ts';
+import { getSessions, logout, logoutAll, refresh, revokeOtherSessions, revokeSession } from '../controllers/sessionController.ts';
 import {
   confirmTwoFactor,
   disableTwoFactor,
@@ -77,8 +77,9 @@ router.post('/logout', requireCsrfHeader, logout);
 // Access-token-authenticated.
 router.get('/me', authMiddleware, getMe);
 router.post('/logout-all', authMiddleware, logoutAll);
-router.get('/sessions', authMiddleware, getSessions);
-router.delete('/sessions/:id', authMiddleware, validateRequest(sessionRequest), revokeSession);
+router.get('/sessions', authMiddleware, deviceLimiter, getSessions);
+router.post('/sessions/revoke-others', authMiddleware, deviceLimiter, revokeOtherSessions);
+router.delete('/sessions/:id', authMiddleware, deviceLimiter, validateRequest(sessionRequest), revokeSession);
 
 // Devices the user has signed in from.
 router.get('/devices', authMiddleware, deviceLimiter, getDevices);

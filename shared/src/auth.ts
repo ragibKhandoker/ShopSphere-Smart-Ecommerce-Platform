@@ -150,7 +150,11 @@ export interface DeviceInfo {
 export interface SignInSession {
   id: string;
   device: DeviceInfo;
+  /** The main version ("126"), or '' when unknown. */
+  browserVersion: string;
   ip: string;
+  /** "Dhaka, Bangladesh", roughly. '' when unknown. */
+  location: string;
   signedInAt: IsoDate;
   lastActiveAt: IsoDate;
   expiresAt: IsoDate;
@@ -158,11 +162,14 @@ export interface SignInSession {
   current: boolean;
 }
 
-/** GET /auth/sessions */
+/** GET /auth/sessions: the active ones only, not those that were signed out or expired. */
 export type SessionsResponse = ApiResponse<{ sessions: SignInSession[] }>;
 
 /** DELETE /auth/sessions/:id */
 export type RevokeSessionResponse = ApiResponse<{ current: boolean }> & { message: string };
+
+/** POST /auth/sessions/revoke-others */
+export type RevokeOtherSessionsResponse = LogoutAllResponse & { message: string };
 
 // ---------- Recognised devices ----------
 

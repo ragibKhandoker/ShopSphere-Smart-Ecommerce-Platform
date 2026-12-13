@@ -1181,6 +1181,30 @@
   color: var(--danger);
 }
 
+.session-list__everywhere {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--danger);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.session-count {
+  display: inline-block;
+  min-width: 24px;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  font-size: 13px;
+  text-align: center;
+  vertical-align: middle;
+  color: var(--primary);
+}
+
 /* Recognised devices (Password & security) */
 .device-item {
   padding: 14px 0;

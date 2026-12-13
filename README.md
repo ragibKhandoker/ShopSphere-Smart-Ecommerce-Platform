@@ -155,6 +155,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | POST   | `/api/auth/logout`       | 🍪 Revokes this device's session, clears the cookie                   |
 | POST   | `/api/auth/logout-all`   | 🔒 Signs out every device                                             |
 | GET    | `/api/auth/sessions`     | 🔒 Devices the user is signed in on                                   |
+| POST   | `/api/auth/sessions/revoke-others` | 🔒 Signs out everywhere except here                          |
 | DELETE | `/api/auth/sessions/:id` | 🔒 Signs one device out                                               |
 | *      | `/api/auth/devices/*`    | 🔒 Recognised devices: list, sign out, revoke, remove                 |
 | GET    | `/api/auth/me`           | 🔒 `Authorization: Bearer <access token>` → current user              |

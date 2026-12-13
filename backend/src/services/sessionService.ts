@@ -4,8 +4,9 @@ import type { Request } from 'express';
 import mongoose from 'mongoose';
 import { authConfig } from '../config/authConfig.ts';
 import RefreshToken, { type RevokeReason } from '../models/RefreshToken.ts';
+import UserDevice from '../models/UserDevice.ts';
 import type { BeforeJson } from '../utils/apiResponse.ts';
-import { describeDevice } from '../utils/userAgent.ts';
+import { browserVersion, describeDevice } from '../utils/userAgent.ts';
 
 // Refresh-token sessions: sign-in, rotation with reuse detection, sign-out, listing.
 // Business logic only: controllers turn the results into HTTP responses and cookies.
@@ -103,6 +104,26 @@ export const revokeDeviceSessions = async (userId: UserId, deviceId: UserId) => 
     { $set: { revokedAt: new Date(), revokedReason: 'device_revoked' } },
   );
 };
+
+/** Parallel sign-ins in one browser must not end each other: any of them may be the one whose cookie stays. */
+const PARALLEL_MS = 60_000;
+
+/**
+ * After a new sign-in: ends the earlier sessions of the same browser. Its cookie holds one session, so they
+ * can't be used any more (e.g. the browser was closed without "Keep me signed in") and would only look like
+ * another active device.
+ */
+export const endReplacedSessions = (userId: UserId, deviceId: string, sessionId: string) =>
+  RefreshToken.updateMany(
+    {
+      user: userId,
+      device: deviceId,
+      family: { $ne: sessionId },
+      revokedAt: null,
+      sessionStartedAt: { $lt: new Date(Date.now() - PARALLEL_MS) },
+    },
+    { $set: { revokedAt: new Date(), revokedReason: 'replaced' } },
+  );
 
 /** Signs a user out everywhere, optionally keeping one session (e.g. the one changing the password). */
 export const revokeAllSessions = async (userId: UserId, reason: RevokeReason, exceptSessionId?: string) => {
@@ -210,10 +231,15 @@ export const listSessions = async (userId: UserId, currentSessionId?: string, de
   const tokens = (await RefreshToken.find({ ...liveTokens(userId), ...(deviceId && { device: deviceId }) })
     .sort({ createdAt: -1 })
     .lean()) as TokenDoc[];
+  const devices = await UserDevice.find({ _id: { $in: tokens.flatMap((t) => t.device ?? []) } }).select('ip location').lean();
+  // The place is that of the device's latest IP address.
+  const locationOf = (t: TokenDoc) => devices.find((d) => String(d._id) === String(t.device) && d.ip === t.ip)?.location ?? '';
   return tokens.map((t) => ({
     id: t.family,
     device: describeDevice(t.userAgent),
+    browserVersion: browserVersion(t.userAgent),
     ip: t.ip,
+    location: locationOf(t),
     signedInAt: t.sessionStartedAt,
     // A token is issued at sign-in and at every refresh (about every 15 minutes while in use).
     lastActiveAt: t.createdAt,

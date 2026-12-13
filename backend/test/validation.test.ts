@@ -206,6 +206,7 @@ const NO_INPUT = [
   'GET /api/auth/me',
   'POST /api/auth/logout-all',
   'GET /api/auth/sessions',
+  'POST /api/auth/sessions/revoke-others',
   'GET /api/auth/devices',
   'POST /api/auth/devices/revoke-all',
   'GET /api/users/profile',
