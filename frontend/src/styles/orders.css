@@ -17,13 +17,13 @@
 }
 
 .order-badge--placed {
-  background: var(--primary-soft);
-  color: var(--primary);
+  background: rgba(234, 179, 8, 0.18);
+  color: #854d0e;
 }
 
 .order-badge--shipped {
-  background: rgba(245, 158, 11, 0.14);
-  color: #b45309;
+  background: var(--primary-soft);
+  color: var(--primary);
 }
 
 .order-badge--delivered {
@@ -36,11 +36,42 @@
   color: var(--danger);
 }
 
-:root[data-theme='dark'] .order-badge--shipped {
-  color: #fbbf24;
+:root[data-theme='dark'] .order-badge--placed {
+  color: #facc15;
 }
 
 /* ---------- Order list (My orders) ---------- */
+.order-card__parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  margin: 0;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  list-style: none;
+}
+
+@media (max-width: 760px) {
+  .order-card__parts {
+    padding-inline: 16px;
+  }
+}
+
+.order-card__parts li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: 13.5px;
+}
+
+.order-card__parts li > span:first-child {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+
 .order-list {
   display: grid;
   gap: 16px;

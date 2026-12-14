@@ -54,6 +54,11 @@ export default function SellerOrderTable({ orders, loading, onUpdate, onCancel }
                   <Avatar user={{ name: o.customerName, avatar: o.customerAvatar }} size={34} />
                   <div>
                     <span className="admin-table__name">{o.customerName}</span>
+                    {o.customerEmail && (
+                      <small className="so-customer__email" title={o.customerEmail}>
+                        {o.customerEmail}
+                      </small>
+                    )}
                     {o.city && (
                       <small>
                         <MapPin size={11} aria-hidden="true" /> {o.city}

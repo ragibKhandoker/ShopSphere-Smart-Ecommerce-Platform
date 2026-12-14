@@ -28,6 +28,7 @@ import {
   formatDateTime,
   isOnTheWay,
   itemCount,
+  onlySellerPart,
   statusMessage,
   unitsOf,
 } from '../../utils/orderStatus.ts';
@@ -169,7 +170,7 @@ export default function OrderDetailsPage() {
   const a = order.shippingAddress;
   const parts = order.fulfillments;
   // Sent by one seller: every step they take is shown. With several, each package shows its own.
-  const onlyPart = parts.length === 1 && parts[0].seller ? parts[0] : null;
+  const onlyPart = onlySellerPart(order);
   const shipment = onlyPart?.shipment ?? (parts.some((f) => f.shipment) && parts.length > 1 ? undefined : order.shipment);
 
   return (

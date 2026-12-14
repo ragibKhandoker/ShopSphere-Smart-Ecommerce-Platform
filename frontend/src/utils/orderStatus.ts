@@ -41,6 +41,9 @@ export const nextForPart = (status: FulfillmentStatus): AdminStep[] => {
 
 export const isOnTheWay = (status: FulfillmentStatus) => status === 'shipped' || status === 'out_for_delivery';
 
+/** The part of an order that one seller sends as a whole: its own steps then say more than the order's status. */
+export const onlySellerPart = ({ fulfillments: [part, ...others] }: Pick<Order, 'fulfillments'>) => (part?.seller && !others.length ? part : null);
+
 /** The lines that belong to one part. */
 export const itemsOf = (order: Pick<Order, 'items'>, part: Fulfillment) => order.items.filter((i) => i.seller === part.seller);
 

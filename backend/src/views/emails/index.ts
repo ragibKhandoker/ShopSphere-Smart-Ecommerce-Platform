@@ -1,6 +1,6 @@
 import { securityAlertEmail, welcomeEmail } from './accountEmails.ts';
 import { cancellationEmail } from './cancellationEmails.ts';
-import { orderConfirmationEmail, orderShippedEmail, orderStatusEmail, packageUpdateEmail, paymentConfirmationEmail } from './orderEmails.ts';
+import { newOrderEmail, orderConfirmationEmail, orderShippedEmail, orderStatusEmail, packageUpdateEmail, paymentConfirmationEmail } from './orderEmails.ts';
 
 // Every email the queue can send, by the name stored with the job. Each takes plain data and returns
 // { subject, html, text }. Renaming one leaves jobs that are still waiting without a template.
@@ -8,6 +8,7 @@ export const EMAIL_TEMPLATES = {
   welcome: welcomeEmail,
   securityAlert: securityAlertEmail,
   orderConfirmation: orderConfirmationEmail,
+  newOrder: newOrderEmail,
   paymentConfirmation: paymentConfirmationEmail,
   orderShipped: orderShippedEmail,
   orderStatus: orderStatusEmail,

@@ -434,6 +434,7 @@ const sellerOrderFields = {
   paymentStatus,
   customerName: str,
   customerAvatar: str,
+  customerEmail: orNull(str),
   city: str,
   hasNote: bool,
   subtotal: num,

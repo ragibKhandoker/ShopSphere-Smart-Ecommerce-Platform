@@ -32,8 +32,10 @@ revenue, and only then can its products be reviewed. When an admin marks a whole
 
 ## What a seller sees
 
-- Only their own lines, at the price they were sold for, and their own part's status. Never the order's total, other
-  sellers' products or the customer's email address.
+- Only their own lines, at the price they were sold for, and their own part's status. Never the order's total or
+  other sellers' products.
+- The customer's name and email address in the list and on the details page. The email address only until the part is
+  delivered or cancelled.
 - The street, postal code and phone number only on the details page, and only until the part is delivered or cancelled.
 - An order without their products answers `404`, like one that doesn't exist.
 
@@ -88,7 +90,15 @@ A change that isn't possible (any more) answers `409`. For admins:
 | PATCH | `/api/orders/:id/status` | Optional `fulfillmentId`: only that part |
 | PATCH | `/api/orders/:id/payment` | `{ "status": "paid" }`, for a delivered order |
 
+## What the customer sees
+
+My orders and the order page show the seller's own step (Confirmed, Processing, Packed, ...). When several shops are in
+one order, each shop is listed with its own status. The steps and their history come with `GET /api/orders/:id`.
+
 ## Emails
+
+A new order emails each seller in it once (`newOrder`), with their own items and the order number. The customer's
+address, phone number and email address are not in it: the seller opens the order for those.
 
 Each change of a part emails the customer (`packageUpdate`) with the order number, the shop, the previous and the new
 status, the time, and the tracking details or the reason. See [EMAIL.md](EMAIL.md).

@@ -39,7 +39,7 @@ interface OrderDoc {
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
   paidAt?: Date;
-  user?: { name?: string; avatar?: string } | null;
+  user?: { name?: string; avatar?: string; email?: string } | null;
   shippingAddress: { fullName: string; phone: string; street: string; city: string; state: string; postalCode: string; country: string };
   items: { product: Id; title: string; image: string; price: number; quantity: number; cancelledQuantity?: number; seller?: Id }[];
   fulfillments: FulfillmentRecord[];
@@ -71,6 +71,8 @@ const sellerOrder = (order: OrderDoc, part: FulfillmentRecord, me: Id): BeforeJs
   paymentStatus: paymentOf(order, part, me),
   customerName: order.user?.name ?? 'Deleted account',
   customerAvatar: order.user?.avatar ?? '',
+  // For questions about the order, so only as long as there is something to deliver.
+  customerEmail: (OPEN_STATUSES.includes(part.status) && order.user?.email) || null,
   city: order.shippingAddress?.city ?? '',
   hasNote: Boolean(order.sellerNote),
   items: order.items
@@ -127,7 +129,7 @@ const sellerOrderDetails = async (order: OrderDoc, part: FulfillmentRecord, me: 
   };
 };
 
-const CUSTOMER = { path: 'user', select: 'name avatar' };
+const CUSTOMER = { path: 'user', select: 'name avatar email' };
 
 const loadOrder = async (me: Id, orderId: string) => {
   const order = (await Order.findOne({ _id: orderId, 'fulfillments.seller': me })

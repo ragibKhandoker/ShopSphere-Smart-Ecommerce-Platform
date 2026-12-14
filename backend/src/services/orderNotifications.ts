@@ -11,7 +11,7 @@ import Order, {
 import User from '../models/User.js';
 import type { EmailData, EmailTemplate } from '../views/emails/index.ts';
 import type { CancellationEmailData } from '../views/emails/cancellationEmails.ts';
-import type { OrderEmailData, Shipment } from '../views/emails/orderEmails.ts';
+import type { NewOrderEmailData, OrderEmailData, Shipment } from '../views/emails/orderEmails.ts';
 import { queueEmail } from './emailService.ts';
 
 // Emails about an order.
@@ -23,6 +23,8 @@ import { queueEmail } from './emailService.ts';
 // 'paid' must only be added where the server itself knows that the money arrived: today when an admin
 // marks a cash on delivery order as delivered or confirms its payment, later in the verified callback of
 // a payment gateway.
+//
+// 'placed' also tells every seller in the order about their own items.
 //
 // An event is about the whole order ('shipped'), about the part of one seller ('shipped:<part id>'), or about
 // a cancellation ('cancellation:<its id>'), which the sellers of the items hear about too.
@@ -117,6 +119,27 @@ const packageEmailData = (order: OrderDoc, name: string, status: string, partId:
     orderCancelled: order.statusHistory.some((e) => e.status === 'cancelled'),
   };
 };
+
+/** The new order, for each seller in it: only their own items, as they were ordered. */
+const newOrderMails = (order: OrderDoc, customerName: string) =>
+  order.fulfillments.flatMap(({ seller }) => {
+    if (!seller) return []; // ShopSphere's own products: admins see them in their list.
+    const items = order.items
+      .filter((i) => i.seller?.equals(seller))
+      .map(({ title, image, price, quantity }) => ({ title, image, price, quantity }));
+    const data: Omit<NewOrderEmailData, 'name'> = {
+      orderId: String(order._id),
+      orderNumber: order.orderNumber,
+      placedAt: order.createdAt,
+      items,
+      subtotal: items.reduce((sum, i) => sum + i.price * i.quantity, 0),
+      customerName,
+      city: order.shippingAddress.city,
+      paymentMethod: order.paymentMethod,
+      ...(order.sellerNote && { sellerNote: order.sellerNote }),
+    };
+    return [{ seller, data }];
+  });
 
 // ---------- Cancellations ----------
 
@@ -246,6 +269,13 @@ export const queueOrderEmails = async (orderId: mongoose.Types.ObjectId | string
         // A deleted account has nobody to tell.
         const email = user && emailFor(order, user.name, event as OrderEvent | FulfillmentEvent);
         if (email) done = await queueEmail({ key, to: user.email, template: email.template, data: email.data as EmailData<EmailTemplate> });
+        if (event === 'placed') {
+          for (const { seller, data } of newOrderMails(order, user?.name ?? 'Deleted account')) {
+            const person = await accountOf(seller);
+            const saved = !person || (await queueEmail({ key: `${key}:${seller}`, to: person.email, template: 'newOrder', data: { ...data, name: person.name } }));
+            done &&= saved;
+          }
+        }
       }
       if (done) await Order.updateOne({ _id: order._id }, { $pull: { pendingEmails: event } }, { timestamps: false });
     }

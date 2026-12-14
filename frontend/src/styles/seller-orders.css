@@ -6,19 +6,23 @@
 
 /* ---------- Status badges of one seller's part ---------- */
 .order-badge--pending {
-  background: var(--accent-soft);
-  color: #c2410c;
+  background: rgba(234, 179, 8, 0.18);
+  color: #854d0e;
 }
 
-.order-badge--confirmed,
-.order-badge--processing {
+.order-badge--confirmed {
   background: rgba(37, 125, 224, 0.12);
   color: #1d64b8;
 }
 
+.order-badge--processing {
+  background: rgba(192, 38, 211, 0.12);
+  color: #a21caf;
+}
+
 .order-badge--packed {
-  background: var(--primary-soft);
-  color: var(--primary);
+  background: rgba(8, 145, 178, 0.13);
+  color: #0e7490;
 }
 
 .order-badge--out_for_delivery {
@@ -32,11 +36,19 @@
 }
 
 :root[data-theme='dark'] .order-badge--pending {
-  color: #fb923c;
+  color: #facc15;
 }
 
-:root[data-theme='dark'] :is(.order-badge--confirmed, .order-badge--processing) {
+:root[data-theme='dark'] .order-badge--confirmed {
   color: #7db8f5;
+}
+
+:root[data-theme='dark'] .order-badge--processing {
+  color: #e879f9;
+}
+
+:root[data-theme='dark'] .order-badge--packed {
+  color: #22d3ee;
 }
 
 :root[data-theme='dark'] .order-badge--out_for_delivery {
@@ -81,10 +93,15 @@
   gap: 14px;
 }
 
+/* The total is twice as wide, so that seven cards fill the rows of four, and of two on phones. */
 .so-cards {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
+}
+
+.so-card:first-child {
+  grid-column: span 2;
 }
 
 .so-card {
@@ -118,9 +135,14 @@
   color: var(--primary);
 }
 
-.so-card__icon--accent {
-  background: var(--accent-soft);
-  color: var(--accent);
+.so-card__icon--neutral {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.so-card__icon--purple {
+  background: rgba(192, 38, 211, 0.12);
+  color: #c026d3;
 }
 
 .so-card__icon--info {
@@ -129,8 +151,8 @@
 }
 
 .so-card__icon--warning {
-  background: rgba(245, 158, 11, 0.14);
-  color: #d97706;
+  background: rgba(234, 179, 8, 0.18);
+  color: #ca8a04;
 }
 
 .so-card__icon--success {
@@ -305,6 +327,15 @@
 }
 
 /* ---------- List ---------- */
+/* A long address is cut off; all of it is in the title and on the details page. */
+.admin-table .so-customer .so-customer__email {
+  display: block;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .so-table th,
 .so-table td {
   padding-left: 12px;
@@ -818,9 +849,10 @@
 }
 
 /* ---------- Responsive ---------- */
-@media (max-width: 1400px) {
-  .so-cards {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+/* Six columns side by side: the actions need the room more than the address does. */
+@media (min-width: 1401px) {
+  .admin-table .so-customer .so-customer__email {
+    max-width: 112px;
   }
 }
 

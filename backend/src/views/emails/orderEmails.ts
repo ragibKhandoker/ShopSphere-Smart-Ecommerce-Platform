@@ -49,7 +49,7 @@ const PAYMENT_LABELS: Record<string, string> = { cod: 'Cash on delivery' };
 
 export const moment = (d: Date) => d.toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Dhaka' });
 const orderPath = (d: { orderId: string }) => `/my-orders/${d.orderId}`;
-const paymentLabel = (d: OrderEmailData) => PAYMENT_LABELS[d.paymentMethod] ?? d.paymentMethod;
+const paymentLabel = (d: { paymentMethod: string }) => PAYMENT_LABELS[d.paymentMethod] ?? d.paymentMethod;
 
 /** A small copy of the photo. Photos on our own server have no public address, so they are left out. */
 const thumbnail = (url: string) => {
@@ -133,9 +133,9 @@ const addressLines = ({ shippingAddress: a }: OrderEmailData) => [
 const addressBlock = (d: OrderEmailData) => `<h2 style="margin:0 0 6px;font-size:15px;color:#0F172A;">Delivery address</h2>
     <p style="margin:0 0 24px;font-size:14px;line-height:21px;color:#475569;">${addressLines(d).map(escapeHtml).join('<br>')}</p>`;
 
-const noteBlock = (d: OrderEmailData) =>
+const noteBlock = (d: { sellerNote?: string }, title = 'Your note to the seller') =>
   d.sellerNote
-    ? `<h2 style="margin:0 0 6px;font-size:15px;color:#0F172A;">Your note to the seller</h2>
+    ? `<h2 style="margin:0 0 6px;font-size:15px;color:#0F172A;">${title}</h2>
     <p style="margin:0 0 24px;font-size:14px;line-height:21px;color:#475569;word-break:break-word;">${escapeHtml(d.sellerNote).replaceAll('\n', '<br>')}</p>`
     : '';
 
@@ -263,6 +263,46 @@ export const orderStatusEmail = (d: OrderEmailData & { status: StatusEmail }) =>
     html: [facts(rows)],
     text: factsText(rows),
   });
+};
+
+// ---------- A new order, for each seller in it ----------
+
+export interface NewOrderEmailData {
+  /** The seller's. */
+  name: string;
+  orderId: string;
+  orderNumber: string;
+  placedAt: Date;
+  /** Only what this seller sold, before coupons. */
+  items: EmailItem[];
+  subtotal: number;
+  customerName: string;
+  city: string;
+  paymentMethod: string;
+  sellerNote?: string;
+}
+
+/** The address, phone number and email of the customer stay in the Seller Center. */
+export const newOrderEmail = (d: NewOrderEmailData) => {
+  const rows: [string, string | undefined][] = [
+    ['Order', `#${d.orderNumber}`],
+    ['Date', moment(d.placedAt)],
+    ['Customer', d.customerName],
+    ['Deliver to', d.city],
+    ['Payment', paymentLabel(d)],
+    ['Your items', money(d.subtotal)],
+  ];
+  return build(
+    { name: d.name, orderNumber: d.orderNumber, path: `/seller/orders/${d.orderId}`, because: `you sell on ${BRAND} and order #${d.orderNumber} has items of yours` },
+    {
+      subject: `New order: #${d.orderNumber}`,
+      title: 'You have a new order',
+      intro: 'A customer ordered the items below. Please confirm the order in the Seller Center, so they know you’re on it.',
+      html: [facts(rows), itemList(d.items), noteBlock(d, 'Customer note')],
+      text: [...factsText(rows), '', ...itemListText(d.items), ...(d.sellerNote ? ['', 'Customer note:', d.sellerNote] : [])],
+      cta: 'View and confirm',
+    },
+  );
 };
 
 // ---------- One seller's part of an order ----------

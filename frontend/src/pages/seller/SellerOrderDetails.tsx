@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowLeft, CircleX, Lock, MapPin, MessageCircleQuestionMark, PackageSearch, Phone, Wallet } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CircleX, Lock, Mail, MapPin, MessageCircleQuestionMark, PackageSearch, Phone, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../../api/client.ts';
@@ -250,6 +250,11 @@ export default function SellerOrderDetails() {
                 <small>ShopSphere customer</small>
               </div>
             </div>
+            {order.customerEmail && (
+              <a href={`mailto:${order.customerEmail}?subject=${encodeURIComponent(`Your ShopSphere order #${order.orderNumber}`)}`} className="so-phone">
+                <Mail size={15} aria-hidden="true" /> {order.customerEmail}
+              </a>
+            )}
           </AccountPanel>
 
           <AccountPanel title="Customer Note">
@@ -280,7 +285,7 @@ export default function SellerOrderDetails() {
               </a>
             ) : (
               <p className="so-private">
-                <Lock size={14} aria-hidden="true" /> The street and phone number are hidden once an order is finished.
+                <Lock size={14} aria-hidden="true" /> The street, phone number and email are hidden once an order is finished.
               </p>
             )}
           </AccountPanel>

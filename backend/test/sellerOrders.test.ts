@@ -171,7 +171,8 @@ describe('what a seller sees', () => {
     assert.deepEqual([order.status, order.paymentStatus, order.paymentMethod], ['pending', 'pending', 'cod']);
     assert.deepEqual(order.nextStatuses, ['confirmed']);
     assert.deepEqual(order.items.map((i: { title: string; quantity: number; price: number }) => [i.title, i.quantity, i.price]), [['Galaxy Phone', 2, 1000], ['Smart Watch', 1, 300]]);
-    assert.ok(!/phone|email|street/i.test(JSON.stringify({ ...order, items: [] })), 'no contact details in the list');
+    assert.equal(order.customerEmail, 'rahim@example.com');
+    assert.ok(!/phone|street/i.test(JSON.stringify({ ...order, items: [] })), 'no phone number or street in the list');
   });
 
   it('another seller’s order doesn’t exist for them', async () => {
@@ -202,14 +203,18 @@ describe('what a seller sees', () => {
     }
   });
 
-  it('shows where to deliver only while there is something to deliver, and never the email address', async () => {
+  it('shows how to reach the customer only while there is something to deliver', async () => {
     const { id } = await place({ phone: 1 });
     const open = await details(id);
     assert.deepEqual([open.deliverTo.phone, open.deliverTo.street, open.items[0].sku], ['+8801712345678', 'House 12, Road 5', 'GH-1']);
-    assert.ok(!JSON.stringify(open).includes('@example.com'));
+    assert.equal(open.customerEmail, 'rahim@example.com');
     await moveTo(id, 'delivered');
     const done = await details(id);
     assert.deepEqual([done.deliverTo.phone, done.deliverTo.street, done.deliverTo.city], [undefined, undefined, 'Dhaka']);
+    assert.ok(!JSON.stringify([done, await list()]).includes('@example.com'));
+    const cancelled = await place({ phone: 1 });
+    await cancel(cancelled.id);
+    assert.equal((await details(cancelled.id)).customerEmail, null);
   });
 });
 
@@ -486,7 +491,7 @@ describe('an admin', () => {
     assert.deepEqual([res.body.order.status, res.body.order.paymentStatus], ['delivered', 'paid']);
     assert.equal((await details(id, 'books')).status, 'delivered');
     const about = (await emails()).filter((e) => !e.key.includes(':packed') && !e.key.includes(':processing') && !e.key.includes(':confirmed')).map((e) => e.template);
-    assert.deepEqual(about, ['orderConfirmation', 'orderShipped', 'orderStatus', 'paymentConfirmation']);
+    assert.deepEqual(about, ['orderConfirmation', 'newOrder', 'newOrder', 'orderShipped', 'orderStatus', 'paymentConfirmation']);
   });
 
   it('can move one part, e.g. ShopSphere’s own products', async () => {
@@ -523,6 +528,18 @@ it('the customer is emailed about every step, with the one before it', async () 
   const mail = renderEmail('packageUpdate', jobs[0].data as never);
   assert.equal(mail.subject, `Order #${order.orderNumber} is confirmed`);
   for (const part of [order.orderNumber, 'Gadget House', 'Pending → Confirmed', 'Galaxy Phone', 'Updated']) assert.ok(mail.html.includes(part) && mail.text.includes(part), part);
+});
+
+it('each seller is emailed once about a new order, with their own items only', async () => {
+  const requestId = crypto.randomUUID();
+  const order = await place({ phone: 2, watch: 1, novel: 1, own: 1 }, 'rahim', { requestId, sellerNote: 'Ring <b>twice</b>' });
+  await place({ phone: 2, watch: 1, novel: 1, own: 1 }, 'rahim', { requestId, sellerNote: 'Ring <b>twice</b>' });
+  const jobs = (await emails()).filter((e) => e.template === 'newOrder');
+  assert.deepEqual(jobs.map((j) => [j.to, j.data.subtotal]), [['gadget@example.com', 2300], ['books@example.com', 500]]);
+  const mail = renderEmail('newOrder', jobs[0].data as never);
+  assert.equal(mail.subject, `New order: #${order.orderNumber}`);
+  for (const part of ['Galaxy Phone', 'Smart Watch', 'Rahim Ahmed', `/seller/orders/${order.id}`]) assert.ok(mail.html.includes(part) && mail.text.includes(part), part);
+  for (const secret of ['Bengali Novel', 'ShopSphere Mug', 'rahim@example.com', '1712345678', 'House 12', '<b>twice']) assert.ok(!mail.html.includes(secret), secret);
 });
 
 // ---------- Finding orders ----------

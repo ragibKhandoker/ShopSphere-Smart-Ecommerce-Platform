@@ -25,7 +25,7 @@ export interface SellerCancellation extends Omit<Cancellation, 'type' | 'refund'
   refundStatus: RefundStatus | null;
 }
 
-/** An order as a seller sees it: only their own lines and status, no customer contact details. */
+/** An order as a seller sees it: only their own lines and status. */
 export interface SellerOrder {
   id: string;
   orderNumber: string;
@@ -43,6 +43,8 @@ export interface SellerOrder {
   paymentStatus: PaymentStatus;
   customerName: string;
   customerAvatar: string;
+  /** null once their part is finished, like the street and phone number, or when the account was deleted. */
+  customerEmail: string | null;
   city: string;
   /** The customer left a note; it is in the details. */
   hasNote: boolean;

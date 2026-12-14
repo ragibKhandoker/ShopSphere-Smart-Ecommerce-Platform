@@ -6,7 +6,7 @@ import { ordersApi } from '../../api/ordersApi.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
 import { memberSinceText } from '../../components/account/ProfileForm.tsx';
 import ProfileSetupCard from '../../components/account/ProfileSetupCard.tsx';
-import OrderStatusBadge from '../../components/orders/OrderStatusBadge.tsx';
+import OrderProgress from '../../components/orders/OrderProgress.tsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useShop } from '../../context/ShopContext.tsx';
 import { useWishlist } from '../../context/WishlistContext.tsx';
@@ -235,7 +235,7 @@ export default function AccountOverview() {
                       {formatDate(o.createdAt)} · {itemCount(o)} {itemCount(o) === 1 ? 'item' : 'items'}
                     </small>
                   </span>
-                  <OrderStatusBadge status={o.status} />
+                  <OrderProgress order={o} />
                   <strong className="recent-orders__total">{formatPrice(o.total)}</strong>
                   <ChevronRight size={18} className="recent-orders__chev" aria-hidden="true" />
                 </Link>

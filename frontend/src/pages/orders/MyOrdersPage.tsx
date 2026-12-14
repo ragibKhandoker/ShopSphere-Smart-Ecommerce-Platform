@@ -3,13 +3,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ordersApi } from '../../api/ordersApi.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
-import OrderStatusBadge from '../../components/orders/OrderStatusBadge.tsx';
+import OrderProgress, { PackageProgress } from '../../components/orders/OrderProgress.tsx';
 import PartlyCancelled from '../../components/orders/PartlyCancelled.tsx';
 import type { Order } from '../../types/order.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
 import { formatPrice } from '../../utils/format.js';
 import { fixedImg } from '../../utils/image.js';
-import { PAYMENT_LABELS, formatDate, itemCount, statusMessage, unitsOf } from '../../utils/orderStatus.ts';
+import { FULFILLMENT_MESSAGES, PAYMENT_LABELS, formatDate, itemCount, onlySellerPart, statusMessage, unitsOf } from '../../utils/orderStatus.ts';
 
 const PAGE_SIZE = 10;
 const THUMBS = 4;
@@ -17,6 +17,7 @@ const THUMBS = 4;
 function OrderCard({ order }: { order: Order }) {
   const count = itemCount(order);
   const extra = order.items.length - THUMBS;
+  const part = onlySellerPart(order);
   return (
     <li className={`order-card order-card--${order.status}`}>
       <div className="order-card__head">
@@ -40,7 +41,7 @@ function OrderCard({ order }: { order: Order }) {
         </div>
         <div className="order-card__badges">
           {order.partiallyCancelled && <PartlyCancelled />}
-          <OrderStatusBadge status={order.status} />
+          <OrderProgress order={order} />
         </div>
       </div>
 
@@ -60,7 +61,7 @@ function OrderCard({ order }: { order: Order }) {
             {order.items.length > 1 && ` and ${order.items.length - 1} more`}
           </p>
           <small>
-            {count} {count === 1 ? 'item' : 'items'} · {statusMessage(order)}
+            {count} {count === 1 ? 'item' : 'items'} · {part && !order.partiallyCancelled ? FULFILLMENT_MESSAGES[part.status] : statusMessage(order)}
           </small>
         </div>
         {order.fulfillments.some((f) => f.customerCancel === 'cancel') && (
@@ -73,6 +74,7 @@ function OrderCard({ order }: { order: Order }) {
           <ChevronRight size={16} />
         </Link>
       </div>
+      <PackageProgress order={order} />
     </li>
   );
 }

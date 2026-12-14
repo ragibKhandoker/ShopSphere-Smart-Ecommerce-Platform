@@ -1,4 +1,4 @@
-import { CheckCircle2, CircleX, Clock, Cog, ShoppingBag, Truck } from 'lucide-react';
+import { BadgeCheck, CheckCircle2, CircleX, Clock, Cog, ShoppingBag, Truck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { FulfillmentStatus } from '../../../types/order.ts';
 import type { SellerOrderStats as Stats } from '../../../types/seller.ts';
@@ -6,10 +6,11 @@ import { formatCount } from '../../../utils/dashboard.ts';
 import { formatPrice } from '../../../utils/format.js';
 
 const CARDS = [
-  { status: 'all', title: 'Total orders', icon: ShoppingBag, tone: 'primary' },
-  { status: 'pending', title: 'Pending', icon: Clock, tone: 'accent' },
-  { status: 'processing', title: 'Processing', icon: Cog, tone: 'info' },
-  { status: 'shipped', title: 'Shipped', icon: Truck, tone: 'warning' },
+  { status: 'all', title: 'Total orders', icon: ShoppingBag, tone: 'neutral' },
+  { status: 'pending', title: 'Pending', icon: Clock, tone: 'warning' },
+  { status: 'confirmed', title: 'Confirmed', icon: BadgeCheck, tone: 'info' },
+  { status: 'processing', title: 'Processing', icon: Cog, tone: 'purple' },
+  { status: 'shipped', title: 'Shipped', icon: Truck, tone: 'primary' },
   { status: 'delivered', title: 'Delivered', icon: CheckCircle2, tone: 'success' },
   { status: 'cancelled', title: 'Cancelled', icon: CircleX, tone: 'danger' },
 ] as const;
@@ -27,7 +28,8 @@ export default function SellerOrderStats({ stats, active, hrefFor }: SellerOrder
   const hints: Record<(typeof CARDS)[number]['status'], string> = {
     all: `${formatCount(stats?.itemsSold ?? 0)} items sold`,
     pending: 'Waiting for you',
-    processing: `${count('confirmed')} confirmed · ${count('packed')} packed`,
+    confirmed: 'Ready to prepare',
+    processing: `${count('packed')} packed`,
     shipped: `${count('out_for_delivery')} out for delivery`,
     delivered: 'Handed over',
     cancelled: 'Not sold',
