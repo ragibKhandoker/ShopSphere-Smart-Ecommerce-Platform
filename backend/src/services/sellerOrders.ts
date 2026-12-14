@@ -7,6 +7,7 @@ import type {
   SellerOrderCounts,
   SellerOrderDetails,
   SellerOrderEvent,
+  SellerOrderNote,
   SellerOrderStats,
   UpdateSellerOrderRequest,
 } from '@shopsphere/shared';
@@ -16,7 +17,7 @@ import Product from '../models/Product.js';
 import User from '../models/User.js';
 import type { BeforeJson } from '../utils/apiResponse.ts';
 import { OBJECT_ID_RE, skipFor } from '../validators/commonValidator.ts';
-import type { SellerOrderFilters } from '../validators/sellerValidator.ts';
+import type { SellerNoteFilters, SellerOrderFilters } from '../validators/sellerValidator.ts';
 import { betweenDays, DAY_MS, today } from '../utils/days.ts';
 import { changeFulfillments, type FulfillmentRecord } from './fulfillments.ts';
 import { containing } from './inventory.ts';
@@ -248,6 +249,37 @@ export const listSellerOrders = async (me: Id, filters: SellerOrderFilters) => {
 
 export const latestSellerOrders = async (me: Id, limit: number) =>
   present(await Order.find({ 'fulfillments.seller': me }).sort({ createdAt: -1 }).limit(limit).populate(CUSTOMER).lean(), me);
+
+// ---------- The customers' notes ----------
+
+/** Only notes of orders with something of this seller in it. */
+export const listSellerNotes = async (me: Id, { status, search, page, limit }: SellerNoteFilters) => {
+  // ($gt: '' leaves out null, which is what an order without a note has.)
+  const notes = (show: SellerNoteFilters['status']): Condition => ({
+    'items.seller': me,
+    sellerNote: { $gt: '' },
+    fulfillments: { $elemMatch: { seller: me, ...(show === 'open' && { status: { $in: OPEN_STATUSES } }) } },
+  });
+  const match: Condition = search ? { $and: [notes(status), { $or: [await searchFilter(me, search), { sellerNote: containing(search) }] }] } : notes(status);
+  const [docs, total, all, open] = await Promise.all([
+    Order.find(match).sort(SORTS.newest).skip(skipFor({ page, limit })).limit(limit).populate(CUSTOMER).lean(),
+    Order.countDocuments(match),
+    Order.countDocuments(notes('all')),
+    Order.countDocuments(notes('open')),
+  ]);
+  return {
+    notes: (docs as unknown as OrderDoc[]).flatMap((order): BeforeJson<SellerOrderNote>[] => {
+      const part = partOf(order, me);
+      if (!part) return [];
+      const { id, orderNumber, createdAt, status, customerName, customerAvatar, items } = sellerOrder(order, part, me);
+      return [{ id, orderNumber, createdAt, status, customerName, customerAvatar, items, note: order.sellerNote ?? '' }];
+    }),
+    total,
+    page,
+    pages: Math.max(1, Math.ceil(total / limit)),
+    counts: { all, open },
+  };
+};
 
 // ---------- Statistics ----------
 

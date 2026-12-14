@@ -1,10 +1,11 @@
-import type { PromoCode, PromoCodeFilter, PromoCodeState, PromoCodeStats, PromoCodeType, PromoCodeUsage, SavePromoCodeRequest } from '@shopsphere/shared';
+import type { PromoCode, PromoCodeFilter, PromoCodeOverview, PromoCodeState, PromoCodeStats, PromoCodeType, PromoCodeUsage, SavePromoCodeRequest } from '@shopsphere/shared';
 import mongoose from 'mongoose';
 import Category from '../models/Category.js';
 import Coupon from '../models/Coupon.ts';
 import CouponUsage from '../models/CouponUsage.ts';
 import Order from '../models/Order.ts';
 import Product from '../models/Product.js';
+import User from '../models/User.js';
 import type { BeforeJson } from '../utils/apiResponse.ts';
 import { hasTransactions } from '../utils/transaction.ts';
 import { loadCategoryTree, subtree } from './categoryTree.ts';
@@ -39,6 +40,7 @@ export interface PromoDoc {
   newCustomersOnly?: boolean;
   categories?: Id[];
   products?: Id[];
+  sellers?: Id[];
   usedCount: number;
   createdAt: Date;
   updatedAt: Date;
@@ -62,16 +64,22 @@ const USED_UP = refuse('COUPON_USED_UP', 'This coupon has reached its usage limi
 const usedBefore = (limit: number) =>
   refuse('COUPON_USED', limit === 1 ? 'You have already used this coupon.' : `You have already used this coupon ${limit} times, which is the maximum.`);
 
+/** Is the code only for some of the products? */
+export const isSelective = (c: PromoDoc) => Boolean(c.categories?.length || c.products?.length || c.sellers?.length);
+
 /** The lines the code takes something off. */
 const coveredLines = async (c: PromoDoc, lines: CartLineValue[]) => {
-  if (!c.categories?.length && !c.products?.length) return lines;
+  if (!isSelective(c)) return lines;
   const products = new Set(c.products?.map(String));
+  const sellers = new Set(c.sellers?.map(String));
   const categories = new Set<string>();
   if (c.categories?.length) {
     const tree = await loadCategoryTree();
     for (const id of c.categories) for (const node of tree.byId.has(String(id)) ? subtree(tree.byId.get(String(id))!) : []) categories.add(node.id);
   }
-  return lines.filter((l) => products.has(l.productId) || (l.categoryId !== null && categories.has(l.categoryId)));
+  return lines.filter(
+    (l) => products.has(l.productId) || (l.categoryId !== null && categories.has(l.categoryId)) || (l.sellerId !== null && sellers.has(l.sellerId)),
+  );
 };
 
 /**
@@ -172,14 +180,16 @@ export const releasePromo = async (orderId: Id | string, session?: mongoose.Clie
 
 // ---------- Admin ----------
 
-type WithNames = Omit<PromoDoc, 'categories' | 'products'> & {
+type WithNames = Omit<PromoDoc, 'categories' | 'products' | 'sellers'> & {
   categories?: { _id: Id; name: string }[];
   products?: { _id: Id; title: string; image?: string }[];
+  sellers?: { _id: Id; seller?: { shopName?: string } }[];
 };
 
 const NAMES = [
   { path: 'categories', select: 'name', model: Category },
   { path: 'products', select: 'title image', model: Product },
+  { path: 'sellers', select: 'seller.shopName', model: User },
 ];
 
 const promoView = (c: WithNames, now = new Date()): BeforeJson<PromoCode> => ({
@@ -200,6 +210,7 @@ const promoView = (c: WithNames, now = new Date()): BeforeJson<PromoCode> => ({
   expiresAt: c.expiresAt ?? null,
   categories: (c.categories ?? []).map(({ _id, name }) => ({ id: String(_id), name })),
   products: (c.products ?? []).map(({ _id, title, image }) => ({ id: String(_id), title, image: image ?? '' })),
+  sellers: (c.sellers ?? []).map(({ _id, seller }) => ({ id: String(_id), shopName: seller?.shopName ?? '' })),
   createdAt: c.createdAt,
   updatedAt: c.updatedAt,
 });
@@ -268,6 +279,7 @@ const fieldsOf = (form: SavePromoCodeRequest, adminId: string) => ({
   expiresAt: form.endDate && endOf(form.endDate),
   categories: form.categories,
   products: form.products,
+  sellers: form.sellers,
   updatedBy: adminId,
 });
 
@@ -275,11 +287,16 @@ type Saved = { promoCode: BeforeJson<PromoCode> } | { problem: 'not_found' } | {
 
 const CODE_TAKEN = { errors: { code: 'There is already a coupon with this code' }, conflict: true };
 
-/** Categories and products that were deleted meanwhile. */
-const missingIn = async ({ categories, products }: SavePromoCodeRequest): Promise<{ errors: Record<string, string> } | null> => {
-  const [c, p] = await Promise.all([Category.countDocuments({ _id: { $in: categories } }), Product.countDocuments({ _id: { $in: products } })]);
+/** Categories and products that were deleted meanwhile, and shops that can't sell (any more). */
+const missingIn = async ({ categories, products, sellers }: Pick<SavePromoCodeRequest, 'categories' | 'products' | 'sellers'>): Promise<{ errors: Record<string, string> } | null> => {
+  const [c, p, s] = await Promise.all([
+    Category.countDocuments({ _id: { $in: categories } }),
+    Product.countDocuments({ _id: { $in: products } }),
+    User.countDocuments({ _id: { $in: sellers }, role: 'seller', 'seller.status': 'approved' }),
+  ]);
   if (c < categories.length) return { errors: { categories: 'One of these categories doesn’t exist any more' } };
-  return p < products.length ? { errors: { products: 'One of these products doesn’t exist any more' } } : null;
+  if (p < products.length) return { errors: { products: 'One of these products doesn’t exist any more' } };
+  return s < sellers.length ? { errors: { sellers: 'One of these shops isn’t an approved shop any more' } } : null;
 };
 
 export const createPromo = async (form: SavePromoCodeRequest, adminId: string): Promise<Saved> => {
@@ -304,10 +321,11 @@ export const updatePromo = async (id: string, form: SavePromoCodeRequest, adminI
     return { errors: { usageLimit: `It was already used ${current.usedCount} times. Switch the code off to stop it.` } };
   }
   // Something chosen before may have been deleted since: that is no reason to refuse the rest.
+  const added = (ids: string[], before: Id[] = []) => ids.filter((id) => !before.some((b) => String(b) === id));
   const missing = await missingIn({
-    ...form,
-    categories: form.categories.filter((c) => !current.categories?.some((id) => String(id) === c)),
-    products: form.products.filter((p) => !current.products?.some((id) => String(id) === p)),
+    categories: added(form.categories, current.categories),
+    products: added(form.products, current.products),
+    sellers: added(form.sellers, current.sellers),
   });
   if (missing) return missing;
   try {
@@ -329,6 +347,33 @@ export const deletePromo = async (id: string): Promise<'deleted' | 'not_found' |
   if (!(await Coupon.exists({ _id: id, category: 'promo' }))) return 'not_found';
   const { deletedCount } = await Coupon.deleteOne({ _id: id, category: 'promo', usedCount: 0 });
   return deletedCount ? 'deleted' : 'used';
+};
+
+/** All codes together. */
+export const promoOverview = async (): Promise<PromoCodeOverview> => {
+  const now = new Date();
+  const count = (state: PromoCodeFilter) => Coupon.countDocuments({ $and: [{ category: 'promo' }, stateFilter(state, now)] });
+  const [totalCodes, activeCodes, expiredCodes, [sums], top] = await Promise.all([
+    count('all'),
+    count('active'),
+    count('expired'),
+    CouponUsage.aggregate<{ orders: number; totalDiscount: number }>([{ $group: { _id: null, orders: { $sum: 1 }, totalDiscount: { $sum: '$discount' } } }]),
+    CouponUsage.aggregate<{ _id: Id; orders: number; totalDiscount: number; promo: PromoDoc }>([
+      { $group: { _id: '$coupon', orders: { $sum: 1 }, totalDiscount: { $sum: '$discount' } } },
+      { $sort: { orders: -1, totalDiscount: -1, _id: -1 } },
+      { $limit: 5 },
+      { $lookup: { from: Coupon.collection.name, localField: '_id', foreignField: '_id', as: 'promo' } },
+      { $unwind: '$promo' },
+    ]),
+  ]);
+  return {
+    totalCodes,
+    activeCodes,
+    expiredCodes,
+    orders: sums?.orders ?? 0,
+    totalDiscount: sums?.totalDiscount ?? 0,
+    topCodes: top.map(({ _id, orders, totalDiscount, promo }) => ({ id: String(_id), code: promo.code, state: promoState(promo, now), orders, totalDiscount })),
+  };
 };
 
 type UsageRow = {

@@ -1,4 +1,5 @@
 // Words for coupons, shared by the customer and admin pages.
+import type { OrderCoupon } from '@shopsphere/shared';
 import type { Coupon, CouponState, PromoCode, PromoCodeState, PromoCodeType } from '../types/coupon.ts';
 import { formatPrice } from './format.js';
 
@@ -28,6 +29,10 @@ export const PROMO_TYPE_LABELS: Record<PromoCodeType, string> = {
 
 /** "20%", "৳200" or "Free shipping". */
 export const promoAmount = (p: Pick<PromoCode, 'type' | 'value'>) => (p.type === 'free_shipping' ? PROMO_TYPE_LABELS.free_shipping : couponAmount({ type: p.type, value: p.value }));
+
+/** What a placed order says about its discount: "20% off products for ৳5,000, at most ৳800". Nothing for free delivery. */
+export const orderCouponTerms = (c: OrderCoupon) =>
+  c.type === 'free_shipping' ? '' : `${promoAmount(c)} off products for ${formatPrice(c.eligibleSubtotal)}${c.maxDiscount ? `, at most ${formatPrice(c.maxDiscount)}` : ''}`;
 
 /** "3 of 100 used" */
 export const promoUses = (p: Pick<PromoCode, 'usedCount' | 'usageLimit'>) => `${p.usedCount} ${p.usageLimit === null ? 'used, no limit' : `of ${p.usageLimit} used`}`;

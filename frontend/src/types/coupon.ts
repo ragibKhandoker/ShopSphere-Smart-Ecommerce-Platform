@@ -10,6 +10,7 @@ export type {
   PromoCodeAnalyticsResponse as PromoCodeAnalytics,
   PromoCodeFilter,
   PromoCodeListResponse as PromoCodePage,
+  PromoCodeOverview,
   PromoCodeState,
   PromoCodeType,
   SavePromoCodeRequest as PromoCodeInput,

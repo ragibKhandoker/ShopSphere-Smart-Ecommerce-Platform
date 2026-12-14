@@ -71,16 +71,16 @@ export const validateCoupon = async (req: Request, res: Reply<ValidateCouponResp
   const { items, code } = validated(req, validateCouponRequest).body;
 
   const products = (await Product.find({ _id: { $in: items.map((i) => i.productId) }, ...ORDERABLE })
-    .select('price categoryId')
-    .lean()) as unknown as { _id: mongoose.Types.ObjectId; price: number; categoryId?: unknown }[];
+    .select('price categoryId seller')
+    .lean()) as unknown as { _id: mongoose.Types.ObjectId; price: number; categoryId?: unknown; seller?: unknown }[];
   const found = new Map(products.map((p) => [String(p._id), p]));
   if (items.some((i) => !found.has(i.productId))) {
     return fail(res, 409, 'PRODUCT_UNAVAILABLE', 'A product in your cart is no longer available. Please remove it and try again.');
   }
   const lines = valuesOf(
     items.map(({ productId, quantity }) => {
-      const { price, categoryId } = found.get(productId)!;
-      return { productId, quantity, price, categoryId: categoryId ? String(categoryId) : null };
+      const { price, categoryId, seller } = found.get(productId)!;
+      return { productId, quantity, price, categoryId: categoryId ? String(categoryId) : null, sellerId: seller ? String(seller) : null };
     }),
   );
 

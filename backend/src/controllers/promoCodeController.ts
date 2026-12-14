@@ -1,7 +1,7 @@
-import type { ApiMessage, PromoCodeAnalyticsResponse, PromoCodeListResponse, PromoCodeResponse, SavePromoCodeResponse } from '@shopsphere/shared';
+import type { ApiMessage, PromoCodeAnalyticsResponse, PromoCodeListResponse, PromoCodeOverviewResponse, PromoCodeResponse, SavePromoCodeResponse } from '@shopsphere/shared';
 import type { Request, Response } from 'express';
 import { validated } from '../middleware/validateMiddleware.ts';
-import { createPromo, deletePromo, findPromo, listPromos, promoAnalytics, setPromoEnabled, updatePromo } from '../services/promoCodes.ts';
+import { createPromo, deletePromo, findPromo, listPromos, promoAnalytics, promoOverview, setPromoEnabled, updatePromo } from '../services/promoCodes.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
 import { skipFor } from '../validators/commonValidator.ts';
 import {
@@ -24,6 +24,11 @@ export const listPromoCodes = async (req: Request, res: Reply<PromoCodeListRespo
   const { status, search, page, limit } = validated(req, listPromoCodesRequest).query;
   const { total, ...list } = await listPromos({ status, search, skip: skipFor({ page, limit }), limit });
   res.json({ success: true, ...list, total, page, pages: Math.max(1, Math.ceil(total / limit)) });
+};
+
+// GET /api/admin/promo-codes/analytics   All codes together, and the most used ones.
+export const getPromoCodeOverview = async (_req: Request, res: Reply<PromoCodeOverviewResponse>) => {
+  res.json({ success: true, overview: await promoOverview() });
 };
 
 // GET /api/admin/promo-codes/:id

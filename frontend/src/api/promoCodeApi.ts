@@ -4,6 +4,7 @@ import type {
   ApiMessage,
   PromoCodeAnalyticsResponse,
   PromoCodeListResponse,
+  PromoCodeOverviewResponse,
   PromoCodeQuery,
   PromoCodeResponse,
   SavePromoCodeRequest,
@@ -22,5 +23,7 @@ export const promoCodeApi = {
   setEnabled: (id: string, enabled: boolean) => send<SavePromoCodeResponse>('PATCH', `${url(id)}/status`, { enabled } satisfies SetPromoCodeStatusRequest),
   /** Only a code that was never used. */
   remove: (id: string) => send<ApiMessage>('DELETE', url(id)),
+  /** All codes together, and the most used ones. */
+  overview: () => request<PromoCodeOverviewResponse>('/admin/promo-codes/analytics'),
   analytics: (id: string, page = 1) => request<PromoCodeAnalyticsResponse>(`${url(id)}/analytics${toQuery({ page, limit: 10 })}`),
 };

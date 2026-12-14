@@ -41,7 +41,12 @@ The same page lists every coupon (status, dates, order number), searchable by co
    prices itself and returns the discount. This does not use the coupon up.
 2. `POST /api/orders` with `couponCode` checks everything again and uses the coupon in one atomic update. Of two
    orders placed at the same moment, only one gets it. A coupon problem means no order is placed.
-3. The order keeps `couponCode` and `discount`, and shows them on the order page and in the emails.
+3. The order keeps `couponCode` and `discount`, and shows them on the order page and in the emails. `Order.coupon` has
+   the coupon as it was at that moment: its id, type, value, maximum, and what the products cost that it was for
+   (`eligibleSubtotal`). It never changes. Orders from before this was added don't have it.
+
+The checkout keeps the applied code (only the code) in `sessionStorage` for this tab. After a reload it asks the server
+again what it takes off now.
 
 - The minimum purchase and free delivery are counted on the product prices before the discount and without delivery.
 - With cash on delivery, a coupon is used when the order is **placed**.
@@ -60,7 +65,7 @@ Admins make and change them on `/admin/coupons`.
 | Start and end date | Days in Bangladesh. Both days count |
 | Total limit, limit per customer | Counted in orders. Empty: no limit |
 | First order only | The customer has no other order that isn't cancelled |
-| Categories and products | Only these get the discount, with all sub-categories. None chosen: everything |
+| Categories, products and shops | Only these get the discount: a product that is in one of the categories (or below it), **or** is one of the products, **or** is sold by one of the shops. None chosen: everything |
 | Switched on | Off: nobody can use it |
 
 - Capital letters and spaces don't matter: ` save 20 ` is `SAVE20`.
@@ -68,6 +73,12 @@ Admins make and change them on `/admin/coupons`.
 - A code that was used can't be renamed or deleted, only switched off. Placed orders keep their discount, whatever
   is changed later.
 - Codes starting with `WELCOME-` are kept for new members.
+
+## Numbers
+
+The top of `/admin/coupons` shows all codes together: how many there are, are active and have expired, how often they
+were used, what customers saved, and the five most used ones. The page of one code has its own numbers and lists the
+orders. Both leave out orders that were cancelled as a whole.
 
 ## Counting the uses
 
@@ -101,6 +112,7 @@ total, and the customer decides.
 | GET, POST | `/api/admin/promo-codes` | 🔒 Admin. Query: `status` (`all`, `active`, `scheduled`, `used_up`, `expired`, `disabled`), `search`, `page`, `limit` |
 | GET, PUT, DELETE | `/api/admin/promo-codes/:id` | 🔒 Admin. `PUT` replaces all rules |
 | PATCH | `/api/admin/promo-codes/:id/status` | 🔒 Admin. Body: `enabled` |
+| GET | `/api/admin/promo-codes/analytics` | 🔒 Admin. All codes together, and the five most used |
 | GET | `/api/admin/promo-codes/:id/analytics` | 🔒 Admin. Orders, customers, total discount, order value, and the orders themselves |
 | GET, PUT | `/api/admin/coupons/settings` | 🔒 Admin. `enabled`, `discountPercent`, `maxDiscount`, `minPurchase`, `validityDays` |
 

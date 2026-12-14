@@ -16,9 +16,11 @@ export const orderTotals = (itemsTotal: number, { discount = 0, shippingDiscount
 
 export interface PricedLine extends CurrentPrice {
   categoryId: string | null;
+  /** null: ShopSphere's own. */
+  sellerId: string | null;
   quantity: number;
 }
 
 /** The lines as the coupon rules need them. */
 export const valuesOf = (lines: PricedLine[]) =>
-  lines.map(({ productId, categoryId, price, quantity }) => ({ productId, categoryId, amount: round2(price * quantity) }));
+  lines.map(({ productId, categoryId, sellerId, price, quantity }) => ({ productId, categoryId, sellerId, amount: round2(price * quantity) }));

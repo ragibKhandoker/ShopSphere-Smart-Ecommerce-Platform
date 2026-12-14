@@ -2,6 +2,7 @@ import type {
   SaveSellerOrderResponse,
   SellerOrderHistoryResponse,
   SellerOrderListResponse,
+  SellerOrderNoteListResponse,
   SellerOrderResponse,
   SellerOrderStatsResponse,
 } from '@shopsphere/shared';
@@ -11,6 +12,7 @@ import type { AuthUser } from '../middleware/authMiddleware.ts';
 import { validated } from '../middleware/validateMiddleware.ts';
 import {
   findSellerOrder,
+  listSellerNotes,
   listSellerOrders,
   moveSellerOrder,
   sellerOrderHistory,
@@ -18,6 +20,7 @@ import {
 } from '../services/sellerOrders.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
 import {
+  listSellerNotesRequest,
   listSellerOrdersRequest,
   sellerOrderRequest,
   updateSellerOrderRequest,
@@ -37,6 +40,12 @@ const notSaved = (res: Response, result: { problem: 'not_found' } | { problem: '
 export const getSellerOrders = async (req: Request, res: Reply<SellerOrderListResponse>) => {
   const { query } = validated(req, listSellerOrdersRequest);
   res.json({ success: true, ...(await listSellerOrders(sellerId(req), query)) });
+};
+
+// GET /api/seller/order-notes?status=all|open&search=&page=&limit=   What customers wrote with their orders.
+export const getSellerOrderNotes = async (req: Request, res: Reply<SellerOrderNoteListResponse>) => {
+  const { query } = validated(req, listSellerNotesRequest);
+  res.json({ success: true, ...(await listSellerNotes(sellerId(req), query)) });
 };
 
 // GET /api/seller/orders/stats

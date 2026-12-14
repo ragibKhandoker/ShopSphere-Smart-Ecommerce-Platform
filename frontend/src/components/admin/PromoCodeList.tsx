@@ -13,7 +13,7 @@ import usePromoCodeActions from '../../hooks/usePromoCodeActions.tsx';
 const FILTERS: PromoCodeFilter[] = ['all', 'active', 'scheduled', 'used_up', 'expired', 'disabled'];
 
 // Every promo code, with how often it was used.
-export default function PromoCodeList() {
+export default function PromoCodeList({ onChanged }: { onChanged: () => void }) {
   const [filter, setFilter] = useState<PromoCodeFilter>('all');
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
@@ -40,7 +40,10 @@ export default function PromoCodeList() {
     load();
   }, [load]);
 
-  const { busy, toggle, askDelete, dialogs } = usePromoCodeActions(load);
+  const { busy, toggle, askDelete, dialogs } = usePromoCodeActions(() => {
+    load();
+    onChanged();
+  });
   const find = (text: string) => {
     setPage(1);
     setQuery(text.trim());

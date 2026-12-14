@@ -17,6 +17,7 @@ import {
   deletePromoCode,
   getPromoCode,
   getPromoCodeAnalytics,
+  getPromoCodeOverview,
   listPromoCodes,
   setPromoCodeStatus,
   updatePromoCode,
@@ -67,6 +68,8 @@ router
   .route('/promo-codes')
   .get(validateRequest(listPromoCodesRequest), listPromoCodes)
   .post(validateRequest(createPromoCodeRequest), createPromoCode);
+// Before '/promo-codes/:id', so "analytics" isn't read as an id.
+router.get('/promo-codes/analytics', getPromoCodeOverview);
 router
   .route('/promo-codes/:id')
   .get(validateRequest(promoCodeRequest), getPromoCode)

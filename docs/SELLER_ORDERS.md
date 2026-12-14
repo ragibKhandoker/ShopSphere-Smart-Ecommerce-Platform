@@ -47,8 +47,12 @@ revenue, and only then can its products be reviewed. When an admin marks a whole
 
 At checkout the customer can leave a note of up to 500 characters (`sellerNote` in `POST /api/orders`, kept in
 `Order.sellerNote`; `null` when there is none). Every seller with a product in the order can read it under "Customer
-Note", the list only says that there is one (`hasNote`), and admins and the customer see it with the order. Nobody can
+Note"; the list of orders only says that there is one (`hasNote`), and admins and the customer see it with the order. Nobody can
 change it later: the field is immutable. It is plain text: HTML in it is shown as typed, never run.
+
+**Customer notes** (`/seller/notes`) lists all notes in full, newest first, with the order, the customer, the date and
+the seller's own products. It can be searched, and limited to orders that still have to be delivered. Notes on orders
+without a product of this seller never appear there.
 
 ## Statistics
 
@@ -73,6 +77,7 @@ All need a seller's access token (`401` without one, `403` for customers and adm
 | --- | --- | --- |
 | GET | `/api/seller/orders` | Query below. `orders`, page details, and `counts` per status |
 | GET | `/api/seller/orders/stats` | The numbers above |
+| GET | `/api/seller/order-notes` | The customers' notes. Query: `status` (`all`, `open`), `search` (also in the note), `page`, `limit` |
 | GET | `/api/seller/orders/:id` | One order with address, tracking and history |
 | GET | `/api/seller/orders/:id/history` | Every change: from, to, when, by whom, note |
 | PATCH | `/api/seller/orders/:id/status` | `{ status, note?, shipment? }`; `shipment` as in [EMAIL.md](EMAIL.md) |

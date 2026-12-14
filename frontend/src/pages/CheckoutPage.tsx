@@ -14,9 +14,9 @@ import { useShop } from '../context/ShopContext.tsx';
 import type { Address, AddressInput } from '../types/account.ts';
 import type { Coupon, CouponQuote } from '../types/coupon.ts';
 import { readApiError } from '../utils/accountValidation.ts';
+import { checkoutCode, orderNote } from '../utils/checkoutDraft.ts';
 import { formatPrice } from '../utils/format.js';
 import { fixedImg } from '../utils/image.js';
-import { orderNote } from '../utils/orderNote.ts';
 
 // Same rules as the backend (models/Order.ts); the server recalculates everything anyway.
 const FREE_SHIPPING_MIN = 999;
@@ -50,6 +50,8 @@ export default function CheckoutPage() {
   const couponCheck = useRef(0);
 
   const userId = user?.id ?? '';
+  // The code that was applied before the page was reloaded; '' once the visitor does something with the codes.
+  const [restored, setRestored] = useState(() => checkoutCode.read(userId));
   const [note, setNote] = useState(() => orderNote.read(userId));
   const [noteError, setNoteError] = useState('');
   const noteField = useRef<HTMLTextAreaElement>(null);
@@ -91,15 +93,18 @@ export default function CheckoutPage() {
         if (check !== couponCheck.current) return;
         updatePrices(next.prices);
         setQuote(next);
+        checkoutCode.save(userId, next.coupon.code);
       } catch (err) {
         if (check !== couponCheck.current) return;
         setQuote(null);
         setCouponError(readApiError(err).message);
+        // Refused. (After a lost connection, reloading the page tries it again.)
+        if (err instanceof ApiError && err.code?.startsWith('COUPON_')) checkoutCode.save(userId, '');
       } finally {
         if (check === couponCheck.current) setCheckingCoupon(false);
       }
     },
-    [itemsKey, updatePrices],
+    [itemsKey, updatePrices, userId],
   );
 
   const removeCoupon = () => {
@@ -107,7 +112,14 @@ export default function CheckoutPage() {
     setCheckingCoupon(false);
     setQuote(null);
     setCouponError('');
+    checkoutCode.save(userId, '');
   };
+
+  // Once, when the page opens: the server works the discount of the kept code out again.
+  useEffect(() => {
+    if (restored && itemsKey !== '[]') applyCoupon(restored);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // The cart can change here (in the cart drawer): the discount is then worked out again.
   const quotedFor = useRef(itemsKey);
@@ -157,6 +169,7 @@ export default function CheckoutPage() {
       if (lastRequest.current.contents !== contents) lastRequest.current = { id: newRequestId(), contents };
       const res = await ordersApi.place({ ...input, requestId: lastRequest.current.id });
       orderNote.save(userId, '');
+      checkoutCode.save(userId, '');
       clearCart();
       navigate(`/my-orders/${res.order.id}`, { replace: true, state: { justPlaced: true } });
     } catch (err) {
@@ -349,7 +362,9 @@ export default function CheckoutPage() {
                 quote={quote}
                 checking={checkingCoupon}
                 disabled={placing}
+                takeFocus={!restored}
                 onRemove={() => {
+                  setRestored('');
                   removeCoupon();
                   setRemovedCoupon(true);
                 }}
@@ -362,7 +377,10 @@ export default function CheckoutPage() {
                 error={couponError}
                 disabled={placing}
                 autoFocus={removedCoupon}
-                onApply={applyCoupon}
+                onApply={(code) => {
+                  setRestored('');
+                  applyCoupon(code);
+                }}
                 onEdit={() => setCouponError('')}
               />
             )}

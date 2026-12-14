@@ -29,9 +29,11 @@ import type {
   Coupon,
   CouponQuote,
   PromoCode,
+  PromoCodeOverview,
   PromoCodeUsage,
   SavePromoCodeRequest,
   Order,
+  OrderCoupon,
   OrderItem,
   PaginationMeta,
   Product,
@@ -43,6 +45,7 @@ import type {
   SellerOrder,
   SellerOrderDetails,
   SellerOrderEvent,
+  SellerOrderNote,
   SellerOrderStats,
   Shipment,
   SearchSuggestion,
@@ -53,6 +56,7 @@ import type {
   RecognizedDevice,
   SignInSession,
   Testimonial,
+  TopPromoCode,
   User,
   VerificationInfo,
   WishlistItem,
@@ -405,6 +409,7 @@ const order = (customer: Check<Order['user']>) =>
     shippingFee: num,
     discount: num,
     couponCode: opt(str),
+    coupon: opt(obj<OrderCoupon>({ couponId: str, type: oneOf('percentage', 'fixed', 'free_shipping'), value: num, maxDiscount: orNull(num), eligibleSubtotal: num })),
     shippingDiscount: num,
     sellerNote: orNull(str),
     cancelledAmount: num,
@@ -550,6 +555,7 @@ const promoCode = obj<PromoCode>({
   expiresAt: orNull(iso),
   categories: list(obj({ id: str, name: str })),
   products: list(obj({ id: str, title: str, image: str })),
+  sellers: list(obj({ id: str, shopName: str })),
   createdAt: iso,
   updatedAt: iso,
 });
@@ -643,6 +649,7 @@ const adminPayload = {
 
 let mongod: MongoMemoryServer;
 let customerId = '';
+let sellerId = '';
 let addressId = '';
 let productId = '';
 let sellerProductId = '';
@@ -659,6 +666,7 @@ before(async () => {
     User_.create({ ...base, email: 'admin@example.com', role: 'admin' }),
   ]);
   customerId = customer.id;
+  sellerId = seller.id;
   for (const who of Object.keys(tokens) as Who[]) {
     tokens[who] = (await ok('post', '/auth/login', undefined, { email: `${who}@example.com`, password: PASSWORD })).data.accessToken;
   }
@@ -799,7 +807,7 @@ describe('replies match the contract', () => {
   it('promo codes and the note to the seller', async () => {
     const form: SavePromoCodeRequest = {
       code: 'SAVE20', description: 'Eid', type: 'percentage', value: 20, maxDiscount: 500, minPurchase: 0, usageLimit: 10, perCustomerLimit: 1,
-      newCustomersOnly: false, startDate: '2026-01-01', endDate: '2099-12-31', enabled: true, categories: [], products: [sellerProductId],
+      newCustomersOnly: false, startDate: '2026-01-01', endDate: '2099-12-31', enabled: true, categories: [], products: [sellerProductId], sellers: [sellerId],
     };
     const created = await ok('post', '/admin/promo-codes', 'admin', form);
     promoCode(created.promoCode, 'created code');
@@ -809,6 +817,17 @@ describe('replies match the contract', () => {
     const { order } = await ok('post', '/orders', 'customer', { items, addressId, paymentMethod: 'cod', couponCode: 'SAVE20', sellerNote: 'Please call first' });
     ownOrder(order, 'order with a note');
     sellerOrderDetails((await ok('get', `/seller/orders/${order.id}`, 'seller')).order, 'seller order with a note');
+    const { notes, ...noteList } = await ok('get', '/seller/order-notes', 'seller');
+    paging(noteList, 'page');
+    obj({ all: num, open: num })(noteList.counts, 'note counts');
+    assert.equal(notes.length, 1);
+    list(obj<SellerOrderNote>({ id: str, orderNumber: str, createdAt: iso, status: fulfillmentStatus, customerName: str, customerAvatar: str, items: list(obj(sellerOrderItem)), note: str }))(notes, 'notes');
+    const { overview } = await ok('get', '/admin/promo-codes/analytics', 'admin');
+    assert.equal(overview.topCodes.length, 1);
+    obj<PromoCodeOverview>({
+      totalCodes: num, activeCodes: num, expiredCodes: num, orders: num, totalDiscount: num,
+      topCodes: list(obj<TopPromoCode>({ id: str, code: str, state: oneOf('active', 'scheduled', 'expired', 'used_up', 'disabled'), orders: num, totalDiscount: num })),
+    })(overview, 'overview');
     promoCode((await ok('get', url, 'admin')).promoCode, 'one code');
     promoCode((await ok('put', url, 'admin', { ...form, value: 25 })).promoCode, 'saved code');
     promoCode((await ok('patch', `${url}/status`, 'admin', { enabled: false })).promoCode, 'switched off');

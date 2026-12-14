@@ -35,9 +35,13 @@ export interface PromoCode extends PromoCodeTerms {
   startsAt: IsoDate | null;
   /** null: no end. */
   expiresAt: IsoDate | null;
-  /** It only takes something off these categories (with those below them) and products. Both empty: off everything. */
+  /**
+   * It only takes something off what is in one of these categories (with those below them), is one of these products,
+   * or is sold by one of these sellers. All three empty: off everything.
+   */
   categories: { id: string; name: string }[];
   products: { id: string; title: string; image: string }[];
+  sellers: { id: string; shopName: string }[];
   createdAt: IsoDate;
   updatedAt: IsoDate;
 }
@@ -50,6 +54,7 @@ export interface SavePromoCodeRequest extends PromoCodeTerms {
   /** Ids. */
   categories: string[];
   products: string[];
+  sellers: string[];
 }
 
 /** PATCH /admin/promo-codes/:id/status */
@@ -70,6 +75,29 @@ export type PromoCodeResponse = ApiOk<{ promoCode: PromoCode }>;
 
 /** POST, PUT, PATCH */
 export type SavePromoCodeResponse = ApiOk<{ message: string; promoCode: PromoCode }>;
+
+/** One of the codes that orders were placed with most. */
+export interface TopPromoCode {
+  id: string;
+  code: string;
+  state: PromoCodeState;
+  orders: number;
+  totalDiscount: number;
+}
+
+/** All promo codes together. Like the uses of one code, this leaves out orders that were cancelled as a whole. */
+export interface PromoCodeOverview {
+  totalCodes: number;
+  activeCodes: number;
+  expiredCodes: number;
+  orders: number;
+  totalDiscount: number;
+  /** At most five, the most used first. */
+  topCodes: TopPromoCode[];
+}
+
+/** GET /admin/promo-codes/analytics */
+export type PromoCodeOverviewResponse = ApiOk<{ overview: PromoCodeOverview }>;
 
 /** One order placed with the code. Cancelling the whole order takes it away again. */
 export interface PromoCodeUsage {

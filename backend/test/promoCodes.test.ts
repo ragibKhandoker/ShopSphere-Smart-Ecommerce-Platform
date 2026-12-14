@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { after, before, beforeEach, describe, it, mock } from 'node:test';
-import type { CouponQuote, Order as OrderJson, PromoCode, SavePromoCodeRequest, SellerOrderDetails } from '@shopsphere/shared';
+import type { CouponQuote, Order as OrderJson, PromoCode, SavePromoCodeRequest, SellerOrderDetails, SellerOrderNote } from '@shopsphere/shared';
 import mongoose from 'mongoose';
 import { MongoMemoryReplSet, MongoMemoryServer } from 'mongodb-memory-server';
 import request from 'supertest';
@@ -113,6 +113,7 @@ const FORM: SavePromoCodeRequest = {
   enabled: true,
   categories: [],
   products: [],
+  sellers: [],
 };
 const makeCode = async (extra: Partial<SavePromoCodeRequest> = {}): Promise<PromoCode> => (await ok('post', '/admin/promo-codes', 'admin', { ...FORM, ...extra })).promoCode;
 
@@ -185,6 +186,22 @@ const suite = (transactions: boolean) => {
       await makeCode({ categories: [categories.electronics], products: [products.mug] });
       assert.equal((await quote({ phone: 1, novel: 1, mug: 1 })).discount, 1040);
       assert.deepEqual(refusal(await check({ novel: 2 })), [409, 'COUPON_NOT_APPLICABLE', 'This coupon isn’t valid for the products in your cart.']);
+    });
+
+    it('only products of chosen shops, together with chosen products', async () => {
+      await makeCode({ sellers: [ids.books] });
+      const q = await quote({ phone: 1, novel: 2, mug: 1 });
+      assert.deepEqual([q.discount, q.coupon.description], [200, '20% off selected products.']);
+      for (const cart of [{ phone: 1 }, { mug: 1 }]) assert.deepEqual(refusal(await check(cart)).slice(0, 2), [409, 'COUPON_NOT_APPLICABLE']);
+      const o = await order({ phone: 1, novel: 2, mug: 1 }, { ...withCode, expectedTotal: q.total });
+      assert.deepEqual([o.discount, o.total, o.coupon!.eligibleSubtotal], [200, 6000, 1000]);
+      // The phone was sold at full price, the novels with 20% off.
+      assert.equal((await cancel(o.id, { novel: 1 })).order.total, 5600);
+
+      await makeCode({ code: 'BOTH', sellers: [ids.books], products: [products.mug, products.novel] });
+      assert.equal((await quote({ phone: 1, novel: 1, mug: 1 }, 'BOTH')).discount, 140, 'the novel counts once');
+      await makeCode({ code: 'FIXED', type: 'fixed', value: 900, sellers: [ids.books] });
+      assert.equal((await quote({ phone: 1, novel: 1 }, 'FIXED')).discount, 500, 'never more than the shop’s products cost');
     });
 
     it('is the same in the order as at checkout, and nothing from the browser counts', async () => {
@@ -345,6 +362,7 @@ const suite = (transactions: boolean) => {
         ['delete', `/${id}`],
         ['patch', `/${id}/status`, { enabled: false }],
         ['get', `/${id}/analytics`],
+        ['get', '/analytics'],
       ];
       for (const who of ['rahim', 'gadget', undefined] as const) {
         for (const [method, url, body] of routes) {
@@ -372,6 +390,9 @@ const suite = (transactions: boolean) => {
         [{ usedCount: 0 }, 'usedCount'],
         [{ products: ['x'] }, 'products'],
         [{ categories: [String(new mongoose.Types.ObjectId())] }, 'categories'],
+        [{ sellers: [String(new mongoose.Types.ObjectId())] }, 'sellers'],
+        [{ sellers: [ids.rahim] }, 'sellers'],
+        [{ sellers: { $gt: '' } }, 'sellers'],
       ];
       for (const [extra, field] of bad) {
         const res = await call('post', '/admin/promo-codes', 'admin', { ...FORM, ...extra });
@@ -417,6 +438,52 @@ const suite = (transactions: boolean) => {
       assert.deepEqual(await used(), [2, 2], 'editing leaves the count alone');
     });
 
+    it('the shops of a code are named, and one that was rejected later may stay', async () => {
+      const { id, sellers } = await makeCode({ sellers: [ids.gadget] });
+      assert.deepEqual(sellers, [{ id: ids.gadget, shopName: 'Gadget House' }]);
+      await User.updateOne({ _id: ids.gadget }, { 'seller.status': 'rejected' });
+      try {
+        assert.equal((await ok('put', `/admin/promo-codes/${id}`, 'admin', { ...FORM, value: 30, sellers: [ids.gadget, ids.books] })).promoCode.sellers.length, 2);
+        const res = await call('post', '/admin/promo-codes', 'admin', { ...FORM, code: 'OTHER', sellers: [ids.gadget] });
+        assert.deepEqual([res.status, Object.keys(res.body.errors)], [400, ['sellers']]);
+      } finally {
+        await User.updateOne({ _id: ids.gadget }, { 'seller.status': 'approved' });
+      }
+    });
+
+    it('an order keeps the coupon as it was', async () => {
+      const { id } = await makeCode({ maxDiscount: 800, categories: [categories.phones] });
+      const o = await order({ phone: 1, novel: 1 }, withCode);
+      const was = { couponId: id, type: 'percentage', value: 20, maxDiscount: 800, eligibleSubtotal: 5000 };
+      assert.deepEqual(o.coupon, was);
+      await ok('put', `/admin/promo-codes/${id}`, 'admin', { ...FORM, type: 'fixed', value: 10, enabled: false });
+      await Order.updateOne({ _id: o.id }, { $set: { 'coupon.value': 99 } });
+      const now: OrderJson = (await ok('get', `/orders/${o.id}`, 'rahim')).order;
+      assert.deepEqual([now.coupon, now.couponCode, now.discount, now.total], [was, 'SAVE20', 800, 4700]);
+      assert.ok(!('coupon' in (await order({ phone: 1 }))));
+      const welcome = (await issueWelcomeCoupon(ids.karim))!;
+      assert.equal((await order({ phone: 1 }, { couponCode: welcome.code }, 'karim')).coupon!.couponId, String(welcome._id));
+    });
+
+    it('sees all codes together, the most used first', async () => {
+      const overview = async () => (await ok('get', '/admin/promo-codes/analytics', 'admin')).overview;
+      assert.deepEqual(await overview(), { totalCodes: 0, activeCodes: 0, expiredCodes: 0, orders: 0, totalDiscount: 0, topCodes: [] });
+      const few = await makeCode();
+      const many = await makeCode({ code: 'MANY', type: 'fixed', value: 100, perCustomerLimit: null });
+      await makeCode({ code: 'OVER', endDate: dayFromNow(-2) });
+      await makeCode({ code: 'OFFLINE', enabled: false });
+      await issueWelcomeCoupon(ids.rahim);
+      await order({ phone: 1 }, withCode);
+      for (const who of ['rahim', 'rahim', 'karim'] as const) await order({ phone: 1 }, { couponCode: 'MANY' }, who);
+      const top = [
+        { id: many.id, code: 'MANY', state: 'active', orders: 3, totalDiscount: 300 },
+        { id: few.id, code: 'SAVE20', state: 'active', orders: 1, totalDiscount: 1000 },
+      ];
+      assert.deepEqual(await overview(), { totalCodes: 4, activeCodes: 2, expiredCodes: 1, orders: 4, totalDiscount: 1300, topCodes: top });
+      await cancel((await Order.findOne({ couponCode: 'SAVE20' }))!.id);
+      assert.deepEqual([(await overview()).orders, (await overview()).totalDiscount], [3, 300]);
+    });
+
     it('lists and searches by state, and shows who used a code', async () => {
       const { id } = await makeCode({ description: 'Eid offer', usageLimit: 2, perCustomerLimit: null });
       await makeCode({ code: 'LATER', startDate: dayFromNow(5) });
@@ -457,6 +524,35 @@ const suite = (transactions: boolean) => {
         const [row] = (await ok('get', '/seller/orders', who)).orders;
         assert.deepEqual([row.hasNote, 'customerNote' in row, 'sellerNote' in row], [true, false, false]);
       }
+    });
+
+    it('is in the list of notes of the sellers in the order, with their own products only', async () => {
+      const notesOf = (who: Who, query = '') => ok('get', `/seller/order-notes${query}`, who);
+      assert.deepEqual([(await notesOf('gadget')).notes, (await notesOf('gadget')).counts], [[], { all: 0, open: 0 }]);
+      const both = await order({ phone: 1, novel: 1 }, { sellerNote: NOTE });
+      const second = await order({ case: 2 }, { sellerNote: 'Gift wrap (blue) please' }, 'karim');
+      await order({ phone: 1 }); // without a note
+
+      const { notes, counts, total } = await notesOf('gadget');
+      assert.deepEqual([notes.map((n: SellerOrderNote) => n.note), total, counts], [['Gift wrap (blue) please', NOTE], 2, { all: 2, open: 2 }]);
+      const [, n] = notes as SellerOrderNote[];
+      assert.deepEqual([n.id, n.orderNumber, n.customerName, n.status, n.items.map((i) => i.title)], [both.id, both.orderNumber, 'rahim Ahmed', 'pending', ['phone']]);
+      assert.deepEqual(Object.keys(n).sort(), ['createdAt', 'customerAvatar', 'customerName', 'id', 'items', 'note', 'orderNumber', 'status']);
+      const books = await notesOf('books');
+      assert.deepEqual([books.total, books.notes[0].items.map((i: { title: string }) => i.title)], [1, ['novel']]);
+      assert.ok(!JSON.stringify(books).includes('Gift wrap'));
+
+      for (const [text, found] of [['(BLUE)', 1], ['karim', 1], [both.orderNumber, 1], ['novel', 0], ['.*', 0]] as const) {
+        assert.equal((await notesOf('gadget', `?search=${encodeURIComponent(text)}`)).total, found, text);
+      }
+      const page2 = await notesOf('gadget', '?limit=1&page=2');
+      assert.deepEqual([page2.notes.length, page2.notes[0].id, page2.pages], [1, both.id, 2]);
+
+      await cancel(second.id, undefined, 'karim');
+      const open = await notesOf('gadget', '?status=open');
+      assert.deepEqual([open.notes.map((x: SellerOrderNote) => x.id), open.counts], [[both.id], { all: 2, open: 1 }]);
+      for (const [who, status] of [['rahim', 403], ['admin', 403], [undefined, 401]] as const) assert.equal((await call('get', '/seller/order-notes', who)).status, status);
+      assert.equal((await call('get', '/seller/order-notes?status=x', 'gadget')).status, 400);
     });
 
     it('is closed to everyone else', async () => {

@@ -5,6 +5,7 @@ import { categoryApi } from '../../api/categoryApi.ts';
 import { promoCodeApi } from '../../api/promoCodeApi.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
 import PromoProductPicker from '../../components/admin/PromoProductPicker.tsx';
+import PromoSellerPicker from '../../components/admin/PromoSellerPicker.tsx';
 import Field from '../../components/common/ProductField.tsx';
 import { useShop } from '../../context/ShopContext.tsx';
 import type { AdminCategory } from '../../types/category.ts';
@@ -28,10 +29,11 @@ interface FormState {
   perCustomerLimit: string;
   newCustomersOnly: boolean;
   enabled: boolean;
-  /** For every product, or only for the chosen categories and products. */
+  /** For every product, or only for the chosen categories, products and shops. */
   everything: boolean;
   categories: string[];
   products: PromoCode['products'];
+  sellers: PromoCode['sellers'];
 }
 
 const EMPTY: FormState = {
@@ -50,6 +52,7 @@ const EMPTY: FormState = {
   everything: true,
   categories: [],
   products: [],
+  sellers: [],
 };
 
 const text = (n: number | null) => (n === null ? '' : String(n));
@@ -66,9 +69,10 @@ const toForm = (p: PromoCode): FormState => ({
   perCustomerLimit: text(p.perCustomerLimit),
   newCustomersOnly: p.newCustomersOnly,
   enabled: p.enabled,
-  everything: !p.categories.length && !p.products.length,
+  everything: !p.categories.length && !p.products.length && !p.sellers.length,
   categories: p.categories.map((c) => c.id),
   products: p.products,
+  sellers: p.sellers,
 });
 
 const orNull = (s: string) => (s.trim() === '' ? null : Number(s));
@@ -87,10 +91,11 @@ const toInput = (f: FormState): PromoCodeInput => ({
   enabled: f.enabled,
   categories: f.everything ? [] : f.categories,
   products: f.everything ? [] : f.products.map((p) => p.id),
+  sellers: f.everything ? [] : f.sellers.map((s) => s.id),
 });
 
 // In page order, to go to the first problem.
-const FIELD_ORDER = ['code', 'description', 'type', 'value', 'maxDiscount', 'minPurchase', 'startDate', 'endDate', 'usageLimit', 'perCustomerLimit', 'categories', 'products'];
+const FIELD_ORDER = ['code', 'description', 'type', 'value', 'maxDiscount', 'minPurchase', 'startDate', 'endDate', 'usageLimit', 'perCustomerLimit', 'categories', 'products', 'sellers'];
 
 // Quick feedback; the server checks everything again (validators/promoCodeValidator.ts).
 const validate = (f: FormState) => {
@@ -107,7 +112,7 @@ const validate = (f: FormState) => {
   whole('usageLimit', 1);
   whole('perCustomerLimit', 1);
   if (f.startDate && f.endDate && f.endDate < f.startDate) e.endDate = 'The end date can’t be before the start date';
-  if (!f.everything && !f.categories.length && !f.products.length) e.categories = 'Choose at least one category or product';
+  if (!f.everything && !f.categories.length && !f.products.length && !f.sellers.length) e.categories = 'Choose at least one category, product or shop';
   return e;
 };
 
@@ -164,7 +169,7 @@ export default function AdminPromoCodeFormPage() {
 
   const set = (change: Partial<FormState>) => {
     setForm((f) => ({ ...f, ...change }));
-    setErrors((e) => ({ ...e, ...Object.fromEntries(Object.keys(change).map((k) => [k, ''])), ...('everything' in change || 'products' in change ? { categories: '' } : {}) }));
+    setErrors((e) => ({ ...e, ...Object.fromEntries(Object.keys(change).map((k) => [k, ''])), ...('everything' in change || 'products' in change || 'sellers' in change ? { categories: '' } : {}) }));
     setFormError('');
     setDirty(true);
   };
@@ -353,13 +358,14 @@ export default function AdminPromoCodeFormPage() {
                 <input type="radio" name="scope" checked={!form.everything} onChange={() => set({ everything: false })} />
                 <span>
                   <b>Chosen products</b>
-                  <small>Some categories or products</small>
+                  <small>Some categories, products or shops</small>
                 </span>
               </label>
             </fieldset>
 
             {!form.everything && (
               <div className="promo-scope">
+                <p className="promo-scope__how">The discount is for everything you choose here, together: a product only has to match one of the three.</p>
                 <fieldset data-field="categories" disabled={saving}>
                   <legend className="pf-field__label">Categories</legend>
                   <div className={`promo-categories ${errors.categories ? 'is-invalid' : ''}`}>
@@ -396,6 +402,17 @@ export default function AdminPromoCodeFormPage() {
                     <p className="field__error" role="alert">
                       {errors.products}
                     </p>
+                  )}
+                </fieldset>
+                <fieldset data-field="sellers" disabled={saving}>
+                  <legend className="pf-field__label">Shops</legend>
+                  <PromoSellerPicker value={form.sellers} onChange={(sellers) => set({ sellers })} disabled={saving} />
+                  {errors.sellers ? (
+                    <p className="field__error" role="alert">
+                      {errors.sellers}
+                    </p>
+                  ) : (
+                    <p className="pf-field__hint">Everything these sellers sell, also what they add later.</p>
                   )}
                 </fieldset>
               </div>

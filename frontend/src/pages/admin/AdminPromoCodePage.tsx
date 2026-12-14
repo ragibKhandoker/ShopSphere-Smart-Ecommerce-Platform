@@ -22,7 +22,7 @@ const rulesOf = (p: PromoCode): [string, ReactNode][] => [
   ['Total uses', promoUses(p)],
   ['Per customer', p.perCustomerLimit === null ? 'No limit' : `${p.perCustomerLimit} ${p.perCustomerLimit === 1 ? 'order' : 'orders'}`],
   ['Who', p.newCustomersOnly ? 'First order only' : 'Every customer'],
-  ['Products', [...p.categories.map((c) => c.name), ...p.products.map((x) => x.title)].join(', ') || 'All products'],
+  ['Products', [...p.categories.map((c) => c.name), ...p.products.map((x) => x.title), ...p.sellers.map((s) => `everything from ${s.shopName}`)].join(', ') || 'All products'],
 ];
 
 // /admin/coupons/:id: how a promo code is doing: its rules, totals, and the orders placed with it.

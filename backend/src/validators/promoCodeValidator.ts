@@ -42,6 +42,7 @@ const form = z
     enabled: z.boolean('Choose whether the code is switched on'),
     categories: ids('categories'),
     products: ids('products'),
+    sellers: ids('sellers'),
   })
   .superRefine(({ type, value }, ctx) => {
     if (type === 'percentage' && !(value >= 1 && value <= 100)) ctx.addIssue({ code: 'custom', path: ['value'], message: 'The discount must be from 1% to 100%' });

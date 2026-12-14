@@ -14,6 +14,7 @@ import type {
   SellerSettableStatus,
 } from '@shopsphere/shared';
 import mongoose from 'mongoose';
+import { COUPON_TYPES } from './Coupon.ts';
 
 export const ORDER_STATUSES = ['placed', 'shipped', 'delivered', 'cancelled'] as const satisfies readonly OrderStatus[];
 
@@ -376,6 +377,19 @@ const publicFulfillment = ({ _id, seller, shopName, status, statusHistory, subto
   ...(cancelRequest ? { cancelRequest: publicCancelRequest(cancelRequest as CancelRequestRecord) } : {}),
 });
 
+// (Immutable one by one as well: on the whole, it doesn't stop an update of a single field.)
+const orderCouponSchema = new mongoose.Schema(
+  {
+    couponId: { type: mongoose.Schema.Types.ObjectId, ref: 'Coupon', required: true, immutable: true },
+    type: { type: String, enum: COUPON_TYPES, required: true, immutable: true },
+    value: { type: Number, required: true, min: 0, immutable: true },
+    maxDiscount: { type: Number, default: null, immutable: true },
+    // What the products cost that it took something off.
+    eligibleSubtotal: { type: Number, required: true, min: 0, immutable: true },
+  },
+  { _id: false },
+);
+
 const orderSchema = new mongoose.Schema(
   {
     // Short number shown to customers, e.g. SS-261210-48213.
@@ -395,6 +409,8 @@ const orderSchema = new mongoose.Schema(
     // What the coupon took off the products, in taka.
     discount: { type: Number, min: 0, default: 0 },
     couponCode: { type: String },
+    // The coupon as it was at that moment. Missing without one, and on older orders.
+    coupon: { type: orderCouponSchema, immutable: true },
     // The delivery fee that the coupon saved. Not part of `discount`: shippingFee is 0 then.
     shippingDiscount: { type: Number, min: 0, default: 0 },
     // What the customer wrote for the sellers when ordering. Nothing ever changes it.

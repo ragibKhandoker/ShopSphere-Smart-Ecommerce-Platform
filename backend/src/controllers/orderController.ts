@@ -6,7 +6,7 @@ import { validated } from '../middleware/validateMiddleware.ts';
 import Order, { ADMIN_NEXT, NEXT_STATUSES } from '../models/Order.ts';
 import Product, { ORDERABLE } from '../models/Product.js';
 import User from '../models/User.js';
-import { redeemCoupon, releaseCoupon } from '../services/coupons.ts';
+import { couponSnapshot, redeemCoupon, releaseCoupon } from '../services/coupons.ts';
 import { changeFulfillments, newFulfillments, shopNamesOf } from '../services/fulfillments.ts';
 import { recordSale, releaseStock } from '../services/inventory.ts';
 import { queueOrderEmails } from '../services/orderNotifications.ts';
@@ -113,7 +113,7 @@ export const placeOrder = async (req: Request, res: Reply<SaveOrderResponse>) =>
     });
   }
 
-  const lines = valuesOf(reserved.map((i) => ({ ...i, productId: String(i.product) })));
+  const lines = valuesOf(reserved.map((i) => ({ ...i, productId: String(i.product), sellerId: i.seller ? String(i.seller) : null })));
   const itemsTotal = sumOf(lines);
   const now = new Date();
   // Known before the order is saved, so the coupon can note which order it was used for.
@@ -152,7 +152,7 @@ export const placeOrder = async (req: Request, res: Reply<SaveOrderResponse>) =>
         },
         paymentMethod: data.paymentMethod,
         ...totals,
-        ...(couponCode && { couponCode }),
+        ...(coupon && { couponCode, coupon: couponSnapshot(coupon) }),
         sellerNote: data.sellerNote ?? null,
         status: 'placed' as const,
         statusHistory: [{ status: 'placed' as const, at: now }],

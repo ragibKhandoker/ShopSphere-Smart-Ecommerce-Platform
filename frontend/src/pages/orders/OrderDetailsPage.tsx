@@ -20,6 +20,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import useMyReviews from '../../hooks/useMyReviews.ts';
 import type { Order, OrderItem } from '../../types/order.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
+import { orderCouponTerms } from '../../utils/coupon.ts';
 import { formatPrice } from '../../utils/format.js';
 import { fixedImg } from '../../utils/image.js';
 import {
@@ -270,7 +271,10 @@ export default function OrderDetailsPage() {
               </div>
               {order.discount > 0 && (
                 <div>
-                  <dt>Discount{order.couponCode && ` (${order.couponCode})`}</dt>
+                  <dt>
+                    Discount{order.couponCode && ` (${order.couponCode})`}
+                    {order.coupon && <small>{orderCouponTerms(order.coupon)}</small>}
+                  </dt>
                   <dd className="is-discount">−{formatPrice(order.discount)}</dd>
                 </div>
               )}

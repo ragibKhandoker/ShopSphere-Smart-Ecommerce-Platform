@@ -44,9 +44,10 @@ const couponSchema = new mongoose.Schema(
     // null: no limit.
     perCustomerLimit: { type: Number, min: 1 },
     newCustomersOnly: { type: Boolean },
-    // What it takes something off. Both empty: everything.
+    // What it takes something off. All three empty: everything.
     categories: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Category' }], default: undefined },
     products: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }], default: undefined },
+    sellers: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }], default: undefined },
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true },

@@ -9,6 +9,8 @@ import type {
   SaveProductResponse,
   SaveSellerOrderResponse,
   SellerOrderListResponse,
+  SellerOrderNoteListResponse,
+  SellerOrderNoteQuery,
   SellerOrderQuery,
   SellerOrderResponse,
   SellerOrderStatsResponse,
@@ -28,7 +30,7 @@ import type {
 import { request, send } from './client.ts';
 import { sendForm } from './upload.ts';
 
-const query = (params: SellerProductQuery | SellerOrderQuery | InventoryTransactionQuery) => {
+const query = (params: SellerProductQuery | SellerOrderQuery | SellerOrderNoteQuery | InventoryTransactionQuery) => {
   const q = new URLSearchParams(
     Object.entries(params)
       .filter(([, v]) => v !== undefined && v !== '' && v !== 'all')
@@ -57,6 +59,9 @@ export const sellerApi = {
   product: (id: string) => request<SellerProductResponse>(`/seller/products/${encodeURIComponent(id)}`),
 
   orders: (params: SellerOrderQuery = {}) => request<SellerOrderListResponse>(`/seller/orders${query(params)}`),
+
+  /** What customers wrote with their orders. */
+  orderNotes: (params: SellerOrderNoteQuery = {}) => request<SellerOrderNoteListResponse>(`/seller/order-notes${query(params)}`),
 
   orderStats: () => request<SellerOrderStatsResponse>('/seller/orders/stats'),
 

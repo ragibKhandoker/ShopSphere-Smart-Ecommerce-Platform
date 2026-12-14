@@ -225,6 +225,7 @@ const NO_INPUT = [
   'GET /api/coupons/welcome-offer',
   'GET /api/coupons/my-coupons',
   'GET /api/admin/product-settings',
+  'GET /api/admin/promo-codes/analytics',
   'GET /api/admin/categories',
   'GET /api/admin/coupons/settings',
   'GET /api/seller/overview',

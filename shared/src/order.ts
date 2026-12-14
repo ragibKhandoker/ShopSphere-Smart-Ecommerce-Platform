@@ -1,6 +1,7 @@
 // /api/orders
 import type { CancelRequest, Cancellation, CustomerCancelOption } from './cancellation.ts';
 import type { ApiOk, FilterOptions, IsoDate, PaginatedResponse } from './common.ts';
+import type { PromoCodeType } from './promoCode.ts';
 import type { ShippingAddress } from './user.ts';
 
 export type OrderStatus = 'placed' | 'shipped' | 'delivered' | 'cancelled';
@@ -85,6 +86,20 @@ export interface Fulfillment {
   cancelRequest?: CancelRequest;
 }
 
+/**
+ * The coupon as it was when the order was placed, whatever happens to it later. Its code is `couponCode`, and what it
+ * saved is `discount` or, with free delivery, `shippingDiscount`.
+ */
+export interface OrderCoupon {
+  couponId: string;
+  type: PromoCodeType;
+  /** Percent, or taka for a fixed discount. 0 for free delivery. */
+  value: number;
+  maxDiscount: number | null;
+  /** What the products cost that it was for, in taka. */
+  eligibleSubtotal: number;
+}
+
 export interface Order {
   id: string;
   orderNumber: string;
@@ -101,6 +116,8 @@ export interface Order {
   /** Taken off by a coupon, in taka. */
   discount: number;
   couponCode?: string;
+  /** Missing without a coupon, and on orders from before this was kept. */
+  coupon?: OrderCoupon;
   /** The delivery fee that the coupon saved; `shippingFee` is 0 then. */
   shippingDiscount: number;
   /** The customer's note to the seller. null: none. */

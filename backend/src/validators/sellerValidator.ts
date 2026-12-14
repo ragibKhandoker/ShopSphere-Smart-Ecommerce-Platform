@@ -1,6 +1,7 @@
 import type {
   FulfillmentStatus,
   ReviewSellerRequest,
+  SellerNoteFilter,
   SellerOrderRange,
   SellerOrderSort,
   SellerPaymentFilter,
@@ -98,6 +99,14 @@ export const listSellerOrdersRequest = {
     }),
 };
 export type SellerOrderFilters = z.output<typeof listSellerOrdersRequest.query>;
+
+const NOTE_FILTERS = ['all', 'open'] as const satisfies readonly SellerNoteFilter[];
+
+// GET /api/seller/order-notes
+export const listSellerNotesRequest = {
+  query: z.object({ status: choice('status', NOTE_FILTERS, 'all'), search: searchText, ...paging(10) }),
+};
+export type SellerNoteFilters = z.output<typeof listSellerNotesRequest.query>;
 
 // An order without the seller's products answers like one that doesn't exist.
 const orderParams = z.object({ id: idInUrl('Order not found', 'NOT_FOUND', 404) });

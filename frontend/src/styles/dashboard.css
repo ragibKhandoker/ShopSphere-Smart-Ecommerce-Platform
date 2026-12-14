@@ -3,13 +3,21 @@
    Charts use one hue (the brand primary) with text in text colours; grid and axes stay quiet.
    ========================================================================== */
 
+:root {
+  --info: #257de0;
+  --info-soft: rgba(37, 125, 224, 0.12);
+}
+
+:root[data-theme='dark'] {
+  --info: #5aa2f0;
+  --info-soft: rgba(90, 162, 240, 0.14);
+}
+
 .dash {
   --chart-1: var(--primary);
   --chart-grid: #e8ebf1;
   --chart-axis: #c4cad6;
   --chart-tick: var(--muted);
-  --info: #257de0;
-  --info-soft: rgba(37, 125, 224, 0.12);
 
   display: flex;
   flex-direction: column;
@@ -21,8 +29,6 @@
 :root[data-theme='dark'] .dash {
   --chart-grid: #222d42;
   --chart-axis: #3a4763;
-  --info: #5aa2f0;
-  --info-soft: rgba(90, 162, 240, 0.14);
 }
 
 /* ---------- Header + date filter ---------- */

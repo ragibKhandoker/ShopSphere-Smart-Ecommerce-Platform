@@ -11,7 +11,7 @@ import CouponSettings, { WELCOME_SETTINGS_ID } from '../models/CouponSettings.ts
 import Order from '../models/Order.ts';
 import type { BeforeJson } from '../utils/apiResponse.ts';
 import { shippingFeeFor, sumOf } from './orderTotals.ts';
-import { checkPromo, redeemPromo, releasePromo, type PromoDoc } from './promoCodes.ts';
+import { checkPromo, isSelective, redeemPromo, releasePromo, type PromoDoc } from './promoCodes.ts';
 
 // Coupons: handing out welcome coupons, and checking and using up every kind. What only promo codes have
 // is in promoCodes.ts.
@@ -114,7 +114,7 @@ export const couponState = (c: CouponDoc, now = new Date()): CouponState => {
 
 const describe = (c: CouponDoc | PromoDoc) =>
   (c.type === 'free_shipping' ? 'Free delivery' : `${c.type === 'percentage' ? `${c.value}%` : taka(c.value)} off`) +
-  (c.category === 'promo' ? (c.categories?.length || c.products?.length ? `${c.type === 'free_shipping' ? ' for' : ''} selected products` : '') : ' one order') +
+  (c.category === 'promo' ? (isSelective(c) ? `${c.type === 'free_shipping' ? ' for' : ''} selected products` : '') : ' one order') +
   (c.minPurchase ? `${c.category === 'promo' ? ' with an order' : ''} of ${taka(c.minPurchase)} or more` : '') +
   (c.type === 'percentage' && c.maxDiscount ? `, up to ${taka(c.maxDiscount)}.` : '.');
 
@@ -144,6 +144,7 @@ export const couponView = (c: CouponDoc): BeforeJson<CouponContract> => ({
 export interface CartLineValue {
   productId: string;
   categoryId: string | null;
+  sellerId: string | null;
   amount: number;
 }
 
@@ -216,11 +217,22 @@ interface Accepted {
   shippingDiscount: number;
   /** Ids of the products it takes something off. */
   covered: Set<string>;
+  /** What those cost. */
+  eligibleSubtotal: number;
 }
 export type CouponCheck = { problem: CouponProblem } | Accepted;
 
 /** What the customer is told about the coupon they use. */
 export const appliedCoupon = ({ coupon }: Accepted): AppliedCoupon => ({ code: coupon.code, type: coupon.type, description: describe(coupon) });
+
+/** What the order keeps of it, so that changing the coupon later doesn't change what the order says. */
+export const couponSnapshot = ({ coupon, eligibleSubtotal }: Accepted) => ({
+  couponId: coupon._id,
+  type: coupon.type,
+  value: coupon.value,
+  maxDiscount: coupon.maxDiscount ?? null,
+  eligibleSubtotal,
+});
 
 /** May this customer use this code for these products? Doesn't use it up. */
 export const checkCoupon = async (code: string, userId: Id, lines: CartLineValue[], session?: mongoose.ClientSession): Promise<CouponCheck> => {
@@ -246,7 +258,15 @@ export const checkCoupon = async (code: string, userId: Id, lines: CartLineValue
   if (coupon.type === 'free_shipping' && !shippingDiscount) {
     return { problem: { status: 409, code: 'COUPON_NOT_APPLICABLE', message: 'Delivery is already free for this order, so you don’t need this coupon.' } };
   }
-  return { problem: null, coupon, discount: couponDiscount(coupon, sumOf(covered)), shippingDiscount, covered: new Set(covered.map((l) => l.productId)) };
+  const eligibleSubtotal = sumOf(covered);
+  return {
+    problem: null,
+    coupon,
+    discount: couponDiscount(coupon, eligibleSubtotal),
+    shippingDiscount,
+    covered: new Set(covered.map((l) => l.productId)),
+    eligibleSubtotal,
+  };
 };
 
 // ---------- Using up ----------

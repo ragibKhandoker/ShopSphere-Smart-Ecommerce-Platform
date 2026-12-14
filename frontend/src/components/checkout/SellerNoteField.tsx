@@ -1,5 +1,5 @@
 import type { RefObject } from 'react';
-import { MAX_NOTE_LENGTH } from '../../utils/orderNote.ts';
+import { MAX_NOTE_LENGTH } from '../../utils/checkoutDraft.ts';
 
 interface SellerNoteFieldProps {
   value: string;

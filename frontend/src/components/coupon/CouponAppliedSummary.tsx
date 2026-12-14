@@ -8,13 +8,18 @@ interface CouponAppliedSummaryProps {
   /** The cart just changed and the discount is being worked out again. */
   checking: boolean;
   disabled?: boolean;
+  /** Off when it wasn't the visitor who applied it just now. */
+  takeFocus?: boolean;
   onRemove: () => void;
 }
 
 // Takes the place of the coupon field once a code is applied, and the keyboard focus with it.
-export default function CouponAppliedSummary({ quote, checking, disabled = false, onRemove }: CouponAppliedSummaryProps) {
+export default function CouponAppliedSummary({ quote, checking, disabled = false, takeFocus = true, onRemove }: CouponAppliedSummaryProps) {
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => box.current?.focus({ preventScroll: true }), []);
+  const focusFirst = useRef(takeFocus);
+  useEffect(() => {
+    if (focusFirst.current) box.current?.focus({ preventScroll: true });
+  }, []);
 
   const { code, description } = quote.coupon;
   return (

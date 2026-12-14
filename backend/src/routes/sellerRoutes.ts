@@ -12,6 +12,7 @@ import {
 import {
   getSellerOrder,
   getSellerOrderHistory,
+  getSellerOrderNotes,
   getSellerOrders,
   getSellerOrderStats,
   updateSellerOrder,
@@ -22,6 +23,7 @@ import { shopPhotoUpload } from '../middleware/uploadMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
 import { answerCancelRequestRequest, cancelSellerOrderRequest, listInventoryTransactionsRequest } from '../validators/cancellationValidator.ts';
 import {
+  listSellerNotesRequest,
   listSellerOrdersRequest,
   listSellerProductsRequest,
   sellerOrderRequest,
@@ -54,6 +56,7 @@ router.get('/orders/:id/history', validateRequest(sellerOrderRequest), getSeller
 router.patch('/orders/:id/status', sellerOrderLimiter, validateRequest(updateSellerOrderRequest), updateSellerOrder);
 router.post('/orders/:id/cancel', sellerOrderLimiter, validateRequest(cancelSellerOrderRequest), cancelMyPart);
 router.post('/orders/:id/cancellation-request', sellerOrderLimiter, validateRequest(answerCancelRequestRequest), answerMyCancelRequest);
+router.get('/order-notes', validateRequest(listSellerNotesRequest), getSellerOrderNotes);
 router.get('/inventory/transactions', validateRequest(listInventoryTransactionsRequest), getMyInventoryTransactions);
 
 export default router;

@@ -181,6 +181,21 @@ export interface SellerOrderQuery extends FilterOptions<FulfillmentStatus | 'all
 /** GET /seller/orders. `counts` is about all orders of the seller, whatever the filters. */
 export type SellerOrderListResponse = PaginatedResponse<'orders', SellerOrder> & { counts: SellerOrderCounts };
 
+/** A note that a customer left with an order, with this seller's part of that order. */
+export interface SellerOrderNote extends Pick<SellerOrder, 'id' | 'orderNumber' | 'createdAt' | 'status' | 'customerName' | 'customerAvatar' | 'items'> {
+  /** As the customer wrote it: plain text with line breaks. */
+  note: string;
+}
+
+/** 'open': the seller or the courier still has something to do for the order. */
+export type SellerNoteFilter = 'all' | 'open';
+
+/** Query of GET /seller/order-notes */
+export type SellerOrderNoteQuery = FilterOptions<SellerNoteFilter>;
+
+/** GET /seller/order-notes. Newest first. `counts` is about all notes, whatever the search. */
+export type SellerOrderNoteListResponse = PaginatedResponse<'notes', SellerOrderNote> & { counts: Record<SellerNoteFilter, number> };
+
 /** GET /seller/orders/stats */
 export type SellerOrderStatsResponse = ApiOk<{ stats: SellerOrderStats }>;
 
