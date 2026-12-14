@@ -22,6 +22,7 @@ import {
   updatePromoCode,
 } from '../controllers/promoCodeController.ts';
 import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
+import { orderCancelLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
 import {
   adminAnswerCancelRequestRequest,
@@ -75,7 +76,7 @@ router.patch('/promo-codes/:id/status', validateRequest(promoCodeStatusRequest),
 router.get('/promo-codes/:id/analytics', validateRequest(promoCodeAnalyticsRequest), getPromoCodeAnalytics);
 
 // Cancelling orders, refunds and stock movements (docs/CANCELLATIONS.md). The orders themselves: /api/orders.
-router.post('/orders/:id/cancel', validateRequest(adminCancelOrderRequest), adminCancelOrder);
+router.post('/orders/:id/cancel', orderCancelLimiter, validateRequest(adminCancelOrderRequest), adminCancelOrder);
 router.post('/orders/:id/cancellation-request', validateRequest(adminAnswerCancelRequestRequest), adminAnswerCancelRequest);
 router.patch('/orders/:id/cancellations/:cancellationId/refund', validateRequest(updateRefundRequest), adminUpdateRefund);
 router.get('/cancellations', validateRequest(listCancellationsRequest), getCancellations);

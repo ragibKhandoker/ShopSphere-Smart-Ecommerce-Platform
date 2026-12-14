@@ -7,6 +7,7 @@ import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.
 import ConfirmDialog from '../../components/common/ConfirmDialog.tsx';
 import AdminOrderParts, { PartSteps, RequestFlag } from '../../components/orders/AdminOrderParts.tsx';
 import CancelItemsDialog, { type CancelInput } from '../../components/orders/CancelItemsDialog.tsx';
+import DeliveryFailedDialog from '../../components/orders/DeliveryFailedDialog.tsx';
 import OrderStatusBadge from '../../components/orders/OrderStatusBadge.tsx';
 import PartlyCancelled from '../../components/orders/PartlyCancelled.tsx';
 import PaymentPill from '../../components/orders/PaymentPill.tsx';
@@ -16,7 +17,7 @@ import type { Fulfillment, Order, OrderStatus, Shipment } from '../../types/orde
 import { readApiError } from '../../utils/accountValidation.ts';
 import { adminLines } from '../../utils/cancellation.ts';
 import { formatPrice } from '../../utils/format.js';
-import { FULFILLMENT_LABELS, NEXT_STATUSES, STATUS_LABELS, formatDateTime, itemCount, type AdminStep } from '../../utils/orderStatus.ts';
+import { FULFILLMENT_LABELS, NEXT_STATUSES, STATUS_LABELS, formatDateTime, itemCount, nextForPart, type AdminStep } from '../../utils/orderStatus.ts';
 
 const PAGE_SIZE = 20;
 const FILTERS: (OrderStatus | 'all')[] = ['all', 'placed', 'shipped', 'delivered', 'cancelled'];
@@ -44,6 +45,7 @@ export default function AdminOrdersPage() {
   const [toCancel, setToCancel] = useState<(Target & { id: number }) | null>(null);
   const [cancelErrors, setCancelErrors] = useState<Record<string, string | undefined>>({});
   const [toShip, setToShip] = useState<Target | null>(null);
+  const [toFail, setToFail] = useState<Target | null>(null);
   const [toConfirm, setToConfirm] = useState<Order | null>(null);
   const [shipErrors, setShipErrors] = useState<Record<string, string | undefined>>({});
 
@@ -71,13 +73,13 @@ export default function AdminOrdersPage() {
     load();
   };
 
-  const setStatus = async ({ order, part }: Target, status: AdminStep, shipment?: Shipment) => {
+  const setStatus = async ({ order, part }: Target, status: AdminStep, { shipment, note }: { shipment?: Shipment; note?: string } = {}) => {
     setBusyId(order.id);
     setShipErrors({});
     try {
-      const res = await ordersApi.setStatus(order.id, { status, shipment, fulfillmentId: part?.id });
+      const res = await ordersApi.setStatus(order.id, { status, shipment, note, fulfillmentId: part?.id });
       const what = part ? `${part.shopName || 'ShopSphere'}’s part of #${order.orderNumber}` : `#${order.orderNumber}`;
-      notify(`${what} is now ${STATUS_LABELS[status].toLowerCase()}.`, { title: 'Order updated' });
+      notify(status === 'delivery_failed' ? `${what}: the failed delivery is recorded.` : `${what} is now ${STATUS_LABELS[status].toLowerCase()}.`, { title: 'Order updated' });
       saved(res.order);
       setToShip(null);
     } catch (err) {
@@ -92,6 +94,7 @@ export default function AdminOrdersPage() {
       load();
     } finally {
       setBusyId('');
+      setToFail(null);
     }
   };
 
@@ -135,6 +138,7 @@ export default function AdminOrdersPage() {
   };
 
   const step = (target: Target) => (status: AdminStep) => {
+    if (status === 'delivery_failed') return setToFail(target);
     if (status !== 'shipped') return setStatus(target, status);
     setShipErrors({});
     setToShip(target);
@@ -209,9 +213,11 @@ export default function AdminOrdersPage() {
               <tbody>
                 {data.orders.map((o) => {
                   const customer = customerOf(o);
-                  const next = NEXT_STATUSES[o.status];
                   const busy = busyId === o.id;
                   const only = o.fulfillments.length === 1 ? o.fulfillments[0] : null;
+                  const next = only ? nextForPart(only.status) : NEXT_STATUSES[o.status];
+                  // A failed delivery is always about one package, and so is sending it again.
+                  const onStep = (s: AdminStep) => step({ order: o, ...(only && (s === 'delivery_failed' || only.status === 'delivery_failed') && { part: only }) })(s);
                   const onCancel = adminLines(o).length ? () => startCancel({ order: o }) : undefined;
                   return (
                     <Fragment key={o.id}>
@@ -256,7 +262,7 @@ export default function AdminOrdersPage() {
                           ) : next.length === 0 && !onCancel ? (
                             <small className="admin-table__final">No further steps</small>
                           ) : (
-                            <PartSteps steps={next} busy={busy} disabled={Boolean(busyId)} onStep={step({ order: o })} onCancel={onCancel} />
+                            <PartSteps steps={next} busy={busy} disabled={Boolean(busyId)} onStep={onStep} onCancel={onCancel} />
                           )}
                         </td>
                       </tr>
@@ -302,8 +308,18 @@ export default function AdminOrdersPage() {
         shopName={toShip?.part && (toShip.part.shopName || 'ShopSphere')}
         errors={shipErrors}
         busy={Boolean(busyId)}
-        onConfirm={(shipment) => toShip && setStatus(toShip, 'shipped', shipment)}
+        onConfirm={(shipment) => toShip && setStatus(toShip, 'shipped', { shipment })}
         onCancel={() => setToShip(null)}
+      />
+
+      <DeliveryFailedDialog
+        key={`fail-${toFail ? `${toFail.order.id}-${toFail.part?.id}` : 'closed'}`}
+        open={Boolean(toFail)}
+        orderNumber={toFail?.order.orderNumber ?? ''}
+        shopName={toFail && toFail.order.fulfillments.length > 1 ? toFail.part?.shopName || 'ShopSphere' : undefined}
+        busy={Boolean(busyId)}
+        onConfirm={(note) => toFail && setStatus(toFail, 'delivery_failed', { note })}
+        onCancel={() => setToFail(null)}
       />
 
       <CancelItemsDialog

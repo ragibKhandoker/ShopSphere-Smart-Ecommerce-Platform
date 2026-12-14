@@ -326,6 +326,11 @@ const PACKAGE_STATUS: Record<FulfillmentStatus, { label: string; subject: string
   packed: { label: 'Packed', subject: 'is packed', intro: 'Your items are packed and waiting for the courier.' },
   shipped: { label: 'Shipped', subject: 'is on its way', intro: 'Good news: your parcel is on its way to you.' },
   out_for_delivery: { label: 'Out for delivery', subject: 'is out for delivery', intro: 'Your parcel is out for delivery and should reach you soon.' },
+  delivery_failed: {
+    label: 'Delivery failed',
+    subject: 'couldn’t be delivered',
+    intro: 'The courier couldn’t hand over your parcel. It will be sent again, or we’ll contact you. Please check that your address and phone number are right.',
+  },
   delivered: {
     label: 'Delivered',
     subject: 'was delivered',

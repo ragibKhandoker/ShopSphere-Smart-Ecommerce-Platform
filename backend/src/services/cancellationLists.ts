@@ -1,17 +1,20 @@
 import type {
   CancellationListResponse,
-  CancellationQuery,
   CancellationRecord,
   CancelRequestListResponse,
   CancelRequestQuery,
   CancelRequestRecord,
+  MyCancellationsResponse,
+  OrderCancellation,
   OrderStatus,
   PaymentStatus,
 } from '@shopsphere/shared';
-import type mongoose from 'mongoose';
+import mongoose from 'mongoose';
 import Order, { publicCancellation, publicCancelRequest, type CancellationDoc } from '../models/Order.ts';
 import User from '../models/User.js';
 import type { BeforeJson } from '../utils/apiResponse.ts';
+import { betweenDays } from '../utils/days.ts';
+import type { CancellationFilters } from '../validators/cancellationValidator.ts';
 import { skipFor } from '../validators/commonValidator.ts';
 import { sellerKey, type FulfillmentRecord } from './fulfillments.ts';
 import { containing } from './inventory.ts';
@@ -49,26 +52,59 @@ const pageOf = ({ page, limit }: { page: number; limit: number }) => ({
 
 type Body<T> = BeforeJson<Omit<T, 'success'>>;
 
-export const listCancellations = async ({ by, refund, search, page, limit }: Required<CancellationQuery>): Promise<Body<CancellationListResponse>> => {
+type Row = OrderSummary & { cancellations: CancellationDoc; fulfillments: Pick<FulfillmentRecord, 'seller' | 'shopName'>[] };
+
+/** One page of cancellations, newest first. `orders` and `one` are conditions for the order and for the cancellation. */
+const cancellationPage = async (orders: Record<string, unknown>, one: Record<string, unknown>, { page, limit }: { page: number; limit: number }) => {
+  const [found] = await Order.aggregate<Page<Row>>([
+    // First the orders, with the help of the index; then the cancellations one by one.
+    { $match: { 'cancellations.at': { $exists: true }, ...orders, ...one } },
+    { $project: { orderNumber: 1, status: 1, paymentStatus: 1, user: 1, cancellations: 1, 'fulfillments.seller': 1, 'fulfillments.shopName': 1 } },
+    { $unwind: '$cancellations' },
+    { $match: one },
+    { $sort: { 'cancellations.at': -1, 'cancellations._id': -1 } },
+    { $facet: pageOf({ page, limit }) },
+  ]);
+  const total = found.total[0]?.n ?? 0;
+  return { rows: found.rows, total, page, pages: Math.max(1, Math.ceil(total / limit)) };
+};
+
+/** What was cancelled in this customer's own orders, by anyone. Not who it was: only their role. */
+export const listMyCancellations = async (userId: string, paging: { page: number; limit: number }): Promise<Body<MyCancellationsResponse>> => {
+  const { rows, ...rest } = await cancellationPage({ user: new mongoose.Types.ObjectId(userId) }, {}, paging);
+  return {
+    cancellations: rows.map((row): BeforeJson<OrderCancellation> => ({ ...publicCancellation(row.cancellations), order: summary(row) })),
+    ...rest,
+  };
+};
+
+const MAX_PEOPLE = 1000;
+
+/** Order number, product, the customer's name or email address, and the shop whose items were cancelled. */
+const searchFilter = async (search: string) => {
+  const text = containing(search);
+  const idsOf = async (filter: object) => (await User.find(filter).select('_id').limit(MAX_PEOPLE).lean()).map((u) => u._id);
+  const [people, sellers] = await Promise.all([idsOf({ $or: [{ name: text }, { email: text }] }), idsOf({ 'seller.shopName': text })]);
+  return [
+    { orderNumber: containing(search.replace(/^#/, '')) },
+    { 'cancellations.items.title': text },
+    { user: { $in: people } },
+    { 'cancellations.items.seller': { $in: sellers } },
+  ];
+};
+
+export const listCancellations = async ({ by, type, refund, from, to, search, page, limit }: CancellationFilters): Promise<Body<CancellationListResponse>> => {
+  const at = betweenDays(from, to);
   const one = {
+    ...(at && { 'cancellations.at': at }),
+    ...(type !== 'all' && { 'cancellations.type': type }),
     ...(by !== 'all' && { 'cancellations.role': by }),
     ...(refund === 'any' && { 'cancellations.refund': { $exists: true } }),
     ...(refund !== 'all' && refund !== 'any' && { 'cancellations.refund.status': refund }),
-    ...(search && {
-      $or: [{ orderNumber: containing(search.replace(/^#/, '')) }, { 'cancellations.items.title': containing(search) }],
-    }),
+    ...(search && { $or: await searchFilter(search) }),
   };
-  type Row = OrderSummary & { cancellations: CancellationDoc; fulfillments: Pick<FulfillmentRecord, 'seller' | 'shopName'>[] };
-  const [[found], openRequests, openRefunds] = await Promise.all([
-    Order.aggregate<Page<Row>>([
-      // First the orders, with the help of the index; then the cancellations one by one.
-      { $match: { 'cancellations.at': { $exists: true }, ...one } },
-      { $project: { orderNumber: 1, status: 1, paymentStatus: 1, user: 1, cancellations: 1, 'fulfillments.seller': 1, 'fulfillments.shopName': 1 } },
-      { $unwind: '$cancellations' },
-      { $match: one },
-      { $sort: { 'cancellations.at': -1, 'cancellations._id': -1 } },
-      { $facet: pageOf({ page, limit }) },
-    ]),
+  const [{ rows, ...rest }, openRequests, openRefunds] = await Promise.all([
+    cancellationPage({}, one, { page, limit }),
     Order.countDocuments({ 'fulfillments.cancelRequest.status': 'open' }),
     Order.aggregate<{ n: number }>([
       { $match: { 'cancellations.refund.status': { $in: ['pending', 'processing', 'failed'] } } },
@@ -77,10 +113,9 @@ export const listCancellations = async ({ by, refund, search, page, limit }: Req
       { $count: 'n' },
     ]),
   ]);
-  const nameOf = await namesOf(found.rows.flatMap((r) => [r.user, r.cancellations.by]));
-  const total = found.total[0]?.n ?? 0;
+  const nameOf = await namesOf(rows.flatMap((r) => [r.user, r.cancellations.by]));
   return {
-    cancellations: found.rows.map(
+    cancellations: rows.map(
       (row): BeforeJson<CancellationRecord> => ({
         ...publicCancellation(row.cancellations),
         order: summary(row),
@@ -91,9 +126,7 @@ export const listCancellations = async ({ by, refund, search, page, limit }: Req
         ),
       }),
     ),
-    total,
-    page,
-    pages: Math.max(1, Math.ceil(total / limit)),
+    ...rest,
     openRequests,
     openRefunds: openRefunds[0]?.n ?? 0,
   };

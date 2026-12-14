@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { cancelOrder, getCancellationHistory, requestCancellation } from '../controllers/cancellationController.ts';
+import { cancelOrder, getCancellationHistory, getMyCancellations, requestCancellation } from '../controllers/cancellationController.ts';
 import {
   confirmPayment,
   getAllOrders,
@@ -11,7 +11,7 @@ import {
 import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
 import { orderCancelLimiter, orderPlaceLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
-import { askToCancelRequest, cancelOrderRequest } from '../validators/cancellationValidator.ts';
+import { askToCancelRequest, cancelOrderRequest, myCancellationsRequest } from '../validators/cancellationValidator.ts';
 import {
   confirmPaymentRequest,
   listOrdersRequest,
@@ -30,8 +30,9 @@ router
   .route('/')
   .post(orderPlaceLimiter, validateRequest(placeOrderRequest), placeOrder)
   .get(authorize('admin'), validateRequest(listOrdersRequest), getAllOrders);
-// Before '/:id', so "my-orders" isn't read as an order id.
+// Before '/:id', so these names aren't read as an order id.
 router.get('/my-orders', validateRequest(myOrdersRequest), getMyOrders);
+router.get('/my-cancellations', validateRequest(myCancellationsRequest), getMyCancellations);
 router.get('/:id', validateRequest(orderRequest), getOrderById);
 // The customer's own orders only, whoever is signed in; admins cancel with /api/admin/orders.
 router.post('/:id/cancel', orderCancelLimiter, validateRequest(cancelOrderRequest), cancelOrder);

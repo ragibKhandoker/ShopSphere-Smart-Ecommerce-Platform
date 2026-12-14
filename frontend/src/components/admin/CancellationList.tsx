@@ -1,4 +1,4 @@
-import { AlertCircle, ClipboardCheck, Search, X } from 'lucide-react';
+import { AlertCircle, ClipboardCheck, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { cancellationApi } from '../../api/cancellationApi.ts';
@@ -19,6 +19,11 @@ const BY: { value: NonNullable<CancellationQuery['by']>; label: string }[] = [
   { value: 'seller', label: 'By sellers' },
   { value: 'admin', label: 'By ShopSphere' },
 ];
+const TYPES: { value: NonNullable<CancellationQuery['type']>; label: string }[] = [
+  { value: 'all', label: 'Orders and items' },
+  { value: 'order', label: 'Whole orders' },
+  { value: 'items', label: 'Only some items' },
+];
 const REFUNDS: { value: NonNullable<CancellationQuery['refund']>; label: string }[] = [
   { value: 'any', label: 'All refunds' },
   { value: 'pending', label: 'Pending' },
@@ -26,6 +31,9 @@ const REFUNDS: { value: NonNullable<CancellationQuery['refund']>; label: string 
   { value: 'failed', label: 'Failed' },
   { value: 'refunded', label: 'Refunded' },
 ];
+
+/** Today in Bangladesh, as the date boxes have it. */
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
 
 interface CancellationListProps {
   /** Only what was paid for, with the refund in front. */
@@ -39,6 +47,9 @@ export default function CancellationList({ refundsOnly, onTotals }: Cancellation
   const { notify } = useShop();
   const [by, setBy] = useState<(typeof BY)[number]['value']>('all');
   const [refund, setRefund] = useState<(typeof REFUNDS)[number]['value']>('any');
+  const [type, setType] = useState<(typeof TYPES)[number]['value']>('all');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
   const [text, setText] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -53,7 +64,7 @@ export default function CancellationList({ refundsOnly, onTotals }: Cancellation
     setLoading(true);
     setError('');
     try {
-      const res = await cancellationApi.list({ search, page, limit: PAGE_SIZE, ...(refundsOnly ? { refund } : { by }) });
+      const res = await cancellationApi.list({ search, type, from, to, page, limit: PAGE_SIZE, ...(refundsOnly ? { refund } : { by }) });
       setData(res);
       onTotals(res);
     } catch (err) {
@@ -61,7 +72,7 @@ export default function CancellationList({ refundsOnly, onTotals }: Cancellation
     } finally {
       setLoading(false);
     }
-  }, [refundsOnly, by, refund, search, page, onTotals]);
+  }, [refundsOnly, by, refund, type, from, to, search, page, onTotals]);
   useEffect(() => {
     load();
   }, [load]);
@@ -69,6 +80,16 @@ export default function CancellationList({ refundsOnly, onTotals }: Cancellation
   const find = (value: string) => {
     setPage(1);
     setSearch(value.trim());
+  };
+
+  const clear = () => {
+    setText('');
+    find('');
+    setBy('all');
+    setRefund('any');
+    setType('all');
+    setFrom('');
+    setTo('');
   };
 
   const saveRefund = async (record: CancellationRecord, input: RefundInput) => {
@@ -90,11 +111,11 @@ export default function CancellationList({ refundsOnly, onTotals }: Cancellation
     }
   };
 
-  const filtered = Boolean(search) || (refundsOnly ? refund !== 'any' : by !== 'all');
+  const filtered = Boolean(search || from || to) || type !== 'all' || (refundsOnly ? refund !== 'any' : by !== 'all');
 
   return (
     <>
-      <div className="cancel-toolbar">
+      <div className="cancel-toolbar cancel-toolbar--filters">
         <form
           className="seller-search"
           role="search"
@@ -104,7 +125,7 @@ export default function CancellationList({ refundsOnly, onTotals }: Cancellation
           }}
         >
           <Search size={17} aria-hidden="true" />
-          <input value={text} maxLength={80} placeholder="Order number or product" aria-label="Search cancellations" onChange={(e) => setText(e.target.value)} />
+          <input value={text} maxLength={80} placeholder="Order, product, customer or shop" aria-label="Search cancellations" onChange={(e) => setText(e.target.value)} />
           {text && (
             <button
               type="button"
@@ -136,6 +157,54 @@ export default function CancellationList({ refundsOnly, onTotals }: Cancellation
             ))}
           </select>
         </label>
+        <label className="so-select">
+          What
+          <select
+            value={type}
+            onChange={(e) => {
+              setPage(1);
+              setType(e.target.value as typeof type);
+            }}
+          >
+            {TYPES.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="so-dates">
+          <label>
+            <span>From</span>
+            <input
+              type="date"
+              value={from}
+              max={to || today()}
+              onChange={(e) => {
+                setPage(1);
+                setFrom(e.target.value);
+              }}
+            />
+          </label>
+          <label>
+            <span>To</span>
+            <input
+              type="date"
+              value={to}
+              min={from || undefined}
+              max={today()}
+              onChange={(e) => {
+                setPage(1);
+                setTo(e.target.value);
+              }}
+            />
+          </label>
+        </div>
+        {filtered && (
+          <button type="button" className="so-clear" onClick={clear}>
+            <SlidersHorizontal size={14} aria-hidden="true" /> Clear filters
+          </button>
+        )}
       </div>
 
       {error ? (

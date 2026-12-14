@@ -15,12 +15,15 @@ Every seller has their own part of an order ([SELLER_ORDERS.md](SELLER_ORDERS.md
 | --- | --- | --- | --- |
 | Pending, confirmed | Cancels directly | Cancels | Cancels |
 | Processing, packed | Asks the seller, once per part | Cancels, or answers the request | Cancels, or answers the request |
+| Delivery failed | No | No, only sends it again | Cancels |
 | Shipped, out for delivery, delivered | No | No | Only with `override: true` and an explanation |
 | Cancelled, returned | No | No | No |
 
 - The rules are at the top of `models/Order.ts` (`CUSTOMER_CAN_CANCEL`, `CUSTOMER_CAN_ASK`, `SELLER_CAN_CANCEL`,
   `ADMIN_CAN_OVERRIDE`). The server checks them every time; the website only hides buttons.
 - Someone else's order answers `404`, like one that doesn't exist.
+- There is no account type for couriers. Whoever sends the parcel (the seller, or an admin) records **Delivery failed**
+  and says why. That changes no stock: the parcel is sent again, or an admin cancels it and the items go back in stock.
 - While a request waits for an answer, the part can't be moved to the next status.
 - A reason from the role's own list is required. "Other" also needs a description (500 characters at most).
 - An override puts the items back in stock right away, so only use it for goods that really come back.
@@ -34,7 +37,9 @@ Every seller has their own part of an order ([SELLER_ORDERS.md](SELLER_ORDERS.md
    nothing is left, the order is cancelled and its coupon is given back.
 4. The customer and the sellers concerned get an email.
 
-`Order.cancellations` keeps who, which role, why, when, which items, their previous status, and the refund.
+`Order.cancellations` keeps who, which role, why, when, which items, their previous status, the status of
+the whole order before and after, when the stock was put back, and the refund. No endpoint changes or deletes an entry,
+except for the progress of its refund.
 
 ### Stock is never put back twice
 
@@ -59,7 +64,8 @@ Every seller has their own part of an order ([SELLER_ORDERS.md](SELLER_ORDERS.md
 
 | Page | |
 | --- | --- |
-| `/my-orders/:id` | Cancel, ask to cancel, cancellation history and refund |
+| `/my-orders/:id` | Cancel, ask to cancel, cancellation history; for a cancelled order the reason, stock and refund |
+| `/my-cancellations` | Everything that was cancelled in the customer's own orders |
 | `/seller/orders/:id` | Cancel items, answer a request, history |
 | `/seller/inventory` | Stock history of the seller's products |
 | `/admin/orders` | Cancel an order, a part or items, also as an exception |
@@ -73,6 +79,7 @@ Every seller has their own part of an order ([SELLER_ORDERS.md](SELLER_ORDERS.md
 | --- | --- | --- | --- |
 | POST | `/api/orders/:id/cancel` | Customer | `reason`, `description?`, `items?`, `requestId?` |
 | POST | `/api/orders/:id/cancellation-requests` | Customer | `fulfillmentId`, `reason`, `description?` |
+| GET | `/api/orders/my-cancellations` | Customer | `page`, `limit` |
 | GET | `/api/orders/:id/cancellation-history` | Customer, admin | |
 | POST | `/api/seller/orders/:id/cancel` | Seller | `reason`, `description?`, `items?`, `requestId?` |
 | POST | `/api/seller/orders/:id/cancellation-request` | Seller | `decision` (`accept`, `decline`), `answer?` |
@@ -80,7 +87,7 @@ Every seller has their own part of an order ([SELLER_ORDERS.md](SELLER_ORDERS.md
 | POST | `/api/admin/orders/:id/cancel` | Admin | As for customers, and `override?` |
 | POST | `/api/admin/orders/:id/cancellation-request` | Admin | `fulfillmentId`, `decision`, `answer?` |
 | PATCH | `/api/admin/orders/:id/cancellations/:cancellationId/refund` | Admin | `status`, `reference?` |
-| GET | `/api/admin/cancellations` | Admin | `by`, `refund`, `search`, `page`, `limit` |
+| GET | `/api/admin/cancellations` | Admin | `by`, `type` (`order`, `items`), `refund`, `from`, `to` (days in Bangladesh), `search` (order, product, customer or shop), `page`, `limit` |
 | GET | `/api/admin/cancellation-requests` | Admin | `status`, `page`, `limit` |
 | GET | `/api/admin/inventory/transactions` | Admin | `type`, `search`, `page`, `limit` |
 
@@ -88,9 +95,10 @@ Every seller has their own part of an order ([SELLER_ORDERS.md](SELLER_ORDERS.md
 
 Reasons:
 
-- Customer: `changed_mind`, `ordered_by_mistake`, `found_better_price`, `delivery_too_slow`, `wrong_product`, `other`
+- Customer: `changed_mind`, `ordered_by_mistake`, `found_better_price`, `delivery_too_slow`, `wrong_product`, `payment_issue`, `other`
 - Seller: `out_of_stock`, `unavailable`, `pricing_error`, `unable_to_fulfil`, `other`
-- Admin: `fraud`, `payment_issue`, `policy_violation`, `customer_request`, `seller_dispute`, `other`
+- Admin: `fraud`, `payment_issue`, `policy_violation`, `customer_request`, `seller_dispute`, `unavailable`, `delivery_issue`,
+  `other`
 
 Declining a request needs an `answer`, which the customer sees.
 
@@ -99,7 +107,7 @@ Declining a request needs an `answer`, which the customer sees.
 No migration is needed. Older orders can be cancelled like new ones. Orders cancelled before this feature keep their old
 reason but have no cancellation record, and the stock history starts with the first order after the update.
 
-`ORDER_CANCEL_RATE_LIMIT` (60 per account per 15 minutes) is optional.
+`ORDER_CANCEL_RATE_LIMIT` (60 per account per 15 minutes, customers and admins) is optional.
 
 ## Tests
 

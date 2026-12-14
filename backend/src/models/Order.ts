@@ -35,6 +35,7 @@ export const FULFILLMENT_STATUSES = [
   'packed',
   'shipped',
   'out_for_delivery',
+  'delivery_failed',
   'delivered',
   'cancelled',
   'returned',
@@ -46,21 +47,24 @@ export const SELLER_NEXT: Record<FulfillmentStatus, SellerSettableStatus[]> = {
   confirmed: ['processing'],
   processing: ['packed'],
   packed: ['shipped'],
-  shipped: ['out_for_delivery', 'delivered'],
-  out_for_delivery: ['delivered'],
+  shipped: ['out_for_delivery', 'delivered', 'delivery_failed'],
+  out_for_delivery: ['delivered', 'delivery_failed'],
+  // Another try. Cancelling it is up to an admin.
+  delivery_failed: ['out_for_delivery'],
   delivered: [],
   cancelled: [],
   returned: [],
 };
 
-/** What an admin may change one part to: the steps of NEXT_STATUSES. */
-export const ADMIN_NEXT: Record<FulfillmentStatus, Exclude<OrderStatus, 'placed' | 'cancelled'>[]> = {
+/** What an admin may change one part to: the steps of NEXT_STATUSES, and what went wrong on the way. */
+export const ADMIN_NEXT: Record<FulfillmentStatus, ('shipped' | 'delivered' | 'delivery_failed')[]> = {
   pending: ['shipped'],
   confirmed: ['shipped'],
   processing: ['shipped'],
   packed: ['shipped'],
-  shipped: ['delivered'],
-  out_for_delivery: ['delivered'],
+  shipped: ['delivered', 'delivery_failed'],
+  out_for_delivery: ['delivered', 'delivery_failed'],
+  delivery_failed: ['shipped'],
   delivered: [],
   cancelled: [],
   returned: [],
@@ -73,7 +77,8 @@ export const CUSTOMER_CAN_CANCEL: readonly FulfillmentStatus[] = ['pending', 'co
 export const CUSTOMER_CAN_ASK: readonly FulfillmentStatus[] = ['processing', 'packed'];
 /** Sellers, until the parcel is on its way. */
 export const SELLER_CAN_CANCEL: readonly FulfillmentStatus[] = ['pending', 'confirmed', 'processing', 'packed'];
-export const ADMIN_CAN_CANCEL = SELLER_CAN_CANCEL;
+/** Admins also when the parcel couldn't be handed over: it comes back. */
+export const ADMIN_CAN_CANCEL: readonly FulfillmentStatus[] = [...SELLER_CAN_CANCEL, 'delivery_failed'];
 /** Only an admin, as an exception that needs an explanation. Nobody can cancel what came back or is cancelled. */
 export const ADMIN_CAN_OVERRIDE: readonly FulfillmentStatus[] = ['shipped', 'out_for_delivery', 'delivered'];
 
@@ -83,6 +88,7 @@ export const CUSTOMER_CANCEL_REASONS = [
   'found_better_price',
   'delivery_too_slow',
   'wrong_product',
+  'payment_issue',
   'other',
 ] as const satisfies readonly CustomerCancelReason[];
 export const SELLER_CANCEL_REASONS = ['out_of_stock', 'unavailable', 'pricing_error', 'unable_to_fulfil', 'other'] as const satisfies readonly SellerCancelReason[];
@@ -92,6 +98,8 @@ export const ADMIN_CANCEL_REASONS = [
   'policy_violation',
   'customer_request',
   'seller_dispute',
+  'unavailable',
+  'delivery_issue',
   'other',
 ] as const satisfies readonly AdminCancelReason[];
 
@@ -111,6 +119,7 @@ export const CANCEL_REASON_LABELS: Record<CancelReason, string> = {
   policy_violation: 'Policy violation',
   customer_request: 'Customer request',
   seller_dispute: 'Seller dispute',
+  delivery_issue: 'Delivery issue',
   other: 'Other',
 };
 
@@ -252,6 +261,9 @@ const cancellationSchema = new mongoose.Schema({
       { _id: false },
     ),
   ],
+  // Of the whole order, before and after. Missing on those from before this was kept.
+  previousOrderStatus: { type: String, enum: ORDER_STATUSES },
+  newOrderStatus: { type: String, enum: ORDER_STATUSES },
   amount: { type: Number, required: true, min: 0 },
   refund: { type: refundSchema },
   stockRestoredAt: { type: Date, default: null },
@@ -316,6 +328,8 @@ export interface CancellationDoc {
     quantity: number;
     previousStatus: FulfillmentStatus;
   }[];
+  previousOrderStatus?: OrderStatus;
+  newOrderStatus?: OrderStatus;
   amount: number;
   refund?: { status: RefundStatus; amount: number; updatedAt: Date; reference?: string };
   stockRestoredAt?: Date | null;
@@ -340,6 +354,7 @@ export const publicCancellation = (c: CancellationDoc) => ({
     quantity,
     previousStatus,
   })),
+  orderStatus: c.previousOrderStatus && c.newOrderStatus ? { from: c.previousOrderStatus, to: c.newOrderStatus } : null,
   amount: c.amount,
   refund: c.refund
     ? { status: c.refund.status, amount: c.refund.amount, updatedAt: c.refund.updatedAt, reference: c.refund.reference ?? '' }

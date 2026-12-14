@@ -15,8 +15,8 @@ import * as z from 'zod';
 import { FULFILLMENT_STATUSES } from '../models/Order.ts';
 import { loadCategoryTree } from '../services/categoryTree.ts';
 import { businessType, shopName, shopSlug } from './authValidator.ts';
-import { ALWAYS, PHONE_MESSAGE, PHONE_RE, choice, email, idInUrl, lineOfText, oneLine, onlySent, optionalInUrl, paging, phoneDigits, searchText } from './commonValidator.ts';
-import { filledIn, shipmentDetails } from './orderValidator.ts';
+import { ALWAYS, PHONE_MESSAGE, PHONE_RE, choice, dayInUrl, email, idInUrl, lineOfText, oneLine, onlySent, paging, phoneDigits, searchText } from './commonValidator.ts';
+import { FAILED_WHY, filledIn, shipmentDetails } from './orderValidator.ts';
 import { storeSlug } from './storeValidator.ts';
 
 // The Seller Center (/api/seller) and the admin's seller review (/api/admin/sellers).
@@ -79,8 +79,6 @@ const PAYMENT_FILTERS = ['all', 'paid', 'unpaid', 'pending', 'failed', 'refunded
 const ORDER_RANGES = ['all', 'today', '7d', '30d', 'custom'] as const satisfies readonly SellerOrderRange[];
 const ORDER_SORTS = ['newest', 'oldest', 'value_high', 'value_low'] as const satisfies readonly SellerOrderSort[];
 
-const dayInUrl = (name: string) => optionalInUrl(z.iso.date(`${name} must be a date like 2026-12-31`).optional());
-
 // GET /api/seller/orders
 export const listSellerOrdersRequest = {
   query: z
@@ -107,7 +105,7 @@ const orderParams = z.object({ id: idInUrl('Order not found', 'NOT_FOUND', 404) 
 // GET /api/seller/orders/:id and /api/seller/orders/:id/history
 export const sellerOrderRequest = { params: orderParams };
 
-const SETTABLE = ['confirmed', 'processing', 'packed', 'shipped', 'out_for_delivery', 'delivered'] as const satisfies readonly SellerSettableStatus[];
+const SETTABLE = ['confirmed', 'processing', 'packed', 'shipped', 'out_for_delivery', 'delivered', 'delivery_failed'] as const satisfies readonly SellerSettableStatus[];
 
 // PATCH /api/seller/orders/:id/status   No payment status or price: those are refused.
 // Which status may follow which depends on the order: services/sellerOrders.ts.
@@ -119,6 +117,7 @@ export const updateSellerOrderRequest = {
       note: lineOfText('The note', { max: 300 }).optional(),
       shipment: shipmentDetails.optional(),
     } satisfies Record<keyof UpdateSellerOrderRequest, z.ZodType>)
+    .refine(({ status, note }) => status !== 'delivery_failed' || Boolean(note), FAILED_WHY)
     .transform(({ status, note, shipment }) => ({ status, note, shipment: status === 'shipped' ? filledIn(shipment) : undefined })),
 };
 

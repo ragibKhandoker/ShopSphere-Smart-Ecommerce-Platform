@@ -30,6 +30,11 @@
   color: #0f766e;
 }
 
+.order-badge--delivery_failed {
+  background: rgba(234, 88, 12, 0.14);
+  color: #c2410c;
+}
+
 .order-badge--returned {
   background: var(--surface-2);
   color: var(--muted);
@@ -53,6 +58,10 @@
 
 :root[data-theme='dark'] .order-badge--out_for_delivery {
   color: #2dd4bf;
+}
+
+:root[data-theme='dark'] .order-badge--delivery_failed {
+  color: #fb923c;
 }
 
 /* ---------- Page header ---------- */

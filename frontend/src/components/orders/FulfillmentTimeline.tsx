@@ -1,4 +1,4 @@
-import { BadgeCheck, Box, ClipboardList, Cog, House, Truck, Undo2, Van, X } from 'lucide-react';
+import { BadgeCheck, Box, ClipboardList, Cog, House, PackageX, Truck, Undo2, Van, X } from 'lucide-react';
 import type { FulfillmentStatus } from '../../types/order.ts';
 import { FULFILLMENT_LABELS } from '../../utils/orderStatus.ts';
 import Timeline, { type TimelineStep } from './Timeline.tsx';
@@ -19,9 +19,9 @@ interface FulfillmentTimelineProps {
 }
 
 // The steps of one seller's part of an order, from "Order placed" to "Delivered". A cancellation or a
-// return comes after the steps that were really reached.
+// return comes after the steps that were really reached, and so does a delivery that failed.
 export default function FulfillmentTimeline({ status, history }: FulfillmentTimelineProps) {
-  const at = (key: FulfillmentStatus) => history.find((e) => e.status === key)?.at;
+  const at = (key: FulfillmentStatus) => history.filter((e) => e.status === key).at(-1)?.at;
   const step = ({ key, icon }: (typeof STEPS)[number]) => ({
     key,
     icon,
@@ -31,10 +31,14 @@ export default function FulfillmentTimeline({ status, history }: FulfillmentTime
   });
 
   let steps: TimelineStep[];
-  if (status === 'cancelled' || status === 'returned') {
+  if (status === 'cancelled' || status === 'returned' || status === 'delivery_failed') {
+    const icon = { cancelled: X, returned: Undo2, delivery_failed: PackageX }[status];
+    // Cancelled after it couldn't be delivered: both are worth knowing.
+    const failed = status !== 'delivery_failed' && at('delivery_failed');
     steps = [
       ...STEPS.filter((s) => at(s.key)).map((s) => ({ ...step(s), state: 'done' as const })),
-      { ...step({ key: status, icon: status === 'cancelled' ? X : Undo2 }), state: 'cancelled' },
+      ...(failed ? [{ ...step({ key: 'delivery_failed', icon: PackageX }), state: 'cancelled' as const }] : []),
+      { ...step({ key: status, icon }), state: 'cancelled' },
     ];
   } else {
     const current = STEPS.findIndex((s) => s.key === status);

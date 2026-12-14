@@ -12,10 +12,14 @@ Code: `services/fulfillments.ts` (parts and every status change), `services/sell
 ```
 pending → confirmed → processing → packed → shipped → (out for delivery) → delivered
    └──────────┴────────────┴──────────┴→ cancelled
+
+shipped or out for delivery → delivery failed → out for delivery again
 ```
 
 - The server decides what is allowed (`SELLER_NEXT` and `ADMIN_NEXT` in `models/Order.ts`).
   A step can't be skipped or taken back, except that "out for delivery" may be left out.
+- **Delivery failed** needs a note that says why; the customer doesn't see it. The seller sends the parcel again, or an
+  admin cancels it. Moving the rest of an order along leaves such a part as it is.
 - Admins can still move a whole order, or one part of it, straight to shipped or delivered.
 - A seller can cancel their part, or some of its items, until the parcel is shipped. Reasons, stock, refunds and requests
   from customers: [CANCELLATIONS.md](CANCELLATIONS.md).
@@ -87,7 +91,7 @@ A change that isn't possible (any more) answers `409`. For admins:
 
 | Method | Endpoint | |
 | --- | --- | --- |
-| PATCH | `/api/orders/:id/status` | Optional `fulfillmentId`: only that part |
+| PATCH | `/api/orders/:id/status` | Optional `fulfillmentId`: only that part. `delivery_failed` needs it, and a `note` |
 | PATCH | `/api/orders/:id/payment` | `{ "status": "paid" }`, for a delivered order |
 
 ## What the customer sees

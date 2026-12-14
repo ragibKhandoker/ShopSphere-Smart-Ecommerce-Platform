@@ -260,30 +260,32 @@ export const getAllOrders = async (req: Request, res: Reply<AdminOrderListRespon
   });
 };
 
-// PATCH /api/orders/:id/status   body: { status, shipment?, fulfillmentId? }   (admin)
+// PATCH /api/orders/:id/status   body: { status, shipment?, note?, fulfillmentId? }   (admin)
 // shipment: { courier, trackingNumber, trackingUrl, estimatedDelivery }, all optional, when marking as shipped
 // Without fulfillmentId, every part of the order that isn't that far yet moves along.
 export const updateOrderStatus = async (req: Request, res: Reply<SaveOrderResponse>) => {
   const { params, body } = validated(req, updateOrderStatusRequest);
-  const { status: to, shipment, fulfillmentId } = body;
+  const { status: to, shipment, note, fulfillmentId } = body;
   const by = { id: authUser(req).id, role: 'admin' as const };
 
   const result = await changeFulfillments(params.id, (order) => {
     const part = fulfillmentId && order.fulfillments.find((f) => String(f._id) === fulfillmentId);
     if (fulfillmentId && !part) return null;
-    const [from, next]: [string, OrderStatus[]] = part
+    const [from, next]: [string, readonly string[]] = part
       ? [part.status, ADMIN_NEXT[part.status]]
       : [order.status, NEXT_STATUSES[order.status]];
     if (to === 'placed' || !next.includes(to)) {
       const now = from.replaceAll('_', ' ');
       return {
         refused: next.length
-          ? `A ${now} order can only be moved to: ${next.join(' or ')}`
+          ? `A ${now} order can only be moved to: ${next.join(' or ').replaceAll('_', ' ')}`
           : `This order is already ${now} and can’t be changed`,
       };
     }
-    const parts = part ? [part] : order.fulfillments.filter((f) => ADMIN_NEXT[f.status].includes(to));
-    return { parts, to, by, shipment, wholeOrder: !part };
+    // A parcel that couldn't be handed over is sent again by itself, never along with the rest.
+    const parts = part ? [part] : order.fulfillments.filter((f) => f.status !== 'delivery_failed' && ADMIN_NEXT[f.status].includes(to));
+    if (!parts.length) return { refused: 'The delivery failed. Send the parcel again or cancel it.' };
+    return { parts, to, by, shipment, note, wholeOrder: !part };
   });
   if ('problem' in result) {
     return result.problem === 'not_found' ? orderNotFound(res) : validationError(res, { status: result.message }, 409);
@@ -291,7 +293,7 @@ export const updateOrderStatus = async (req: Request, res: Reply<SaveOrderRespon
 
   const order = await Order.findById(result.orderId).populate('user', 'name email');
   if (!order) return orderNotFound(res);
-  res.json({ success: true, message: `${fulfillmentId ? 'Package' : 'Order'} marked as ${to}`, order: orderJson(order) });
+  res.json({ success: true, message: `${fulfillmentId ? 'Package' : 'Order'} marked as ${to.replaceAll('_', ' ')}`, order: orderJson(order) });
 };
 
 // PATCH /api/orders/:id/payment   body: { status: 'paid' }   (admin)

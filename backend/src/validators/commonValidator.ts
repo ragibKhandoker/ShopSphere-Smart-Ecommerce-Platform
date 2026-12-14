@@ -181,6 +181,9 @@ export const idInUrl = (message: string, code: ApiErrorCode, status = 400) =>
 
 export const optionalInUrl = <S extends z.ZodType>(schema: S) => z.preprocess((v) => (v === '' ? undefined : v), schema);
 
+/** A day, YYYY-MM-DD. */
+export const dayInUrl = (name: string) => optionalInUrl(z.iso.date(`${name} must be a date like 2026-12-31`).optional());
+
 /** ?search=: at most 80 characters of it are used. Control characters (the database refuses a NUL)
  *  and several spaces count as one space. */
 export const searchText = optionalInUrl(

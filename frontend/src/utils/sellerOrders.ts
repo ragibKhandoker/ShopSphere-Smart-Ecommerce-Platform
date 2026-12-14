@@ -66,7 +66,9 @@ const STEP_LABELS: Record<SellerSettableStatus, string> = {
   shipped: 'Mark as shipped',
   out_for_delivery: 'Update delivery',
   delivered: 'Mark as delivered',
+  delivery_failed: 'Delivery failed',
 };
 
 /** What the button for the next step says. */
-export const nextStepLabel = (order: Pick<SellerOrder, 'nextStatuses'>) => STEP_LABELS[order.nextStatuses[0]];
+export const nextStepLabel = ({ status, nextStatuses }: Pick<SellerOrder, 'status' | 'nextStatuses'>) =>
+  status === 'delivery_failed' ? 'Send again' : nextStatuses.length > 1 ? 'Update delivery' : STEP_LABELS[nextStatuses[0]];

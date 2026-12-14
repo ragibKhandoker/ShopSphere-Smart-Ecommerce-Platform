@@ -19,7 +19,7 @@ import {
   REFUND_STATUSES,
   SELLER_CANCEL_REASONS,
 } from '../models/Order.ts';
-import { ALWAYS, choice, flag, idInUrl, lineOfText, objectId, paging, searchText, wholeNumber } from './commonValidator.ts';
+import { ALWAYS, choice, dayInUrl, flag, idInUrl, lineOfText, objectId, paging, searchText, wholeNumber } from './commonValidator.ts';
 import { orderParams, requestId } from './orderValidator.ts';
 
 // What the endpoints about cancelling accept (docs/CANCELLATIONS.md). Only what to cancel, how many and why:
@@ -115,13 +115,22 @@ export const updateRefundRequest = {
 
 // GET /api/admin/cancellations
 export const listCancellationsRequest = {
-  query: z.object({
-    by: choice('by', ['all', ...CANCEL_ROLES], 'all'),
-    refund: choice('refund', ['all', 'any', ...REFUND_STATUSES], 'all'),
-    search: searchText,
-    ...paging(20),
-  }),
+  query: z
+    .object({
+      by: choice('by', ['all', ...CANCEL_ROLES], 'all'),
+      type: choice('type', ['all', 'order', 'items'], 'all'),
+      refund: choice('refund', ['all', 'any', ...REFUND_STATUSES], 'all'),
+      from: dayInUrl('from'),
+      to: dayInUrl('to'),
+      search: searchText,
+      ...paging(20),
+    })
+    .refine(({ from, to }) => !from || !to || from <= to, { error: 'The first day must not be after the last one', path: ['from'] }),
 };
+export type CancellationFilters = z.output<typeof listCancellationsRequest.query>;
+
+// GET /api/orders/my-cancellations
+export const myCancellationsRequest = { query: z.object(paging(10)) };
 
 // GET /api/admin/cancellation-requests
 export const listCancelRequestsRequest = {

@@ -217,6 +217,31 @@ const suite = (transactions: boolean) => {
     });
   });
 
+  it('see everything that was cancelled in their own orders, newest first', async () => {
+    const a = await place({ phone: 2 });
+    const b = await place({ novel: 1 });
+    const other = await place({ watch: 1 }, {}, 'karim');
+    await cancel('rahim', a.id, { phone: 1 }, { reason: 'payment_issue' });
+    await cancel('books', b.id);
+    await cancel('karim', other.id);
+    const mine = await ok('get', '/orders/my-cancellations', 'rahim');
+    assert.deepEqual(
+      mine.cancellations.map((c: Cancellation & { order: { id: string } }) => [c.order.id, c.by, c.type, c.reason, c.orderStatus, Boolean(c.stockRestoredAt)]),
+      [
+        [b.id, 'seller', 'order', 'out_of_stock', { from: 'placed', to: 'cancelled' }, true],
+        [a.id, 'customer', 'items', 'payment_issue', { from: 'placed', to: 'placed' }, true],
+      ],
+    );
+    // Never whose account it was.
+    assert.ok(!JSON.stringify(mine).includes(ids.books) && !JSON.stringify(mine).includes('Bina'));
+    const second = await ok('get', '/orders/my-cancellations?limit=1&page=2', 'rahim');
+    assert.deepEqual([second.total, second.pages, second.cancellations[0].order.id], [2, 2, a.id]);
+    assert.deepEqual((await ok('get', '/orders/my-cancellations', 'admin')).cancellations, []);
+    assert.equal((await call('get', '/orders/my-cancellations')).status, 401);
+    // Sellers don't hear how the rest of the order is doing.
+    assert.ok(!('orderStatus' in (await sellerOrder(b.id, 'books')).cancellations[0]));
+  });
+
   it('a request needs a known reason, a clean description and real quantities', async () => {
     const { id } = await place({ phone: 2 });
     const phone = (quantity: unknown) => ({ reason: 'changed_mind', items: [{ productId: products.phone, quantity }] });
@@ -333,6 +358,76 @@ const suite = (transactions: boolean) => {
       assert.deepEqual(totals, [1, 0, 1, 1]);
       assert.deepEqual([(await get('?limit=1')).pages, (await get('?limit=1&page=2')).cancellations[0].order.id], [2, a.id]);
       await refused(400, 'INVALID_QUERY', 'get', '/admin/cancellations?by=nobody', 'admin');
+      await refused(403, 'FORBIDDEN', 'get', '/admin/cancellations', 'gadget');
+    });
+
+    it('filter by day, kind, customer and shop', async () => {
+      const a = await place({ phone: 2 });
+      const b = await place({ novel: 1, mug: 1 }, {}, 'karim');
+      await cancel('rahim', a.id, { phone: 1 });
+      await cancel('rahim', a.id);
+      await cancel('karim', b.id);
+      const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+      // The first one was three days ago.
+      await Order.collection.updateOne({ _id: new mongoose.Types.ObjectId(a.id) }, { $set: { 'cancellations.0.at': new Date(Date.now() - 3 * 86_400_000) } });
+      const total = async (query: string) => (await ok('get', `/admin/cancellations?${query}`, 'admin')).total;
+      const found = [];
+      for (const q of [`from=${day(0)}`, `to=${day(-1)}`, `from=${day(-3)}&to=${day(-3)}`, 'type=items', 'type=order', 'search=karim', 'search=rahim@example.com', 'search=Book%20Corner', 'search=.*']) {
+        found.push(await total(q));
+      }
+      assert.deepEqual(found, [2, 1, 1, 1, 2, 1, 2, 1, 0]);
+      await refused(400, 'INVALID_QUERY', 'get', `/admin/cancellations?from=${day(0)}&to=${day(-1)}`, 'admin');
+      await refused(400, 'INVALID_QUERY', 'get', '/admin/cancellations?from=yesterday', 'admin');
+    });
+
+    it('cancel what couldn’t be delivered without going beyond the rules, and it comes back in stock once', async () => {
+      const order = await place({ phone: 2 });
+      await moveTo(order.id, 'out_for_delivery');
+      const failed = { status: 'delivery_failed', note: 'Nobody at home' };
+      await refused(400, 'VALIDATION_ERROR', 'patch', `/seller/orders/${order.id}/status`, 'gadget', { status: 'delivery_failed' });
+      await ok('patch', `/seller/orders/${order.id}/status`, 'gadget', failed);
+      let now = await orderOf(order.id);
+      assert.deepEqual([now.status, statuses(now), now.fulfillments[0].customerCancel], ['shipped', ['delivery_failed'], 'none']);
+      assert.ok(!JSON.stringify(now).includes('Nobody at home'));
+      // Recording it puts nothing back yet, and neither the customer nor the seller can cancel it.
+      assert.deepEqual(await stocks('phone'), [STOCK - 2]);
+      for (const who of ['rahim', 'gadget'] as const) assert.equal((await tryCancel(who, order.id)).status, 409);
+      assert.equal((await sellerOrder(order.id)).canCancel, false);
+      // Another try fails too: the customer hears of both.
+      await ok('patch', `/seller/orders/${order.id}/status`, 'gadget', { status: 'out_for_delivery' });
+      await ok('patch', `/seller/orders/${order.id}/status`, 'gadget', failed);
+      await settled();
+      const told = (await EmailJob.find({ template: 'packageUpdate', 'data.status': 'delivery_failed' }).lean()) as unknown as Job[];
+      assert.equal(told.length, 2);
+      const mail = renderEmail('packageUpdate', told[0].data as never);
+      assert.match(mail.subject, /couldn’t be delivered/);
+      assert.ok(!mail.html.includes('Nobody at home'));
+
+      await cancel('admin', order.id, undefined, { reason: 'delivery_issue' });
+      await tryCancel('admin', order.id, undefined, { reason: 'delivery_issue' });
+      now = await orderOf(order.id);
+      assert.deepEqual([now.status, now.cancellations.length, now.cancellations[0].override, now.cancellations[0].refund], ['cancelled', 1, false, null]);
+      assert.deepEqual(await stocks('phone'), [STOCK]);
+    });
+
+    it('record a failed delivery themselves, for one package and with a reason', async () => {
+      const order = await place({ phone: 1, mug: 1 });
+      const url = `/orders/${order.id}/status`;
+      const mug = order.fulfillments.find((f) => !f.seller)!.id;
+      const part = { fulfillmentId: mug };
+      await refused(409, 'CONFLICT', 'patch', url, 'admin', { ...part, status: 'delivery_failed', note: 'Not sent yet' });
+      await ok('patch', url, 'admin', { ...part, status: 'shipped' });
+      await refused(400, 'VALIDATION_ERROR', 'patch', url, 'admin', { status: 'delivery_failed', note: 'Which one?' });
+      await refused(400, 'VALIDATION_ERROR', 'patch', url, 'admin', { ...part, status: 'delivery_failed' });
+      await refused(403, 'FORBIDDEN', 'patch', url, 'rahim', { ...part, status: 'delivery_failed', note: 'Let me' });
+      await ok('patch', url, 'admin', { ...part, status: 'delivery_failed', note: 'Wrong address' });
+      // Sending the rest doesn't move it along.
+      await ok('patch', url, 'admin', { status: 'shipped' });
+      const { order: delivered } = await ok('patch', url, 'admin', { status: 'delivered' });
+      assert.deepEqual([delivered.status, statuses(delivered), delivered.paymentStatus], ['shipped', ['delivered', 'delivery_failed'], 'pending']);
+      await refused(409, 'CONFLICT', 'patch', url, 'admin', { status: 'delivered' });
+      await ok('patch', url, 'admin', { ...part, status: 'shipped' });
+      assert.deepEqual(statuses(await orderOf(order.id)), ['delivered', 'shipped']);
     });
   });
 

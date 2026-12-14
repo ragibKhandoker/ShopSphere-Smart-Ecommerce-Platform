@@ -42,6 +42,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     items: [
       { to: '/account', label: 'Overview', icon: LayoutDashboard, end: true },
       { to: '/my-orders', label: 'My orders', icon: Package },
+      { to: '/my-cancellations', label: 'My cancellations', icon: ClipboardX },
       { to: '/wishlist', label: 'Wishlist', icon: Heart },
       { to: '/account/coupons', label: 'My coupons', icon: TicketPercent },
     ],

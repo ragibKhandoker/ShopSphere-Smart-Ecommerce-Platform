@@ -6,6 +6,7 @@ import type {
   CancelOrderRequest,
   ConfirmPaymentRequest,
   CreateOrderRequest,
+  MyCancellationsResponse,
   OrderListResponse,
   OrderResponse,
   SaveOrderResponse,
@@ -27,6 +28,9 @@ export const ordersApi = {
 
   /** The signed-in customer's orders, newest first. */
   mine: (page = 1, limit = 10) => request<OrderListResponse>(`/orders/my-orders${query({ page, limit })}`),
+
+  /** What was cancelled in them, newest first. */
+  myCancellations: (page = 1, limit = 10) => request<MyCancellationsResponse>(`/orders/my-cancellations${query({ page, limit })}`),
 
   get: (id: string) => request<OrderResponse>(`/orders/${encodeURIComponent(id)}`),
 

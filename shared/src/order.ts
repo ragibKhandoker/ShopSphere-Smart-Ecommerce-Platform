@@ -18,6 +18,8 @@ export type FulfillmentStatus =
   | 'packed'
   | 'shipped'
   | 'out_for_delivery'
+  /** The courier couldn't hand it over. It can be sent again, or ShopSphere cancels it. */
+  | 'delivery_failed'
   | 'delivered'
   | 'cancelled'
   | 'returned';
@@ -137,7 +139,10 @@ export interface CreateOrderRequest {
 
 /** PATCH /orders/:id/status (admin). Cancelling needs a reason, so it has its own endpoint. */
 export interface UpdateOrderStatusRequest {
-  status: Exclude<OrderStatus, 'cancelled'>;
+  /** 'delivery_failed' is about one part, so it needs `fulfillmentId` and a note. */
+  status: Exclude<OrderStatus, 'cancelled'> | 'delivery_failed';
+  /** Why the delivery failed. Only sellers and admins see it. */
+  note?: string;
   /** Read when the order is marked as shipped. */
   shipment?: Shipment;
   /** Changes only this part of the order. Left out: every part that isn't that far yet. */

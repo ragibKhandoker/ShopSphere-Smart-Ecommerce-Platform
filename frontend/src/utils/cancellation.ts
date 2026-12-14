@@ -19,13 +19,14 @@ export const REASON_LABELS: Record<CancelReason, string> = {
   policy_violation: 'Policy violation',
   customer_request: 'Customer request',
   seller_dispute: 'Seller dispute',
+  delivery_issue: 'Delivery issue',
   other: 'Other',
 };
 
 export const REASONS = {
-  customer: ['changed_mind', 'ordered_by_mistake', 'found_better_price', 'delivery_too_slow', 'wrong_product', 'other'],
+  customer: ['changed_mind', 'ordered_by_mistake', 'found_better_price', 'delivery_too_slow', 'wrong_product', 'payment_issue', 'other'],
   seller: ['out_of_stock', 'unavailable', 'pricing_error', 'unable_to_fulfil', 'other'],
-  admin: ['fraud', 'payment_issue', 'policy_violation', 'customer_request', 'seller_dispute', 'other'],
+  admin: ['fraud', 'payment_issue', 'policy_violation', 'customer_request', 'seller_dispute', 'unavailable', 'delivery_issue', 'other'],
 } as const satisfies Record<CancelRole, readonly CancelReason[]>;
 
 export type ReasonOf<R extends CancelRole> = (typeof REASONS)[R][number];

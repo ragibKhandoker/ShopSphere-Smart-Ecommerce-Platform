@@ -13,6 +13,7 @@ export type {
   CancelRequestQuery,
   CancelRequestRecord,
   CancelRole,
+  OrderCancellation,
   CustomerCancelReason,
   InventoryTransaction,
   InventoryTransactionQuery,

@@ -240,7 +240,7 @@ describe('changing the status', () => {
   it('out for delivery may be skipped, no other step', async () => {
     const { id } = await place();
     await moveTo(id, 'shipped');
-    assert.deepEqual((await details(id)).nextStatuses, ['out_for_delivery', 'delivered']);
+    assert.deepEqual((await details(id)).nextStatuses, ['out_for_delivery', 'delivered', 'delivery_failed']);
     assert.equal((await move(id, 'delivered')).status, 'delivered');
   });
 

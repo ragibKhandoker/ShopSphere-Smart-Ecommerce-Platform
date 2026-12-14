@@ -4,6 +4,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { ordersApi } from '../../api/ordersApi.ts';
 import { ApiError } from '../../api/client.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
+import CancelOutcome from '../../components/orders/CancelOutcome.tsx';
 import CancellationHistory from '../../components/orders/CancellationHistory.tsx';
 import CustomerCancel from '../../components/orders/CustomerCancel.tsx';
 import FulfillmentBadge from '../../components/orders/FulfillmentBadge.tsx';
@@ -216,7 +217,8 @@ export default function OrderDetailsPage() {
         <div className="order-track__body">
           <p className={`order-track__msg order-track__msg--${order.status}`}>{onlyPart ? FULFILLMENT_MESSAGES[onlyPart.status] : statusMessage(order)}</p>
           {onlyPart ? <FulfillmentTimeline status={onlyPart.status} history={onlyPart.statusHistory} /> : <OrderTimeline order={order} />}
-          {onlyPart?.cancelReason && (
+          <CancelOutcome order={order} isMine={isMine} />
+          {onlyPart?.cancelReason && !order.cancellations.length && (
             <p className="order-package__reason">
               <strong>Why it was cancelled:</strong> {onlyPart.cancelReason}
             </p>

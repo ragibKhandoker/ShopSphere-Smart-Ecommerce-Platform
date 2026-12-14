@@ -125,6 +125,17 @@ export default function CancelItemsDialog<R extends CancelRole>({ role, open, or
           <small>{paid ? 'Already paid: a refund will be arranged.' : 'Nothing was paid yet, so no refund is needed.'}</small>
         </p>
 
+        {role === 'customer' && (
+          <section className="cancel-policy" aria-label="Cancellation policy">
+            <strong>Cancellation policy</strong>
+            <ul>
+              <li>Cancelling is free until the seller starts preparing your items.</li>
+              <li>After that you can ask the seller. Once the parcel is shipped it can’t be cancelled.</li>
+              <li>{paid ? 'What you paid for these items is sent back by ShopSphere. We email you when it’s done.' : 'With Cash on Delivery you simply don’t pay for what is cancelled.'}</li>
+            </ul>
+          </section>
+        )}
+
         {override && (
           <div className="cancel-override" role="note">
             <ShieldAlert size={20} aria-hidden="true" />

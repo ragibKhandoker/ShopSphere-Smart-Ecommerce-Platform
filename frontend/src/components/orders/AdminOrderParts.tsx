@@ -9,6 +9,7 @@ import FulfillmentBadge from './FulfillmentBadge.tsx';
 const ACTION_LABELS: Record<AdminStep, string> = {
   shipped: 'Mark shipped',
   delivered: 'Mark delivered',
+  delivery_failed: 'Delivery failed',
 };
 
 /** The customer asked to cancel; until that is answered nothing moves. */
@@ -35,8 +36,8 @@ export function PartSteps({ steps, busy = false, disabled, onStep, onCancel }: P
   return (
     <>
       {steps.map((s) => (
-        <button key={s} type="button" className="btn btn--sm btn--primary" onClick={() => onStep(s)} disabled={disabled}>
-          {busy && <Loader2 size={14} className="spin" />}
+        <button key={s} type="button" className={`btn btn--sm ${s === 'delivery_failed' ? 'btn--ghost' : 'btn--primary'}`} onClick={() => onStep(s)} disabled={disabled}>
+          {busy && s !== 'delivery_failed' && <Loader2 size={14} className="spin" />}
           {ACTION_LABELS[s]}
         </button>
       ))}

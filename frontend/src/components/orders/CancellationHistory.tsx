@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { Cancellation, CancelRole, SellerCancellation } from '../../types/cancellation.ts';
 import { REASON_LABELS } from '../../utils/cancellation.ts';
 import { formatPrice } from '../../utils/format.js';
-import { FULFILLMENT_LABELS, formatDateTime } from '../../utils/orderStatus.ts';
+import { FULFILLMENT_LABELS, STATUS_LABELS, formatDateTime } from '../../utils/orderStatus.ts';
 import AccountPanel from '../account/AccountPanel.tsx';
 import ItemPhoto from './ItemPhoto.tsx';
 import RefundPill from './RefundPill.tsx';
@@ -63,9 +63,14 @@ export function CancellationEntry({ c, viewer, intro, action }: CancellationEntr
             {refund.reference && ` (${refund.reference})`}
           </span>
         )}
-        {viewer !== 'customer' && (
+        {(viewer !== 'customer' || c.stockRestoredAt) && (
           <span className={c.stockRestoredAt ? 'is-restored' : ''}>
             <PackageCheck size={14} aria-hidden="true" /> {c.stockRestoredAt ? 'Back in stock' : 'Being put back in stock'}
+          </span>
+        )}
+        {'orderStatus' in c && c.orderStatus && viewer === 'admin' && (
+          <span>
+            Order: {STATUS_LABELS[c.orderStatus.from]} → {c.type === 'items' && c.orderStatus.to !== 'cancelled' ? `${STATUS_LABELS[c.orderStatus.to]} (partly cancelled)` : STATUS_LABELS[c.orderStatus.to]}
           </span>
         )}
         {c.override && viewer !== 'customer' && (

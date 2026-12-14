@@ -2,7 +2,7 @@ import type { ConfirmPaymentRequest, CreateOrderRequest, Shipment, UpdateOrderSt
 import * as z from 'zod';
 import { MAX_NOTE_LENGTH, ORDER_STATUSES, PAYMENT_METHODS } from '../models/Order.ts';
 import { cartItems } from './cartValidator.ts';
-import { idInUrl, objectId, oneLine, optionalInUrl, paging } from './commonValidator.ts';
+import { ALWAYS, idInUrl, lineOfText, objectId, oneLine, optionalInUrl, paging } from './commonValidator.ts';
 import { cleanCouponCode } from './couponValidator.ts';
 
 // What the order endpoints (/api/orders) accept.
@@ -56,7 +56,9 @@ const lowerCase = (v: unknown) => (typeof v === 'string' ? v.toLowerCase() : v);
 const orderStatus = z.preprocess(lowerCase, z.enum(ORDER_STATUSES, `Status must be one of: ${ORDER_STATUSES.join(', ')}`));
 
 // Cancelling needs a reason: cancellationValidator.ts.
-const SETTABLE = ORDER_STATUSES.filter((s) => s !== 'cancelled');
+const SETTABLE = ['placed', 'shipped', 'delivered', 'delivery_failed'] as const satisfies readonly UpdateOrderStatusRequest['status'][];
+/** Nobody can judge a failed delivery without knowing what went wrong. */
+export const FAILED_WHY = { error: 'Please say why it couldn’t be delivered', path: ['note'], ...ALWAYS };
 const settableStatus = z.preprocess(lowerCase, z.enum(SETTABLE, `Status must be one of: ${SETTABLE.join(', ')}`));
 
 // GET /api/orders
@@ -101,10 +103,22 @@ export const filledIn = (details: Record<string, string | undefined> = {}): Ship
 export const updateOrderStatusRequest = {
   params: orderParams,
   body: z
-    .strictObject({ status: settableStatus, shipment: shipmentDetails.optional(), fulfillmentId: objectId('Package not found').optional() })
+    .strictObject({
+      status: settableStatus,
+      note: lineOfText('The note', { max: 300 }).optional(),
+      shipment: shipmentDetails.optional(),
+      fulfillmentId: objectId('Package not found').optional(),
+    })
+    .refine(({ status, note }) => status !== 'delivery_failed' || Boolean(note), FAILED_WHY)
+    .refine(({ status, fulfillmentId }) => status !== 'delivery_failed' || Boolean(fulfillmentId), {
+      error: 'Please say which package it is about',
+      path: ['fulfillmentId'],
+      ...ALWAYS,
+    })
     // Shipping details belong to the moment an order is shipped.
-    .transform(({ status, shipment, fulfillmentId }): UpdateOrderStatusRequest => ({
+    .transform(({ status, note, shipment, fulfillmentId }): UpdateOrderStatusRequest => ({
       status,
+      note,
       fulfillmentId,
       shipment: status === 'shipped' ? filledIn(shipment) : undefined,
     })),

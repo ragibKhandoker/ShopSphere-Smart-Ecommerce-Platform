@@ -10,9 +10,18 @@ export type CustomerCancelReason =
   | 'found_better_price'
   | 'delivery_too_slow'
   | 'wrong_product'
+  | 'payment_issue'
   | 'other';
 export type SellerCancelReason = 'out_of_stock' | 'unavailable' | 'pricing_error' | 'unable_to_fulfil' | 'other';
-export type AdminCancelReason = 'fraud' | 'payment_issue' | 'policy_violation' | 'customer_request' | 'seller_dispute' | 'other';
+export type AdminCancelReason =
+  | 'fraud'
+  | 'payment_issue'
+  | 'policy_violation'
+  | 'customer_request'
+  | 'seller_dispute'
+  | 'unavailable'
+  | 'delivery_issue'
+  | 'other';
 export type CancelReason = CustomerCancelReason | SellerCancelReason | AdminCancelReason;
 
 /** Money that was paid for something that is cancelled. Never 'refunded' before the money was really sent. */
@@ -53,6 +62,8 @@ export interface Cancellation {
   /** An admin went beyond the normal rules. */
   override: boolean;
   items: CancelledItem[];
+  /** Of the whole order, before and after. null for those from before this was kept. */
+  orderStatus: { from: OrderStatus; to: OrderStatus } | null;
   /** What the customer doesn't pay, or gets back. */
   amount: number;
   /** null: nothing was paid, so nothing has to be given back. */
@@ -127,11 +138,17 @@ export interface UpdateRefundRequest {
 /** GET /orders/:id/cancellation-history */
 export type CancellationHistoryResponse = ApiOk<{ cancellations: Cancellation[] }>;
 
+/** A cancellation, with the order it belongs to. */
+export interface OrderCancellation extends Cancellation {
+  order: { id: string; orderNumber: string; status: OrderStatus; paymentStatus: Order['paymentStatus'] };
+}
+
+/** GET /orders/my-cancellations: everything that was cancelled in the customer's own orders, newest first. */
+export type MyCancellationsResponse = PaginatedResponse<'cancellations', OrderCancellation>;
+
 // ---------- Admin ----------
 
-/** A cancellation, with the order it belongs to. */
-export interface CancellationRecord extends Cancellation {
-  order: { id: string; orderNumber: string; status: OrderStatus; paymentStatus: Order['paymentStatus'] };
+export interface CancellationRecord extends OrderCancellation {
   customerName: string;
   /** Who cancelled; '' when the account was deleted. */
   byName: string;
@@ -143,7 +160,12 @@ export interface CancellationQuery extends PageOptions {
   by?: CancelRole | 'all';
   /** 'any': only those with a refund. */
   refund?: RefundStatus | 'any' | 'all';
-  /** Order number or product. */
+  /** 'order': nothing was left of the order. 'items': some of it went on. */
+  type?: Cancellation['type'] | 'all';
+  /** Days in Bangladesh on which it was cancelled, YYYY-MM-DD, both included. */
+  from?: string;
+  to?: string;
+  /** Order number, product, shop, or the customer's name or email address. */
   search?: string;
 }
 

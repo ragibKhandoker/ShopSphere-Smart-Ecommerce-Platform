@@ -14,6 +14,7 @@ const EXPLAIN: Record<SellerSettableStatus, string> = {
   shipped: 'The courier has the parcel. After this you can’t cancel the order any more.',
   out_for_delivery: 'The courier is bringing the parcel to the customer today.',
   delivered: 'The customer has the parcel. This is the last step and can’t be undone.',
+  delivery_failed: 'The courier couldn’t hand it over. You can send it again later. If it comes back for good, ShopSphere cancels it and the items return to your stock.',
 };
 
 interface UpdateOrderDialogProps {
@@ -32,15 +33,17 @@ export default function UpdateOrderDialog({ order, errors, busy, onConfirm, onCa
   const [note, setNote] = useState('');
   const [shipment, setShipment] = useState<Shipment>({});
   const status = chosen ?? choices[0];
+  const failed = status === 'delivery_failed';
 
   return (
     <ConfirmDialog
       open={Boolean(order && status)}
-      tone="primary"
+      tone={failed ? 'danger' : 'primary'}
       title="Update order status"
       message={order ? `Order #${order.orderNumber}. The customer is emailed about the change, and steps can’t be taken back.` : ''}
       confirmLabel={status ? `Mark as ${FULFILLMENT_LABELS[status].toLowerCase()}` : ''}
       busy={busy}
+      confirmDisabled={failed && !note.trim()}
       onConfirm={() => status && onConfirm({ status, note: note.trim(), ...(status === 'shipped' && { shipment }) })}
       onCancel={onCancel}
     >
@@ -67,9 +70,9 @@ export default function UpdateOrderDialog({ order, errors, busy, onConfirm, onCa
           {status === 'shipped' && <ShipmentFields values={shipment} errors={errors} disabled={busy} onChange={setShipment} />}
           <label className="pf-field">
             <span className="pf-field__label">
-              Note <span className="field__optional">(optional)</span>
+              {failed ? 'What went wrong?' : 'Note'} {!failed && <span className="field__optional">(optional)</span>}
             </span>
-            <input value={note} maxLength={300} disabled={busy} onChange={(e) => setNote(e.target.value)} aria-invalid={Boolean(errors.note)} />
+            <input value={note} maxLength={300} disabled={busy} required={failed} placeholder={failed ? 'For example: nobody at home, phone switched off' : undefined} onChange={(e) => setNote(e.target.value)} aria-invalid={Boolean(errors.note)} />
             <span className="pf-field__hint">Kept in the order’s history. The customer doesn’t see it.</span>
             {errors.note && (
               <span className="field__error" role="alert">

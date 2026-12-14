@@ -3,6 +3,7 @@ import type {
   CancellationListResponse,
   CancelRequestListResponse,
   InventoryTransactionListResponse,
+  MyCancellationsResponse,
   SaveOrderResponse,
   SaveSellerOrderResponse,
 } from '@shopsphere/shared';
@@ -11,7 +12,7 @@ import mongoose from 'mongoose';
 import type { AuthUser } from '../middleware/authMiddleware.ts';
 import { validated } from '../middleware/validateMiddleware.ts';
 import Order from '../models/Order.ts';
-import { listCancellations, listCancelRequests } from '../services/cancellationLists.ts';
+import { listCancellations, listCancelRequests, listMyCancellations } from '../services/cancellationLists.ts';
 import {
   answerCancelRequest,
   askToCancel,
@@ -35,6 +36,7 @@ import {
   listCancellationsRequest,
   listCancelRequestsRequest,
   listInventoryTransactionsRequest,
+  myCancellationsRequest,
   updateRefundRequest,
 } from '../validators/cancellationValidator.ts';
 import { orderRequest } from '../validators/orderValidator.ts';
@@ -74,6 +76,11 @@ export const cancelOrder = async (req: Request, res: Reply<SaveOrderResponse>) =
 export const requestCancellation = async (req: Request, res: Reply<SaveOrderResponse>) => {
   const { params, body } = validated(req, askToCancelRequest);
   await replyWithOrder(req, res, await askToCancel(userOf(req).id, params.id, body), 'Your request was sent');
+};
+
+// GET /api/orders/my-cancellations?page=&limit=
+export const getMyCancellations = async (req: Request, res: Reply<MyCancellationsResponse>) => {
+  res.json({ success: true, ...(await listMyCancellations(userOf(req).id, validated(req, myCancellationsRequest).query)) });
 };
 
 // GET /api/orders/:id/cancellation-history   Customers: only their own orders. Admins: any.
@@ -140,7 +147,7 @@ export const adminUpdateRefund = async (req: Request, res: Reply<SaveOrderRespon
   await replyWithOrder(req, res, result, `Refund marked as ${body.status}`);
 };
 
-// GET /api/admin/cancellations?by=&refund=&search=&page=&limit=
+// GET /api/admin/cancellations?by=&type=&refund=&from=&to=&search=&page=&limit=
 export const getCancellations = async (req: Request, res: Reply<CancellationListResponse>) => {
   res.json({ success: true, ...(await listCancellations(validated(req, listCancellationsRequest).query)) });
 };

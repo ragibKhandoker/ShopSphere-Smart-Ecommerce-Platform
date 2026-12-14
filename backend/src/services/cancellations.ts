@@ -182,6 +182,8 @@ const changesFor = (order: OrderRecord, plan: Plan, cancellationId: Id, at: Date
       quantity,
       previousStatus: part.status,
     })),
+    previousOrderStatus: order.status,
+    newOrderStatus: status,
     amount,
     ...(paid && amount > 0 && { refund: { status: 'pending', amount, updatedAt: at } }),
     ...(plan.requestId && { requestId: plan.requestId }),
@@ -231,7 +233,9 @@ const isRepeat = (order: OrderRecord, requestId: string | undefined, userId: str
   Boolean(requestId && order.cancellations?.some((c) => c.requestId === requestId && String(c.by) === userId));
 
 const statusProblem = (status: FulfillmentStatus, hint: string) =>
-  status === 'shipped' || status === 'out_for_delivery'
+  status === 'delivery_failed'
+    ? refused('The parcel couldn’t be delivered and is on its way back. ShopSphere decides whether it is cancelled.')
+    : status === 'shipped' || status === 'out_for_delivery'
     ? refused(`The parcel is already on its way, so you can’t cancel it any more. ${hint}`)
     : refused(`This order is already ${words(status)} and can’t be cancelled`);
 

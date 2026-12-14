@@ -101,10 +101,12 @@ const stillOrdered = (items: Items, status: FulfillmentStatus) =>
     .filter((i) => i.quantity > 0);
 
 /** null when the order has no such part, or it never had that status. */
-const packageEmailData = (order: OrderDoc, name: string, status: string, partId: string) => {
+const packageEmailData = (order: OrderDoc, name: string, status: string, partId: string, time: number) => {
   const part = order.fulfillments.find((f) => String(f._id) === partId);
-  const step = part?.statusHistory.findIndex((e) => e.status === status) ?? -1;
-  if (!part || step < 0) return null;
+  // A parcel can fail to arrive and go out again: `time` says which of those this is about.
+  const steps = part?.statusHistory.flatMap((e, i) => (e.status === status ? [i] : [])) ?? [];
+  const step = steps[time - 1];
+  if (!part || step === undefined) return null;
   const items = order.items.filter((i) => String(i.seller ?? '') === String(part.seller ?? ''));
   return {
     ...emailData(order, name, 'placed'),
@@ -231,9 +233,9 @@ const CANCELLATION_EVENTS = ['cancellation', 'refunded', 'cancel_asked', 'cancel
 
 /** Template and data for one event; null when there is nothing to tell. */
 const emailFor = (order: OrderDoc, name: string, event: OrderEvent | FulfillmentEvent) => {
-  const [status, partId] = event.split(':');
+  const [status, partId, time = 1] = event.split(':');
   if (partId) {
-    const data = packageEmailData(order, name, status, partId);
+    const data = packageEmailData(order, name, status, partId, Number(time));
     return data && { template: 'packageUpdate' as const, data };
   }
   return { template: TEMPLATES[event as OrderEvent], data: emailData(order, name, event as OrderEvent) };

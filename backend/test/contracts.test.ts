@@ -20,6 +20,7 @@ import type {
   CancelReason,
   CancelRequest,
   CancelRequestRecord,
+  OrderCancellation,
   CustomerCancelReason,
   InventoryTransaction,
   Refund,
@@ -342,17 +343,17 @@ const adminCategory = obj<AdminCategory>({
 
 const orderStatus = oneOf('placed', 'shipped', 'delivered', 'cancelled');
 const paymentStatus = oneOf('pending', 'paid', 'failed', 'refunded');
-const fulfillmentStatus = oneOf('pending', 'confirmed', 'processing', 'packed', 'shipped', 'out_for_delivery', 'delivered', 'cancelled', 'returned');
+const fulfillmentStatus = oneOf('pending', 'confirmed', 'processing', 'packed', 'shipped', 'out_for_delivery', 'delivery_failed', 'delivered', 'cancelled', 'returned');
 const shipment = obj<Shipment>({ courier: opt(str), trackingNumber: opt(str), trackingUrl: opt(str), estimatedDelivery: opt(str) });
 const by = oneOf('customer', 'seller', 'admin');
 const cancelReason = oneOf<CancelReason>(
   'changed_mind', 'ordered_by_mistake', 'found_better_price', 'delivery_too_slow', 'wrong_product', 'out_of_stock', 'unavailable', 'pricing_error',
-  'unable_to_fulfil', 'fraud', 'payment_issue', 'policy_violation', 'customer_request', 'seller_dispute', 'other',
+  'unable_to_fulfil', 'fraud', 'payment_issue', 'policy_violation', 'customer_request', 'seller_dispute', 'delivery_issue', 'other',
 );
 const refundStatus = oneOf('pending', 'processing', 'refunded', 'failed');
 const cancelRequestFields = {
   status: oneOf('open', 'accepted', 'declined'),
-  reason: oneOf<CustomerCancelReason>('changed_mind', 'ordered_by_mistake', 'found_better_price', 'delivery_too_slow', 'wrong_product', 'other'),
+  reason: oneOf<CustomerCancelReason>('changed_mind', 'ordered_by_mistake', 'found_better_price', 'delivery_too_slow', 'wrong_product', 'payment_issue', 'other'),
   description: str,
   at: iso,
   answer: str,
@@ -374,6 +375,7 @@ const sellerCancellationFields = {
 const cancellationFields = {
   ...sellerCancellationFields,
   type: oneOf('order', 'items'),
+  orderStatus: orNull(obj({ from: orderStatus, to: orderStatus })),
   refund: orNull(obj<Refund>({ status: refundStatus, amount: num, updatedAt: iso, reference: str })),
 };
 const cancellation = obj<Cancellation>(cancellationFields);
@@ -419,7 +421,7 @@ const order = (customer: Check<Order['user']>) =>
   });
 const ownOrder = order(str);
 const adminOrder = order(orNull(obj<Exclude<Order['user'], string | null>>({ id: str, name: str, email: str })));
-const settable = oneOf('confirmed', 'processing', 'packed', 'shipped', 'out_for_delivery', 'delivered');
+const settable = oneOf('confirmed', 'processing', 'packed', 'shipped', 'out_for_delivery', 'delivered', 'delivery_failed');
 const sellerOrderItem = { productId: str, title: str, image: str, price: num, quantity: num, cancelledQuantity: num };
 const sellerOrderFields = {
   id: str,
@@ -463,6 +465,7 @@ const sellerOrderStats = obj<SellerOrderStats>({
     packed: opt(num),
     shipped: opt(num),
     out_for_delivery: opt(num),
+    delivery_failed: opt(num),
     delivered: opt(num),
     cancelled: opt(num),
     returned: opt(num),
@@ -475,6 +478,7 @@ const sellerOrderStats = obj<SellerOrderStats>({
 });
 
 const orderSummary = obj<CancellationRecord['order']>({ id: str, orderNumber: str, status: orderStatus, paymentStatus });
+const orderCancellation = obj<OrderCancellation>({ ...cancellationFields, order: orderSummary });
 const cancellationRecord = obj<CancellationRecord>({ ...cancellationFields, order: orderSummary, customerName: str, byName: str, shops: list(str) });
 const cancelRequestRecord = obj<CancelRequestRecord>({
   ...cancelRequestFields,
@@ -841,6 +845,9 @@ describe('replies match the contract', () => {
     const { cancellations } = await ok('get', `${url}/cancellation-history`, 'customer');
     assert.equal(cancellations.length, 3);
     list(cancellation)(cancellations, 'history');
+    const mine = await ok('get', '/orders/my-cancellations', 'customer');
+    paging(mine, 'page');
+    list(orderCancellation)(mine.cancellations, 'my cancellations');
     const all = await ok('get', '/admin/cancellations', 'admin');
     paging(all, 'page');
     num(all.openRequests, 'openRequests');

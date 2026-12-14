@@ -30,7 +30,7 @@ export default function SellerOrderStats({ stats, active, hrefFor }: SellerOrder
     pending: 'Waiting for you',
     confirmed: 'Ready to prepare',
     processing: `${count('packed')} packed`,
-    shipped: `${count('out_for_delivery')} out for delivery`,
+    shipped: `${count('out_for_delivery')} out for delivery${count('delivery_failed') ? `, ${count('delivery_failed')} failed` : ''}`,
     delivered: 'Handed over',
     cancelled: 'Not sold',
   };

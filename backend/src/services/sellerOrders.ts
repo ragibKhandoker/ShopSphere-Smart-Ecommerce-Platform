@@ -17,6 +17,7 @@ import User from '../models/User.js';
 import type { BeforeJson } from '../utils/apiResponse.ts';
 import { OBJECT_ID_RE, skipFor } from '../validators/commonValidator.ts';
 import type { SellerOrderFilters } from '../validators/sellerValidator.ts';
+import { betweenDays, DAY_MS, today } from '../utils/days.ts';
 import { changeFulfillments, type FulfillmentRecord } from './fulfillments.ts';
 import { containing } from './inventory.ts';
 
@@ -26,7 +27,7 @@ import { containing } from './inventory.ts';
 type Id = mongoose.Types.ObjectId;
 
 /** Still something to do for the seller or the courier. */
-export const OPEN_STATUSES: readonly FulfillmentStatus[] = ['pending', 'confirmed', 'processing', 'packed', 'shipped', 'out_for_delivery'];
+export const OPEN_STATUSES: readonly FulfillmentStatus[] = ['pending', 'confirmed', 'processing', 'packed', 'shipped', 'out_for_delivery', 'delivery_failed'];
 /** Not sold after all. */
 const UNDONE: readonly FulfillmentStatus[] = ['cancelled', 'returned'];
 
@@ -102,7 +103,7 @@ const cancellationsOf = (order: OrderDoc, me: Id): BeforeJson<SellerCancellation
   (order.cancellations ?? []).flatMap((c) => {
     const items = c.items.filter((i) => i.seller?.equals(me));
     if (!items.length) return [];
-    const { type: _type, refund, ...rest } = publicCancellation({ ...c, items });
+    const { type: _type, orderStatus: _orderStatus, refund, ...rest } = publicCancellation({ ...c, items });
     return [{ ...rest, amount: round2(items.reduce((sum, i) => sum + i.price * i.quantity, 0)), refundStatus: refund?.status ?? null }];
   });
 
@@ -152,18 +153,11 @@ export const sellerOrderHistory = async (me: Id, orderId: string) => {
 
 // ---------- The list ----------
 
-const DAY_MS = 86_400_000;
-const DHAKA_MS = 6 * 3_600_000;
-/** Midnight in Bangladesh at the start of a day, "2026-12-31". */
-const startOf = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) - DHAKA_MS);
-const today = () => Math.floor((Date.now() + DHAKA_MS) / DAY_MS) * DAY_MS - DHAKA_MS;
-
 const createdFilter = ({ range, from, to }: Pick<SellerOrderFilters, 'range' | 'from' | 'to'>) => {
   if (range === 'today') return { $gte: new Date(today()) };
   if (range === '7d') return { $gte: new Date(today() - 6 * DAY_MS) };
   if (range === '30d') return { $gte: new Date(today() - 29 * DAY_MS) };
-  if (range !== 'custom' || (!from && !to)) return null;
-  return { ...(from && { $gte: startOf(from) }), ...(to && { $lt: new Date(startOf(to).getTime() + DAY_MS) }) };
+  return range === 'custom' ? betweenDays(from, to) : null;
 };
 
 type Condition = Record<string, unknown>;

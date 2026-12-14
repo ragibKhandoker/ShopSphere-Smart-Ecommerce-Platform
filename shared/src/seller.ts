@@ -20,7 +20,7 @@ export interface SellerOrderItem {
 }
 
 /** A cancellation as a seller sees it: only their own items. What the customer gets back is ShopSphere's affair. */
-export interface SellerCancellation extends Omit<Cancellation, 'type' | 'refund'> {
+export interface SellerCancellation extends Omit<Cancellation, 'type' | 'refund' | 'orderStatus'> {
   /** null: nothing was paid for it. */
   refundStatus: RefundStatus | null;
 }
@@ -193,6 +193,7 @@ export type SellerOrderHistoryResponse = ApiOk<{ history: SellerOrderEvent[] }>;
 /** PATCH /seller/orders/:id/status */
 export interface UpdateSellerOrderRequest {
   status: SellerSettableStatus;
+  /** Needed with 'delivery_failed': what went wrong. */
   note?: string;
   /** Read when the order is marked as shipped. */
   shipment?: Shipment;

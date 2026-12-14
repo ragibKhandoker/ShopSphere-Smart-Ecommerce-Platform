@@ -164,7 +164,7 @@ export interface OrderRecord {
   revision?: number;
 }
 
-const ON_THE_WAY: readonly FulfillmentStatus[] = ['shipped', 'out_for_delivery', 'delivered', 'returned'];
+const ON_THE_WAY: readonly FulfillmentStatus[] = ['shipped', 'out_for_delivery', 'delivery_failed', 'delivered', 'returned'];
 const ARRIVED: readonly FulfillmentStatus[] = ['delivered', 'returned'];
 
 /** The whole order is as far as its slowest part. Cancelled parts don't hold it up. */
@@ -173,6 +173,12 @@ export const orderStatusOf = (parts: FulfillmentStatus[]): OrderStatus => {
   if (!active.length) return 'cancelled';
   if (active.every((s) => ARRIVED.includes(s))) return 'delivered';
   return active.every((s) => ON_THE_WAY.includes(s)) ? 'shipped' : 'placed';
+};
+
+/** A parcel can fail to arrive and go out again: each time is an event, and so an email, of its own. */
+const eventFor = (part: FulfillmentRecord, to: FulfillmentStatus): FulfillmentEvent => {
+  const earlier = part.statusHistory.filter((e) => e.status === to).length;
+  return `${to}:${part._id}${earlier ? `:${earlier + 1}` : ''}`;
 };
 
 export interface Change {
@@ -242,10 +248,10 @@ export const changeFulfillments = async (orderId: string, decide: (order: OrderR
       set.status = status;
       push.statusHistory = { $each: stepsTo(order.status, status, at) };
     }
-    if (wholeOrder && shipment) set.shipment = shipment;
+    if (shipment && (wholeOrder || order.fulfillments.length === 1)) set.shipment = shipment;
 
     const emails: (OrderEvent | FulfillmentEvent)[] =
-      wholeOrder && status === to ? [status] : change.parts.map((p): FulfillmentEvent => `${to}:${p._id}`);
+      wholeOrder && status === to ? [status] : change.parts.map((p) => eventFor(p, to));
     if (wholeOrder && status === 'delivered' && to === 'delivered' && order.paymentMethod === 'cod' && order.paymentStatus === 'pending') {
       set.paymentStatus = 'paid';
       set.paidAt = at;

@@ -23,6 +23,7 @@ const WishlistPage = lazy(() => import('./pages/WishlistPage.tsx'));
 const AccountSecurity = lazy(() => import('./pages/account/AccountSecurity.tsx'));
 const ProfileForm = lazy(() => import('./components/account/ProfileForm.tsx'));
 const AddressBook = lazy(() => import('./components/account/AddressBook.tsx'));
+const MyCancellationsPage = lazy(() => import('./pages/orders/MyCancellationsPage.tsx'));
 const MyOrdersPage = lazy(() => import('./pages/orders/MyOrdersPage.tsx'));
 const OrderDetailsPage = lazy(() => import('./pages/orders/OrderDetailsPage.tsx'));
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage.tsx'));
@@ -92,6 +93,7 @@ export default function App() {
               </Route>
               <Route path="wishlist" element={<WishlistPage />} />
               <Route path="my-orders" element={<MyOrdersPage />} />
+              <Route path="my-cancellations" element={<MyCancellationsPage />} />
               <Route path="my-orders/:id" element={<OrderDetailsPage />} />
               <Route element={<AdminRoute />}>
                 <Route path="admin" element={<Navigate to="/admin/dashboard" replace />} />

@@ -1,4 +1,4 @@
-import { BadgeCheck, Box, CheckCircle2, CircleX, Clock, Cog, Truck, Undo2, Van } from 'lucide-react';
+import { BadgeCheck, Box, CheckCircle2, CircleX, Clock, Cog, PackageX, Truck, Undo2, Van } from 'lucide-react';
 import type { FulfillmentStatus } from '../../types/order.ts';
 import { FULFILLMENT_LABELS } from '../../utils/orderStatus.ts';
 
@@ -9,6 +9,7 @@ const ICONS = {
   packed: Box,
   shipped: Truck,
   out_for_delivery: Van,
+  delivery_failed: PackageX,
   delivered: CheckCircle2,
   cancelled: CircleX,
   returned: Undo2,
