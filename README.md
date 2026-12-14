@@ -107,10 +107,11 @@ exactly once, refunds are tracked separately, and everything stays in a history:
 Saved per account in MongoDB: hearts on every product, `/wishlist` with sorting and pages, add to cart.
 Rules and full API: [docs/WISHLIST.md](docs/WISHLIST.md).
 
-## Welcome coupon
+## Coupons and promo codes
 
 New members get a personal coupon (10% off by default) by email and under **My coupons**, and use it at checkout.
-Admins set the rules and see every coupon at `/admin/coupons`. Rules and full API: [docs/COUPONS.md](docs/COUPONS.md).
+Admins also make promo codes for everyone (percentage, fixed amount or free shipping, with dates and limits), and see
+how they are used, at `/admin/coupons`. Rules and full API: [docs/COUPONS.md](docs/COUPONS.md).
 
 ## Profile setup
 
@@ -207,6 +208,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | DELETE | `/api/wishlist/remove/:productId`, `/api/wishlist/clear` | 🔒 Remove one / all                   |
 | GET    | `/api/coupons/my-coupons` | 🔒 Own coupons; `POST /api/coupons/validate` checks a code for a cart |
 | GET    | `/api/admin/coupons`     | 🔒 Admin: every coupon; `GET`, `PUT` `/settings` for the welcome coupon rules |
+| GET, POST | `/api/admin/promo-codes`  | 🔒 Admin: promo codes; `/:id` to change or delete one, `/:id/analytics` for its use |
 | GET    | `/api/banners`           | Query: `placement` (`hero`, `side`, `promo`, `wide`)                  |
 | POST   | `/api/banners`           |                                                                       |
 | GET    | `/api/testimonials`      |                                                                       |

@@ -10,9 +10,10 @@ import { redeemCoupon, releaseCoupon } from '../services/coupons.ts';
 import { changeFulfillments, newFulfillments, shopNamesOf } from '../services/fulfillments.ts';
 import { recordSale, releaseStock } from '../services/inventory.ts';
 import { queueOrderEmails } from '../services/orderNotifications.ts';
-import { orderTotals } from '../services/orderTotals.ts';
+import { orderTotals, sumOf, valuesOf } from '../services/orderTotals.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
 import { orderJson } from '../utils/modelJson.ts';
+import { together } from '../utils/transaction.ts';
 import { skipFor } from '../validators/commonValidator.ts';
 import {
   confirmPaymentRequest,
@@ -52,9 +53,12 @@ interface ReservedItem {
   seller?: mongoose.Types.ObjectId;
   /** What was left after taking it. Not saved with the order. */
   stockAfter: number;
+  /** For the coupon. Not saved either. */
+  categoryId: string | null;
 }
 
-// POST /api/orders   body: { items: [{ productId, quantity }], addressId, paymentMethod, couponCode?, requestId? }
+// POST /api/orders   body: { items: [{ productId, quantity }], addressId, paymentMethod, couponCode?,
+//   sellerNote?, expectedTotal?, requestId? }
 // Sending the same requestId again (a double click, a retry after a lost answer) returns the order
 // that already exists, with 200 instead of 201.
 export const placeOrder = async (req: Request, res: Reply<SaveOrderResponse>) => {
@@ -103,79 +107,105 @@ export const placeOrder = async (req: Request, res: Reply<SaveOrderResponse>) =>
       image: product.image ?? '',
       price: product.price,
       quantity,
+      categoryId: product.categoryId ? String(product.categoryId) : null,
       stockAfter: product.stock,
       ...(product.seller ? { seller: product.seller } : {}),
     });
   }
 
-  const itemsTotal = reserved.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  const lines = valuesOf(reserved.map((i) => ({ ...i, productId: String(i.product) })));
+  const itemsTotal = sumOf(lines);
   const now = new Date();
   // Known before the order is saved, so the coupon can note which order it was used for.
   const orderId = new mongoose.Types.ObjectId();
+  const { couponCode } = data;
+  const shopNames = await shopNamesOf(reserved.map((i) => i.seller));
 
-  let discount = 0;
-  if (data.couponCode) {
-    const redeemed = await redeemCoupon(data.couponCode, userId, itemsTotal, orderId);
-    if (redeemed.problem) {
-      await releaseStock(reserved);
-      // Used a moment ago by this same request, sent twice at once? Then its order is about to appear.
-      for (let i = 0; data.requestId && redeemed.problem.code === 'COUPON_USED' && i < 10; i++) {
-        const twin = await existingOrder();
-        if (twin) return alreadyPlaced(twin);
-        await new Promise((r) => setTimeout(r, 50));
+  // The coupon is used and the order saved together, or neither. Without a transaction the coupon goes first
+  // and is given back when the rest fails.
+  const save = async (session?: mongoose.ClientSession) => {
+    const coupon = couponCode ? await redeemCoupon(couponCode, userId, lines, orderId, session) : null;
+    if (coupon?.problem) return { problem: coupon.problem };
+    try {
+      const totals = orderTotals(itemsTotal, coupon ?? {});
+      if (data.expectedTotal !== undefined && Math.abs(data.expectedTotal - totals.total) >= 0.01) {
+        if (couponCode) await releaseCoupon(couponCode, orderId, session);
+        return { changed: true };
       }
-      return couponRefused(res, redeemed.problem);
+      const items = reserved.map(({ stockAfter: _, categoryId: __, ...item }) => ({
+        ...item,
+        ...(coupon && !coupon.covered.has(String(item.product)) && { fullPrice: true }),
+      }));
+      const fields = {
+        _id: orderId,
+        orderNumber: newOrderNumber(),
+        user: userId,
+        items,
+        shippingAddress: {
+          fullName: address.fullName,
+          phone: address.phone,
+          street: address.street,
+          city: address.city,
+          state: address.state,
+          postalCode: address.postalCode,
+          country: address.country,
+        },
+        paymentMethod: data.paymentMethod,
+        ...totals,
+        ...(couponCode && { couponCode }),
+        sellerNote: data.sellerNote ?? null,
+        status: 'placed' as const,
+        statusHistory: [{ status: 'placed' as const, at: now }],
+        fulfillments: newFulfillments({ items, discount: totals.discount, customer: userId, shopNames }),
+        ...(data.requestId && { requestId: data.requestId }),
+        pendingEmails: ['placed'],
+      };
+      const [order] = await Order.create([fields], { session });
+      return { order };
+    } catch (err) {
+      if (couponCode && !session) await releaseCoupon(couponCode, orderId);
+      throw err;
     }
-    discount = redeemed.discount;
-  }
+  };
 
   try {
-    const fulfillments = newFulfillments({
-      items: reserved,
-      discount,
-      customer: userId,
-      shopNames: await shopNamesOf(reserved.map((i) => i.seller)),
-    });
-    let order;
-    // The order number is random; on the rare clash, try another one.
+    let saved;
     for (let attempt = 0; ; attempt++) {
       try {
-        order = await Order.create({
-          _id: orderId,
-          orderNumber: newOrderNumber(),
-          user: userId,
-          items: reserved.map(({ stockAfter: _, ...item }) => item),
-          shippingAddress: {
-            fullName: address.fullName,
-            phone: address.phone,
-            street: address.street,
-            city: address.city,
-            state: address.state,
-            postalCode: address.postalCode,
-            country: address.country,
-          },
-          paymentMethod: data.paymentMethod,
-          ...orderTotals(itemsTotal, discount),
-          ...(data.couponCode && { couponCode: data.couponCode }),
-          status: 'placed',
-          statusHistory: [{ status: 'placed', at: now }],
-          fulfillments,
-          ...(data.requestId && { requestId: data.requestId }),
-          pendingEmails: ['placed'],
-        });
+        saved = couponCode ? await together(save) : await save();
         break;
       } catch (err) {
+        // The random order number is taken, or another order of this customer just used the coupon: once more.
         const { code, keyPattern } = err as { code?: number; keyPattern?: Record<string, unknown> };
         if (code !== 11000 || keyPattern?.requestId || attempt >= 4) throw err;
       }
     }
+
+    if (saved.problem) {
+      await releaseStock(reserved);
+      // Used a moment ago by this same request, sent twice at once? Then its order is about to appear.
+      const maybeTwin = data.requestId && ['COUPON_USED', 'COUPON_USED_UP', 'COUPON_NOT_ELIGIBLE'].includes(saved.problem.code);
+      for (let i = 0; maybeTwin && i < 10; i++) {
+        const twin = await existingOrder();
+        if (twin) return alreadyPlaced(twin);
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      return couponRefused(res, saved.problem);
+    }
+    if (!saved.order) {
+      await releaseStock(reserved);
+      return fail(res, 409, 'PRICE_CHANGED', 'Some prices have changed since you opened this page. Please check the new total and place the order again.', {
+        prices: reserved.map((i) => ({ productId: String(i.product), price: i.price })),
+      });
+    }
+
+    const { order } = saved;
     // In the background: the customer doesn't wait for the list of stock movements or the confirmation email.
     void recordSale({ _id: order._id, orderNumber: order.orderNumber, items: reserved });
     void queueOrderEmails(order._id);
     res.status(201).json({ success: true, message: 'Order placed', order: orderJson(order) });
   } catch (err) {
     await releaseStock(reserved);
-    if (data.couponCode) await releaseCoupon(data.couponCode, orderId);
     const twin = (err as { code?: number }).code === 11000 ? await existingOrder() : null;
     if (twin) return alreadyPlaced(twin);
     throw err;

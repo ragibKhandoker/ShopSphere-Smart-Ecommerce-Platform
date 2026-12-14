@@ -1,6 +1,7 @@
 // /api/coupons and /api/admin/coupons
 import type { ApiOk, FilterOptions, IsoDate, PaginatedResponse } from './common.ts';
-import type { CartLine } from './order.ts';
+import type { CartLine, CurrentPrice } from './order.ts';
+import type { PromoCodeType } from './promoCode.ts';
 
 export type CouponState = 'active' | 'used' | 'expired' | 'disabled';
 
@@ -40,12 +41,24 @@ export interface ValidateCouponRequest {
   items: CartLine[];
 }
 
+/** A welcome coupon or a promo code, as far as the customer needs to know it. */
+export interface AppliedCoupon {
+  code: string;
+  type: PromoCodeType;
+  /** In words: "20% off, up to ৳800." */
+  description: string;
+}
+
 /** What a coupon does to the current cart, worked out by the server. */
 export interface CouponQuote {
-  coupon: Coupon;
+  coupon: AppliedCoupon;
+  /** What the products cost now. */
+  prices: CurrentPrice[];
   itemsTotal: number;
   discount: number;
   shippingFee: number;
+  /** The delivery fee that the coupon saves; `shippingFee` is 0 then. */
+  shippingDiscount: number;
   total: number;
 }
 

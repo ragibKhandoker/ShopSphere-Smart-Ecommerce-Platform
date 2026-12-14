@@ -1,4 +1,5 @@
-import { CheckCircle2, Loader2, X } from 'lucide-react';
+import { Loader2, PartyPopper, X } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import type { CouponQuote } from '../../types/coupon.ts';
 import { formatPrice } from '../../utils/format.js';
 
@@ -10,18 +11,30 @@ interface CouponAppliedSummaryProps {
   onRemove: () => void;
 }
 
-// Takes the place of the coupon field once a code is applied.
+// Takes the place of the coupon field once a code is applied, and the keyboard focus with it.
 export default function CouponAppliedSummary({ quote, checking, disabled = false, onRemove }: CouponAppliedSummaryProps) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.focus({ preventScroll: true }), []);
+
+  const { code, description } = quote.coupon;
   return (
-    <div className="cpn-applied" role="status">
-      {checking ? <Loader2 size={18} className="spin" aria-hidden="true" /> : <CheckCircle2 size={18} aria-hidden="true" />}
+    <div ref={box} className="cpn-applied" role="status" tabIndex={-1}>
+      {checking ? <Loader2 size={20} className="spin" aria-hidden="true" /> : <PartyPopper size={20} aria-hidden="true" />}
       <div>
-        <strong>{quote.coupon.code}</strong>
-        <small>{checking ? 'Updating your discount…' : `You save ${formatPrice(quote.discount)}`}</small>
+        <p>
+          {checking ? (
+            'Updating your discount…'
+          ) : (
+            <>
+              Congratulations! You saved {formatPrice(quote.discount + quote.shippingDiscount)} with <strong>{code}</strong>.
+            </>
+          )}
+        </p>
+        {description && <small>{description}</small>}
+        <button type="button" onClick={onRemove} disabled={disabled} aria-label={`Remove coupon ${code}`}>
+          <X size={14} aria-hidden="true" /> Remove Coupon
+        </button>
       </div>
-      <button type="button" onClick={onRemove} disabled={disabled} aria-label={`Remove coupon ${quote.coupon.code}`}>
-        <X size={16} />
-      </button>
     </div>
   );
 }

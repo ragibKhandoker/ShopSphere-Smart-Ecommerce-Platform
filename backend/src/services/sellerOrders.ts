@@ -44,6 +44,7 @@ interface OrderDoc {
   items: { product: Id; title: string; image: string; price: number; quantity: number; cancelledQuantity?: number; seller?: Id }[];
   fulfillments: FulfillmentRecord[];
   cancellations?: CancellationDoc[];
+  sellerNote?: string | null;
 }
 
 // ---------- What a seller sees ----------
@@ -71,6 +72,7 @@ const sellerOrder = (order: OrderDoc, part: FulfillmentRecord, me: Id): BeforeJs
   customerName: order.user?.name ?? 'Deleted account',
   customerAvatar: order.user?.avatar ?? '',
   city: order.shippingAddress?.city ?? '',
+  hasNote: Boolean(order.sellerNote),
   items: order.items
     .filter((i) => i.seller?.equals(me))
     .map((i) => ({
@@ -112,6 +114,7 @@ const sellerOrderDetails = async (order: OrderDoc, part: FulfillmentRecord, me: 
   const cancelled = part.statusHistory.find((e) => e.status === 'cancelled');
   return {
     ...base,
+    customerNote: order.sellerNote || null,
     items: base.items.map((i) => ({ ...i, sku: skus.get(i.productId) ?? '' })),
     // Where someone lives and their number are for delivering the parcel, not for afterwards.
     deliverTo: { fullName, city, state, country, ...(OPEN_STATUSES.includes(part.status) && { street, postalCode, phone }) },

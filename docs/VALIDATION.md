@@ -19,7 +19,7 @@ indexes and rules of the database.
 | Sign-up, sign-in, Google, sessions | `authValidator.ts`, `registrationValidator.ts`, `passwordResetValidator.ts` |
 | Profile, photo, addresses, change password | `accountValidator.ts` |
 | Products (create, edit, lists, filters) and categories | `productValidator.ts`, `categoryValidator.ts` |
-| Cart lines, orders, coupons, wishlist | `cartValidator.ts`, `orderValidator.ts`, `couponValidator.ts`, `wishlistValidator.ts` |
+| Cart lines, orders, coupons, wishlist | `cartValidator.ts`, `orderValidator.ts`, `couponValidator.ts`, `promoCodeValidator.ts`, `wishlistValidator.ts` |
 | Seller Center, seller review, dashboard | `sellerValidator.ts`, `dashboardValidator.ts` |
 | Banners, testimonials, newsletter | `contentValidator.ts` |
 | Tests | `backend/test/validation.test.ts` |

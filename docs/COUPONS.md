@@ -1,3 +1,10 @@
+# Coupons
+
+There are two kinds. Customers type both into the same field at checkout, one per order.
+
+- **Welcome coupons**: one personal coupon for every new member.
+- **Promo codes**: made by an admin, for anyone who knows the code. See [below](#promo-codes).
+
 # Welcome coupons
 
 Every new member gets one coupon and a welcome email with the code in it. By default: 10% off, up to ৳500, on one
@@ -22,7 +29,7 @@ index on the code rules out doubles.
 
 ## Changing the rules
 
-Admins change the percentage, maximum, minimum purchase and validity on `/admin/coupons`, or switch the coupon off.
+Admins change the percentage, maximum, minimum purchase and validity on `/admin/coupons?tab=welcome`, or switch the coupon off.
 **Only new coupons follow the new rules**; the ones already given out keep theirs. The starting values and the
 allowed ranges are in `backend/src/config/couponConfig.ts`.
 
@@ -42,6 +49,45 @@ The same page lists every coupon (status, dates, order number), searchable by co
   couldn't be saved.
 - "Valid until 12 January" includes the whole day in Bangladesh.
 
+# Promo codes
+
+Admins make and change them on `/admin/coupons`.
+
+| Rule | Meaning |
+| --- | --- |
+| Type | A percentage (with an optional maximum), a fixed amount, or free shipping |
+| Minimum purchase | All products in the order together, before delivery, also those without a discount |
+| Start and end date | Days in Bangladesh. Both days count |
+| Total limit, limit per customer | Counted in orders. Empty: no limit |
+| First order only | The customer has no other order that isn't cancelled |
+| Categories and products | Only these get the discount, with all sub-categories. None chosen: everything |
+| Switched on | Off: nobody can use it |
+
+- Capital letters and spaces don't matter: ` save 20 ` is `SAVE20`.
+- A discount is never more than the products cost. Free shipping is refused when delivery is free anyway.
+- A code that was used can't be renamed or deleted, only switched off. Placed orders keep their discount, whatever
+  is changed later.
+- Codes starting with `WELCOME-` are kept for new members.
+
+## Counting the uses
+
+`Coupon.usedCount` counts for the total limit. `CouponUsage` has one document per order, with the customer and what
+they saved; its unique index `coupon + user + slot` makes the limit per customer hold when orders arrive together.
+Both change in the same transaction as the order. On a MongoDB without transactions the use is written first and
+taken back if the order can't be saved.
+
+- Checking a code at checkout uses nothing.
+- Cancelling the **whole** order gives the use back. Cancelling a part doesn't, and the customer gets back what that
+  part cost after its own share of the discount.
+
+## The total the customer saw
+
+`POST /api/orders` takes `expectedTotal`. If the server comes to another total (a price or a code was changed in the
+meantime), it answers 409 `PRICE_CHANGED` with the current `prices` and places nothing. The checkout shows the new
+total, and the customer decides.
+
+# Reference
+
 ## API
 
 | Method | Endpoint | Notes |
@@ -52,6 +98,10 @@ The same page lists every coupon (status, dates, order number), searchable by co
 | POST | `/api/coupons/validate` | 🔒 Body: `code`, `items` |
 | POST | `/api/orders` | 🔒 Takes an optional `couponCode` |
 | GET | `/api/admin/coupons` | 🔒 Admin. Query: `status` (`all`, `active`, `used`, `expired`), `search`, `page` |
+| GET, POST | `/api/admin/promo-codes` | 🔒 Admin. Query: `status` (`all`, `active`, `scheduled`, `used_up`, `expired`, `disabled`), `search`, `page`, `limit` |
+| GET, PUT, DELETE | `/api/admin/promo-codes/:id` | 🔒 Admin. `PUT` replaces all rules |
+| PATCH | `/api/admin/promo-codes/:id/status` | 🔒 Admin. Body: `enabled` |
+| GET | `/api/admin/promo-codes/:id/analytics` | 🔒 Admin. Orders, customers, total discount, order value, and the orders themselves |
 | GET, PUT | `/api/admin/coupons/settings` | 🔒 Admin. `enabled`, `discountPercent`, `maxDiscount`, `minPurchase`, `validityDays` |
 
 | Error code | Status | Message |
@@ -62,10 +112,15 @@ The same page lists every coupon (status, dates, order number), searchable by co
 | `COUPON_EXPIRED` | 409 | This coupon has expired. |
 | `COUPON_DISABLED` | 409 | This coupon is not active. |
 | `COUPON_MIN_PURCHASE` | 409 | Minimum purchase amount of ৳1,000 is required. |
+| `COUPON_NOT_STARTED` | 409 | This coupon can be used from 1 January 2027. |
+| `COUPON_USED_UP` | 409 | This coupon has reached its usage limit. |
+| `COUPON_NOT_ELIGIBLE` | 409 | This coupon is only for your first order. |
+| `COUPON_NOT_APPLICABLE` | 409 | This coupon isn’t valid for the products in your cart. |
 
-Code checks are limited per 15 minutes (`COUPON_CHECK_RATE_LIMIT`, default 120). No other setting is needed in `.env`.
+Code checks are limited per 15 minutes (`COUPON_CHECK_RATE_LIMIT`, default 120), and orders per account
+(`ORDER_PLACE_RATE_LIMIT`, default 60). No other setting is needed in `.env`.
 
 ## Testing
 
-`npm test` in `backend` covers this in `test/coupons.test.ts`, with an in-memory database and no real email.
+`npm test` in `backend` covers this in `test/coupons.test.ts` and `test/promoCodes.test.ts`, with an in-memory database and no real email.
 To see the email in a browser: `npm run email:preview`.

@@ -28,6 +28,11 @@ export interface CartLine {
   quantity: number;
 }
 
+export interface CurrentPrice {
+  productId: string;
+  price: number;
+}
+
 export interface OrderItem {
   /** Product id. */
   product: string;
@@ -94,6 +99,10 @@ export interface Order {
   /** Taken off by a coupon, in taka. */
   discount: number;
   couponCode?: string;
+  /** The delivery fee that the coupon saved; `shippingFee` is 0 then. */
+  shippingDiscount: number;
+  /** The customer's note to the seller. null: none. */
+  sellerNote: string | null;
   /** Taken off the total because a part of the order was cancelled before it was paid. */
   cancelledAmount: number;
   /** To be given back, or given back already: the refunds of `cancellations` together. */
@@ -118,6 +127,10 @@ export interface CreateOrderRequest {
   addressId: string;
   paymentMethod: PaymentMethod;
   couponCode?: string;
+  /** For every seller in the order, up to 500 characters. */
+  sellerNote?: string;
+  /** The total the customer saw. If it isn't right any more, the order is refused with PRICE_CHANGED. */
+  expectedTotal?: number;
   /** Names this checkout: sending it again returns the same order instead of making another. */
   requestId?: string;
 }

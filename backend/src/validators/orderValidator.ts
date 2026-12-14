@@ -1,6 +1,6 @@
 import type { ConfirmPaymentRequest, CreateOrderRequest, Shipment, UpdateOrderStatusRequest } from '@shopsphere/shared';
 import * as z from 'zod';
-import { ORDER_STATUSES, PAYMENT_METHODS } from '../models/Order.ts';
+import { MAX_NOTE_LENGTH, ORDER_STATUSES, PAYMENT_METHODS } from '../models/Order.ts';
 import { cartItems } from './cartValidator.ts';
 import { idInUrl, objectId, oneLine, optionalInUrl, paging } from './commonValidator.ts';
 import { cleanCouponCode } from './couponValidator.ts';
@@ -11,8 +11,21 @@ const REQUEST_ID = 'requestId must be 16 to 64 letters, digits or dashes';
 /** Chosen by the browser, so that sending something twice does it once. */
 export const requestId = z.string(REQUEST_ID).regex(/^[\w-]{16,64}$/, REQUEST_ID);
 
+const NOTE = `The note to the seller can be up to ${MAX_NOTE_LENGTH} characters`;
+/**
+ * Several lines of plain text. Characters nobody can see, or that turn the direction of the text around, are
+ * taken out. Nothing else is refused: wherever it is shown, it is shown as text and never as HTML.
+ */
+const noteToSeller = z
+  .string(NOTE)
+  .overwrite((v) => v.replace(/\r\n?/g, '\n').replace(/[^\P{Cc}\n\t]|[\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, '').trim())
+  .max(MAX_NOTE_LENGTH, NOTE)
+  .transform((v) => v || undefined)
+  .optional();
+
 // POST /api/orders
-// No prices, discount, total or payment status: those are refused, and worked out by the server.
+// No prices, discount, total or payment status: those are refused, and worked out by the server. `expectedTotal`
+// is only compared with the result.
 export const placeOrderRequest = {
   body: z.strictObject({
     items: cartItems,
@@ -22,6 +35,8 @@ export const placeOrderRequest = {
       (v) => v || undefined,
       z.string('Invalid coupon code.').overwrite(cleanCouponCode).min(1, 'Invalid coupon code.').optional(),
     ),
+    sellerNote: noteToSeller,
+    expectedTotal: z.number('expectedTotal must be a number').min(0, 'expectedTotal must be a number').optional(),
     requestId: requestId.optional(),
   }) satisfies z.ZodType<CreateOrderRequest>,
 };

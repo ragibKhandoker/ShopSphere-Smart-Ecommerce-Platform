@@ -9,7 +9,7 @@ import {
   updateOrderStatus,
 } from '../controllers/orderController.ts';
 import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
-import { orderCancelLimiter } from '../middleware/rateLimitMiddleware.ts';
+import { orderCancelLimiter, orderPlaceLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
 import { askToCancelRequest, cancelOrderRequest } from '../validators/cancellationValidator.ts';
 import {
@@ -28,7 +28,7 @@ router.use(authMiddleware);
 
 router
   .route('/')
-  .post(validateRequest(placeOrderRequest), placeOrder)
+  .post(orderPlaceLimiter, validateRequest(placeOrderRequest), placeOrder)
   .get(authorize('admin'), validateRequest(listOrdersRequest), getAllOrders);
 // Before '/:id', so "my-orders" isn't read as an order id.
 router.get('/my-orders', validateRequest(myOrdersRequest), getMyOrders);

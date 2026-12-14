@@ -29,6 +29,10 @@ export interface OrderEmailData {
   /** Taken off by a coupon. */
   discount?: number;
   couponCode?: string;
+  /** The delivery fee that the coupon saved. */
+  shippingDiscount?: number;
+  /** What the customer wrote to the seller. */
+  sellerNote?: string;
   total: number;
   paymentMethod: string;
   shippingAddress: { fullName: string; phone: string; street: string; city: string; state: string; postalCode: string; country: string };
@@ -56,6 +60,11 @@ const thumbnail = (url: string) => {
 };
 
 const discountLabel = (d: OrderEmailData) => (d.couponCode ? `Discount (${d.couponCode})` : 'Discount');
+
+const deliveryLabel = (d: OrderEmailData) => {
+  if (d.shippingFee) return money(d.shippingFee);
+  return d.shippingDiscount && d.couponCode ? `Free (${d.couponCode})` : 'Free';
+};
 
 const itemRows = (items: EmailItem[]) =>
   items
@@ -91,7 +100,7 @@ const itemsTable = (d: OrderEmailData) => {
       <tr><td colspan="3" style="height:8px;font-size:0;line-height:0;">&nbsp;</td></tr>
       ${row('Subtotal', money(d.itemsTotal))}
       ${d.discount ? row(escapeHtml(discountLabel(d)), `-${money(d.discount)}`) : ''}
-      ${row('Delivery', d.shippingFee ? money(d.shippingFee) : 'Free')}
+      ${row('Delivery', escapeHtml(deliveryLabel(d)))}
       ${row('Total', money(d.total), true)}
     </table>`;
 };
@@ -124,12 +133,18 @@ const addressLines = ({ shippingAddress: a }: OrderEmailData) => [
 const addressBlock = (d: OrderEmailData) => `<h2 style="margin:0 0 6px;font-size:15px;color:#0F172A;">Delivery address</h2>
     <p style="margin:0 0 24px;font-size:14px;line-height:21px;color:#475569;">${addressLines(d).map(escapeHtml).join('<br>')}</p>`;
 
+const noteBlock = (d: OrderEmailData) =>
+  d.sellerNote
+    ? `<h2 style="margin:0 0 6px;font-size:15px;color:#0F172A;">Your note to the seller</h2>
+    <p style="margin:0 0 24px;font-size:14px;line-height:21px;color:#475569;word-break:break-word;">${escapeHtml(d.sellerNote).replaceAll('\n', '<br>')}</p>`
+    : '';
+
 const itemsText = (d: OrderEmailData) => [
   ...d.items.map((i) => `- ${i.title} (${money(i.price)} x ${i.quantity}) = ${money(i.price * i.quantity)}`),
   '',
   `Subtotal: ${money(d.itemsTotal)}`,
   ...(d.discount ? [`${discountLabel(d)}: -${money(d.discount)}`] : []),
-  `Delivery: ${d.shippingFee ? money(d.shippingFee) : 'Free'}`,
+  `Delivery: ${deliveryLabel(d)}`,
   `Total: ${money(d.total)}`,
 ];
 
@@ -175,8 +190,8 @@ export const orderConfirmationEmail = (d: OrderEmailData) => {
     intro: `We’ve received your order and are getting it ready.${
       d.paymentMethod === 'cod' ? ` You’ll pay ${money(d.total)} in cash when it’s delivered.` : ''
     } We’ll email you when it ships.`,
-    html: [facts(rows), itemsTable(d), addressBlock(d)],
-    text: [...factsText(rows), '', ...itemsText(d), '', 'Delivery address:', ...addressLines(d)],
+    html: [facts(rows), itemsTable(d), addressBlock(d), noteBlock(d)],
+    text: [...factsText(rows), '', ...itemsText(d), '', 'Delivery address:', ...addressLines(d), ...(d.sellerNote ? ['', 'Your note to the seller:', d.sellerNote] : [])],
     cta: 'Track your order',
   });
 };

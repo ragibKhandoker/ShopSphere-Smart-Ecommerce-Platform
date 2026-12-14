@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import type { ApiErrorCode, Coupon as CouponContract, CouponState, WelcomeCouponSettings } from '@shopsphere/shared';
+import type { ApiErrorCode, AppliedCoupon, Coupon as CouponContract, CouponState, WelcomeCouponSettings } from '@shopsphere/shared';
 import type mongoose from 'mongoose';
 import {
   WELCOME_CODE_PREFIX,
@@ -10,8 +10,11 @@ import Coupon from '../models/Coupon.ts';
 import CouponSettings, { WELCOME_SETTINGS_ID } from '../models/CouponSettings.ts';
 import Order from '../models/Order.ts';
 import type { BeforeJson } from '../utils/apiResponse.ts';
+import { shippingFeeFor, sumOf } from './orderTotals.ts';
+import { checkPromo, redeemPromo, releasePromo, type PromoDoc } from './promoCodes.ts';
 
-// Coupons: handing them out, checking them, and using them up.
+// Coupons: handing out welcome coupons, and checking and using up every kind. What only promo codes have
+// is in promoCodes.ts.
 //
 // A coupon is used at the moment an order is placed with it (typing it in at checkout changes nothing),
 // and becomes free again when that order is cancelled. It keeps its original end date.
@@ -109,9 +112,10 @@ export const couponState = (c: CouponDoc, now = new Date()): CouponState => {
   return c.expiresAt <= now ? 'expired' : 'active';
 };
 
-const describe = (c: CouponDoc) =>
-  `${c.type === 'percentage' ? `${c.value}%` : taka(c.value)} off one order` +
-  (c.minPurchase ? ` of ${taka(c.minPurchase)} or more` : '') +
+const describe = (c: CouponDoc | PromoDoc) =>
+  (c.type === 'free_shipping' ? 'Free delivery' : `${c.type === 'percentage' ? `${c.value}%` : taka(c.value)} off`) +
+  (c.category === 'promo' ? (c.categories?.length || c.products?.length ? `${c.type === 'free_shipping' ? ' for' : ''} selected products` : '') : ' one order') +
+  (c.minPurchase ? `${c.category === 'promo' ? ' with an order' : ''} of ${taka(c.minPurchase)} or more` : '') +
   (c.type === 'percentage' && c.maxDiscount ? `, up to ${taka(c.maxDiscount)}.` : '.');
 
 /** A coupon as its owner gets it from the API. */
@@ -136,9 +140,20 @@ export const couponView = (c: CouponDoc): BeforeJson<CouponContract> => ({
 
 // ---------- Checking ----------
 
+/** What a cart costs, with the prices from the database. */
+export interface CartLineValue {
+  productId: string;
+  categoryId: string | null;
+  amount: number;
+}
+
+type Terms = Pick<CouponDoc, 'value'> & { type: CouponDoc['type'] | 'free_shipping'; maxDiscount?: number | null };
+
 /** Whole taka, never more than the limit or than the products themselves. */
-export const couponDiscount = (c: Pick<CouponDoc, 'type' | 'value' | 'maxDiscount'>, itemsTotal: number) =>
-  Math.min(c.type === 'percentage' ? Math.round((itemsTotal * c.value) / 100) : c.value, c.maxDiscount ?? Infinity, itemsTotal);
+export const couponDiscount = (c: Terms, itemsTotal: number) => {
+  if (c.type === 'free_shipping') return 0;
+  return Math.min(c.type === 'percentage' ? Math.round((itemsTotal * c.value) / 100) : c.value, c.maxDiscount ?? Infinity, itemsTotal);
+};
 
 export interface CouponProblem {
   status: number;
@@ -148,8 +163,7 @@ export interface CouponProblem {
 
 const ALREADY_USED: CouponProblem = { status: 409, code: 'COUPON_USED', message: 'You have already used this coupon.' };
 
-const problemWith = (c: CouponDoc | null, userId: Id, itemsTotal: number): CouponProblem | null => {
-  if (!c) return { status: 404, code: 'COUPON_INVALID', message: 'Invalid coupon code.' };
+const welcomeProblem = (c: CouponDoc, userId: Id): CouponProblem | null => {
   if (String(c.user) !== String(userId)) {
     return { status: 403, code: 'COUPON_NOT_YOURS', message: 'This coupon is not assigned to your account.' };
   }
@@ -157,19 +171,20 @@ const problemWith = (c: CouponDoc | null, userId: Id, itemsTotal: number): Coupo
   if (state === 'used') return ALREADY_USED;
   if (state === 'disabled') return { status: 409, code: 'COUPON_DISABLED', message: 'This coupon is not active.' };
   if (state === 'expired') return { status: 409, code: 'COUPON_EXPIRED', message: 'This coupon has expired.' };
-  if (itemsTotal < c.minPurchase) {
-    return { status: 409, code: 'COUPON_MIN_PURCHASE', message: `Minimum purchase amount of ${taka(c.minPurchase)} is required.` };
-  }
   return null;
 };
 
-/** Gives the coupon back when its order is cancelled or couldn't be saved. Safe to repeat. */
-export const releaseCoupon = (code: string, orderId: Id, session?: mongoose.ClientSession) =>
-  Coupon.updateOne(
+/**
+ * Gives the coupon back when its order is cancelled or couldn't be saved. Safe to repeat.
+ */
+export const releaseCoupon = async (code: string, orderId: Id, session?: mongoose.ClientSession) => {
+  const { modifiedCount } = await Coupon.updateOne(
     { code, redeemedOrder: orderId, usedCount: { $gt: 0 } },
     { $inc: { usedCount: -1 }, $unset: { redeemedAt: 1, redeemedOrder: 1, redeemedDiscount: 1 } },
     { session },
   );
+  if (!modifiedCount) await releasePromo(orderId, session);
+};
 
 const ORPHAN_MS = 2 * 60_000;
 
@@ -192,35 +207,73 @@ export const couponsOf = async (userId: Id) => {
   return Promise.all(coupons.map(settle));
 };
 
-type Check = { problem: CouponProblem } | { problem: null; coupon: CouponDoc; discount: number };
+interface Accepted {
+  problem: null;
+  coupon: CouponDoc | PromoDoc;
+  /** Off the products. */
+  discount: number;
+  /** Off the delivery. */
+  shippingDiscount: number;
+  /** Ids of the products it takes something off. */
+  covered: Set<string>;
+}
+export type CouponCheck = { problem: CouponProblem } | Accepted;
 
-/** May this customer use this code on products worth `itemsTotal`? Doesn't use it up. */
-export const checkCoupon = async (code: string, userId: Id, itemsTotal: number): Promise<Check> => {
-  let coupon = await Coupon.findOne({ code }).lean<CouponDoc>();
-  if (coupon && String(coupon.user) === String(userId)) coupon = await settle(coupon);
-  const problem = problemWith(coupon, userId, itemsTotal);
-  return problem ? { problem } : { problem: null, coupon: coupon!, discount: couponDiscount(coupon!, itemsTotal) };
+/** What the customer is told about the coupon they use. */
+export const appliedCoupon = ({ coupon }: Accepted): AppliedCoupon => ({ code: coupon.code, type: coupon.type, description: describe(coupon) });
+
+/** May this customer use this code for these products? Doesn't use it up. */
+export const checkCoupon = async (code: string, userId: Id, lines: CartLineValue[], session?: mongoose.ClientSession): Promise<CouponCheck> => {
+  let coupon = await Coupon.findOne({ code }).session(session ?? null).lean<CouponDoc | PromoDoc>();
+  if (!coupon) return { problem: { status: 404, code: 'COUPON_INVALID', message: 'Invalid coupon code.' } };
+
+  let covered = lines;
+  if (coupon.category === 'promo') {
+    const check = await checkPromo(coupon, userId, lines, session);
+    if (check.problem) return check;
+    covered = check.covered;
+  } else {
+    if (String(coupon.user) === String(userId)) coupon = await settle(coupon);
+    const problem = welcomeProblem(coupon, userId);
+    if (problem) return { problem };
+  }
+
+  const itemsTotal = sumOf(lines);
+  if (itemsTotal < coupon.minPurchase) {
+    return { problem: { status: 409, code: 'COUPON_MIN_PURCHASE', message: `Minimum purchase amount of ${taka(coupon.minPurchase)} is required.` } };
+  }
+  const shippingDiscount = coupon.type === 'free_shipping' ? shippingFeeFor(itemsTotal) : 0;
+  if (coupon.type === 'free_shipping' && !shippingDiscount) {
+    return { problem: { status: 409, code: 'COUPON_NOT_APPLICABLE', message: 'Delivery is already free for this order, so you don’t need this coupon.' } };
+  }
+  return { problem: null, coupon, discount: couponDiscount(coupon, sumOf(covered)), shippingDiscount, covered: new Set(covered.map((l) => l.productId)) };
 };
 
 // ---------- Using up ----------
 
 /**
  * Uses the coupon for an order that is about to be saved. Of several orders placed at the same
- * moment only one gets it: the conditions are checked again inside the one atomic update.
+ * moment no more get it than its limits allow: those are checked again inside the atomic updates.
  */
-export const redeemCoupon = async (code: string, userId: Id, itemsTotal: number, orderId: Id): Promise<Check> => {
-  const check = await checkCoupon(code, userId, itemsTotal);
+export const redeemCoupon = async (code: string, userId: Id, lines: CartLineValue[], orderId: Id, session?: mongoose.ClientSession): Promise<CouponCheck> => {
+  const check = await checkCoupon(code, userId, lines, session);
   if (check.problem) return check;
+  const { coupon, discount, shippingDiscount } = check;
+  if (coupon.category === 'promo') {
+    const problem = await redeemPromo(coupon, userId, orderId, discount + shippingDiscount, session);
+    return problem ? { problem } : check;
+  }
   const now = new Date();
   const { modifiedCount } = await Coupon.updateOne(
     {
-      _id: check.coupon._id,
+      _id: coupon._id,
       user: userId,
       status: 'active',
       expiresAt: { $gt: now },
-      usedCount: { $lt: check.coupon.usageLimit },
+      usedCount: { $lt: coupon.usageLimit },
     },
-    { $inc: { usedCount: 1 }, $set: { redeemedAt: now, redeemedOrder: orderId, redeemedDiscount: check.discount } },
+    { $inc: { usedCount: 1 }, $set: { redeemedAt: now, redeemedOrder: orderId, redeemedDiscount: discount } },
+    { session },
   );
   return modifiedCount ? check : { problem: ALREADY_USED };
 };

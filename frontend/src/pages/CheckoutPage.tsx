@@ -1,4 +1,4 @@
-import { AlertCircle, Banknote, Loader2, Lock, MapPin, Plus, ShoppingBag } from 'lucide-react';
+import { AlertCircle, Banknote, Loader2, Lock, MapPin, NotebookPen, Plus, ShoppingBag } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { accountApi } from '../api/accountApi.ts';
@@ -6,6 +6,7 @@ import { ApiError } from '../api/client.ts';
 import { couponApi } from '../api/couponApi.ts';
 import { ordersApi } from '../api/ordersApi.ts';
 import AddressForm, { emptyAddress } from '../components/account/AddressForm.tsx';
+import SellerNoteField from '../components/checkout/SellerNoteField.tsx';
 import CouponAppliedSummary from '../components/coupon/CouponAppliedSummary.tsx';
 import CouponInput from '../components/coupon/CouponInput.tsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -15,6 +16,7 @@ import type { Coupon, CouponQuote } from '../types/coupon.ts';
 import { readApiError } from '../utils/accountValidation.ts';
 import { formatPrice } from '../utils/format.js';
 import { fixedImg } from '../utils/image.js';
+import { orderNote } from '../utils/orderNote.ts';
 
 // Same rules as the backend (models/Order.ts); the server recalculates everything anyway.
 const FREE_SHIPPING_MIN = 999;
@@ -24,11 +26,12 @@ const MAX_ITEM_QTY = 10;
 /** Random id for one order attempt. (crypto.randomUUID only exists on https and localhost.) */
 const newRequestId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 
-// /checkout: pick a saved delivery address, pay with cash on delivery, place the order
-// (POST /api/orders). Prices and stock are checked again by the server.
+// /checkout: pick a saved delivery address, pay with cash on delivery, leave a note, apply a coupon and place
+// the order (POST /api/orders). The server works out every price again; if the total isn't what is shown here,
+// it refuses the order and the new total is shown first.
 export default function CheckoutPage() {
   const { user } = useAuth();
-  const { cart, cartCount, subtotal, clearCart, setCartOpen } = useShop();
+  const { cart, cartCount, subtotal, clearCart, updatePrices, setCartOpen } = useShop();
   const navigate = useNavigate();
 
   const [addresses, setAddresses] = useState<Address[] | null>(null);
@@ -43,7 +46,18 @@ export default function CheckoutPage() {
   const [quote, setQuote] = useState<CouponQuote | null>(null);
   const [couponError, setCouponError] = useState('');
   const [checkingCoupon, setCheckingCoupon] = useState(false);
+  const [removedCoupon, setRemovedCoupon] = useState(false);
   const couponCheck = useRef(0);
+
+  const userId = user?.id ?? '';
+  const [note, setNote] = useState(() => orderNote.read(userId));
+  const [noteError, setNoteError] = useState('');
+  const noteField = useRef<HTMLTextAreaElement>(null);
+  const writeNote = (text: string) => {
+    setNote(text);
+    setNoteError('');
+    orderNote.save(userId, text);
+  };
 
   useEffect(() => {
     document.title = 'Checkout | ShopSphere';
@@ -74,7 +88,9 @@ export default function CheckoutPage() {
       setCouponError('');
       try {
         const next = await couponApi.validate(code, JSON.parse(itemsKey));
-        if (check === couponCheck.current) setQuote(next);
+        if (check !== couponCheck.current) return;
+        updatePrices(next.prices);
+        setQuote(next);
       } catch (err) {
         if (check !== couponCheck.current) return;
         setQuote(null);
@@ -83,7 +99,7 @@ export default function CheckoutPage() {
         if (check === couponCheck.current) setCheckingCoupon(false);
       }
     },
-    [itemsKey],
+    [itemsKey, updatePrices],
   );
 
   const removeCoupon = () => {
@@ -101,8 +117,9 @@ export default function CheckoutPage() {
     if (quote && itemsKey !== '[]') applyCoupon(quote.coupon.code);
   }, [itemsKey, quote, applyCoupon]);
 
-  const shipping = subtotal >= FREE_SHIPPING_MIN ? 0 : SHIPPING_FEE;
-  const discount = quote?.discount ?? 0;
+  const freeByCoupon = Boolean(quote?.shippingDiscount) && subtotal < FREE_SHIPPING_MIN;
+  const shipping = subtotal >= FREE_SHIPPING_MIN || freeByCoupon ? 0 : SHIPPING_FEE;
+  const discount = Math.min(quote?.discount ?? 0, subtotal);
   const total = subtotal - discount + shipping;
   const tooMany = cart.find((i) => i.qty > MAX_ITEM_QTY);
 
@@ -119,6 +136,7 @@ export default function CheckoutPage() {
   };
 
   const placeOrder = async () => {
+    if (placing) return;
     setError('');
     if (!addressId) return setError('Please choose a delivery address.');
     if (tooMany) return setError(`You can order up to ${MAX_ITEM_QTY} of “${tooMany.title}”. Please lower the quantity.`);
@@ -130,22 +148,33 @@ export default function CheckoutPage() {
         addressId,
         paymentMethod: 'cod' as const,
         ...(quote && { couponCode: quote.coupon.code }),
+        ...(note.trim() && { sellerNote: note }),
+        expectedTotal: total,
       };
       // Trying the same order again (the answer got lost on the way) keeps its id, so the server
-      // returns the order it already made. A changed cart or address is a new order.
+      // returns the order it already made. A changed cart, address or note is a new order.
       const contents = JSON.stringify(input);
       if (lastRequest.current.contents !== contents) lastRequest.current = { id: newRequestId(), contents };
       const res = await ordersApi.place({ ...input, requestId: lastRequest.current.id });
+      orderNote.save(userId, '');
       clearCart();
       navigate(`/my-orders/${res.order.id}`, { replace: true, state: { justPlaced: true } });
     } catch (err) {
-      const { message } = readApiError(err);
+      const { message, fields } = readApiError(err);
       // The coupon was refused after all (used or expired meanwhile): show the price without it.
       if (err instanceof ApiError && err.code?.startsWith('COUPON_')) {
         removeCoupon();
         setCouponError(message);
         setError('Your coupon couldn’t be used, so the total has changed. Please check it and place the order again.');
-      } else setError(message);
+      } else {
+        setError(message);
+        if (fields.sellerNote) setNoteError(fields.sellerNote);
+        // Show what it costs now; placing the order again accepts that.
+        if (err instanceof ApiError && err.code === 'PRICE_CHANGED') {
+          if (err.data.prices) updatePrices(err.data.prices);
+          if (quote) applyCoupon(quote.coupon.code);
+        }
+      }
       setPlacing(false);
     }
   };
@@ -274,6 +303,21 @@ export default function CheckoutPage() {
               </label>
             </div>
           </section>
+
+          {/* ---------- 3. Note ---------- */}
+          <section className="acc-panel">
+            <header className="acc-panel__head">
+              <div>
+                <h2>
+                  <span className="checkout__step">3</span> Note to Seller
+                </h2>
+                <p>Add any special instructions for the seller regarding your order.</p>
+              </div>
+            </header>
+            <div className="acc-panel__body">
+              <SellerNoteField value={note} onChange={writeNote} error={noteError} disabled={placing} inputRef={noteField} />
+            </div>
+          </section>
         </div>
 
         {/* ---------- Summary ---------- */}
@@ -301,7 +345,15 @@ export default function CheckoutPage() {
             </ul>
 
             {quote ? (
-              <CouponAppliedSummary quote={quote} checking={checkingCoupon} disabled={placing} onRemove={removeCoupon} />
+              <CouponAppliedSummary
+                quote={quote}
+                checking={checkingCoupon}
+                disabled={placing}
+                onRemove={() => {
+                  removeCoupon();
+                  setRemovedCoupon(true);
+                }}
+              />
             ) : (
               <CouponInput
                 available={coupons}
@@ -309,6 +361,7 @@ export default function CheckoutPage() {
                 checking={checkingCoupon}
                 error={couponError}
                 disabled={placing}
+                autoFocus={removedCoupon}
                 onApply={applyCoupon}
                 onEdit={() => setCouponError('')}
               />
@@ -316,18 +369,20 @@ export default function CheckoutPage() {
 
             <dl className="order-sum">
               <div>
-                <dt>Subtotal</dt>
+                <dt>Product subtotal</dt>
                 <dd>{formatPrice(subtotal)}</dd>
               </div>
-              {quote && (
+              {discount > 0 && (
                 <div>
-                  <dt>Discount</dt>
+                  <dt>Discount ({quote!.coupon.code})</dt>
                   <dd className="is-discount">−{formatPrice(discount)}</dd>
                 </div>
               )}
               <div>
-                <dt>Delivery</dt>
-                <dd className={shipping ? '' : 'is-free'}>{shipping ? formatPrice(shipping) : 'Free'}</dd>
+                <dt>Shipping fee{freeByCoupon && ` (${quote!.coupon.code})`}</dt>
+                <dd className={shipping ? '' : 'is-free'}>
+                  {freeByCoupon && <del>{formatPrice(SHIPPING_FEE)}</del>} {shipping ? formatPrice(shipping) : 'Free'}
+                </dd>
               </div>
               {shipping > 0 && (
                 <p className="checkout__hint">Add {formatPrice(FREE_SHIPPING_MIN - subtotal)} more for free delivery.</p>
@@ -337,6 +392,19 @@ export default function CheckoutPage() {
                 <dd>{formatPrice(total)}</dd>
               </div>
             </dl>
+
+            {note.trim() && (
+              <div className="note-preview">
+                <header>
+                  <NotebookPen size={15} aria-hidden="true" />
+                  <strong>Your note to the seller</strong>
+                  <button type="button" onClick={() => noteField.current?.focus()} disabled={placing} aria-label="Edit your note to the seller">
+                    Edit
+                  </button>
+                </header>
+                <p>{note.trim()}</p>
+              </div>
+            )}
 
             {error && (
               <p className="form-alert" role="alert">

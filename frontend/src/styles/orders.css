@@ -871,6 +871,8 @@
   gap: 12px;
   max-height: 320px;
   margin-bottom: 18px;
+  /* Room for the quantities, which stick out of the photos. */
+  padding-top: 6px;
   padding-bottom: 18px;
   overflow-y: auto;
   border-bottom: 1px solid var(--border);

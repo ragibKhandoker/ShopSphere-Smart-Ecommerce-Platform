@@ -133,6 +133,7 @@ export const FREE_SHIPPING_MIN = 999;
 export const SHIPPING_FEE = 60;
 export const MAX_ORDER_ITEMS = 20;
 export const MAX_ITEM_QTY = 10;
+export const MAX_NOTE_LENGTH = 500;
 
 // One line of an order. Title, image and price are copied from the product when the order
 // is placed, so the order stays correct even if the product changes or is deleted later.
@@ -146,6 +147,8 @@ const orderItemSchema = new mongoose.Schema(
     quantity: { type: Number, required: true, min: 1, max: MAX_ITEM_QTY },
     // How many of them were cancelled (services/cancellations.ts).
     cancelledQuantity: { type: Number, min: 0 },
+    // The coupon took nothing off this line: it is only for other products.
+    fullPrice: { type: Boolean },
     // Who sells it (empty for ShopSphere's own products), so sellers can see their orders.
     seller: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
@@ -377,6 +380,10 @@ const orderSchema = new mongoose.Schema(
     // What the coupon took off the products, in taka.
     discount: { type: Number, min: 0, default: 0 },
     couponCode: { type: String },
+    // The delivery fee that the coupon saved. Not part of `discount`: shippingFee is 0 then.
+    shippingDiscount: { type: Number, min: 0, default: 0 },
+    // What the customer wrote for the sellers when ordering. Nothing ever changes it.
+    sellerNote: { type: String, maxlength: MAX_NOTE_LENGTH, default: null, immutable: true },
     // Taken off the total for parts that were cancelled before the order was paid.
     cancelledAmount: { type: Number, min: 0, default: 0 },
     // Of what was paid: to be given back for cancelled items, or given back already.
@@ -411,7 +418,7 @@ const orderSchema = new mongoose.Schema(
         const parts = (ret.fulfillments as { seller?: unknown; status: FulfillmentStatus }[]) ?? [];
         const key = (seller: unknown) => (seller ? String(seller) : '');
         const gone = new Set(parts.filter((p) => p.status === 'cancelled').map((p) => key(p.seller)));
-        const items = ((ret.items as { quantity: number; cancelledQuantity?: number; seller?: unknown }[]) ?? []).map((i) => ({
+        const items = ((ret.items as { quantity: number; cancelledQuantity?: number; seller?: unknown; fullPrice?: boolean }[]) ?? []).map(({ fullPrice: _, ...i }) => ({
           ...i,
           cancelledQuantity: gone.has(key(i.seller)) ? i.quantity : (i.cancelledQuantity ?? 0),
         }));

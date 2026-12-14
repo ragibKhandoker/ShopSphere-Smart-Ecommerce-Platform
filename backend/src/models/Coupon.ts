@@ -1,32 +1,53 @@
+import type { PromoCodeType } from '@shopsphere/shared';
 import mongoose from 'mongoose';
 
-// A discount code that belongs to one customer.
+// Discount codes. In one collection, so that the unique index on the code covers both kinds:
 //
-// `usedCount` and the redeemed* fields change together, in one atomic update, when an order is placed
-// with the coupon, and back again when that order is cancelled (services/coupons.ts).
+// - 'welcome' belongs to one customer. `usedCount` and the redeemed* fields change together, in one atomic
+//   update, when an order is placed with it, and back again when that order is cancelled (services/coupons.ts).
+// - 'promo' is made by an admin for anyone to type in (services/promoCodes.ts). Who used it for which order
+//   is in CouponUsage; `usedCount` counts those.
 
-export const COUPON_CATEGORIES = ['welcome'] as const;
-export const COUPON_TYPES = ['percentage', 'fixed'] as const;
+export const COUPON_CATEGORIES = ['welcome', 'promo'] as const;
+export const COUPON_TYPES = ['percentage', 'fixed', 'free_shipping'] as const satisfies readonly PromoCodeType[];
+
+// (While a promo code is being edited, `this` is the query, which has no category.)
+function isWelcome(this: { category?: string }) {
+  return this.category === 'welcome';
+}
 
 const couponSchema = new mongoose.Schema(
   {
     code: { type: String, required: true, uppercase: true, trim: true, unique: true },
-    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: isWelcome },
     category: { type: String, enum: COUPON_CATEGORIES, required: true },
     type: { type: String, enum: COUPON_TYPES, required: true },
-    // Percent, or taka for a fixed discount.
-    value: { type: Number, required: true, min: 1 },
+    // Percent, or taka for a fixed discount. 0 for free delivery.
+    value: { type: Number, required: true, min: 0 },
     // Taka. Empty: no limit.
     maxDiscount: { type: Number, min: 1 },
     minPurchase: { type: Number, required: true, min: 0, default: 0 },
-    expiresAt: { type: Date, required: true },
+    // A promo code may go on without an end.
+    expiresAt: { type: Date, required: isWelcome },
     status: { type: String, enum: ['active', 'disabled'], default: 'active' },
-    usageLimit: { type: Number, required: true, min: 1, default: 1 },
+    // null: no limit (promo codes only).
+    usageLimit: { type: Number, min: 1, default: 1 },
     usedCount: { type: Number, required: true, min: 0, default: 0 },
     redeemedAt: { type: Date },
     redeemedOrder: { type: mongoose.Schema.Types.ObjectId, ref: 'Order' },
     // What it took off that order, in taka.
     redeemedDiscount: { type: Number, min: 0 },
+
+    // ---------- Promo codes only ----------
+    description: { type: String },
+    startsAt: { type: Date },
+    // null: no limit.
+    perCustomerLimit: { type: Number, min: 1 },
+    newCustomersOnly: { type: Boolean },
+    // What it takes something off. Both empty: everything.
+    categories: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Category' }], default: undefined },
+    products: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }], default: undefined },
+    updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true },
 );
@@ -36,5 +57,6 @@ couponSchema.index({ user: 1 }, { name: 'one_welcome_per_user', unique: true, pa
 // A customer's coupons, and the admin list: newest first.
 couponSchema.index({ user: 1, createdAt: -1 });
 couponSchema.index({ createdAt: -1 });
+couponSchema.index({ category: 1, createdAt: -1 });
 
 export default mongoose.model('Coupon', couponSchema);

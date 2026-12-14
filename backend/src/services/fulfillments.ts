@@ -20,6 +20,8 @@ interface Line {
   price: number;
   quantity: number;
   seller?: Id | null;
+  /** The coupon takes nothing off it. */
+  fullPrice?: boolean;
 }
 
 interface Event {
@@ -53,22 +55,25 @@ interface NewParts {
 
 /** The parts of an order, in the order their first lines have. */
 export const newFulfillments = ({ items, discount = 0, customer, shopNames, status = 'placed', statusHistory, shipment }: NewParts) => {
-  const groups = new Map<string, { seller?: Id; subtotal: number }>();
-  for (const { seller, price, quantity } of items) {
-    const group = groups.get(sellerKey(seller)) ?? { ...(seller && { seller }), subtotal: 0 };
+  const groups = new Map<string, { seller?: Id; subtotal: number; reduced: number }>();
+  for (const { seller, price, quantity, fullPrice } of items) {
+    const group = groups.get(sellerKey(seller)) ?? { ...(seller && { seller }), subtotal: 0, reduced: 0 };
     group.subtotal = round2(group.subtotal + price * quantity);
+    if (!fullPrice) group.reduced = round2(group.reduced + price * quantity);
     groups.set(sellerKey(seller), group);
   }
 
-  const itemsTotal = [...groups.values()].reduce((sum, g) => sum + g.subtotal, 0);
+  const sharing = [...groups.values()].filter((g) => g.reduced > 0);
+  const reducedTotal = sharing.reduce((sum, g) => sum + g.reduced, 0);
   const events = (statusHistory?.length ? statusHistory : [{ status, at: new Date() }]).map(
     (e): Event => ({ status: FIRST_STATUS[e.status], at: e.at, ...(e.status === 'placed' ? { role: 'customer', updatedBy: new mongoose.Types.ObjectId(customer) } : { role: 'admin' }) }),
   );
 
   // Each part's share of the coupon, in whole taka; the last one takes what rounding left over.
   let left = discount;
-  return [...groups].map(([key, group], i) => {
-    const share = i === groups.size - 1 ? left : Math.floor((discount * group.subtotal) / (itemsTotal || 1));
+  return [...groups].map(([key, { reduced, ...group }]) => {
+    const isLast = sharing.at(-1) === groups.get(key);
+    const share = isLast ? left : Math.floor((discount * reduced) / (reducedTotal || 1));
     left -= share;
     return {
       ...group,

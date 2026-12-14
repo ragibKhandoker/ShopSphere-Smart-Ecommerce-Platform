@@ -6,6 +6,13 @@ export type {
   CouponFilter,
   CouponQuote,
   CouponState,
+  PromoCode,
+  PromoCodeAnalyticsResponse as PromoCodeAnalytics,
+  PromoCodeFilter,
+  PromoCodeListResponse as PromoCodePage,
+  PromoCodeState,
+  PromoCodeType,
+  SavePromoCodeRequest as PromoCodeInput,
   WelcomeCouponSettings,
   WelcomeOffer,
 } from '@shopsphere/shared';

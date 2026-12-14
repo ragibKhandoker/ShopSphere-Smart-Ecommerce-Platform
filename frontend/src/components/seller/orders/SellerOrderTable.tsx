@@ -1,4 +1,4 @@
-import { MapPin, MessageSquareWarning } from 'lucide-react';
+import { MapPin, MessageSquareWarning, NotebookPen } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { SellerOrder } from '../../../types/seller.ts';
 import { formatPrice } from '../../../utils/format.js';
@@ -42,6 +42,11 @@ export default function SellerOrderTable({ orders, loading, onUpdate, onCancel }
                     #{o.orderNumber}
                   </Link>
                   <small>{formatDateTime(o.createdAt)}</small>
+                  {o.hasNote && (
+                    <Link to={`/seller/orders/${o.id}`} className="note-flag">
+                      <NotebookPen size={12} aria-hidden="true" /> Customer note
+                    </Link>
+                  )}
                 </div>
               </td>
               <td data-label="Customer">

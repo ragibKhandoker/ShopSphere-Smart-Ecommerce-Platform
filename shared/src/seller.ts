@@ -44,6 +44,8 @@ export interface SellerOrder {
   customerName: string;
   customerAvatar: string;
   city: string;
+  /** The customer left a note; it is in the details. */
+  hasNote: boolean;
   items: SellerOrderItem[];
   /** This seller's lines together, at the price they were sold for, without what was cancelled one by one. */
   subtotal: number;
@@ -64,6 +66,8 @@ export interface SellerOrderEvent {
 }
 
 export interface SellerOrderDetails extends SellerOrder {
+  /** As the customer wrote it. null: none. */
+  customerNote: string | null;
   items: (SellerOrderItem & { sku: string })[];
   /** Street, postal code and phone are only there while the parcel still has to be delivered. */
   deliverTo: {

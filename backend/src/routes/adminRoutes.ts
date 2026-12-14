@@ -12,6 +12,15 @@ import {
 import { getAdminCategory, listAdminCategories } from '../controllers/categoryController.ts';
 import { getCouponSettings, listCoupons, updateCouponSettings } from '../controllers/couponController.ts';
 import { getDashboardStats } from '../controllers/dashboardController.ts';
+import {
+  createPromoCode,
+  deletePromoCode,
+  getPromoCode,
+  getPromoCodeAnalytics,
+  listPromoCodes,
+  setPromoCodeStatus,
+  updatePromoCode,
+} from '../controllers/promoCodeController.ts';
 import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
 import {
@@ -26,6 +35,14 @@ import { categoryRequest } from '../validators/categoryValidator.ts';
 import { couponSettingsRequest, listCouponsRequest } from '../validators/couponValidator.ts';
 import { dashboardStatsRequest } from '../validators/dashboardValidator.ts';
 import { listAdminProductsRequest, productRequest } from '../validators/productValidator.ts';
+import {
+  createPromoCodeRequest,
+  listPromoCodesRequest,
+  promoCodeAnalyticsRequest,
+  promoCodeRequest,
+  promoCodeStatusRequest,
+  updatePromoCodeRequest,
+} from '../validators/promoCodeValidator.ts';
 import { listSellersRequest, reviewSellerRequest } from '../validators/sellerValidator.ts';
 
 // Admin-only API. The check runs here on the server for every request,
@@ -42,8 +59,20 @@ router.get('/products', validateRequest(listAdminProductsRequest), listProducts)
 router.get('/products/:id', validateRequest(productRequest), getProduct);
 router.get('/categories', listAdminCategories);
 router.get('/categories/:id', validateRequest(categoryRequest), getAdminCategory);
+// Welcome coupons, then the codes that admins make themselves (docs/COUPONS.md).
 router.get('/coupons', validateRequest(listCouponsRequest), listCoupons);
 router.route('/coupons/settings').get(getCouponSettings).put(validateRequest(couponSettingsRequest), updateCouponSettings);
+router
+  .route('/promo-codes')
+  .get(validateRequest(listPromoCodesRequest), listPromoCodes)
+  .post(validateRequest(createPromoCodeRequest), createPromoCode);
+router
+  .route('/promo-codes/:id')
+  .get(validateRequest(promoCodeRequest), getPromoCode)
+  .put(validateRequest(updatePromoCodeRequest), updatePromoCode)
+  .delete(validateRequest(promoCodeRequest), deletePromoCode);
+router.patch('/promo-codes/:id/status', validateRequest(promoCodeStatusRequest), setPromoCodeStatus);
+router.get('/promo-codes/:id/analytics', validateRequest(promoCodeAnalyticsRequest), getPromoCodeAnalytics);
 
 // Cancelling orders, refunds and stock movements (docs/CANCELLATIONS.md). The orders themselves: /api/orders.
 router.post('/orders/:id/cancel', validateRequest(adminCancelOrderRequest), adminCancelOrder);

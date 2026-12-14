@@ -1,5 +1,6 @@
 import type { PendingVerification } from './auth.ts';
 import type { IsoDate } from './common.ts';
+import type { CurrentPrice } from './order.ts';
 import type { SellerStatus } from './user.ts';
 
 /** Field name -> what is wrong with it, for showing next to the form's boxes. */
@@ -65,6 +66,7 @@ type CatalogCode =
   | 'PRODUCT_NOT_FOUND'
   | 'INVALID_PRODUCT_ID'
   | 'PRODUCT_UNAVAILABLE'
+  | 'PRICE_CHANGED' // with `prices`
   | 'DUPLICATE_SKU'
   | 'EDIT_CONFLICT'
   | 'SELLER_NOT_APPROVED' // with `sellerStatus`
@@ -103,7 +105,11 @@ type CouponCode =
   | 'COUPON_USED'
   | 'COUPON_DISABLED'
   | 'COUPON_EXPIRED'
-  | 'COUPON_MIN_PURCHASE';
+  | 'COUPON_MIN_PURCHASE'
+  | 'COUPON_NOT_STARTED'
+  | 'COUPON_USED_UP'
+  | 'COUPON_NOT_ELIGIBLE'
+  | 'COUPON_NOT_APPLICABLE';
 
 /** Every reason the API can give for refusing a request. */
 export type ApiErrorCode = GeneralCode | SessionCode | SignInCode | EmailCodeCode | CatalogCode | UploadCode | CouponCode;
@@ -121,6 +127,8 @@ export interface ApiErrorDetails {
   verification?: PendingVerification;
   /** The product an order couldn't be placed for. */
   productId?: string;
+  /** PRICE_CHANGED: what the products cost now. */
+  prices?: CurrentPrice[];
   sellerStatus?: SellerStatus;
   childCount?: number;
   productCount?: number;

@@ -37,6 +37,13 @@ revenue, and only then can its products be reviewed. When an admin marks a whole
 - The street, postal code and phone number only on the details page, and only until the part is delivered or cancelled.
 - An order without their products answers `404`, like one that doesn't exist.
 
+## Note to the seller
+
+At checkout the customer can leave a note of up to 500 characters (`sellerNote` in `POST /api/orders`, kept in
+`Order.sellerNote`; `null` when there is none). Every seller with a product in the order can read it under "Customer
+Note", the list only says that there is one (`hasNote`), and admins and the customer see it with the order. Nobody can
+change it later: the field is immutable. It is plain text: HTML in it is shown as typed, never run.
+
 ## Statistics
 
 Counted from the seller's lines in all orders.

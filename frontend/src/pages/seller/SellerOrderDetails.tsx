@@ -9,6 +9,7 @@ import CancellationHistory from '../../components/orders/CancellationHistory.tsx
 import FulfillmentBadge from '../../components/orders/FulfillmentBadge.tsx';
 import FulfillmentTimeline from '../../components/orders/FulfillmentTimeline.tsx';
 import ItemPhoto from '../../components/orders/ItemPhoto.tsx';
+import OrderNote from '../../components/orders/OrderNote.tsx';
 import PaymentPill from '../../components/orders/PaymentPill.tsx';
 import ShipmentInfo from '../../components/orders/ShipmentInfo.tsx';
 import useSellerOrderActions from '../../hooks/useSellerOrderActions.tsx';
@@ -249,6 +250,10 @@ export default function SellerOrderDetails() {
                 <small>ShopSphere customer</small>
               </div>
             </div>
+          </AccountPanel>
+
+          <AccountPanel title="Customer Note">
+            <OrderNote note={order.customerNote} />
           </AccountPanel>
 
           <AccountPanel title="Deliver to">

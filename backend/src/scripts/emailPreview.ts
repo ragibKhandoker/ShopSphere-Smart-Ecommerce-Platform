@@ -64,6 +64,7 @@ const samples: Record<string, RenderedEmail> = {
   twoStepSignIn: twoStepCodeEmail({ name, otp: '123456', expiresInMinutes: 5, purpose: 'login' }),
   twoStepSetup: twoStepCodeEmail({ name, otp: '123456', expiresInMinutes: 5, purpose: 'enable' }),
   orderConfirmation: renderEmail('orderConfirmation', order),
+  orderConfirmationFreeDelivery: renderEmail('orderConfirmation', { ...order, shippingDiscount: 60, couponCode: 'FREESHIP', sellerNote: 'Please pack the watch carefully.\nCall me before delivery.' }),
   orderConfirmationCoupon: renderEmail('orderConfirmation', { ...order, discount: 500, couponCode: coupon.code, total: 19640 }),
   orderShipped: renderEmail('orderShipped', { ...order, shipment }),
   orderShippedNoTracking: renderEmail('orderShipped', order),

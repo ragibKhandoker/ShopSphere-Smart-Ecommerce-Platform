@@ -41,6 +41,8 @@ interface OrderDoc {
   shippingFee: number;
   discount?: number;
   couponCode?: string;
+  shippingDiscount?: number;
+  sellerNote?: string | null;
   total: number;
   status: string;
   shipment?: Shipment;
@@ -77,6 +79,8 @@ const emailData = (order: OrderDoc, name: string, event: OrderEvent) => ({
   shippingFee: order.shippingFee,
   discount: order.discount ?? 0,
   ...(order.couponCode && { couponCode: order.couponCode }),
+  ...(order.shippingDiscount && { shippingDiscount: order.shippingDiscount }),
+  ...(order.sellerNote && { sellerNote: order.sellerNote }),
   total: order.total,
   paymentMethod: order.paymentMethod,
   shippingAddress: order.shippingAddress,

@@ -1,3 +1,4 @@
+import type { CurrentPrice } from '@shopsphere/shared';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import type { CartItem, Product } from '../types/catalog.ts';
@@ -29,6 +30,8 @@ export interface ShopContextValue {
   removeFromCart: (id: string) => void;
   /** Empties the cart, e.g. after an order is placed. */
   clearCart: () => void;
+  /** Prices changed since the products were added. `prices` is what the server says now. */
+  updatePrices: (prices: CurrentPrice[]) => void;
   toast: Toast | null;
   notify: (message: string, options?: ToastOptions) => void;
   dismissToast: () => void;
@@ -100,6 +103,12 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   const removeFromCart = useCallback((id: string) => setCart((items) => items.filter((i) => i.id !== id)), []);
   const clearCart = useCallback(() => setCart([]), []);
+  const updatePrices = useCallback((prices: CurrentPrice[]) => {
+    const now = new Map(prices.map((p) => [p.productId, p.price]));
+    const priceOf = (i: CartItem) => now.get(i.id) ?? i.price;
+    // The same list when nothing changed, so that nothing is drawn again.
+    setCart((items) => (items.every((i) => priceOf(i) === i.price) ? items : items.map((i) => ({ ...i, price: priceOf(i) }))));
+  }, []);
 
   const value = useMemo<ShopContextValue>(() => {
     const cartCount = cart.reduce((n, i) => n + i.qty, 0);
@@ -114,11 +123,12 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       updateQty,
       removeFromCart,
       clearCart,
+      updatePrices,
       toast,
       notify,
       dismissToast,
     };
-  }, [cart, cartOpen, toast, addToCart, updateQty, removeFromCart, clearCart, notify, dismissToast]);
+  }, [cart, cartOpen, toast, addToCart, updateQty, removeFromCart, clearCart, updatePrices, notify, dismissToast]);
 
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
 }

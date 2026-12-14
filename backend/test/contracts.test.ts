@@ -27,6 +27,9 @@ import type {
   Category,
   Coupon,
   CouponQuote,
+  PromoCode,
+  PromoCodeUsage,
+  SavePromoCodeRequest,
   Order,
   OrderItem,
   PaginationMeta,
@@ -400,6 +403,8 @@ const order = (customer: Check<Order['user']>) =>
     shippingFee: num,
     discount: num,
     couponCode: opt(str),
+    shippingDiscount: num,
+    sellerNote: orNull(str),
     cancelledAmount: num,
     refundAmount: num,
     total: num,
@@ -430,6 +435,7 @@ const sellerOrderFields = {
   customerName: str,
   customerAvatar: str,
   city: str,
+  hasNote: bool,
   subtotal: num,
 };
 const sellerOrder = obj<SellerOrder>({ ...sellerOrderFields, items: list(obj(sellerOrderItem)) });
@@ -437,6 +443,7 @@ const updatedByRole = oneOf('customer', 'seller', 'admin');
 const sellerOrderEvent = obj<SellerOrderEvent>({ from: orNull(fulfillmentStatus), status: fulfillmentStatus, at: iso, by: updatedByRole, note: str });
 const sellerOrderDetails = obj<SellerOrderDetails>({
   ...sellerOrderFields,
+  customerNote: orNull(str),
   items: list(obj({ ...sellerOrderItem, sku: str })),
   deliverTo: obj({ fullName: str, city: str, state: str, country: str, street: opt(str), postalCode: opt(str), phone: opt(str) }),
   paidAt: orNull(iso),
@@ -510,7 +517,44 @@ const adminCoupon = obj<AdminCoupon>({
   customer: orNull(obj({ id: str, name: str, email: str })),
   order: orNull(obj({ id: str, orderNumber: str })),
 });
-const quote = obj<CouponQuote>({ coupon, itemsTotal: num, discount: num, shippingFee: num, total: num });
+const promoType = oneOf('percentage', 'fixed', 'free_shipping');
+const quote = obj<CouponQuote>({
+  coupon: obj<CouponQuote['coupon']>({ code: str, type: promoType, description: str }),
+  prices: list(obj({ productId: str, price: num })),
+  itemsTotal: num,
+  discount: num,
+  shippingFee: num,
+  shippingDiscount: num,
+  total: num,
+});
+const promoCode = obj<PromoCode>({
+  id: str,
+  code: str,
+  description: str,
+  type: promoType,
+  value: num,
+  maxDiscount: orNull(num),
+  minPurchase: num,
+  usageLimit: orNull(num),
+  perCustomerLimit: orNull(num),
+  newCustomersOnly: bool,
+  enabled: bool,
+  state: oneOf('active', 'scheduled', 'expired', 'used_up', 'disabled'),
+  usedCount: num,
+  startsAt: orNull(iso),
+  expiresAt: orNull(iso),
+  categories: list(obj({ id: str, name: str })),
+  products: list(obj({ id: str, title: str, image: str })),
+  createdAt: iso,
+  updatedAt: iso,
+});
+const promoUsage = obj<PromoCodeUsage>({
+  id: str,
+  usedAt: iso,
+  discount: num,
+  customer: orNull(obj({ id: str, name: str, email: str })),
+  order: orNull(obj({ id: str, orderNumber: str, total: num, status: orderStatus })),
+});
 
 const sellerApplication = obj<SellerApplication>({ id: str, name: str, email: str, phone: str, avatar: str, createdAt: iso, products: num, seller: sellerInfo });
 const banner = obj<Banner>({
@@ -745,6 +789,32 @@ describe('replies match the contract', () => {
     await ok('patch', `/orders/${orderId}/status`, 'admin', { status: 'delivered', fulfillmentId: own.id });
     adminOrder((await ok('patch', `/orders/${orderId}/payment`, 'admin', { status: 'paid' })).order, 'paid order');
     list(adminCoupon)((await ok('get', '/admin/coupons', 'admin')).coupons, 'admin coupons');
+  });
+
+  it('promo codes and the note to the seller', async () => {
+    const form: SavePromoCodeRequest = {
+      code: 'SAVE20', description: 'Eid', type: 'percentage', value: 20, maxDiscount: 500, minPurchase: 0, usageLimit: 10, perCustomerLimit: 1,
+      newCustomersOnly: false, startDate: '2026-01-01', endDate: '2099-12-31', enabled: true, categories: [], products: [sellerProductId],
+    };
+    const created = await ok('post', '/admin/promo-codes', 'admin', form);
+    promoCode(created.promoCode, 'created code');
+    const url = `/admin/promo-codes/${created.promoCode.id}`;
+    const items = [{ productId: sellerProductId, quantity: 1 }];
+    quote(await ok('post', '/coupons/validate', 'customer', { code: 'SAVE20', items }), 'promo quote');
+    const { order } = await ok('post', '/orders', 'customer', { items, addressId, paymentMethod: 'cod', couponCode: 'SAVE20', sellerNote: 'Please call first' });
+    ownOrder(order, 'order with a note');
+    sellerOrderDetails((await ok('get', `/seller/orders/${order.id}`, 'seller')).order, 'seller order with a note');
+    promoCode((await ok('get', url, 'admin')).promoCode, 'one code');
+    promoCode((await ok('put', url, 'admin', { ...form, value: 25 })).promoCode, 'saved code');
+    promoCode((await ok('patch', `${url}/status`, 'admin', { enabled: false })).promoCode, 'switched off');
+    const all = await ok('get', '/admin/promo-codes', 'admin');
+    paging(all, 'page');
+    list(promoCode)(all.promoCodes, 'codes');
+    const analytics = await ok('get', `${url}/analytics`, 'admin');
+    paging(analytics, 'page');
+    list(promoUsage)(analytics.usages, 'uses');
+    obj({ orders: num, customers: num, totalDiscount: num, orderValue: num })(analytics.stats, 'stats');
+    await ok('post', `/orders/${order.id}/cancel`, 'customer', { reason: 'changed_mind' });
   });
 
   it('cancelling, refunds and stock movements', async () => {

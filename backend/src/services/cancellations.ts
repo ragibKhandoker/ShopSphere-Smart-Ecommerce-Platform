@@ -17,6 +17,7 @@ import Order, {
   SELLER_CAN_CANCEL,
   type CancellationEvent,
 } from '../models/Order.ts';
+import { together } from '../utils/transaction.ts';
 import { releaseCoupon } from './coupons.ts';
 import { asItWas, CHANGED_MEANWHILE, MAX_TRIES, orderStatusOf, sellerKey, stepsTo, type FulfillmentRecord, type OrderRecord } from './fulfillments.ts';
 import { restock } from './inventory.ts';
@@ -35,27 +36,6 @@ const words = (status: FulfillmentStatus) => status.replaceAll('_', ' ');
 type Problem = { problem: 'not_found' } | { problem: 'refused'; message: string };
 const NOT_FOUND: Problem = { problem: 'not_found' };
 const refused = (message: string): Problem => ({ problem: 'refused', message });
-
-// ---------- Transactions ----------
-
-let transactions: { client: unknown; supported: boolean } | undefined;
-
-/** MongoDB Atlas and other replica sets have transactions, a single server for development doesn't. */
-const hasTransactions = async () => {
-  const client = mongoose.connection.getClient();
-  if (transactions?.client !== client) {
-    const hello = await mongoose.connection.db!.admin().command({ hello: 1 });
-    transactions = { client, supported: Boolean(hello.setName) || hello.msg === 'isdbgrid' };
-  }
-  return transactions.supported;
-};
-
-/**
- * Runs all of `work` or nothing of it. Without transactions its steps run one by one: the first one saves
- * the cancellation together with a note of what is still to be done, and the rest can be repeated.
- */
-const together = async <T>(work: (session?: mongoose.ClientSession) => Promise<T>): Promise<T> =>
-  (await hasTransactions()) ? mongoose.connection.transaction((session) => work(session)) as Promise<T> : work();
 
 // ---------- What can be cancelled ----------
 
@@ -138,10 +118,13 @@ const changesFor = (order: OrderRecord, plan: Plan, cancellationId: Id, at: Date
     const remaining = lines.reduce((sum, l) => sum + l.left, 0) - mine.reduce((sum, c) => sum + c.quantity, 0);
     const coupon = part.discount ?? 0;
     const value = round2(mine.reduce((sum, c) => sum + c.line.item.price * c.quantity, 0));
+    // The coupon belongs to the lines it took something off, so only those give some of it back.
+    const reduced = round2(mine.reduce((sum, c) => sum + (c.line.item.fullPrice ? 0 : c.line.item.price * c.quantity), 0));
+    const allReduced = round2(lines.reduce((sum, l) => sum + (l.item.fullPrice ? 0 : l.item.price * l.left), 0));
 
     if (remaining > 0) {
       // Some of it goes on, with the rest of the money and of the coupon.
-      const share = Math.min(Math.floor((coupon * value) / (part.subtotal || 1)), value);
+      const share = Math.min(Math.floor((coupon * reduced) / (allReduced || 1)), reduced);
       amount += value - share;
       set[`${path}.subtotal`] = round2(part.subtotal - value);
       set[`${path}.discount`] = coupon - share;

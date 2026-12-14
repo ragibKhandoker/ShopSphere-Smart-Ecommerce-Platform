@@ -15,6 +15,7 @@ import Coupon from '../models/Coupon.ts';
 import Product, { ORDERABLE } from '../models/Product.js';
 import User from '../models/User.js';
 import {
+  appliedCoupon,
   checkCoupon,
   couponsOf,
   couponState,
@@ -24,7 +25,7 @@ import {
   type CouponDoc,
   type CouponProblem,
 } from '../services/coupons.ts';
-import { orderTotals } from '../services/orderTotals.ts';
+import { orderTotals, sumOf, valuesOf } from '../services/orderTotals.ts';
 import { fail, type Reply } from '../utils/apiResponse.ts';
 import { skipFor } from '../validators/commonValidator.ts';
 import {
@@ -70,21 +71,27 @@ export const validateCoupon = async (req: Request, res: Reply<ValidateCouponResp
   const { items, code } = validated(req, validateCouponRequest).body;
 
   const products = (await Product.find({ _id: { $in: items.map((i) => i.productId) }, ...ORDERABLE })
-    .select('price')
-    .lean()) as unknown as { _id: mongoose.Types.ObjectId; price: number }[];
-  const prices = new Map(products.map((p) => [String(p._id), p.price]));
-  let itemsTotal = 0;
-  for (const { productId, quantity } of items) {
-    const price = prices.get(productId);
-    if (price === undefined) {
-      return fail(res, 409, 'PRODUCT_UNAVAILABLE', 'A product in your cart is no longer available. Please remove it and try again.');
-    }
-    itemsTotal += price * quantity;
+    .select('price categoryId')
+    .lean()) as unknown as { _id: mongoose.Types.ObjectId; price: number; categoryId?: unknown }[];
+  const found = new Map(products.map((p) => [String(p._id), p]));
+  if (items.some((i) => !found.has(i.productId))) {
+    return fail(res, 409, 'PRODUCT_UNAVAILABLE', 'A product in your cart is no longer available. Please remove it and try again.');
   }
+  const lines = valuesOf(
+    items.map(({ productId, quantity }) => {
+      const { price, categoryId } = found.get(productId)!;
+      return { productId, quantity, price, categoryId: categoryId ? String(categoryId) : null };
+    }),
+  );
 
-  const check = await checkCoupon(code, currentUserId(req), itemsTotal);
+  const check = await checkCoupon(code, currentUserId(req), lines);
   if (check.problem) return couponRefused(res, check.problem);
-  res.json({ success: true, coupon: couponView(check.coupon), ...orderTotals(itemsTotal, check.discount) });
+  res.json({
+    success: true,
+    coupon: appliedCoupon(check),
+    prices: products.map((p) => ({ productId: String(p._id), price: p.price })),
+    ...orderTotals(sumOf(lines), check),
+  });
 };
 
 // ---------- Admin ----------

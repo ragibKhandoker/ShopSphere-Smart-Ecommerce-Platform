@@ -9,6 +9,7 @@ import CustomerCancel from '../../components/orders/CustomerCancel.tsx';
 import FulfillmentBadge from '../../components/orders/FulfillmentBadge.tsx';
 import FulfillmentTimeline from '../../components/orders/FulfillmentTimeline.tsx';
 import ItemReview from '../../components/orders/ItemReview.tsx';
+import OrderNote from '../../components/orders/OrderNote.tsx';
 import OrderPackages from '../../components/orders/OrderPackages.tsx';
 import OrderStatusBadge from '../../components/orders/OrderStatusBadge.tsx';
 import OrderTimeline from '../../components/orders/OrderTimeline.tsx';
@@ -271,8 +272,10 @@ export default function OrderDetailsPage() {
                 </div>
               )}
               <div>
-                <dt>Delivery</dt>
-                <dd className={order.shippingFee ? '' : 'is-free'}>{order.shippingFee ? formatPrice(order.shippingFee) : 'Free'}</dd>
+                <dt>Delivery{order.shippingDiscount > 0 && order.couponCode && ` (${order.couponCode})`}</dt>
+                <dd className={order.shippingFee ? '' : 'is-free'}>
+                  {order.shippingDiscount > 0 && <del>{formatPrice(order.shippingDiscount)}</del>} {order.shippingFee ? formatPrice(order.shippingFee) : 'Free'}
+                </dd>
               </div>
               {order.cancelledAmount > 0 && (
                 <div>
@@ -304,6 +307,10 @@ export default function OrderDetailsPage() {
                 </small>
               </div>
             </div>
+          </AccountPanel>
+
+          <AccountPanel title={isMine ? 'Note to Seller' : 'Customer Note'}>
+            <OrderNote note={order.sellerNote} />
           </AccountPanel>
 
           <AccountPanel title="Delivery address">

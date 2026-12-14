@@ -11,12 +11,14 @@ interface CouponInputProps {
   checking: boolean;
   error: string;
   disabled?: boolean;
+  /** Start in the field: the visitor has just removed another code. */
+  autoFocus?: boolean;
   onApply: (code: string) => void;
   onEdit: () => void;
 }
 
-// "Have a coupon?" at checkout: type a code, or pick one of your own.
-export default function CouponInput({ available, subtotal, checking, error, disabled = false, onApply, onEdit }: CouponInputProps) {
+// Promo codes and coupons at checkout: type a code, or pick one of your own.
+export default function CouponInput({ available, subtotal, checking, error, disabled = false, autoFocus = false, onApply, onEdit }: CouponInputProps) {
   const [code, setCode] = useState('');
 
   const submit = (e: FormEvent) => {
@@ -27,7 +29,7 @@ export default function CouponInput({ available, subtotal, checking, error, disa
   return (
     <div className="cpn-input">
       <form onSubmit={submit}>
-        <label htmlFor="coupon-code">Coupon code</label>
+        <label htmlFor="coupon-code">Promo code or coupon</label>
         <div className="cpn-input__row">
           <input
             id="coupon-code"
@@ -37,6 +39,7 @@ export default function CouponInput({ available, subtotal, checking, error, disa
               onEdit();
             }}
             placeholder="Enter your code"
+            autoFocus={autoFocus}
             maxLength={40}
             autoComplete="off"
             autoCapitalize="characters"
@@ -46,7 +49,8 @@ export default function CouponInput({ available, subtotal, checking, error, disa
             disabled={disabled}
           />
           <button type="submit" className="btn btn--ghost" disabled={disabled || checking || !code.trim()}>
-            {checking ? <Loader2 size={16} className="spin" aria-label="Checking" /> : 'Apply'}
+            {checking && <Loader2 size={16} className="spin" aria-hidden="true" />}
+            {checking ? 'Checking…' : 'Apply Coupon'}
           </button>
         </div>
       </form>

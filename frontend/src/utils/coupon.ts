@@ -1,5 +1,5 @@
 // Words for coupons, shared by the customer and admin pages.
-import type { Coupon, CouponState } from '../types/coupon.ts';
+import type { Coupon, CouponState, PromoCode, PromoCodeState, PromoCodeType } from '../types/coupon.ts';
 import { formatPrice } from './format.js';
 
 export const COUPON_STATE_LABELS: Record<CouponState, string> = {
@@ -11,6 +11,36 @@ export const COUPON_STATE_LABELS: Record<CouponState, string> = {
 
 /** "10%" or "৳200". */
 export const couponAmount = (c: Pick<Coupon, 'type' | 'value'>) => (c.type === 'percentage' ? `${c.value}%` : formatPrice(c.value));
+
+export const PROMO_STATE_LABELS: Record<PromoCodeState, string> = {
+  active: 'Active',
+  scheduled: 'Starts later',
+  used_up: 'Limit reached',
+  expired: 'Expired',
+  disabled: 'Switched off',
+};
+
+export const PROMO_TYPE_LABELS: Record<PromoCodeType, string> = {
+  percentage: 'Percentage',
+  fixed: 'Fixed amount',
+  free_shipping: 'Free shipping',
+};
+
+/** "20%", "৳200" or "Free shipping". */
+export const promoAmount = (p: Pick<PromoCode, 'type' | 'value'>) => (p.type === 'free_shipping' ? PROMO_TYPE_LABELS.free_shipping : couponAmount({ type: p.type, value: p.value }));
+
+/** "3 of 100 used" */
+export const promoUses = (p: Pick<PromoCode, 'usedCount' | 'usageLimit'>) => `${p.usedCount} ${p.usageLimit === null ? 'used, no limit' : `of ${p.usageLimit} used`}`;
+
+// Promo codes run by the day in Bangladesh, whatever the browser's own time zone.
+const DHAKA = 'Asia/Dhaka';
+export const promoDay = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: DHAKA });
+/** For a date field: "2026-12-31", or '' for none. */
+export const promoDateInput = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-CA', { timeZone: DHAKA }) : '');
+
+/** "From 1 Dec 2026 until 31 Dec 2026", "No end date" */
+export const promoPeriod = ({ startsAt, expiresAt }: Pick<PromoCode, 'startsAt' | 'expiresAt'>) =>
+  [startsAt && `From ${promoDay(startsAt)}`, expiresAt ? `${startsAt ? 'until' : 'Until'} ${promoDay(expiresAt)}` : !startsAt && 'No end date'].filter(Boolean).join(' ');
 
 /** "Today", "Tomorrow", "12 days left". Empty when more than a month away or over. */
 export const timeLeft = (expiresAt: string) => {
