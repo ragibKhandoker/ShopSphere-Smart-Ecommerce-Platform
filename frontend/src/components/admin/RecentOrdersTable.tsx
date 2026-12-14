@@ -1,22 +1,10 @@
-import { ArrowRight, CircleCheck, Clock3, RotateCcw, ShoppingBag } from 'lucide-react';
+import { ArrowRight, ShoppingBag } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { RecentOrder } from '../../types/dashboard.ts';
-import type { PaymentStatus } from '../../types/order.ts';
 import { formatPrice } from '../../utils/format.js';
-import { formatDateTime, PAYMENT_STATUS_LABELS } from '../../utils/orderStatus.ts';
+import { formatDateTime } from '../../utils/orderStatus.ts';
 import OrderStatusBadge from '../orders/OrderStatusBadge.tsx';
-
-const PAY_ICONS = { paid: CircleCheck, pending: Clock3, refunded: RotateCcw } as const;
-
-function PaymentPill({ status }: { status: PaymentStatus }) {
-  const Icon = PAY_ICONS[status];
-  return (
-    <span className={`pay-pill pay-pill--${status}`}>
-      <Icon size={13} aria-hidden="true" />
-      {status === 'pending' ? 'Unpaid' : PAYMENT_STATUS_LABELS[status]}
-    </span>
-  );
-}
+import PaymentPill from '../orders/PaymentPill.tsx';
 
 // Latest orders across the store, newest first. Shows the customer's name only (no contact details).
 export default function RecentOrdersTable({ orders }: { orders: RecentOrder[] }) {

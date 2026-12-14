@@ -111,7 +111,7 @@ export default function AccountLayout() {
       .sort((x, y) => y.to.length - x.to.length)
       .find((i) => (i.end ? pathname === i.to : pathname === i.to || pathname.startsWith(`${i.to}/`))) ?? ALL_ITEMS[0];
   // Pages below a section add one more crumb.
-  const subPage = /^\/my-orders\/[^/]+/.test(pathname)
+  const subPage = /^\/(my-orders|seller\/orders)\/[^/]+/.test(pathname)
     ? 'Order details'
     : /^\/(seller|admin)\/products\/new$/.test(pathname)
       ? 'Add product'

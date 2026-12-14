@@ -1,9 +1,23 @@
-import type { OrderStatus, ReviewSellerRequest, SellerStatus, ShopPhoto, StockFilter, UpdateShopRequest } from '@shopsphere/shared';
+import type {
+  CancelSellerOrderRequest,
+  FulfillmentStatus,
+  ReviewSellerRequest,
+  SellerOrderRange,
+  SellerOrderSort,
+  SellerPaymentFilter,
+  SellerSettableStatus,
+  SellerStatus,
+  ShopPhoto,
+  StockFilter,
+  UpdateSellerOrderRequest,
+  UpdateShopRequest,
+} from '@shopsphere/shared';
 import * as z from 'zod';
-import { ORDER_STATUSES } from '../models/Order.ts';
+import { FULFILLMENT_STATUSES } from '../models/Order.ts';
 import { loadCategoryTree } from '../services/categoryTree.ts';
 import { businessType, shopName, shopSlug } from './authValidator.ts';
-import { ALWAYS, PHONE_MESSAGE, PHONE_RE, choice, email, idInUrl, lineOfText, oneLine, onlySent, paging, phoneDigits, searchText } from './commonValidator.ts';
+import { ALWAYS, PHONE_MESSAGE, PHONE_RE, choice, email, idInUrl, lineOfText, oneLine, onlySent, optionalInUrl, paging, phoneDigits, requiredLine, searchText } from './commonValidator.ts';
+import { filledIn, shipmentDetails } from './orderValidator.ts';
 import { storeSlug } from './storeValidator.ts';
 
 // The Seller Center (/api/seller) and the admin's seller review (/api/admin/sellers).
@@ -61,11 +75,58 @@ export const sellerProductRequest = {
   params: z.object({ id: idInUrl('Product not found', 'PRODUCT_NOT_FOUND', 404) }),
 };
 
-const ORDER_FILTERS = ['all', ...ORDER_STATUSES] as const satisfies readonly ('all' | OrderStatus)[];
+const ORDER_FILTERS = ['all', ...FULFILLMENT_STATUSES] as const satisfies readonly ('all' | FulfillmentStatus)[];
+const PAYMENT_FILTERS = ['all', 'paid', 'unpaid', 'pending', 'failed', 'refunded'] as const satisfies readonly SellerPaymentFilter[];
+const ORDER_RANGES = ['all', 'today', '7d', '30d', 'custom'] as const satisfies readonly SellerOrderRange[];
+const ORDER_SORTS = ['newest', 'oldest', 'value_high', 'value_low'] as const satisfies readonly SellerOrderSort[];
+
+const dayInUrl = (name: string) => optionalInUrl(z.iso.date(`${name} must be a date like 2026-12-31`).optional());
 
 // GET /api/seller/orders
 export const listSellerOrdersRequest = {
-  query: z.object({ status: choice('status', ORDER_FILTERS, 'all'), ...paging(10) }),
+  query: z
+    .object({
+      status: choice('status', ORDER_FILTERS, 'all'),
+      payment: choice('payment', PAYMENT_FILTERS, 'all'),
+      range: choice('range', ORDER_RANGES, 'all'),
+      from: dayInUrl('from'),
+      to: dayInUrl('to'),
+      sort: choice('sort', ORDER_SORTS, 'newest'),
+      search: searchText,
+      ...paging(10),
+    })
+    .refine(({ range, from, to }) => range !== 'custom' || !from || !to || from <= to, {
+      error: 'The first day must not be after the last one',
+      path: ['from'],
+    }),
+};
+export type SellerOrderFilters = z.output<typeof listSellerOrdersRequest.query>;
+
+// An order without the seller's products answers like one that doesn't exist.
+const orderParams = z.object({ id: idInUrl('Order not found', 'NOT_FOUND', 404) });
+
+// GET /api/seller/orders/:id and /api/seller/orders/:id/history
+export const sellerOrderRequest = { params: orderParams };
+
+const SETTABLE = ['confirmed', 'processing', 'packed', 'shipped', 'out_for_delivery', 'delivered'] as const satisfies readonly SellerSettableStatus[];
+
+// PATCH /api/seller/orders/:id/status   No payment status or price: those are refused.
+// Which status may follow which depends on the order: services/sellerOrders.ts.
+export const updateSellerOrderRequest = {
+  params: orderParams,
+  body: z
+    .strictObject({
+      status: z.enum(SETTABLE, `Status must be one of: ${SETTABLE.join(', ')}`),
+      note: lineOfText('The note', { max: 300 }).optional(),
+      shipment: shipmentDetails.optional(),
+    } satisfies Record<keyof UpdateSellerOrderRequest, z.ZodType>)
+    .transform(({ status, note, shipment }) => ({ status, note, shipment: status === 'shipped' ? filledIn(shipment) : undefined })),
+};
+
+// POST /api/seller/orders/:id/cancel
+export const cancelSellerOrderRequest = {
+  params: orderParams,
+  body: z.strictObject({ reason: requiredLine('A reason', { min: 5, max: 300 }) }) satisfies z.ZodType<CancelSellerOrderRequest>,
 };
 
 // ---------- Admin review ----------

@@ -39,6 +39,7 @@ const SellerOverview = lazy(() => import('./pages/seller/SellerOverview.tsx'));
 const SellerProducts = lazy(() => import('./pages/seller/SellerProducts.tsx'));
 const SellerProductForm = lazy(() => import('./pages/seller/SellerProductForm.tsx'));
 const SellerOrders = lazy(() => import('./pages/seller/SellerOrders.tsx'));
+const SellerOrderDetails = lazy(() => import('./pages/seller/SellerOrderDetails.tsx'));
 const SellerShop = lazy(() => import('./pages/seller/SellerShop.tsx'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'));
 
@@ -109,6 +110,7 @@ export default function App() {
                 <Route path="products/new" element={<SellerProductForm />} />
                 <Route path="products/:id/edit" element={<SellerProductForm />} />
                 <Route path="orders" element={<SellerOrders />} />
+                <Route path="orders/:id" element={<SellerOrderDetails />} />
                 <Route path="shop" element={<SellerShop />} />
               </Route>
             </Route>

@@ -2,12 +2,11 @@
 import type {
   AdminOrderListResponse,
   AdminOrderQuery,
+  ConfirmPaymentRequest,
   CreateOrderRequest,
   OrderListResponse,
   OrderResponse,
-  OrderStatus,
   SaveOrderResponse,
-  Shipment,
   UpdateOrderStatusRequest,
 } from '@shopsphere/shared';
 import { request, send } from './client.ts';
@@ -32,6 +31,11 @@ export const ordersApi = {
   // ---------- Admin ----------
   all: (params: AdminOrderQuery = {}) => request<AdminOrderListResponse>(`/orders${query(params)}`),
 
-  setStatus: (id: string, status: OrderStatus, shipment?: Shipment) =>
-    send<SaveOrderResponse>('PATCH', `/orders/${encodeURIComponent(id)}/status`, { status, shipment } satisfies UpdateOrderStatusRequest),
+  /** With `fulfillmentId` only that part of the order changes. */
+  setStatus: (id: string, data: UpdateOrderStatusRequest) =>
+    send<SaveOrderResponse>('PATCH', `/orders/${encodeURIComponent(id)}/status`, data),
+
+  /** The cash of a delivered order arrived. */
+  confirmPayment: (id: string) =>
+    send<SaveOrderResponse>('PATCH', `/orders/${encodeURIComponent(id)}/payment`, { status: 'paid' } satisfies ConfirmPaymentRequest),
 };

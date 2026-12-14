@@ -3,16 +3,18 @@ import { randomInt } from 'node:crypto';
 import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { validated } from '../middleware/validateMiddleware.ts';
-import Order, { NEXT_STATUSES, type OrderEvent } from '../models/Order.ts';
+import Order, { ADMIN_NEXT, NEXT_STATUSES } from '../models/Order.ts';
 import Product, { ORDERABLE } from '../models/Product.js';
 import User from '../models/User.js';
 import { redeemCoupon, releaseCoupon } from '../services/coupons.ts';
+import { changeFulfillments, newFulfillments, releaseStock, shopNamesOf } from '../services/fulfillments.ts';
 import { queueOrderEmails } from '../services/orderNotifications.ts';
 import { orderTotals } from '../services/orderTotals.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
 import { orderJson } from '../utils/modelJson.ts';
 import { skipFor } from '../validators/commonValidator.ts';
 import {
+  confirmPaymentRequest,
   listOrdersRequest,
   myOrdersRequest,
   orderRequest,
@@ -22,7 +24,8 @@ import {
 import { couponRefused } from './couponController.ts';
 
 // Orders: customers place orders and see only their own; admins list all orders and move
-// them along Placed → Shipped → Delivered (or Cancelled). The user always comes from the
+// them along Placed → Shipped → Delivered (or Cancelled). Sellers move their own part along in the
+// Seller Center (sellerOrderController.ts). The user always comes from the
 // verified JWT (req.user), never from the request body or URL.
 
 type AuthUser = { id: string; role: 'customer' | 'admin' };
@@ -47,11 +50,6 @@ interface ReservedItem {
   quantity: number;
   seller?: mongoose.Types.ObjectId;
 }
-
-const releaseStock = (items: { product: mongoose.Types.ObjectId | string; quantity: number }[]) =>
-  Promise.all(
-    items.map((i) => Product.updateOne({ _id: i.product }, { $inc: { stock: i.quantity, sold: -i.quantity } })),
-  );
 
 // POST /api/orders   body: { items: [{ productId, quantity }], addressId, paymentMethod, couponCode?, requestId? }
 // Sending the same requestId again (a double click, a retry after a lost answer) returns the order
@@ -128,6 +126,12 @@ export const placeOrder = async (req: Request, res: Reply<SaveOrderResponse>) =>
   }
 
   try {
+    const fulfillments = newFulfillments({
+      items: reserved,
+      discount,
+      customer: userId,
+      shopNames: await shopNamesOf(reserved.map((i) => i.seller)),
+    });
     let order;
     // The order number is random; on the rare clash, try another one.
     for (let attempt = 0; ; attempt++) {
@@ -151,6 +155,7 @@ export const placeOrder = async (req: Request, res: Reply<SaveOrderResponse>) =>
           ...(data.couponCode && { couponCode: data.couponCode }),
           status: 'placed',
           statusHistory: [{ status: 'placed', at: now }],
+          fulfillments,
           ...(data.requestId && { requestId: data.requestId }),
           pendingEmails: ['placed'],
         });
@@ -220,55 +225,59 @@ export const getAllOrders = async (req: Request, res: Reply<AdminOrderListRespon
   });
 };
 
-// PATCH /api/orders/:id/status   body: { status, shipment? }   (admin)
+// PATCH /api/orders/:id/status   body: { status, shipment?, fulfillmentId? }   (admin)
 // shipment: { courier, trackingNumber, trackingUrl, estimatedDelivery }, all optional, when marking as shipped
+// Without fulfillmentId, every part of the order that isn't that far yet moves along.
 export const updateOrderStatus = async (req: Request, res: Reply<SaveOrderResponse>) => {
-  const { params, body: data } = validated(req, updateOrderStatusRequest);
-  const { id } = params;
+  const { params, body } = validated(req, updateOrderStatusRequest);
+  const { status: to, shipment, fulfillmentId } = body;
+  const by = { id: authUser(req).id, role: 'admin' as const };
 
-  const current = await Order.findById(id).select('status paymentMethod items couponCode');
-  if (!current) return orderNotFound(res);
-
-  const from = current.status as OrderStatus;
-  if (!NEXT_STATUSES[from].includes(data.status)) {
-    return validationError(
-      res,
-      {
-        status: NEXT_STATUSES[from].length
-          ? `A ${from} order can only be moved to: ${NEXT_STATUSES[from].join(' or ')}`
-          : `This order is already ${from} and can’t be changed`,
-      },
-      409,
-    );
+  const result = await changeFulfillments(params.id, (order) => {
+    const part = fulfillmentId && order.fulfillments.find((f) => String(f._id) === fulfillmentId);
+    if (fulfillmentId && !part) return null;
+    const [from, next]: [string, OrderStatus[]] = part
+      ? [part.status, ADMIN_NEXT[part.status]]
+      : [order.status, NEXT_STATUSES[order.status]];
+    if (to === 'placed' || !next.includes(to)) {
+      const now = from.replaceAll('_', ' ');
+      return {
+        refused: next.length
+          ? `A ${now} order can only be moved to: ${next.join(' or ')}`
+          : `This order is already ${now} and can’t be changed`,
+      };
+    }
+    const parts = part ? [part] : order.fulfillments.filter((f) => ADMIN_NEXT[f.status].includes(to));
+    return { parts, to, by, shipment, wholeOrder: !part };
+  });
+  if ('problem' in result) {
+    return result.problem === 'not_found' ? orderNotFound(res) : validationError(res, { status: result.message }, 409);
   }
 
-  const set: Record<string, unknown> = { status: data.status, ...(data.shipment && { shipment: data.shipment }) };
-  const emails: OrderEvent[] = [data.status];
-  if (data.status === 'delivered' && current.paymentMethod === 'cod') {
-    set.paymentStatus = 'paid';
-    set.paidAt = new Date();
-    emails.push('paid');
-  }
+  const order = await Order.findById(result.orderId).populate('user', 'name email');
+  if (!order) return orderNotFound(res);
+  res.json({ success: true, message: `${fulfillmentId ? 'Package' : 'Order'} marked as ${to}`, order: orderJson(order) });
+};
 
-  // Only applies if nobody changed the status in the meantime.
+// PATCH /api/orders/:id/payment   body: { status: 'paid' }   (admin)
+// For an order whose sellers delivered it themselves: the cash arrived. Sellers can't say so, because
+// sales figures and reviews count paid orders only.
+export const confirmPayment = async (req: Request, res: Reply<SaveOrderResponse>) => {
+  const { id } = validated(req, confirmPaymentRequest).params;
   const order = await Order.findOneAndUpdate(
-    { _id: id, status: from },
-    {
-      $set: set,
-      $push: { statusHistory: { status: data.status, at: new Date() }, pendingEmails: { $each: emails } },
-    },
+    { _id: id, status: 'delivered', paymentMethod: 'cod', paymentStatus: 'pending' },
+    { $set: { paymentStatus: 'paid', paidAt: new Date() }, $push: { pendingEmails: 'paid' } },
     { returnDocument: 'after' },
   ).populate('user', 'name email');
   if (!order) {
-    return validationError(res, { status: 'This order was just updated by someone else. Please refresh.' }, 409);
-  }
-
-  // A cancelled order's items go back on sale, and its coupon can be used again.
-  if (data.status === 'cancelled') {
-    await releaseStock(current.items);
-    if (current.couponCode) await releaseCoupon(current.couponCode, current._id);
+    const current = await Order.findById(id).select('paymentStatus').lean();
+    if (!current) return orderNotFound(res);
+    const message =
+      current.paymentStatus === 'pending'
+        ? 'The payment can be confirmed once the whole order is delivered'
+        : `This order is already ${current.paymentStatus}`;
+    return validationError(res, { status: message }, 409);
   }
   void queueOrderEmails(order._id);
-
-  res.json({ success: true, message: `Order marked as ${data.status}`, order: orderJson(order) });
+  res.json({ success: true, message: 'Payment confirmed', order: orderJson(order) });
 };

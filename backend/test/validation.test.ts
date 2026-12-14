@@ -229,6 +229,7 @@ const NO_INPUT = [
   'GET /api/admin/coupons/settings',
   'GET /api/seller/overview',
   'GET /api/seller/shop/stats',
+  'GET /api/seller/orders/stats',
   'GET /api/products/brands',
   'GET /api/categories',
   'GET /api/categories/tree',

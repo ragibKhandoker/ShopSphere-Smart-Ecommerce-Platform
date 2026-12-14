@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import {
   deleteShopPhoto,
-  getMyOrders,
   getMyProduct,
   getMyProducts,
   getOverview,
@@ -9,15 +8,26 @@ import {
   saveShopPhoto,
   updateShop,
 } from '../controllers/sellerController.ts';
+import {
+  cancelSellerOrder,
+  getSellerOrder,
+  getSellerOrderHistory,
+  getSellerOrders,
+  getSellerOrderStats,
+  updateSellerOrder,
+} from '../controllers/sellerOrderController.ts';
 import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
-import { shopWriteLimiter } from '../middleware/rateLimitMiddleware.ts';
+import { sellerOrderLimiter, shopWriteLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { shopPhotoUpload } from '../middleware/uploadMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
 import {
+  cancelSellerOrderRequest,
   listSellerOrdersRequest,
   listSellerProductsRequest,
+  sellerOrderRequest,
   sellerProductRequest,
   shopPhotoRequest,
+  updateSellerOrderRequest,
   updateShopRequest,
 } from '../validators/sellerValidator.ts';
 
@@ -34,6 +44,14 @@ router.delete('/shop/photos/:photo', shopWriteLimiter, validateRequest(shopPhoto
 router.put('/shop', shopWriteLimiter, validateRequest(updateShopRequest), updateShop);
 router.get('/products', validateRequest(listSellerProductsRequest), getMyProducts);
 router.get('/products/:id', validateRequest(sellerProductRequest), getMyProduct);
-router.get('/orders', validateRequest(listSellerOrdersRequest), getMyOrders);
+
+// A seller reaches only their own part of an order, so the order's id is all that is needed.
+router.get('/orders', validateRequest(listSellerOrdersRequest), getSellerOrders);
+// Before '/orders/:id', so "stats" isn't read as an order id.
+router.get('/orders/stats', getSellerOrderStats);
+router.get('/orders/:id', validateRequest(sellerOrderRequest), getSellerOrder);
+router.get('/orders/:id/history', validateRequest(sellerOrderRequest), getSellerOrderHistory);
+router.patch('/orders/:id/status', sellerOrderLimiter, validateRequest(updateSellerOrderRequest), updateSellerOrder);
+router.post('/orders/:id/cancel', sellerOrderLimiter, validateRequest(cancelSellerOrderRequest), cancelSellerOrder);
 
 export default router;

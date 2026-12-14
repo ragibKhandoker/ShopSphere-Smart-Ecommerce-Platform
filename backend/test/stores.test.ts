@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import zlib from 'node:zlib';
-import type { StoreReview, StoreStats } from '@shopsphere/shared';
+import type { OrderStatus, PaymentStatus, StoreReview, StoreStats } from '@shopsphere/shared';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import request from 'supertest';
@@ -38,6 +38,7 @@ delete process.env.CLIENT_URL;
 
 const { default: app } = await import('../src/app.js');
 const { default: User } = await import('../src/models/User.js');
+const { newFulfillments } = await import('../src/services/fulfillments.ts');
 const { default: Product } = await import('../src/models/Product.js');
 const { default: Category } = await import('../src/models/Category.js');
 const { default: Order } = await import('../src/models/Order.ts');
@@ -88,11 +89,13 @@ const product = (title: string, seller: Who | null, extra: Record<string, unknow
 
 let orderNumber = 0;
 type Line = { product: { _id: unknown; title: string; seller?: unknown }; quantity?: number };
-const order = (who: Who, lines: Line[], extra: Record<string, unknown> = {}) =>
-  Order.create({
+const order = (who: Who, lines: Line[], extra: { status?: OrderStatus; paymentStatus?: PaymentStatus } = {}) => {
+  const items = lines.map(({ product: p, quantity = 1 }) => ({ product: p._id, title: p.title, price: 100, quantity, seller: p.seller, image: 'https://example.com/p.jpg' }));
+  return Order.create({
     orderNumber: `SS-${(orderNumber += 1)}`,
     user: ids[who],
-    items: lines.map(({ product: p, quantity = 1 }) => ({ product: p._id, title: p.title, price: 100, quantity, seller: p.seller, image: 'https://example.com/p.jpg' })),
+    items,
+    fulfillments: newFulfillments({ items: items as never, customer: ids[who], status: extra.status ?? 'delivered' }),
     shippingAddress: { fullName: 'A', phone: '01712345678', street: 's', city: 'Dhaka', state: 'Dhaka', postalCode: '1200', country: 'Bangladesh' },
     paymentMethod: 'cod',
     itemsTotal: 100,
@@ -102,6 +105,7 @@ const order = (who: Who, lines: Line[], extra: Record<string, unknown> = {}) =>
     paymentStatus: 'paid',
     ...extra,
   });
+};
 
 const shop = { shopName: 'Gadget House', businessType: 'individual', description: 'All gadgets' };
 

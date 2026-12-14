@@ -103,25 +103,31 @@ export const saveReview = async (userId: string, { productId, rating, comment = 
   const user = new mongoose.Types.ObjectId(userId);
   const product = new mongoose.Types.ObjectId(productId);
 
-  const order = await Order.findOne({
+  const orders = await Order.find({
     user,
     status: 'delivered',
     paymentStatus: 'paid',
     items: { $elemMatch: { product, seller: { $type: 'objectId' } } },
   })
     .sort({ createdAt: -1 })
-    .select('items')
+    .select('items fulfillments.seller fulfillments.status')
     .lean();
-  const item = order?.items.find((i) => i.product.equals(product));
-  if (!order || !item?.seller) return { problem: 'not_purchased' };
-  if (item.seller.equals(user)) return { problem: 'own_product' };
+  // The order arrived, but its seller may have cancelled their part of it.
+  const [bought] = orders.flatMap(({ _id, items, fulfillments }) => {
+    const item = items.find((i) => i.product.equals(product));
+    const arrived = item?.seller && fulfillments.some((f) => f.status === 'delivered' && f.seller?.equals(item.seller!));
+    return arrived ? [{ orderId: _id, item, seller: item.seller! }] : [];
+  });
+  if (!bought) return { problem: 'not_purchased' };
+  const { orderId, item, seller } = bought;
+  if (seller.equals(user)) return { problem: 'own_product' };
 
   const write = () =>
     Review.findOneAndUpdate(
       { user, product },
       {
         $set: { rating, comment },
-        $setOnInsert: { seller: item.seller, order: order._id, productTitle: item.title, productImage: item.image },
+        $setOnInsert: { seller, order: orderId, productTitle: item.title, productImage: item.image },
       },
       { upsert: true, returnDocument: 'after', runValidators: true, includeResultMetadata: true },
     );

@@ -16,7 +16,7 @@ import { Link } from 'react-router-dom';
 import { sellerApi } from '../../api/sellerApi.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
 import StatisticsCard from '../../components/admin/StatisticsCard.tsx';
-import OrderStatusBadge from '../../components/orders/OrderStatusBadge.tsx';
+import FulfillmentBadge from '../../components/orders/FulfillmentBadge.tsx';
 import StoreLogo from '../../components/store/StoreLogo.tsx';
 import SellerStatusBanner, { SellerStatusPill } from '../../components/seller/SellerStatusBanner.tsx';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -173,14 +173,16 @@ export default function SellerOverview() {
               {data.recentOrders.map((o) => (
                 <li key={o.id}>
                   <div>
-                    <strong>#{o.orderNumber}</strong>
+                    <strong>
+                      <Link to={`/seller/orders/${o.id}`}>#{o.orderNumber}</Link>
+                    </strong>
                     <small>
                       {o.customerName} · {formatDate(o.createdAt)} · {o.items.reduce((n, i) => n + i.quantity, 0)} item
                       {o.items.reduce((n, i) => n + i.quantity, 0) === 1 ? '' : 's'}
                     </small>
                   </div>
                   <span className="seller-mini-list__amount">{formatPrice(o.subtotal)}</span>
-                  <OrderStatusBadge status={o.status} />
+                  <FulfillmentBadge status={o.status} />
                 </li>
               ))}
             </ul>

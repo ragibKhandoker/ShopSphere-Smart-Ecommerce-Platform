@@ -11,7 +11,8 @@ ShopSphere sends email over SMTP with Nodemailer. Gmail, Brevo, Mailgun, SES or 
 | Order confirmation | The order is saved | `orderConfirmation` |
 | Shipped, with courier and tracking if entered | An admin marks the order as shipped | `orderShipped` |
 | Delivered / cancelled | An admin changes the status | `orderStatus` |
-| Payment receipt | The server records the payment: for cash on delivery, when the order is marked delivered | `paymentConfirmation` |
+| One seller's part changed | The seller, or an admin for that part only ([SELLER_ORDERS.md](SELLER_ORDERS.md)) | `packageUpdate` |
+| Payment receipt | The server records the payment: for cash on delivery, when an admin marks the order delivered or confirms the payment | `paymentConfirmation` |
 | Security alert | Password changed, reset or added; email changed (sent to the **old** address); Google sign-in linked; two-step sign-in turned on or off; [sign-in paused](ACCOUNT_LOCKOUT.md) after wrong passwords (once a day at most); sign-in from a [new device](DEVICES.md) | `securityAlert` |
 
 Verification and password reset use 6-digit codes, not links. The codes are stored only as hashes, expire,

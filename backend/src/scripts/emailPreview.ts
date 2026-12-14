@@ -33,6 +33,8 @@ const order: OrderEmailData = {
 const inThreeDays = new Date(now.getTime() + 3 * 86_400_000).toISOString().slice(0, 10);
 const shipment = { courier: 'Example Courier', trackingNumber: 'EX123456789', trackingUrl: 'https://example.com/track/EX123456789', estimatedDelivery: inThreeDays };
 
+const part = { shopName: 'Gadget House', partOfOrder: true, orderCancelled: false };
+
 const coupon = { code: 'WELCOME-7KX92PAB', percent: 10, maxDiscount: 500, minPurchase: 1000, expiresAt: new Date(now.getTime() + 30 * 86_400_000) };
 
 const samples: Record<string, RenderedEmail> = {
@@ -49,6 +51,16 @@ const samples: Record<string, RenderedEmail> = {
   orderShippedNoTracking: renderEmail('orderShipped', order),
   orderDelivered: renderEmail('orderStatus', { ...order, paid: true, status: 'delivered' }),
   orderCancelled: renderEmail('orderStatus', { ...order, status: 'cancelled' }),
+  packageShipped: renderEmail('packageUpdate', { ...order, ...part, shipment, items: order.items.slice(0, 1), previousStatus: 'packed', status: 'shipped' }),
+  packageCancelled: renderEmail('packageUpdate', {
+    ...order,
+    ...part,
+    items: order.items.slice(1, 2),
+    total: 13240,
+    previousStatus: 'confirmed',
+    status: 'cancelled',
+    cancelReason: 'The last one was damaged in our store',
+  }),
   paymentConfirmation: renderEmail('paymentConfirmation', { ...order, paid: true }),
   passwordChanged: renderEmail('securityAlert', { name, event: 'password_changed', at: now }),
   emailChanged: renderEmail('securityAlert', { name, event: 'email_changed', at: now, newEmail: 'ne***@example.com' }),

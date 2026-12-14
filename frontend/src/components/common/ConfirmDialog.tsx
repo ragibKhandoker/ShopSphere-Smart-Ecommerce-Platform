@@ -6,6 +6,8 @@ interface ConfirmDialogProps {
   title: string;
   message: string;
   confirmLabel?: string;
+  /** The button that changes nothing. */
+  cancelLabel?: string;
   busy?: boolean;
   /** The action isn't possible yet, e.g. a choice in `children` is missing. */
   confirmDisabled?: boolean;
@@ -24,6 +26,7 @@ export default function ConfirmDialog({
   title,
   message,
   confirmLabel = 'Delete',
+  cancelLabel = 'Cancel',
   busy = false,
   confirmDisabled = false,
   onConfirm,
@@ -64,7 +67,7 @@ export default function ConfirmDialog({
         {children}
         <div className="confirm-dialog__actions">
           <button type="button" className="btn btn--ghost" onClick={onCancel} disabled={busy} autoFocus>
-            Cancel
+            {cancelLabel}
           </button>
           <button type="button" className={`btn ${tone === 'primary' ? 'btn--primary' : 'btn--danger'}`} onClick={onConfirm} disabled={busy || confirmDisabled}>
             {busy && <Loader2 size={16} className="spin" />}

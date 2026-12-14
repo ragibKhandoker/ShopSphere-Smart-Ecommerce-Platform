@@ -1,4 +1,4 @@
-import type { CreateOrderRequest, OrderStatus, Shipment } from '@shopsphere/shared';
+import type { ConfirmPaymentRequest, CreateOrderRequest, OrderStatus, Shipment } from '@shopsphere/shared';
 import * as z from 'zod';
 import { ORDER_STATUSES, PAYMENT_METHODS } from '../models/Order.ts';
 import { cartItems } from './cartValidator.ts';
@@ -57,7 +57,7 @@ const optionalText = (message: string, max: number) =>
 
 const LINK = 'Tracking link must start with http:// or https://';
 
-const shipmentDetails = z.strictObject({
+export const shipmentDetails = z.strictObject({
   courier: optionalText('Courier name can be up to 60 characters', 60),
   trackingNumber: optionalText('Tracking number can be up to 60 characters', 60),
   trackingUrl: optionalText(LINK, 500).pipe(z.url({ protocol: /^https?$/, error: LINK }).optional()),
@@ -70,7 +70,7 @@ const shipmentDetails = z.strictObject({
 });
 
 /** Without the empty boxes; undefined when nothing was filled in. */
-const filledIn = (details: Record<string, string | undefined> = {}): Shipment | undefined => {
+export const filledIn = (details: Record<string, string | undefined> = {}): Shipment | undefined => {
   const filled = Object.entries(details).filter(([, value]) => value);
   return filled.length ? Object.fromEntries(filled) : undefined;
 };
@@ -80,10 +80,17 @@ const filledIn = (details: Record<string, string | undefined> = {}): Shipment | 
 export const updateOrderStatusRequest = {
   params: orderParams,
   body: z
-    .strictObject({ status: orderStatus, shipment: shipmentDetails.optional() })
+    .strictObject({ status: orderStatus, shipment: shipmentDetails.optional(), fulfillmentId: objectId('Package not found').optional() })
     // Shipping details belong to the moment an order is shipped.
-    .transform(({ status, shipment }): { status: OrderStatus; shipment?: Shipment } => ({
+    .transform(({ status, shipment, fulfillmentId }): { status: OrderStatus; shipment?: Shipment; fulfillmentId?: string } => ({
       status,
+      fulfillmentId,
       shipment: status === 'shipped' ? filledIn(shipment) : undefined,
     })),
+};
+
+// PATCH /api/orders/:id/payment
+export const confirmPaymentRequest = {
+  params: orderParams,
+  body: z.strictObject({ status: z.literal('paid', 'Status must be paid') }) satisfies z.ZodType<ConfirmPaymentRequest>,
 };

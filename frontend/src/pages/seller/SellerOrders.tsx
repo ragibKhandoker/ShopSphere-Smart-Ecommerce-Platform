@@ -1,156 +1,140 @@
-import { AlertCircle, ChevronLeft, ChevronRight, ClipboardList, MapPin, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { AlertCircle, ClipboardList, RefreshCw, SearchX } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { sellerApi } from '../../api/sellerApi.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
-import OrderStatusBadge from '../../components/orders/OrderStatusBadge.tsx';
-import type { OrderStatus } from '../../types/order.ts';
-import type { SellerOrder } from '../../types/seller.ts';
+import Pagination from '../../components/common/Pagination.tsx';
+import SellerOrderFilters from '../../components/seller/orders/SellerOrderFilters.tsx';
+import SellerOrderStats from '../../components/seller/orders/SellerOrderStats.tsx';
+import SellerOrderTable from '../../components/seller/orders/SellerOrderTable.tsx';
+import useSellerOrderActions from '../../hooks/useSellerOrderActions.tsx';
+import type { SellerOrderFilters as Filters, SellerOrderPage, SellerOrderStats as Stats } from '../../types/seller.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
-import { formatPrice } from '../../utils/format.js';
-import { formatDateTime, PAYMENT_STATUS_LABELS, STATUS_LABELS } from '../../utils/orderStatus.ts';
+import { hasFilters, readFilters, writeFilters } from '../../utils/sellerOrders.ts';
 
-const FILTERS: (OrderStatus | 'all')[] = ['all', 'placed', 'shipped', 'delivered', 'cancelled'];
+const PAGE_SIZE = 10;
 
-// /seller/orders: orders that include this seller's products. Only their own lines are
-// shown, and no customer contact details. ShopSphere handles delivery and payment.
+// /seller/orders: orders with this seller's products, with statistics, filters and the next step of each.
+// Only their own lines are shown. The filters are in the URL, so "back" from an order returns to them.
 export default function SellerOrders() {
-  const [filter, setFilter] = useState<OrderStatus | 'all'>('all');
-  const [page, setPage] = useState(1);
-  const [data, setData] = useState<{ orders: SellerOrder[]; pages: number; total: number; counts: Partial<Record<OrderStatus, number>> } | null>(null);
+  const [params, setParams] = useSearchParams();
+  const filters = useMemo(() => readFilters(params), [params]);
+  const [data, setData] = useState<SellerOrderPage | null>(null);
+  const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const request = useRef(0);
 
   const load = useCallback(async () => {
+    // Filters changed quickly: only the last answer counts.
+    const mine = ++request.current;
     setLoading(true);
     setError('');
     try {
-      setData(await sellerApi.orders({ status: filter, page, limit: 10 }));
+      const page = await sellerApi.orders({ ...filters, limit: PAGE_SIZE });
+      if (mine !== request.current) return;
+      // Past the last page, e.g. after the only order on it moved to another status.
+      if (page.orders.length === 0 && page.total > 0 && filters.page > page.pages) {
+        setParams(writeFilters({ ...filters, page: page.pages }), { replace: true, preventScrollReset: true });
+      } else {
+        setData(page);
+      }
     } catch (err) {
-      setError(readApiError(err).message);
+      if (mine === request.current) setError(readApiError(err).message);
     } finally {
-      setLoading(false);
+      if (mine === request.current) setLoading(false);
     }
-  }, [filter, page]);
+    // setParams changes with every navigation, and only needs the newest filters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters]);
+  // The numbers are extra: without them the list still works.
+  const loadStats = useCallback(() => sellerApi.orderStats().then((res) => setStats(res.stats), () => {}), []);
 
   useEffect(() => {
-    document.title = 'Orders | Seller Center';
+    document.title = 'Order management | Seller Center';
+    loadStats();
+  }, [loadStats]);
+  useEffect(() => {
     load();
   }, [load]);
 
-  const counts = data?.counts ?? {};
-  const all = Object.values(counts).reduce((a, b) => a + (b ?? 0), 0);
+  const refresh = () => {
+    load();
+    loadStats();
+  };
+  const { startUpdate, startCancel, dialogs } = useSellerOrderActions(refresh, refresh);
+
+  const change = (changes: Partial<Filters>) => setParams(writeFilters({ ...filters, page: 1, ...changes }), { preventScrollReset: true });
+  const clear = () => setParams(filters.sort === 'newest' ? '' : `?sort=${filters.sort}`, { preventScrollReset: true });
+  const hrefFor = (changes: Partial<Filters>) => `/seller/orders${writeFilters({ ...filters, page: 1, ...changes })}`;
+  const filtered = hasFilters(filters);
 
   return (
-    <AccountPanel
-      title="Orders"
-      description="Orders that include your products. ShopSphere delivers them and collects the payment."
-      action={
-        <button type="button" className="btn btn--ghost btn--sm" onClick={load} disabled={loading}>
+    <div className="seller-page">
+      <header className="so-head">
+        <div>
+          <p className="dash-head__eyebrow">Seller Center</p>
+          <h2>Order Management</h2>
+          <p>Manage your customer orders and track fulfillment progress.</p>
+        </div>
+        <button type="button" className="btn btn--ghost btn--sm" onClick={refresh} disabled={loading}>
           <RefreshCw size={15} className={loading ? 'spin' : ''} aria-hidden="true" /> Refresh
         </button>
-      }
-    >
-      <div className="admin-filters" role="tablist" aria-label="Filter by status">
-        {FILTERS.map((f) => (
-          <button
-            key={f}
-            type="button"
-            role="tab"
-            aria-selected={filter === f}
-            className={filter === f ? 'is-active' : ''}
-            onClick={() => {
-              setFilter(f);
-              setPage(1);
-            }}
+      </header>
+
+      <SellerOrderStats stats={stats} active={filters.status} hrefFor={(status) => hrefFor({ status })} />
+
+      <AccountPanel
+        title="Orders"
+        description={data ? `${data.total} ${data.total === 1 ? 'order' : 'orders'}${filtered ? (data.total === 1 ? ' matches' : ' match') + ' your filters' : ''}` : 'Loading your orders…'}
+      >
+        <SellerOrderFilters filters={filters} counts={data?.counts ?? {}} active={filtered} onChange={change} onClear={clear} />
+
+        {error ? (
+          <EmptyState
+            icon={<AlertCircle size={26} />}
+            title="Couldn’t load orders"
+            action={
+              <button type="button" className="btn btn--ghost" onClick={refresh}>
+                Try again
+              </button>
+            }
           >
-            {f === 'all' ? 'All' : STATUS_LABELS[f]}
-            <span>{f === 'all' ? all : (counts[f] ?? 0)}</span>
-          </button>
-        ))}
-      </div>
-
-      {error ? (
-        <EmptyState
-          icon={<AlertCircle size={26} />}
-          title="Couldn’t load orders"
-          action={
-            <button type="button" className="btn btn--ghost" onClick={load}>
-              Try again
-            </button>
-          }
-        >
-          {error}
-        </EmptyState>
-      ) : !data ? (
-        <div className="acc-skeleton-lines" aria-hidden="true">
-          <span className="skeleton" />
-          <span className="skeleton" />
-          <span className="skeleton" />
-        </div>
-      ) : data.orders.length === 0 ? (
-        <EmptyState icon={<ClipboardList size={26} />} title={filter === 'all' ? 'No orders yet' : `No ${STATUS_LABELS[filter].toLowerCase()} orders`}>
-          {filter === 'all' ? 'When shoppers buy your products, their orders show up here.' : 'Try another status.'}
-        </EmptyState>
-      ) : (
-        <>
-          <ul className={`seller-orders ${loading ? 'is-loading' : ''}`}>
-            {data.orders.map((o) => (
-              <li key={o.id} className="seller-order">
-                <header className="seller-order__head">
-                  <div>
-                    <strong>#{o.orderNumber}</strong>
-                    <small>
-                      {formatDateTime(o.createdAt)} · {o.customerName}
-                      {o.city && (
-                        <>
-                          {' '}
-                          · <MapPin size={12} aria-hidden="true" /> {o.city}
-                        </>
-                      )}
-                    </small>
-                  </div>
-                  <div className="seller-order__status">
-                    <span className={`pay-pill pay-pill--${o.paymentStatus}`}>
-                      {o.paymentStatus === 'pending' ? 'Unpaid' : PAYMENT_STATUS_LABELS[o.paymentStatus]}
-                    </span>
-                    <OrderStatusBadge status={o.status} />
-                  </div>
-                </header>
-                <ul className="seller-order__items">
-                  {o.items.map((i) => (
-                    <li key={i.productId}>
-                      <img src={i.image} alt="" width={44} height={44} loading="lazy" />
-                      <span className="seller-order__title">{i.title}</span>
-                      <span className="seller-order__qty">
-                        {formatPrice(i.price)} × {i.quantity}
-                      </span>
-                      <strong>{formatPrice(i.price * i.quantity)}</strong>
-                    </li>
-                  ))}
-                </ul>
-                <footer className="seller-order__foot">
-                  <span>Your items</span>
-                  <strong>{formatPrice(o.subtotal)}</strong>
-                </footer>
-              </li>
+            {error}
+          </EmptyState>
+        ) : !data ? (
+          <div className="so-skeleton" aria-busy="true" aria-label="Loading orders">
+            {[0, 1, 2, 3].map((i) => (
+              <span key={i} className="skeleton" />
             ))}
-          </ul>
+          </div>
+        ) : data.orders.length === 0 ? (
+          filtered ? (
+            <EmptyState
+              icon={<SearchX size={26} />}
+              title="No orders match"
+              action={
+                <button type="button" className="btn btn--ghost" onClick={clear}>
+                  Clear filters
+                </button>
+              }
+            >
+              Try another search, status or date.
+            </EmptyState>
+          ) : (
+            <EmptyState icon={<ClipboardList size={26} />} title="No orders yet">
+              When shoppers buy your products, their orders show up here.
+            </EmptyState>
+          )
+        ) : (
+          <>
+            <SellerOrderTable orders={data.orders} loading={loading} onUpdate={startUpdate} onCancel={startCancel} />
+            <Pagination page={data.page} pages={data.pages} hrefFor={(page) => hrefFor({ page })} />
+          </>
+        )}
+      </AccountPanel>
 
-          {data.pages > 1 && (
-            <div className="admin-pager">
-              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setPage((p) => p - 1)} disabled={page <= 1 || loading}>
-                <ChevronLeft size={15} /> Previous
-              </button>
-              <span>
-                Page {page} of {data.pages}
-              </span>
-              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setPage((p) => p + 1)} disabled={page >= data.pages || loading}>
-                Next <ChevronRight size={15} />
-              </button>
-            </div>
-          )}
-        </>
-      )}
-    </AccountPanel>
+      {dialogs}
+    </div>
   );
 }

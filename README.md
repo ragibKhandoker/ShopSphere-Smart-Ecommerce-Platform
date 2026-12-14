@@ -91,6 +91,11 @@ counted from real ones. Rules and full API: [docs/SEARCH.md](docs/SEARCH.md).
 Every approved seller has a public page at `/store/:slug` with real statistics, products, reviews by verified buyers and
 a Follow button. Rules and full API: [docs/STORES.md](docs/STORES.md).
 
+## Seller orders
+
+Sellers move their own part of each order from pending to delivered, or cancel it, at `/seller/orders`. Customers follow
+each package. Statuses, payment and full API: [docs/SELLER_ORDERS.md](docs/SELLER_ORDERS.md).
+
 ## Wishlist
 
 Saved per account in MongoDB: hearts on every product, `/wishlist` with sorting and pages, add to cart.
@@ -183,6 +188,8 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | GET    | `/api/uploads/products/:file` | Photos saved on the server (local storage / fallback)            |
 | GET    | `/api/stores/:slug`      | A seller's public store; also `/stats`, `/products`, `/reviews`, `/follow` 🔒 and `/view`: see [docs/STORES.md](docs/STORES.md) |
 | PUT    | `/api/reviews`           | 🔒 Review a delivered product of a seller; `GET /mine`, `DELETE /:productId` |
+| GET    | `/api/seller/orders`     | 🔒 Seller: own orders; also `/stats`, `/:id`, `/:id/history`, `PATCH /:id/status`, `POST /:id/cancel`: see [docs/SELLER_ORDERS.md](docs/SELLER_ORDERS.md) |
+| PATCH  | `/api/orders/:id/payment` | 🔒 Admin: the cash of a delivered order arrived                      |
 | GET    | `/api/categories`, `/api/categories/tree` | Active categories with live `productCount` (flat / nested) |
 | GET    | `/api/categories/slug/:slug` | One category, its breadcrumb and sub-categories                  |
 | GET    | `/api/categories/slug/:slug/products` | Its products: filters, sorting, pages                   |

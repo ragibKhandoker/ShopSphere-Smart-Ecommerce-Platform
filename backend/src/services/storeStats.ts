@@ -21,10 +21,10 @@ const dayOf = (time: number) => new Date(time).toLocaleDateString('en-CA', { tim
 
 // ---------- Counting ----------
 
-/** Units in orders that were delivered and paid for: not cancelled ones, nor those still on their way. */
+/** Units that were delivered and paid for: not cancelled ones, nor those still on their way. */
 const unitsSold = async (seller: Id): Promise<number> => {
   const [row] = await Order.aggregate<{ units: number }>([
-    { $match: { 'items.seller': seller, status: 'delivered', paymentStatus: 'paid' } },
+    { $match: { 'items.seller': seller, paymentStatus: 'paid', fulfillments: { $elemMatch: { seller, status: 'delivered' } } } },
     { $unwind: '$items' },
     { $match: { 'items.seller': seller } },
     { $group: { _id: null, units: { $sum: '$items.quantity' } } },

@@ -1,3 +1,4 @@
+import type { FulfillmentStatus } from '@shopsphere/shared';
 import { BRAND, VIOLET, button, day, escapeHtml, firstName, heading, layout, money, paragraph, signOff, textFooter, textLink } from './layout.ts';
 
 // Emails about an order. They show what was saved with the order, never the product as it is now.
@@ -231,5 +232,77 @@ export const orderStatusEmail = (d: OrderEmailData & { status: StatusEmail }) =>
         }`,
     html: [facts(rows)],
     text: factsText(rows),
+  });
+};
+
+// ---------- One seller's part of an order ----------
+
+export interface PackageEmailData extends OrderEmailData {
+  /** '' for ShopSphere's own products. */
+  shopName: string;
+  previousStatus: FulfillmentStatus | null;
+  status: FulfillmentStatus;
+  /** The order has other parts as well. `items` are only those of this one. */
+  partOfOrder: boolean;
+  cancelReason?: string;
+  /** The last part was cancelled, so the whole order is. */
+  orderCancelled: boolean;
+}
+
+const PACKAGE_STATUS: Record<FulfillmentStatus, { label: string; subject: string; intro: string }> = {
+  pending: { label: 'Pending', subject: 'was received', intro: 'The seller has received your order.' },
+  confirmed: { label: 'Confirmed', subject: 'is confirmed', intro: 'The seller has confirmed your order and will start preparing it.' },
+  processing: { label: 'Processing', subject: 'is being prepared', intro: 'The seller is getting your items ready.' },
+  packed: { label: 'Packed', subject: 'is packed', intro: 'Your items are packed and waiting for the courier.' },
+  shipped: { label: 'Shipped', subject: 'is on its way', intro: 'Good news: your parcel is on its way to you.' },
+  out_for_delivery: { label: 'Out for delivery', subject: 'is out for delivery', intro: 'Your parcel is out for delivery and should reach you soon.' },
+  delivered: {
+    label: 'Delivered',
+    subject: 'was delivered',
+    intro: 'Your parcel has been handed over. We hope you enjoy it! If something isn’t right, contact us within 7 days.',
+  },
+  cancelled: { label: 'Cancelled', subject: 'was cancelled', intro: 'These items had to be cancelled, so they won’t be delivered.' },
+  returned: { label: 'Returned', subject: 'was returned', intro: 'Your items were returned to the seller.' },
+};
+
+/** What a cancellation means for the money. */
+const afterCancelling = (d: PackageEmailData) => {
+  if (d.paid) return ' Our support team will contact you about your refund.';
+  return d.orderCancelled
+    ? ' You haven’t been charged, so there is nothing to pay.'
+    : ` You won’t be charged for them: the rest of your order comes to ${money(d.total)}.`;
+};
+
+export const packageUpdateEmail = (d: PackageEmailData) => {
+  const { label, subject, intro } = PACKAGE_STATUS[d.status];
+  const cancelled = d.status === 'cancelled';
+  const onTheWay = d.status === 'shipped' || d.status === 'out_for_delivery';
+  const s: Shipment = (onTheWay && d.shipment) || {};
+  const rows: [string, string | undefined][] = [
+    ['Order', `#${d.orderNumber}`],
+    ['Sold by', d.shopName || BRAND],
+    ['Status', d.previousStatus ? `${PACKAGE_STATUS[d.previousStatus].label} → ${label}` : label],
+    ['Updated', moment(d.at)],
+    ['Reason', cancelled ? d.cancelReason : undefined],
+    ['Courier', s.courier],
+    ['Tracking number', s.trackingNumber],
+    ['Expected by', deliveryDay(s.estimatedDelivery)],
+  ];
+  const link = s.trackingUrl
+    ? paragraph(`<a href="${escapeHtml(s.trackingUrl)}" style="color:${VIOLET};font-weight:700;">Track it on the courier’s website</a>`)
+    : '';
+  const items = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;">${itemRows(d)}</table>`;
+  return build(d, {
+    subject: `${d.partOfOrder ? 'Part of order' : 'Order'} #${d.orderNumber} ${subject}`,
+    title: `${d.partOfOrder ? 'Part of your order' : 'Your order'} ${subject}`,
+    intro: intro + (cancelled ? afterCancelling(d) : ''),
+    html: [facts(rows), link, items],
+    text: [
+      ...factsText(rows),
+      ...(s.trackingUrl ? [`Courier tracking: ${s.trackingUrl}`] : []),
+      '',
+      ...d.items.map((i) => `- ${i.title} (${money(i.price)} x ${i.quantity})`),
+    ],
+    cta: 'Track your order',
   });
 };

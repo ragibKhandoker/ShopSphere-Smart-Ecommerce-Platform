@@ -3,6 +3,8 @@ import type { OrderListResponse } from '@shopsphere/shared';
 
 export type {
   CreateOrderRequest as PlaceOrderInput,
+  Fulfillment,
+  FulfillmentStatus,
   Order,
   OrderItem,
   OrderStatus,

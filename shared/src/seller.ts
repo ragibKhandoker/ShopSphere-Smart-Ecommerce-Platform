@@ -1,6 +1,6 @@
 // The Seller Center (/api/seller) and the admin's seller review (/api/admin/sellers).
 import type { ApiOk, FilterOptions, IsoDate, PageOptions, PaginatedResponse } from './common.ts';
-import type { OrderCounts, OrderStatus, PaymentStatus } from './order.ts';
+import type { FulfillmentStatus, PaymentMethod, PaymentStatus, Shipment } from './order.ts';
 import type { SellerProduct } from './product.ts';
 import type { StoreStats } from './store.ts';
 import type { BusinessType, SellerInfo, SellerStatus } from './user.ts';
@@ -15,17 +15,76 @@ export interface SellerOrderItem {
   quantity: number;
 }
 
-/** An order as a seller sees it: only their own lines, no customer contact details. */
+/** An order as a seller sees it: only their own lines and status, no customer contact details. */
 export interface SellerOrder {
   id: string;
   orderNumber: string;
   createdAt: IsoDate;
-  status: OrderStatus;
+  /** Of this seller's part of the order. */
+  status: FulfillmentStatus;
+  statusAt: IsoDate;
+  /** What this seller may change the status to now. */
+  nextStatuses: SellerSettableStatus[];
+  canCancel: boolean;
+  paymentMethod: PaymentMethod;
+  /** Set by ShopSphere, never by a seller. */
   paymentStatus: PaymentStatus;
   customerName: string;
+  customerAvatar: string;
   city: string;
   items: SellerOrderItem[];
+  /** This seller's lines together, at the price they were sold for. */
   subtotal: number;
+}
+
+/** Cancelling needs a reason, so it has its own endpoint. */
+export type SellerSettableStatus = Exclude<FulfillmentStatus, 'pending' | 'cancelled' | 'returned'>;
+
+export interface SellerOrderEvent {
+  /** null for the first one. */
+  from: FulfillmentStatus | null;
+  status: FulfillmentStatus;
+  at: IsoDate;
+  /** 'admin': ShopSphere. */
+  by: 'customer' | 'seller' | 'admin';
+  /** Only the seller and ShopSphere see it. */
+  note: string;
+}
+
+export interface SellerOrderDetails extends SellerOrder {
+  items: (SellerOrderItem & { sku: string })[];
+  /** Street, postal code and phone are only there while the parcel still has to be delivered. */
+  deliverTo: {
+    fullName: string;
+    city: string;
+    state: string;
+    country: string;
+    street?: string;
+    postalCode?: string;
+    phone?: string;
+  };
+  paidAt: IsoDate | null;
+  shipment: Shipment | null;
+  cancellation: { reason: string; by: SellerOrderEvent['by']; at: IsoDate } | null;
+  /** Oldest first. */
+  history: SellerOrderEvent[];
+}
+
+/** A status without orders is left out. */
+export type SellerOrderCounts = Partial<Record<FulfillmentStatus, number>>;
+
+/** Counted from this seller's lines of every order, at the moment of asking. */
+export interface SellerOrderStats {
+  totalOrders: number;
+  byStatus: SellerOrderCounts;
+  /** Units. This and the amounts below leave out cancelled and returned ones. */
+  itemsSold: number;
+  /** What was ordered, paid for or not. */
+  orderValue: number;
+  averageOrderValue: number;
+  /** The part of orderValue that customers have paid to ShopSphere. Not a payout. */
+  paymentsReceived: number;
+  paymentsDue: number;
 }
 
 export interface SellerOverview {
@@ -83,11 +142,49 @@ export type SellerProductListResponse = PaginatedResponse<'products', SellerProd
 /** GET /seller/products/:id */
 export type SellerProductResponse = ApiOk<{ product: SellerProduct }>;
 
-/** Query of GET /seller/orders */
-export type SellerOrderQuery = Omit<FilterOptions<OrderStatus | 'all'>, 'search'>;
+/** 'unpaid': no money received. 'pending': the same, but still expected (not cancelled). */
+export type SellerPaymentFilter = 'all' | 'paid' | 'unpaid' | 'pending' | 'failed' | 'refunded';
+export type SellerOrderRange = 'all' | 'today' | '7d' | '30d' | 'custom';
+export type SellerOrderSort = 'newest' | 'oldest' | 'value_high' | 'value_low';
 
-/** GET /seller/orders */
-export type SellerOrderListResponse = PaginatedResponse<'orders', SellerOrder> & { counts: OrderCounts };
+/** Query of GET /seller/orders */
+export interface SellerOrderQuery extends FilterOptions<FulfillmentStatus | 'all'> {
+  payment?: SellerPaymentFilter;
+  range?: SellerOrderRange;
+  /** With range=custom: days in Bangladesh, YYYY-MM-DD. One of them may be left out. */
+  from?: string;
+  to?: string;
+  sort?: SellerOrderSort;
+}
+
+/** GET /seller/orders. `counts` is about all orders of the seller, whatever the filters. */
+export type SellerOrderListResponse = PaginatedResponse<'orders', SellerOrder> & { counts: SellerOrderCounts };
+
+/** GET /seller/orders/stats */
+export type SellerOrderStatsResponse = ApiOk<{ stats: SellerOrderStats }>;
+
+/** GET /seller/orders/:id */
+export type SellerOrderResponse = ApiOk<{ order: SellerOrderDetails }>;
+
+/** GET /seller/orders/:id/history */
+export type SellerOrderHistoryResponse = ApiOk<{ history: SellerOrderEvent[] }>;
+
+/** PATCH /seller/orders/:id/status */
+export interface UpdateSellerOrderRequest {
+  status: SellerSettableStatus;
+  note?: string;
+  /** Read when the order is marked as shipped. */
+  shipment?: Shipment;
+}
+
+/** POST /seller/orders/:id/cancel */
+export interface CancelSellerOrderRequest {
+  /** The customer sees it. */
+  reason: string;
+}
+
+/** PATCH /seller/orders/:id/status and POST /seller/orders/:id/cancel */
+export type SaveSellerOrderResponse = ApiOk<{ message: string; order: SellerOrderDetails }>;
 
 // ---------- Admin review ----------
 

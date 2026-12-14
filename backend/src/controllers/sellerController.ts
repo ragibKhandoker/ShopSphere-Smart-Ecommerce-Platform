@@ -1,10 +1,5 @@
 import type {
-  OrderCounts,
-  OrderStatus,
-  PaymentStatus,
   SellerInfoResponse,
-  SellerOrder,
-  SellerOrderListResponse,
   SellerOverviewResponse,
   SellerProductListResponse,
   SellerProductResponse,
@@ -15,25 +10,24 @@ import mongoose from 'mongoose';
 import { uploadConfig } from '../config/uploadConfig.ts';
 import { uploadedImages } from '../middleware/uploadMiddleware.ts';
 import { validated } from '../middleware/validateMiddleware.ts';
-import Order from '../models/Order.ts';
 import Product from '../models/Product.js';
 import User from '../models/User.js';
 import { cleanupUploadedImages, ImageError, uploadImage, validateImageFiles, type StoredImage } from '../services/imageStorage.ts';
+import { latestSellerOrders, OPEN_STATUSES, sellerOrderStats } from '../services/sellerOrders.ts';
 import { nameTaken, slugTaken } from '../services/stores.ts';
 import { sellerStats } from '../services/storeStats.ts';
-import { fail, type BeforeJson, type Reply } from '../utils/apiResponse.ts';
+import { fail, type Reply } from '../utils/apiResponse.ts';
 import { productJson } from '../utils/modelJson.ts';
 import { sellerResponse, shopNameTaken } from './authController.ts';
 import { skipFor } from '../validators/commonValidator.ts';
 import {
-  listSellerOrdersRequest,
   listSellerProductsRequest,
   sellerProductRequest,
   shopPhotoRequest,
   updateShopRequest,
 } from '../validators/sellerValidator.ts';
 
-// Seller Center: a seller's own shop, products and the orders that include their products.
+// Seller Center: a seller's own shop and products. Their orders: sellerOrderController.ts.
 // The seller always comes from the verified JWT; nothing here can reach another seller's data.
 
 const LOW_STOCK = 5;
@@ -52,48 +46,13 @@ interface SellerDoc {
 const loadSeller = async (req: Request) =>
   (await User.findById(sellerId(req)).select('name seller').lean()) as SellerDoc | null;
 
-interface OrderRow {
-  _id: mongoose.Types.ObjectId;
-  orderNumber: string;
-  createdAt: Date;
-  status: OrderStatus;
-  paymentStatus: PaymentStatus;
-  shippingAddress?: { city?: string };
-  user?: { name?: string } | null;
-  items: { product: mongoose.Types.ObjectId; title: string; image: string; price: number; quantity: number; seller?: mongoose.Types.ObjectId }[];
-}
-
-// Only this seller's lines of the order, and only what they need to fulfil it (no customer contact details).
-const sellerOrder = (o: OrderRow, me: mongoose.Types.ObjectId): BeforeJson<SellerOrder> => {
-  const items = o.items
-    .filter((i) => i.seller && i.seller.equals(me))
-    .map((i) => ({ productId: String(i.product), title: i.title, image: i.image, price: i.price, quantity: i.quantity }));
-  return {
-    id: String(o._id),
-    orderNumber: o.orderNumber,
-    createdAt: o.createdAt,
-    status: o.status,
-    paymentStatus: o.paymentStatus,
-    customerName: o.user?.name ?? 'Deleted account',
-    city: o.shippingAddress?.city ?? '',
-    items,
-    subtotal: items.reduce((sum, i) => sum + i.price * i.quantity, 0),
-  };
-};
-
-const findSellerOrders = (filter: Record<string, unknown>) =>
-  Order.find(filter)
-    .sort({ createdAt: -1 })
-    .select('orderNumber createdAt status paymentStatus shippingAddress.city user items')
-    .populate('user', 'name');
-
 // GET /api/seller/overview
 export const getOverview = async (req: Request, res: Reply<SellerOverviewResponse>) => {
   const me = sellerId(req);
   const user = await loadSeller(req);
   if (!user?.seller) return sellerNotFound(res);
 
-  const [productStats, salesStats, recent, lowStock] = await Promise.all([
+  const [productStats, orderStats, recent, lowStock] = await Promise.all([
     Product.aggregate([
       { $match: { seller: me } },
       {
@@ -108,30 +67,8 @@ export const getOverview = async (req: Request, res: Reply<SellerOverviewRespons
         },
       },
     ]),
-    Order.aggregate([
-      { $match: { 'items.seller': me } },
-      { $unwind: '$items' },
-      { $match: { 'items.seller': me } },
-      {
-        $group: {
-          _id: '$_id',
-          status: { $first: '$status' },
-          paid: { $first: { $eq: ['$paymentStatus', 'paid'] } },
-          units: { $sum: '$items.quantity' },
-          amount: { $sum: { $multiply: ['$items.price', '$items.quantity'] } },
-        },
-      },
-      {
-        $group: {
-          _id: null,
-          orders: { $sum: 1 },
-          pending: { $sum: { $cond: [{ $in: ['$status', ['placed', 'shipped']] }, 1, 0] } },
-          unitsSold: { $sum: { $cond: [{ $ne: ['$status', 'cancelled'] }, '$units', 0] } },
-          revenue: { $sum: { $cond: ['$paid', '$amount', 0] } },
-        },
-      },
-    ]),
-    findSellerOrders({ 'items.seller': me }).limit(5).lean(),
+    sellerOrderStats(me),
+    latestSellerOrders(me, 5),
     Product.find({ seller: me, stock: { $lte: LOW_STOCK } })
       .sort({ stock: 1 })
       .limit(5)
@@ -140,7 +77,6 @@ export const getOverview = async (req: Request, res: Reply<SellerOverviewRespons
   ]);
 
   const p = productStats[0] ?? { total: 0, live: 0, outOfStock: 0, lowStock: 0 };
-  const s = salesStats[0] ?? { orders: 0, pending: 0, unitsSold: 0, revenue: 0 };
 
   res.json({
     success: true,
@@ -150,12 +86,12 @@ export const getOverview = async (req: Request, res: Reply<SellerOverviewRespons
       liveProducts: p.live,
       outOfStock: p.outOfStock,
       lowStock: p.lowStock,
-      orders: s.orders,
-      pendingOrders: s.pending,
-      unitsSold: s.unitsSold,
-      revenue: Math.round(s.revenue * 100) / 100,
+      orders: orderStats.totalOrders,
+      pendingOrders: OPEN_STATUSES.reduce((sum, status) => sum + (orderStats.byStatus[status] ?? 0), 0),
+      unitsSold: orderStats.itemsSold,
+      revenue: orderStats.paymentsReceived,
     },
-    recentOrders: (recent as unknown as OrderRow[]).map((o) => sellerOrder(o, me)),
+    recentOrders: recent,
     lowStock: lowStock.map((x) => ({ id: String(x._id), title: x.title, image: x.image ?? '', stock: x.stock, price: x.price })),
   });
 };
@@ -188,28 +124,6 @@ export const getMyProduct = async (req: Request, res: Reply<SellerProductRespons
   const product = await Product.findOne({ _id: id, seller: sellerId(req) });
   if (!product) return fail(res, 404, 'PRODUCT_NOT_FOUND', 'Product not found');
   res.json({ success: true, product: productJson(product) });
-};
-
-// GET /api/seller/orders?status=&page=&limit=
-export const getMyOrders = async (req: Request, res: Reply<SellerOrderListResponse>) => {
-  const { status, page, limit } = validated(req, listSellerOrdersRequest).query;
-
-  const me = sellerId(req);
-  const filter: Record<string, unknown> = { 'items.seller': me, ...(status !== 'all' && { status }) };
-  const [orders, total, counts] = await Promise.all([
-    findSellerOrders(filter).skip(skipFor({ page, limit })).limit(limit).lean(),
-    Order.countDocuments(filter),
-    Order.aggregate([{ $match: { 'items.seller': me } }, { $group: { _id: '$status', n: { $sum: 1 } } }]),
-  ]);
-
-  res.json({
-    success: true,
-    orders: (orders as unknown as OrderRow[]).map((o) => sellerOrder(o, me)),
-    total,
-    page,
-    pages: Math.max(1, Math.ceil(total / limit)),
-    counts: Object.fromEntries(counts.map((c: { _id: string; n: number }) => [c._id, c.n])) as OrderCounts,
-  });
 };
 
 // ---------- Shop settings ----------

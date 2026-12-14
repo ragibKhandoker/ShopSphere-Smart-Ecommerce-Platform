@@ -2,9 +2,13 @@
 // lets a seller touch only their own products, and only once their shop is approved.
 import type {
   ApiMessage,
+  CancelSellerOrderRequest,
   SaveProductResponse,
+  SaveSellerOrderResponse,
   SellerOrderListResponse,
   SellerOrderQuery,
+  SellerOrderResponse,
+  SellerOrderStatsResponse,
   SellerOverviewResponse,
   SellerProduct,
   SellerProductListResponse,
@@ -14,6 +18,7 @@ import type {
   SellerInfoResponse,
   ShopPhoto,
   ShopStatsResponse,
+  UpdateSellerOrderRequest,
   UpdateSellerProductRequest,
   UpdateShopRequest,
 } from '@shopsphere/shared';
@@ -49,6 +54,16 @@ export const sellerApi = {
   product: (id: string) => request<SellerProductResponse>(`/seller/products/${encodeURIComponent(id)}`),
 
   orders: (params: SellerOrderQuery = {}) => request<SellerOrderListResponse>(`/seller/orders${query(params)}`),
+
+  orderStats: () => request<SellerOrderStatsResponse>('/seller/orders/stats'),
+
+  order: (id: string) => request<SellerOrderResponse>(`/seller/orders/${encodeURIComponent(id)}`),
+
+  updateOrder: (id: string, data: UpdateSellerOrderRequest) =>
+    send<SaveSellerOrderResponse>('PATCH', `/seller/orders/${encodeURIComponent(id)}/status`, data),
+
+  cancelOrder: (id: string, data: CancelSellerOrderRequest) =>
+    send<SaveSellerOrderResponse>('POST', `/seller/orders/${encodeURIComponent(id)}/cancel`, data),
 
   createProduct: (data: SellerProductRequest) => send<SaveProductResponse<SellerProduct>>('POST', '/products', data),
 

@@ -4,7 +4,10 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { ordersApi } from '../../api/ordersApi.ts';
 import { ApiError } from '../../api/client.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
+import FulfillmentBadge from '../../components/orders/FulfillmentBadge.tsx';
+import FulfillmentTimeline from '../../components/orders/FulfillmentTimeline.tsx';
 import ItemReview from '../../components/orders/ItemReview.tsx';
+import OrderPackages from '../../components/orders/OrderPackages.tsx';
 import OrderStatusBadge from '../../components/orders/OrderStatusBadge.tsx';
 import OrderTimeline from '../../components/orders/OrderTimeline.tsx';
 import ShipmentInfo from '../../components/orders/ShipmentInfo.tsx';
@@ -15,9 +18,11 @@ import { readApiError } from '../../utils/accountValidation.ts';
 import { formatPrice } from '../../utils/format.js';
 import { fixedImg } from '../../utils/image.js';
 import {
+  FULFILLMENT_MESSAGES,
   PAYMENT_LABELS,
   PAYMENT_STATUS_LABELS,
   formatDateTime,
+  isOnTheWay,
   itemCount,
   statusMessage,
 } from '../../utils/orderStatus.ts';
@@ -84,7 +89,11 @@ export default function OrderDetailsPage() {
   // Products of sellers' stores can be reviewed once they were delivered and paid for.
   const { user } = useAuth();
   const canReview = (item: OrderItem) =>
-    order?.status === 'delivered' && order.paymentStatus === 'paid' && Boolean(item.seller) && item.seller !== user?.id;
+    order?.status === 'delivered' &&
+    order.paymentStatus === 'paid' &&
+    Boolean(item.seller) &&
+    item.seller !== user?.id &&
+    order.fulfillments.some((f) => f.seller === item.seller && f.status === 'delivered');
   const { reviews, change: changeReview } = useMyReviews(order?.items.filter(canReview).map((i) => i.product) ?? []);
 
   const back = (
@@ -142,6 +151,10 @@ export default function OrderDetailsPage() {
 
   const count = itemCount(order);
   const a = order.shippingAddress;
+  const parts = order.fulfillments;
+  // Sent by one seller: every step they take is shown. With several, each package shows its own.
+  const onlyPart = parts.length === 1 && parts[0].seller ? parts[0] : null;
+  const shipment = onlyPart?.shipment ?? (parts.some((f) => f.shipment) && parts.length > 1 ? undefined : order.shipment);
 
   return (
     <div className="acc-stack">
@@ -168,7 +181,7 @@ export default function OrderDetailsPage() {
             </p>
           </div>
           <div className="order-track__status">
-            <OrderStatusBadge status={order.status} />
+            {onlyPart ? <FulfillmentBadge status={onlyPart.status} /> : <OrderStatusBadge status={order.status} />}
             {!final && (
               <button
                 type="button"
@@ -183,9 +196,14 @@ export default function OrderDetailsPage() {
           </div>
         </header>
         <div className="order-track__body">
-          <p className={`order-track__msg order-track__msg--${order.status}`}>{statusMessage(order)}</p>
-          <OrderTimeline order={order} />
-          {order.shipment && <ShipmentInfo shipment={order.shipment} showEstimate={!final} />}
+          <p className={`order-track__msg order-track__msg--${order.status}`}>{onlyPart ? FULFILLMENT_MESSAGES[onlyPart.status] : statusMessage(order)}</p>
+          {onlyPart ? <FulfillmentTimeline status={onlyPart.status} history={onlyPart.statusHistory} /> : <OrderTimeline order={order} />}
+          {onlyPart?.cancelReason && (
+            <p className="order-package__reason">
+              <strong>Why it was cancelled:</strong> {onlyPart.cancelReason}
+            </p>
+          )}
+          {shipment && <ShipmentInfo shipment={shipment} showEstimate={onlyPart ? isOnTheWay(onlyPart.status) : !final} />}
           {error && (
             <p className="form-alert" role="alert">
               <AlertCircle size={18} /> Couldn’t check for updates: {error}
@@ -193,6 +211,8 @@ export default function OrderDetailsPage() {
           )}
         </div>
       </section>
+
+      {parts.length > 1 && <OrderPackages order={order} />}
 
       <div className="order-detail-grid">
         <AccountPanel title={`Items (${count})`}>
@@ -233,6 +253,12 @@ export default function OrderDetailsPage() {
                 <dt>Delivery</dt>
                 <dd className={order.shippingFee ? '' : 'is-free'}>{order.shippingFee ? formatPrice(order.shippingFee) : 'Free'}</dd>
               </div>
+              {order.cancelledAmount > 0 && (
+                <div>
+                  <dt>Cancelled items</dt>
+                  <dd>−{formatPrice(order.cancelledAmount)}</dd>
+                </div>
+              )}
               <div className="order-sum__total">
                 <dt>Total</dt>
                 <dd>{formatPrice(order.total)}</dd>

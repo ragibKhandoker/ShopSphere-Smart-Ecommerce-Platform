@@ -216,6 +216,14 @@ export const shopWriteLimiter = limiter(
   byAccount,
 );
 
+/** Changing /api/seller/orders: 300 per account per 15 minutes. Goes after authMiddleware. */
+export const sellerOrderLimiter = limiter(
+  'SELLER_ORDER_RATE_LIMIT',
+  300,
+  'Too many order changes in a short time. Please wait a few minutes and try again.',
+  byAccount,
+);
+
 /** /api/search/recent: 300 per account per 15 minutes. Goes after authMiddleware. */
 export const recentSearchLimiter = limiter(
   'RECENT_SEARCH_RATE_LIMIT',

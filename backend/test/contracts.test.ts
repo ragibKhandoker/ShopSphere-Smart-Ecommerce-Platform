@@ -27,6 +27,10 @@ import type {
   SellerApplication,
   SellerInfo,
   SellerOrder,
+  SellerOrderDetails,
+  SellerOrderEvent,
+  SellerOrderStats,
+  Shipment,
   SearchSuggestion,
   SellerProduct,
   ShippingAddress,
@@ -38,6 +42,7 @@ import type {
   User,
   VerificationInfo,
   WishlistItem,
+  Fulfillment,
 } from '@shopsphere/shared';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -323,7 +328,19 @@ const adminCategory = obj<AdminCategory>({
 });
 
 const orderStatus = oneOf('placed', 'shipped', 'delivered', 'cancelled');
-const paymentStatus = oneOf('pending', 'paid', 'refunded');
+const paymentStatus = oneOf('pending', 'paid', 'failed', 'refunded');
+const fulfillmentStatus = oneOf('pending', 'confirmed', 'processing', 'packed', 'shipped', 'out_for_delivery', 'delivered', 'cancelled', 'returned');
+const shipment = obj<Shipment>({ courier: opt(str), trackingNumber: opt(str), trackingUrl: opt(str), estimatedDelivery: opt(str) });
+const fulfillment = obj<Fulfillment>({
+  id: str,
+  seller: opt(str),
+  shopName: str,
+  status: fulfillmentStatus,
+  statusHistory: list(obj({ status: fulfillmentStatus, at: iso })),
+  subtotal: num,
+  shipment: opt(shipment),
+  cancelReason: opt(str),
+});
 const order = (customer: Check<Order['user']>) =>
   obj<Order>({
     id: str,
@@ -338,25 +355,64 @@ const order = (customer: Check<Order['user']>) =>
     shippingFee: num,
     discount: num,
     couponCode: opt(str),
+    cancelledAmount: num,
     total: num,
     status: orderStatus,
     statusHistory: list(obj({ status: orderStatus, at: iso })),
-    shipment: opt(obj({ courier: opt(str), trackingNumber: opt(str), trackingUrl: opt(str), estimatedDelivery: opt(str) })),
+    shipment: opt(shipment),
+    fulfillments: list(fulfillment),
     createdAt: iso,
     updatedAt: iso,
   });
 const ownOrder = order(str);
 const adminOrder = order(orNull(obj<Exclude<Order['user'], string | null>>({ id: str, name: str, email: str })));
-const sellerOrder = obj<SellerOrder>({
+const settable = oneOf('confirmed', 'processing', 'packed', 'shipped', 'out_for_delivery', 'delivered');
+const sellerOrderItem = { productId: str, title: str, image: str, price: num, quantity: num };
+const sellerOrderFields = {
   id: str,
   orderNumber: str,
   createdAt: iso,
-  status: orderStatus,
+  status: fulfillmentStatus,
+  statusAt: iso,
+  nextStatuses: list(settable),
+  canCancel: bool,
+  paymentMethod: oneOf('cod'),
   paymentStatus,
   customerName: str,
+  customerAvatar: str,
   city: str,
-  items: list(obj({ productId: str, title: str, image: str, price: num, quantity: num })),
   subtotal: num,
+};
+const sellerOrder = obj<SellerOrder>({ ...sellerOrderFields, items: list(obj(sellerOrderItem)) });
+const updatedByRole = oneOf('customer', 'seller', 'admin');
+const sellerOrderEvent = obj<SellerOrderEvent>({ from: orNull(fulfillmentStatus), status: fulfillmentStatus, at: iso, by: updatedByRole, note: str });
+const sellerOrderDetails = obj<SellerOrderDetails>({
+  ...sellerOrderFields,
+  items: list(obj({ ...sellerOrderItem, sku: str })),
+  deliverTo: obj({ fullName: str, city: str, state: str, country: str, street: opt(str), postalCode: opt(str), phone: opt(str) }),
+  paidAt: orNull(iso),
+  shipment: orNull(shipment),
+  cancellation: orNull(obj({ reason: str, by: updatedByRole, at: iso })),
+  history: list(sellerOrderEvent),
+});
+const sellerOrderStats = obj<SellerOrderStats>({
+  totalOrders: num,
+  byStatus: obj<SellerOrderStats['byStatus']>({
+    pending: opt(num),
+    confirmed: opt(num),
+    processing: opt(num),
+    packed: opt(num),
+    shipped: opt(num),
+    out_for_delivery: opt(num),
+    delivered: opt(num),
+    cancelled: opt(num),
+    returned: opt(num),
+  }),
+  itemsSold: num,
+  orderValue: num,
+  averageOrderValue: num,
+  paymentsReceived: num,
+  paymentsDue: num,
 });
 
 const couponTerms = {
@@ -603,6 +659,15 @@ describe('replies match the contract', () => {
     const sold = await ok('get', '/seller/orders', 'seller');
     assert.equal(sold.orders.length, 1);
     list(sellerOrder)(sold.orders, 'seller orders');
+    sellerOrderDetails((await ok('get', `/seller/orders/${orderId}`, 'seller')).order, 'seller order');
+    sellerOrderStats((await ok('get', '/seller/orders/stats', 'seller')).stats, 'seller order stats');
+    const moved = await ok('patch', `/seller/orders/${orderId}/status`, 'seller', { status: 'out_for_delivery' });
+    sellerOrderDetails(moved.order, 'moved seller order');
+    list(sellerOrderEvent)((await ok('get', `/seller/orders/${orderId}/history`, 'seller')).history, 'seller order history');
+    await ok('patch', `/seller/orders/${orderId}/status`, 'seller', { status: 'delivered' });
+    const own = all.orders[0].fulfillments.find((f: { seller?: string }) => !f.seller);
+    await ok('patch', `/orders/${orderId}/status`, 'admin', { status: 'delivered', fulfillmentId: own.id });
+    adminOrder((await ok('patch', `/orders/${orderId}/payment`, 'admin', { status: 'paid' })).order, 'paid order');
     list(adminCoupon)((await ok('get', '/admin/coupons', 'admin')).coupons, 'admin coupons');
   });
 

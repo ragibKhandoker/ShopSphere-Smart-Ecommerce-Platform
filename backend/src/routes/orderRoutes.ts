@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  confirmPayment,
   getAllOrders,
   getMyOrders,
   getOrderById,
@@ -9,6 +10,7 @@ import {
 import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
 import {
+  confirmPaymentRequest,
   listOrdersRequest,
   myOrdersRequest,
   orderRequest,
@@ -29,5 +31,6 @@ router
 router.get('/my-orders', validateRequest(myOrdersRequest), getMyOrders);
 router.get('/:id', validateRequest(orderRequest), getOrderById);
 router.patch('/:id/status', authorize('admin'), validateRequest(updateOrderStatusRequest), updateOrderStatus);
+router.patch('/:id/payment', authorize('admin'), validateRequest(confirmPaymentRequest), confirmPayment);
 
 export default router;

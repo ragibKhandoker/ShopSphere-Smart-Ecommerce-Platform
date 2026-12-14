@@ -782,6 +782,11 @@ rect.dash-hit[tabindex]:focus-visible {
   color: var(--muted);
 }
 
+.pay-pill--failed {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+}
+
 .pay-pill--refunded {
   background: var(--accent-soft);
   color: var(--accent-dark);

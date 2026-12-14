@@ -7,6 +7,7 @@ import { uploadConfig } from './src/config/uploadConfig.ts';
 import seedIfEmpty from './src/seed/seedIfEmpty.js';
 import { linkProductsToCategories } from './src/services/categoryTree.ts';
 import { startEmailWorker } from './src/services/emailService.ts';
+import { addMissingFulfillments } from './src/services/fulfillments.ts';
 import { queueMissedOrderEmails } from './src/services/orderNotifications.ts';
 import { resumeWelcomes } from './src/services/welcome.ts';
 import { ensureAdminAccount } from './src/services/adminAccount.ts';
@@ -49,6 +50,10 @@ const start = async () => {
     // Products from before categories had ids: link them to their category (by its slug).
     const linked = await linkProductsToCategories();
     if (linked) console.log(`🔗 Linked ${linked} products to their categories`);
+
+    // Orders from before each seller had their own part: add the parts. Nothing else about them changes.
+    const prepared = await addMissingFulfillments();
+    if (prepared) console.log(`🔗 Added seller packages to ${prepared} older orders`);
 
     // The admin account from ADMIN_EMAIL / ADMIN_PASSWORD, created on the first start.
     const admin = await ensureAdminAccount();
