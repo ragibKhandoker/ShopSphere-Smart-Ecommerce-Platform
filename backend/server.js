@@ -8,6 +8,7 @@ import seedIfEmpty from './src/seed/seedIfEmpty.js';
 import { linkProductsToCategories } from './src/services/categoryTree.ts';
 import { startEmailWorker } from './src/services/emailService.ts';
 import { addMissingFulfillments } from './src/services/fulfillments.ts';
+import { finishRestocks } from './src/services/inventory.ts';
 import { queueMissedOrderEmails } from './src/services/orderNotifications.ts';
 import { resumeWelcomes } from './src/services/welcome.ts';
 import { ensureAdminAccount } from './src/services/adminAccount.ts';
@@ -72,8 +73,9 @@ const start = async () => {
       console.log('======================================================\n');
       // Sign-up codes go out by email: say right away if SMTP isn't usable.
       verifyMailer();
-      // Retries failed emails and sends the ones a restart left waiting.
-      startEmailWorker(() => Promise.all([queueMissedOrderEmails(), resumeWelcomes()]));
+      // Retries failed emails and sends the ones a restart left waiting. Also puts back in stock what a
+      // cancellation couldn't, if the server stopped halfway.
+      startEmailWorker(() => Promise.all([queueMissedOrderEmails(), resumeWelcomes(), finishRestocks()]));
     });
   } catch (err) {
     console.error('\n======================================================');

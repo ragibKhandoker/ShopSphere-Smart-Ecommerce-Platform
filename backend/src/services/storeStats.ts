@@ -1,6 +1,6 @@
 import type { StoreStats } from '@shopsphere/shared';
 import type mongoose from 'mongoose';
-import Order from '../models/Order.ts';
+import Order, { unitsLeft } from '../models/Order.ts';
 import Product, { LISTED } from '../models/Product.js';
 import StoreFollow from '../models/StoreFollow.ts';
 import { StoreDailyViews, StoreVisit } from '../models/StoreVisit.ts';
@@ -27,7 +27,7 @@ const unitsSold = async (seller: Id): Promise<number> => {
     { $match: { 'items.seller': seller, paymentStatus: 'paid', fulfillments: { $elemMatch: { seller, status: 'delivered' } } } },
     { $unwind: '$items' },
     { $match: { 'items.seller': seller } },
-    { $group: { _id: null, units: { $sum: '$items.quantity' } } },
+    { $group: { _id: null, units: { $sum: unitsLeft('$items') } } },
   ]);
   return row?.units ?? 0;
 };

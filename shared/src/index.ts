@@ -7,6 +7,7 @@ export type * from './user.ts';
 export type * from './category.ts';
 export type * from './product.ts';
 export type * from './order.ts';
+export type * from './cancellation.ts';
 export type * from './coupon.ts';
 export type * from './wishlist.ts';
 export type * from './search.ts';

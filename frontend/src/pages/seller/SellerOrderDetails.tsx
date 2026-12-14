@@ -1,20 +1,22 @@
-import { AlertCircle, ArrowLeft, CircleX, Lock, MapPin, PackageSearch, Phone, Wallet } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CircleX, Lock, MapPin, MessageCircleQuestionMark, PackageSearch, Phone, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../../api/client.ts';
 import { sellerApi } from '../../api/sellerApi.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
 import Avatar from '../../components/account/Avatar.tsx';
+import CancellationHistory from '../../components/orders/CancellationHistory.tsx';
 import FulfillmentBadge from '../../components/orders/FulfillmentBadge.tsx';
 import FulfillmentTimeline from '../../components/orders/FulfillmentTimeline.tsx';
+import ItemPhoto from '../../components/orders/ItemPhoto.tsx';
 import PaymentPill from '../../components/orders/PaymentPill.tsx';
 import ShipmentInfo from '../../components/orders/ShipmentInfo.tsx';
-import { ItemPhoto } from '../../components/seller/orders/SellerOrderTable.tsx';
 import useSellerOrderActions from '../../hooks/useSellerOrderActions.tsx';
 import type { SellerOrderDetails as Details, SellerOrderEvent } from '../../types/seller.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
+import { REASON_LABELS } from '../../utils/cancellation.ts';
 import { formatPrice } from '../../utils/format.js';
-import { formatDateTime, FULFILLMENT_LABELS, isOnTheWay, PAYMENT_LABELS } from '../../utils/orderStatus.ts';
+import { formatDateTime, FULFILLMENT_LABELS, isOnTheWay, PAYMENT_LABELS, unitsOf } from '../../utils/orderStatus.ts';
 import { nextStepLabel } from '../../utils/sellerOrders.ts';
 
 const BY: Record<SellerOrderEvent['by'], string> = { customer: 'the customer', seller: 'your shop', admin: 'ShopSphere' };
@@ -80,7 +82,7 @@ export default function SellerOrderDetails() {
     document.title = order ? `Order #${order.orderNumber} | Seller Center` : 'Order | Seller Center';
   }, [order]);
 
-  const { startUpdate, startCancel, dialogs } = useSellerOrderActions(setOrder, load);
+  const { startUpdate, startCancel, startAnswer, dialogs } = useSellerOrderActions(setOrder, load);
 
   // Back to the list as it was filtered, when the visitor came from there.
   const goBack = (e: React.MouseEvent) => {
@@ -129,8 +131,8 @@ export default function SellerOrderDetails() {
     );
   }
 
-  const { deliverTo: to, cancellation, shipment } = order;
-  const units = order.items.reduce((n, i) => n + i.quantity, 0);
+  const { deliverTo: to, cancellation, cancelRequest, shipment } = order;
+  const units = order.items.reduce((n, i) => n + (order.status === 'cancelled' ? i.quantity : i.quantity - i.cancelledQuantity), 0);
 
   return (
     <div className="acc-stack">
@@ -162,6 +164,32 @@ export default function SellerOrderDetails() {
               </div>
             </div>
           )}
+          {cancelRequest && cancelRequest.status !== 'accepted' && (
+            <div className={`cancel-request cancel-request--${cancelRequest.status}`}>
+              <MessageCircleQuestionMark size={20} aria-hidden="true" />
+              <div>
+                <strong>{cancelRequest.status === 'open' ? 'The customer would like to cancel this order' : 'You declined the customer’s cancellation request'}</strong>
+                <span>
+                  {formatDateTime(cancelRequest.at)} · {REASON_LABELS[cancelRequest.reason]}
+                </span>
+                {cancelRequest.description && <q>{cancelRequest.description}</q>}
+                {cancelRequest.answer && <span>Your answer: {cancelRequest.answer}</span>}
+                {cancelRequest.status === 'open' && (
+                  <>
+                    <span>Please answer before you go on. Until then the status can’t be changed.</span>
+                    <div className="so-buttons">
+                      <button type="button" className="btn btn--danger btn--sm" onClick={() => startAnswer(order, 'accept')}>
+                        Accept and cancel
+                      </button>
+                      <button type="button" className="btn btn--ghost btn--sm" onClick={() => startAnswer(order, 'decline')}>
+                        Decline
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
           {shipment && <ShipmentInfo shipment={shipment} showEstimate={isOnTheWay(order.status)} />}
           {(order.nextStatuses.length > 0 || order.canCancel) && (
             <div className="so-buttons">
@@ -172,7 +200,7 @@ export default function SellerOrderDetails() {
               )}
               {order.canCancel && (
                 <button type="button" className="btn btn--ghost admin-table__cancel" onClick={() => startCancel(order)}>
-                  Cancel order
+                  Cancel order or items
                 </button>
               )}
             </div>
@@ -185,16 +213,19 @@ export default function SellerOrderDetails() {
           <AccountPanel title="Your products" description="Only what was bought from your shop.">
             <ul className="order-items">
               {order.items.map((item) => (
-                <li key={item.productId} className="order-item">
+                <li key={item.productId} className={`order-item ${item.cancelledQuantity === item.quantity ? 'is-cancelled' : ''}`}>
                   <ItemPhoto image={item.image} size={72} />
                   <div className="order-item__info">
                     {item.sku && <small>SKU {item.sku}</small>}
                     <Link to={`/product/${item.productId}`}>{item.title}</Link>
                     <span>
-                      {formatPrice(item.price)} × {item.quantity}
+                      {formatPrice(item.price)} × {unitsOf(item)}
                     </span>
+                    {item.cancelledQuantity > 0 && (
+                      <em className="cancelled-note">{item.cancelledQuantity === item.quantity ? 'Cancelled' : `${item.cancelledQuantity} of ${item.quantity} cancelled`}</em>
+                    )}
                   </div>
-                  <strong className="order-item__total">{formatPrice(item.price * item.quantity)}</strong>
+                  <strong className="order-item__total">{formatPrice(item.price * unitsOf(item))}</strong>
                 </li>
               ))}
             </ul>
@@ -203,6 +234,7 @@ export default function SellerOrderDetails() {
               <strong>{formatPrice(order.subtotal)}</strong>
             </p>
           </AccountPanel>
+          <CancellationHistory cancellations={order.cancellations} viewer="seller" />
           <AccountPanel title="Status history" description="Every change, newest first.">
             <History history={order.history} />
           </AccountPanel>

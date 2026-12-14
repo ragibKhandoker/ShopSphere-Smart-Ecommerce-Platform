@@ -1,15 +1,18 @@
 import { AlertCircle, ArrowLeft, CheckCircle2, MapPin, PackageSearch, RefreshCw, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { ordersApi } from '../../api/ordersApi.ts';
 import { ApiError } from '../../api/client.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
+import CancellationHistory from '../../components/orders/CancellationHistory.tsx';
+import CustomerCancel from '../../components/orders/CustomerCancel.tsx';
 import FulfillmentBadge from '../../components/orders/FulfillmentBadge.tsx';
 import FulfillmentTimeline from '../../components/orders/FulfillmentTimeline.tsx';
 import ItemReview from '../../components/orders/ItemReview.tsx';
 import OrderPackages from '../../components/orders/OrderPackages.tsx';
 import OrderStatusBadge from '../../components/orders/OrderStatusBadge.tsx';
 import OrderTimeline from '../../components/orders/OrderTimeline.tsx';
+import PartlyCancelled from '../../components/orders/PartlyCancelled.tsx';
 import ShipmentInfo from '../../components/orders/ShipmentInfo.tsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import useMyReviews from '../../hooks/useMyReviews.ts';
@@ -25,6 +28,7 @@ import {
   isOnTheWay,
   itemCount,
   statusMessage,
+  unitsOf,
 } from '../../utils/orderStatus.ts';
 
 /** While an order is still moving, check for a new status this often. */
@@ -36,6 +40,9 @@ export default function OrderDetailsPage() {
   const { id = '' } = useParams();
   const location = useLocation();
   const justPlaced = Boolean((location.state as { justPlaced?: boolean } | null)?.justPlaced);
+  // ?cancel=1: from "Cancel order" in the list.
+  const [params, setParams] = useSearchParams();
+  const [startCancel] = useState(() => params.has('cancel'));
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -71,6 +78,11 @@ export default function OrderDetailsPage() {
     if (order) document.title = `Order #${order.orderNumber} | ShopSphere`;
   }, [order]);
 
+  // Reloading the page shouldn't open the dialog again.
+  useEffect(() => {
+    if (params.has('cancel')) setParams({}, { replace: true });
+  }, [params, setParams]);
+
   // Keep the timeline current while the order is still on its way (only when the tab is visible).
   const final = order?.status === 'delivered' || order?.status === 'cancelled';
   useEffect(() => {
@@ -92,6 +104,7 @@ export default function OrderDetailsPage() {
     order?.status === 'delivered' &&
     order.paymentStatus === 'paid' &&
     Boolean(item.seller) &&
+    item.quantity > item.cancelledQuantity &&
     item.seller !== user?.id &&
     order.fulfillments.some((f) => f.seller === item.seller && f.status === 'delivered');
   const { reviews, change: changeReview } = useMyReviews(order?.items.filter(canReview).map((i) => i.product) ?? []);
@@ -149,6 +162,8 @@ export default function OrderDetailsPage() {
     );
   }
 
+  // Admins open the orders of customers here too; they cancel on their own page.
+  const isMine = order.user === user?.id;
   const count = itemCount(order);
   const a = order.shippingAddress;
   const parts = order.fulfillments;
@@ -182,6 +197,7 @@ export default function OrderDetailsPage() {
           </div>
           <div className="order-track__status">
             {onlyPart ? <FulfillmentBadge status={onlyPart.status} /> : <OrderStatusBadge status={order.status} />}
+            {order.partiallyCancelled && <PartlyCancelled />}
             {!final && (
               <button
                 type="button"
@@ -204,6 +220,7 @@ export default function OrderDetailsPage() {
             </p>
           )}
           {shipment && <ShipmentInfo shipment={shipment} showEstimate={onlyPart ? isOnTheWay(onlyPart.status) : !final} />}
+          {isMine && <CustomerCancel key={order.id} order={order} startOpen={startCancel} onSaved={setOrder} onStale={() => load(true)} />}
           {error && (
             <p className="form-alert" role="alert">
               <AlertCircle size={18} /> Couldn’t check for updates: {error}
@@ -213,12 +230,13 @@ export default function OrderDetailsPage() {
       </section>
 
       {parts.length > 1 && <OrderPackages order={order} />}
+      <CancellationHistory cancellations={order.cancellations} viewer={isMine ? 'customer' : 'admin'} />
 
       <div className="order-detail-grid">
         <AccountPanel title={`Items (${count})`}>
           <ul className="order-items">
             {order.items.map((item) => (
-              <li key={item.product} className="order-item">
+              <li key={item.product} className={`order-item ${item.cancelledQuantity === item.quantity ? 'is-cancelled' : ''}`}>
                 <Link to={`/product/${item.product}`} className="order-item__img">
                   <img {...fixedImg(item.image, 80)} alt="" loading="lazy" decoding="async" />
                 </Link>
@@ -226,11 +244,14 @@ export default function OrderDetailsPage() {
                   <small>{item.brand}</small>
                   <Link to={`/product/${item.product}`}>{item.title}</Link>
                   <span>
-                    {formatPrice(item.price)} × {item.quantity}
+                    {formatPrice(item.price)} × {unitsOf(item)}
                   </span>
+                  {item.cancelledQuantity > 0 && (
+                    <em className="cancelled-note">{item.cancelledQuantity === item.quantity ? 'Cancelled' : `${item.cancelledQuantity} of ${item.quantity} cancelled`}</em>
+                  )}
                   {reviews && canReview(item) && <ItemReview item={item} review={reviews.get(item.product)} onChange={changeReview} />}
                 </div>
-                <strong className="order-item__total">{formatPrice(item.price * item.quantity)}</strong>
+                <strong className="order-item__total">{formatPrice(item.price * unitsOf(item))}</strong>
               </li>
             ))}
           </ul>
@@ -240,7 +261,7 @@ export default function OrderDetailsPage() {
           <AccountPanel title="Order summary">
             <dl className="order-sum">
               <div>
-                <dt>Items ({count})</dt>
+                <dt>Items ordered</dt>
                 <dd>{formatPrice(order.itemsTotal)}</dd>
               </div>
               {order.discount > 0 && (
@@ -263,6 +284,12 @@ export default function OrderDetailsPage() {
                 <dt>Total</dt>
                 <dd>{formatPrice(order.total)}</dd>
               </div>
+              {order.refundAmount > 0 && (
+                <div>
+                  <dt>Refund for cancelled items</dt>
+                  <dd>−{formatPrice(order.refundAmount)}</dd>
+                </div>
+              )}
             </dl>
             <div className="order-pay">
               <span className="order-pay__icon" aria-hidden="true">

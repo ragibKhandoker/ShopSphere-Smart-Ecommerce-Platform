@@ -7,7 +7,8 @@ import Order, { ADMIN_NEXT, NEXT_STATUSES } from '../models/Order.ts';
 import Product, { ORDERABLE } from '../models/Product.js';
 import User from '../models/User.js';
 import { redeemCoupon, releaseCoupon } from '../services/coupons.ts';
-import { changeFulfillments, newFulfillments, releaseStock, shopNamesOf } from '../services/fulfillments.ts';
+import { changeFulfillments, newFulfillments, shopNamesOf } from '../services/fulfillments.ts';
+import { recordSale, releaseStock } from '../services/inventory.ts';
 import { queueOrderEmails } from '../services/orderNotifications.ts';
 import { orderTotals } from '../services/orderTotals.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
@@ -24,7 +25,7 @@ import {
 import { couponRefused } from './couponController.ts';
 
 // Orders: customers place orders and see only their own; admins list all orders and move
-// them along Placed → Shipped → Delivered (or Cancelled). Sellers move their own part along in the
+// them along Placed → Shipped → Delivered. Cancelling is in cancellationController.ts. Sellers move their own part along in the
 // Seller Center (sellerOrderController.ts). The user always comes from the
 // verified JWT (req.user), never from the request body or URL.
 
@@ -49,6 +50,8 @@ interface ReservedItem {
   price: number;
   quantity: number;
   seller?: mongoose.Types.ObjectId;
+  /** What was left after taking it. Not saved with the order. */
+  stockAfter: number;
 }
 
 // POST /api/orders   body: { items: [{ productId, quantity }], addressId, paymentMethod, couponCode?, requestId? }
@@ -100,6 +103,7 @@ export const placeOrder = async (req: Request, res: Reply<SaveOrderResponse>) =>
       image: product.image ?? '',
       price: product.price,
       quantity,
+      stockAfter: product.stock,
       ...(product.seller ? { seller: product.seller } : {}),
     });
   }
@@ -140,7 +144,7 @@ export const placeOrder = async (req: Request, res: Reply<SaveOrderResponse>) =>
           _id: orderId,
           orderNumber: newOrderNumber(),
           user: userId,
-          items: reserved,
+          items: reserved.map(({ stockAfter: _, ...item }) => item),
           shippingAddress: {
             fullName: address.fullName,
             phone: address.phone,
@@ -165,7 +169,8 @@ export const placeOrder = async (req: Request, res: Reply<SaveOrderResponse>) =>
         if (code !== 11000 || keyPattern?.requestId || attempt >= 4) throw err;
       }
     }
-    // In the background: the customer doesn't wait for the confirmation email.
+    // In the background: the customer doesn't wait for the list of stock movements or the confirmation email.
+    void recordSale({ _id: order._id, orderNumber: order.orderNumber, items: reserved });
     void queueOrderEmails(order._id);
     res.status(201).json({ success: true, message: 'Order placed', order: orderJson(order) });
   } catch (err) {

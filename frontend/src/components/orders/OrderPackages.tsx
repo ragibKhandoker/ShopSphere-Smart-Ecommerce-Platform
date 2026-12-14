@@ -2,7 +2,7 @@ import { ChevronDown, Store } from 'lucide-react';
 import type { Fulfillment, Order } from '../../types/order.ts';
 import { formatPrice } from '../../utils/format.js';
 import { fixedImg } from '../../utils/image.js';
-import { isOnTheWay, itemsOf } from '../../utils/orderStatus.ts';
+import { isOnTheWay, itemsOf, unitsOf } from '../../utils/orderStatus.ts';
 import AccountPanel from '../account/AccountPanel.tsx';
 import FulfillmentBadge from './FulfillmentBadge.tsx';
 import FulfillmentTimeline from './FulfillmentTimeline.tsx';
@@ -24,7 +24,10 @@ function Package({ order, part }: { order: Order; part: Fulfillment }) {
           <li key={item.product}>
             <img {...fixedImg(item.image, 44)} alt="" loading="lazy" decoding="async" />
             <span>{item.title}</span>
-            <small>× {item.quantity}</small>
+            {part.status !== 'cancelled' && item.cancelledQuantity > 0 && (
+              <em className="cancelled-note">{item.cancelledQuantity === item.quantity ? 'Cancelled' : `${item.cancelledQuantity} cancelled`}</em>
+            )}
+            <small>× {unitsOf(item)}</small>
           </li>
         ))}
       </ul>

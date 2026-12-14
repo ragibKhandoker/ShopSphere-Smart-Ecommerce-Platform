@@ -164,10 +164,11 @@ const problemWith = (c: CouponDoc | null, userId: Id, itemsTotal: number): Coupo
 };
 
 /** Gives the coupon back when its order is cancelled or couldn't be saved. Safe to repeat. */
-export const releaseCoupon = (code: string, orderId: Id) =>
+export const releaseCoupon = (code: string, orderId: Id, session?: mongoose.ClientSession) =>
   Coupon.updateOne(
     { code, redeemedOrder: orderId, usedCount: { $gt: 0 } },
     { $inc: { usedCount: -1 }, $unset: { redeemedAt: 1, redeemedOrder: 1, redeemedDiscount: 1 } },
+    { session },
   );
 
 const ORPHAN_MS = 2 * 60_000;

@@ -115,7 +115,7 @@ export const saveReview = async (userId: string, { productId, rating, comment = 
   // The order arrived, but its seller may have cancelled their part of it.
   const [bought] = orders.flatMap(({ _id, items, fulfillments }) => {
     const item = items.find((i) => i.product.equals(product));
-    const arrived = item?.seller && fulfillments.some((f) => f.status === 'delivered' && f.seller?.equals(item.seller!));
+    const arrived = item?.seller && item.quantity > (item.cancelledQuantity ?? 0) && fulfillments.some((f) => f.status === 'delivered' && f.seller?.equals(item.seller!));
     return arrived ? [{ orderId: _id, item, seller: item.seller! }] : [];
   });
   if (!bought) return { problem: 'not_purchased' };

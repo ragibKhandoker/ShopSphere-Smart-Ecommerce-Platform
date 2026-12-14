@@ -1,0 +1,599 @@
+/* ==========================================================================
+   Cancelling orders: the dialog, requests, the history, refunds and stock changes.
+   Starts from orders.css and seller-orders.css.
+   ========================================================================== */
+
+/* ---------- Badges and notes ---------- */
+.order-badge--partly {
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+}
+
+:root[data-theme='dark'] .order-badge--partly {
+  color: #fbbf24;
+}
+
+.cancelled-note {
+  font-size: 12.5px;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.order-item.is-cancelled :is(.order-item__img, .so-photo),
+.order-card__thumbs li.is-cancelled img {
+  opacity: 0.5;
+}
+
+.order-item.is-cancelled .order-item__total {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.request-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.14);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #b45309;
+}
+
+.request-flag:hover {
+  text-decoration: underline;
+}
+
+:root[data-theme='dark'] .request-flag {
+  color: #fbbf24;
+}
+
+.admin-table td .order-badge--partly,
+.admin-table td .request-flag {
+  margin-top: 4px;
+}
+
+/* ---------- Dialog: what, how many, why ---------- */
+.cancel-lines {
+  display: grid;
+  gap: 8px;
+  max-height: 264px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.cancel-lines li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.cancel-lines li.is-chosen {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.cancel-lines label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.cancel-dialog input[type='checkbox'],
+.refund-choices input {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+}
+
+.cancel-lines label > span:last-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cancel-lines strong {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.cancel-lines small {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.cancel-lines em {
+  margin-left: 6px;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.cancel-qty {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.cancel-qty button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 34px;
+  color: var(--ink);
+}
+
+.cancel-qty button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.cancel-qty output {
+  min-width: 30px;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--ink);
+}
+
+.confirm-dialog .cancel-sum {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.cancel-sum small {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.cancel-override {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--danger-border);
+  border-radius: 12px;
+  background: var(--danger-soft);
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.cancel-override > svg {
+  flex: 0 0 auto;
+  color: var(--danger);
+}
+
+.cancel-override strong {
+  color: var(--ink);
+}
+
+.confirm-dialog .cancel-override p {
+  margin: 2px 0 8px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.cancel-override label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+/* ---------- Customer ---------- */
+.cancel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--border);
+}
+
+.cancel-actions .btn {
+  box-shadow: none;
+}
+
+.cancel-actions small,
+.cancel-closed {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.order-card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.order-card__cancel {
+  padding: 8px 4px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--danger);
+}
+
+.order-card__cancel:hover {
+  text-decoration: underline;
+}
+
+.cancel-request {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.1);
+}
+
+.cancel-request > svg {
+  flex: 0 0 auto;
+  color: #d97706;
+}
+
+.cancel-request--declined {
+  border-color: var(--border);
+  background: var(--surface-2);
+}
+
+.cancel-request--declined > svg {
+  color: var(--muted);
+}
+
+.cancel-request--accepted {
+  border-color: rgba(22, 163, 74, 0.35);
+  background: rgba(22, 163, 74, 0.09);
+}
+
+.cancel-request--accepted > svg {
+  color: var(--success);
+}
+
+.cancel-request > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.cancel-request strong {
+  color: var(--ink);
+}
+
+.cancel-request q {
+  color: var(--ink);
+}
+
+.cancel-request .so-buttons {
+  margin-top: 8px;
+}
+
+/* ---------- History, also for admins ---------- */
+.cancel-history {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cancel-history.is-loading {
+  opacity: 0.55;
+}
+
+.cancel-entry {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 14px;
+  color: var(--text);
+}
+
+.cancel-entry header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.cancel-entry header > div {
+  display: grid;
+  gap: 2px;
+}
+
+.cancel-entry strong {
+  color: var(--ink);
+}
+
+.cancel-entry time {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.cancel-entry ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cancel-entry ul li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cancel-entry ul li > span:not(.so-photo) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cancel-entry ul small {
+  display: grid;
+  justify-items: end;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.cancel-entry ul em {
+  font-size: 12px;
+  font-style: normal;
+}
+
+.cancel-entry__reason {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  overflow-wrap: anywhere;
+}
+
+.cancel-entry footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.cancel-entry footer:empty {
+  display: none;
+}
+
+.cancel-entry footer > span {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+
+.cancel-entry footer .is-restored {
+  color: var(--success);
+}
+
+.cancel-entry footer .is-override {
+  color: var(--danger);
+}
+
+.cancel-entry footer .btn {
+  box-shadow: none;
+}
+
+.cancel-entry footer > .btn:last-child:not(:first-child):not(.btn + .btn) {
+  margin-left: auto;
+}
+
+.cancel-entry__order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cancel-entry__order > span:last-child {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* ---------- Admin page ---------- */
+.cancel-tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.cancel-tabs a:hover {
+  border-color: var(--primary);
+}
+
+.cancel-tabs a.is-active {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+}
+
+.cancel-tabs a.is-active span {
+  background: rgba(255, 255, 255, 0.25);
+  color: #fff;
+}
+
+.cancel-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.cancel-toolbar .seller-search {
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+
+.cancel-toolbar .so-select {
+  flex: 0 0 190px;
+}
+
+.refund-choices {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.refund-choices legend {
+  margin-bottom: 6px;
+}
+
+.refund-choices label {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.refund-choices label.is-chosen {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.refund-choices span {
+  display: grid;
+  gap: 2px;
+}
+
+.refund-choices strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.refund-choices small {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+/* ---------- Stock changes ---------- */
+.stock-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.stock-change.is-back {
+  color: var(--success);
+}
+
+.stock-numbers {
+  white-space: nowrap;
+}
+
+/* Small laptops: the buttons of an order stay in view next to the sidebar. */
+@media (min-width: 1025px) and (max-width: 1320px) {
+  .admin-orders {
+    font-size: 13px;
+  }
+
+  .admin-orders :is(th, td) {
+    padding-inline: 8px;
+  }
+
+  .admin-orders tr:not(.admin-parts) .admin-table__actions .btn {
+    display: flex;
+    width: 100%;
+    margin: 0;
+    padding-inline: 10px;
+  }
+
+  .admin-orders tr:not(.admin-parts) .admin-table__actions .btn + .btn {
+    margin-top: 6px;
+  }
+}
+
+@media (max-width: 760px) {
+  .cancel-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cancel-toolbar .seller-search,
+  .cancel-toolbar .so-select {
+    flex: none;
+    width: 100%;
+    max-width: none;
+  }
+
+  .cancel-lines li {
+    flex-wrap: wrap;
+  }
+
+  .cancel-lines label {
+    flex: 1 1 100%;
+  }
+
+  .cancel-qty {
+    margin-left: auto;
+  }
+
+  .cancel-actions .btn {
+    flex: 1 1 100%;
+  }
+
+  .order-card__badges {
+    justify-content: flex-start;
+  }
+}

@@ -1,8 +1,8 @@
 import type {
-  CancelSellerOrderRequest,
   FulfillmentStatus,
   PaymentMethod,
   PaymentStatus,
+  SellerCancellation,
   SellerOrder,
   SellerOrderCounts,
   SellerOrderDetails,
@@ -11,13 +11,14 @@ import type {
   UpdateSellerOrderRequest,
 } from '@shopsphere/shared';
 import mongoose from 'mongoose';
-import Order, { SELLER_CAN_CANCEL, SELLER_NEXT } from '../models/Order.ts';
+import Order, { publicCancellation, publicCancelRequest, SELLER_CAN_CANCEL, SELLER_NEXT, unitsLeft, type CancellationDoc } from '../models/Order.ts';
 import Product from '../models/Product.js';
 import User from '../models/User.js';
 import type { BeforeJson } from '../utils/apiResponse.ts';
 import { OBJECT_ID_RE, skipFor } from '../validators/commonValidator.ts';
 import type { SellerOrderFilters } from '../validators/sellerValidator.ts';
 import { changeFulfillments, type FulfillmentRecord } from './fulfillments.ts';
+import { containing } from './inventory.ts';
 
 // The orders of one seller: only the lines they sold and their own part's status and history. What other
 // sellers sold in the same order never leaves this file, nor does the order's total.
@@ -40,15 +41,19 @@ interface OrderDoc {
   paidAt?: Date;
   user?: { name?: string; avatar?: string } | null;
   shippingAddress: { fullName: string; phone: string; street: string; city: string; state: string; postalCode: string; country: string };
-  items: { product: Id; title: string; image: string; price: number; quantity: number; seller?: Id }[];
+  items: { product: Id; title: string; image: string; price: number; quantity: number; cancelledQuantity?: number; seller?: Id }[];
   fulfillments: FulfillmentRecord[];
+  cancellations?: CancellationDoc[];
 }
 
 // ---------- What a seller sees ----------
 
-/** A part that was cancelled was never paid for, even when the rest of the order was. */
-const paymentOf = (order: OrderDoc, part: FulfillmentRecord): PaymentStatus =>
-  part.status === 'cancelled' && order.paymentStatus === 'paid' ? 'pending' : order.paymentStatus;
+/** Cancelled after it was paid, so there is money to give back. */
+const wasRefunded = (order: OrderDoc, me: Id) => order.cancellations?.some((c) => c.refund && c.items.some((i) => i.seller?.equals(me)));
+
+/** A part that was cancelled before the money came was never paid for, even when the rest of the order was. */
+const paymentOf = (order: OrderDoc, part: FulfillmentRecord, me: Id): PaymentStatus =>
+  part.status === 'cancelled' && order.paymentStatus === 'paid' && !wasRefunded(order, me) ? 'pending' : order.paymentStatus;
 
 const partOf = (order: { fulfillments: FulfillmentRecord[] }, me: Id) => order.fulfillments.find((f) => f.seller?.equals(me));
 
@@ -58,16 +63,24 @@ const sellerOrder = (order: OrderDoc, part: FulfillmentRecord, me: Id): BeforeJs
   createdAt: order.createdAt,
   status: part.status,
   statusAt: part.statusHistory.at(-1)?.at ?? order.createdAt,
-  nextStatuses: SELLER_NEXT[part.status],
+  nextStatuses: part.cancelRequest?.status === 'open' ? [] : SELLER_NEXT[part.status],
   canCancel: SELLER_CAN_CANCEL.includes(part.status),
+  cancelRequested: part.cancelRequest?.status === 'open',
   paymentMethod: order.paymentMethod,
-  paymentStatus: paymentOf(order, part),
+  paymentStatus: paymentOf(order, part, me),
   customerName: order.user?.name ?? 'Deleted account',
   customerAvatar: order.user?.avatar ?? '',
   city: order.shippingAddress?.city ?? '',
   items: order.items
     .filter((i) => i.seller?.equals(me))
-    .map((i) => ({ productId: String(i.product), title: i.title, image: i.image ?? '', price: i.price, quantity: i.quantity })),
+    .map((i) => ({
+      productId: String(i.product),
+      title: i.title,
+      image: i.image ?? '',
+      price: i.price,
+      quantity: i.quantity,
+      cancelledQuantity: part.status === 'cancelled' ? i.quantity : (i.cancelledQuantity ?? 0),
+    })),
   subtotal: part.subtotal,
 });
 
@@ -79,6 +92,15 @@ const historyOf = (part: FulfillmentRecord): BeforeJson<SellerOrderEvent>[] =>
     by: e.role,
     note: e.note ?? '',
   }));
+
+/** Their own items of every cancellation. Nothing that would tell about the other sellers of the order. */
+const cancellationsOf = (order: OrderDoc, me: Id): BeforeJson<SellerCancellation>[] =>
+  (order.cancellations ?? []).flatMap((c) => {
+    const items = c.items.filter((i) => i.seller?.equals(me));
+    if (!items.length) return [];
+    const { type: _type, refund, ...rest } = publicCancellation({ ...c, items });
+    return [{ ...rest, amount: round2(items.reduce((sum, i) => sum + i.price * i.quantity, 0)), refundStatus: refund?.status ?? null }];
+  });
 
 const sellerOrderDetails = async (order: OrderDoc, part: FulfillmentRecord, me: Id): Promise<BeforeJson<SellerOrderDetails>> => {
   const base = sellerOrder(order, part, me);
@@ -96,6 +118,8 @@ const sellerOrderDetails = async (order: OrderDoc, part: FulfillmentRecord, me: 
     paidAt: (base.paymentStatus === 'paid' && order.paidAt) || null,
     shipment: part.shipment ?? null,
     cancellation: cancelled ? { reason: part.cancelReason ?? '', by: cancelled.role, at: cancelled.at } : null,
+    cancellations: cancellationsOf(order, me),
+    cancelRequest: part.cancelRequest ? publicCancelRequest(part.cancelRequest) : null,
     history: historyOf(part),
   };
 };
@@ -139,14 +163,15 @@ const createdFilter = ({ range, from, to }: Pick<SellerOrderFilters, 'range' | '
 
 type Condition = Record<string, unknown>;
 
-/** Agrees with what the list shows (paymentOf): a cancelled part is never "paid". */
+/** Agrees with what the list shows (paymentOf): a part that was cancelled before the money came is never "paid". */
 const paymentFilter = (me: Id, payment: SellerOrderFilters['payment']): Condition[] => {
+  const refund = { 'items.seller': me, refund: { $exists: true } };
   const mine = (status: object) => ({ fulfillments: { $elemMatch: { seller: me, status } } });
   switch (payment) {
     case 'paid':
-      return [{ paymentStatus: 'paid' }, mine({ $ne: 'cancelled' })];
+      return [{ paymentStatus: 'paid', $or: [mine({ $ne: 'cancelled' }), { cancellations: { $elemMatch: refund } }] }];
     case 'unpaid':
-      return [{ $or: [{ paymentStatus: { $in: ['pending', 'failed'] } }, { paymentStatus: 'paid', ...mine({ $eq: 'cancelled' }) }] }];
+      return [{ $or: [{ paymentStatus: { $in: ['pending', 'failed'] } }, { paymentStatus: 'paid', ...mine({ $eq: 'cancelled' }), cancellations: { $not: { $elemMatch: refund } } }] }];
     case 'pending':
       return [{ paymentStatus: 'pending' }, mine({ $nin: UNDONE })];
     case 'failed':
@@ -159,13 +184,12 @@ const paymentFilter = (me: Id, payment: SellerOrderFilters['payment']): Conditio
 
 /** Order number (or id), the customer's name, and the titles of this seller's own lines. */
 const searchFilter = async (me: Id, search: string): Promise<Condition> => {
-  const contains = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-  const text = contains(search);
+  const text = containing(search);
   const myCustomers = await Order.distinct('user', { 'items.seller': me });
   const named = await User.find({ _id: { $in: myCustomers }, name: text }).select('_id').lean();
   return {
     $or: [
-      { orderNumber: contains(search.replace(/^#/, '')) },
+      { orderNumber: containing(search.replace(/^#/, '')) },
       ...(OBJECT_ID_RE.test(search) ? [{ _id: new mongoose.Types.ObjectId(search) }] : []),
       { user: { $in: named.map((u) => u._id) } },
       { 'shippingAddress.fullName': text },
@@ -240,7 +264,7 @@ export const sellerOrderStats = async (me: Id): Promise<SellerOrderStats> => {
   const myLines = { $filter: { input: '$items', cond: { $eq: ['$$this.seller', me] } } };
   const rows = await Order.aggregate<StatusRow>([
     { $match: { 'fulfillments.seller': me } },
-    { $project: { paymentStatus: 1, part: myPart(me), units: { $sum: { $map: { input: myLines, in: '$$this.quantity' } } } } },
+    { $project: { paymentStatus: 1, part: myPart(me), units: { $sum: { $map: { input: myLines, in: unitsLeft('$$this') } } } } },
     {
       $group: {
         _id: '$part.status',
@@ -293,23 +317,5 @@ export const moveSellerOrder = async (me: Id, orderId: string, { status: to, not
         };
       }
       return { parts: [part], to, by: { id: String(me), role: 'seller' }, note, shipment };
-    }),
-  );
-
-export const cancelSellerOrderPart = async (me: Id, orderId: string, { reason }: CancelSellerOrderRequest) =>
-  afterChange(
-    me,
-    await changeFulfillments(orderId, (order) => {
-      const part = partOf(order, me);
-      if (!part) return null;
-      if (!SELLER_CAN_CANCEL.includes(part.status)) {
-        const onTheWay = part.status === 'shipped' || part.status === 'out_for_delivery';
-        return {
-          refused: onTheWay
-            ? 'The parcel is already on its way, so you can’t cancel it any more. Please contact ShopSphere.'
-            : `This order is already ${words(part.status)} and can’t be cancelled`,
-        };
-      }
-      return { parts: [part], to: 'cancelled', by: { id: String(me), role: 'seller' }, reason, note: reason };
     }),
   );

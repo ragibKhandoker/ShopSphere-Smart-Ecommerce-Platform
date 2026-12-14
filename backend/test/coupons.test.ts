@@ -79,6 +79,7 @@ const validate = (code: unknown, quantity = 2, who = customer) =>
 const place = (extra: Record<string, unknown> = {}, quantity = 2, who = customer) =>
   call('post', '/api/orders', who).send({ items: [{ productId, quantity }], addressId: who.addressId, paymentMethod: 'cod', ...extra });
 const setStatus = (id: string, status: string) => call('patch', `/api/orders/${id}/status`, admin).send({ status });
+const cancel = (id: string) => call('post', `/api/orders/${id}/cancel`, customer).send({ reason: 'changed_mind' });
 const mine = async (who = customer) => (await call('get', '/api/coupons/my-coupons', who)).body.coupons;
 const stock = async () => (await Product.findById(productId))!.stock;
 
@@ -335,13 +336,13 @@ describe('ordering with a coupon', () => {
   it('cancelling gives the coupon back once; delivery doesn’t', async () => {
     const { code } = await giveCoupon();
     const first = (await place({ couponCode: code })).body.order;
-    assert.equal((await setStatus(first.id, 'cancelled')).status, 200);
+    assert.equal((await cancel(first.id)).status, 200);
     let [coupon] = await mine();
     assert.equal(coupon.state, 'active');
     assert.equal(coupon.redeemedOrderId, null);
 
     const second = (await place({ couponCode: code })).body.order;
-    assert.equal((await setStatus(first.id, 'cancelled')).status, 409);
+    assert.equal((await cancel(first.id)).status, 409);
     await setStatus(second.id, 'shipped');
     await setStatus(second.id, 'delivered');
     [coupon] = await mine();

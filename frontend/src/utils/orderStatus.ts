@@ -1,5 +1,8 @@
 // Labels and helpers shared by the order pages of customers, sellers and admins.
-import type { Fulfillment, FulfillmentStatus, Order, OrderStatus, PaymentMethod, PaymentStatus } from '../types/order.ts';
+import type { Fulfillment, FulfillmentStatus, Order, OrderItem, OrderStatus, PaymentMethod, PaymentStatus } from '../types/order.ts';
+
+/** What an admin can move an order, or a part of it, to. */
+export type AdminStep = 'shipped' | 'delivered';
 
 export const STATUS_LABELS: Record<OrderStatus, string> = {
   placed: 'Placed',
@@ -8,10 +11,10 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
   cancelled: 'Cancelled',
 };
 
-/** Same rules as the backend (models/Order.ts): what an admin may move each status to. */
-export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
-  placed: ['shipped', 'cancelled'],
-  shipped: ['delivered', 'cancelled'],
+/** Same rules as the backend (models/Order.ts): what an admin may move each status to. Cancelling: utils/cancellation.ts. */
+export const NEXT_STATUSES: Record<OrderStatus, AdminStep[]> = {
+  placed: ['shipped'],
+  shipped: ['delivered'],
   delivered: [],
   cancelled: [],
 };
@@ -31,9 +34,9 @@ export const FULFILLMENT_LABELS: Record<FulfillmentStatus, string> = {
 export const FULFILLMENT_STATUSES = Object.keys(FULFILLMENT_LABELS) as FulfillmentStatus[];
 
 /** What an admin may move one part to. Same rules as the backend (ADMIN_NEXT in models/Order.ts). */
-export const nextForPart = (status: FulfillmentStatus): OrderStatus[] => {
+export const nextForPart = (status: FulfillmentStatus): AdminStep[] => {
   if (status === 'delivered' || status === 'cancelled' || status === 'returned') return [];
-  return isOnTheWay(status) ? ['delivered', 'cancelled'] : ['shipped', 'cancelled'];
+  return isOnTheWay(status) ? ['delivered'] : ['shipped'];
 };
 
 export const isOnTheWay = (status: FulfillmentStatus) => status === 'shipped' || status === 'out_for_delivery';
@@ -53,8 +56,10 @@ export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
 };
 
 /** A short sentence about where the order is, for cards and headers. */
-export const statusMessage = (order: Pick<Order, 'status'>) =>
-  ({
+export const statusMessage = (order: Pick<Order, 'status' | 'partiallyCancelled'>) =>
+  order.partiallyCancelled && order.status === 'placed'
+    ? 'Some items were cancelled. We’re preparing the rest.'
+    : ({
     placed: 'We’ve received your order and are preparing it.',
     shipped: 'Your order is on its way.',
     delivered: 'Your order has been delivered.',
@@ -74,7 +79,14 @@ export const FULFILLMENT_MESSAGES: Record<FulfillmentStatus, string> = {
   returned: 'This order was returned.',
 };
 
-export const itemCount = (order: Pick<Order, 'items'>) => order.items.reduce((n, i) => n + i.quantity, 0);
+/** How many of a line are still to come; of a line that is cancelled altogether, how many were ordered. */
+export const unitsOf = (i: Pick<OrderItem, 'quantity' | 'cancelledQuantity'>) => i.quantity - i.cancelledQuantity || i.quantity;
+
+/** Without what was cancelled, unless everything was. */
+export const itemCount = (order: Pick<Order, 'items'>) => {
+  const left = order.items.reduce((n, i) => n + i.quantity - i.cancelledQuantity, 0);
+  return left || order.items.reduce((n, i) => n + i.quantity, 0);
+};
 
 export const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });

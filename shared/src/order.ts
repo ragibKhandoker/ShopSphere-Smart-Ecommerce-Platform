@@ -1,4 +1,5 @@
 // /api/orders
+import type { CancelRequest, Cancellation, CustomerCancelOption } from './cancellation.ts';
 import type { ApiOk, FilterOptions, IsoDate, PaginatedResponse } from './common.ts';
 import type { ShippingAddress } from './user.ts';
 
@@ -34,7 +35,10 @@ export interface OrderItem {
   brand: string;
   image: string;
   price: number;
+  /** How many were ordered. */
   quantity: number;
+  /** How many of those were cancelled; all of them when its part is cancelled. */
+  cancelledQuantity: number;
   /** The seller's user id; missing on ShopSphere's own products. */
   seller?: string;
 }
@@ -65,9 +69,13 @@ export interface Fulfillment {
   shopName: string;
   status: FulfillmentStatus;
   statusHistory: { status: FulfillmentStatus; at: IsoDate }[];
+  /** Without the items that were cancelled one by one. */
   subtotal: number;
   shipment?: Shipment;
   cancelReason?: string;
+  /** What the customer can do about it now. */
+  customerCancel: CustomerCancelOption;
+  cancelRequest?: CancelRequest;
 }
 
 export interface Order {
@@ -88,11 +96,17 @@ export interface Order {
   couponCode?: string;
   /** Taken off the total because a part of the order was cancelled before it was paid. */
   cancelledAmount: number;
+  /** To be given back, or given back already: the refunds of `cancellations` together. */
+  refundAmount: number;
   total: number;
   status: OrderStatus;
   statusHistory: StatusEvent[];
   shipment?: Shipment;
   fulfillments: Fulfillment[];
+  /** Some of it was cancelled, but not all. */
+  partiallyCancelled: boolean;
+  /** Oldest first. Orders cancelled before this was kept have none. */
+  cancellations: Cancellation[];
   createdAt: IsoDate;
   updatedAt: IsoDate;
 }
@@ -108,9 +122,9 @@ export interface CreateOrderRequest {
   requestId?: string;
 }
 
-/** PATCH /orders/:id/status (admin) */
+/** PATCH /orders/:id/status (admin). Cancelling needs a reason, so it has its own endpoint. */
 export interface UpdateOrderStatusRequest {
-  status: OrderStatus;
+  status: Exclude<OrderStatus, 'cancelled'>;
   /** Read when the order is marked as shipped. */
   shipment?: Shipment;
   /** Changes only this part of the order. Left out: every part that isn't that far yet. */
@@ -125,7 +139,7 @@ export interface ConfirmPaymentRequest {
 /** GET /orders/:id */
 export type OrderResponse = ApiOk<{ order: Order }>;
 
-/** POST /orders, PATCH /orders/:id/status and PATCH /orders/:id/payment */
+/** POST /orders, PATCH /orders/:id/status, PATCH /orders/:id/payment, and everything about cancelling one */
 export type SaveOrderResponse = ApiOk<{ message: string; order: Order }>;
 
 /** GET /orders/my-orders */

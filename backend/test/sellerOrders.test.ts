@@ -131,7 +131,8 @@ const STEPS = ['confirmed', 'processing', 'packed', 'shipped', 'out_for_delivery
 const moveTo = async (id: string, status: string, who: Who = 'gadget') => {
   for (const step of STEPS.slice(0, STEPS.indexOf(status) + 1)) await move(id, step, who);
 };
-const cancel = (id: string, who: Who = 'gadget', reason = 'The last one is damaged') => ok('post', `/seller/orders/${id}/cancel`, who, { reason });
+const cancel = (id: string, who: Who = 'gadget', description = 'The last one is damaged') => ok('post', `/seller/orders/${id}/cancel`, who, { reason: 'out_of_stock', description });
+const adminCancel = (id: string, body: object = {}) => call('post', `/admin/orders/${id}/cancel`, 'admin', { reason: 'customer_request', ...body });
 const list = async (query = '', who: Who = 'gadget') => ok('get', `/seller/orders${query}`, who);
 const numbers = async (query: string, who: Who = 'gadget') => (await list(query, who)).orders.map((o: { orderNumber: string }) => o.orderNumber);
 const details = async (id: string, who: Who = 'gadget'): Promise<SellerOrderDetails> => (await ok('get', `/seller/orders/${id}`, who)).order;
@@ -179,7 +180,7 @@ describe('what a seller sees', () => {
     await refused(404, 'NOT_FOUND', 'get', `/seller/orders/${id}`, 'books');
     await refused(404, 'NOT_FOUND', 'get', `/seller/orders/${id}/history`, 'books');
     await refused(404, 'NOT_FOUND', 'patch', `/seller/orders/${id}/status`, 'books', { status: 'confirmed' });
-    await refused(404, 'NOT_FOUND', 'post', `/seller/orders/${id}/cancel`, 'books', { reason: 'Not my order' });
+    await refused(404, 'NOT_FOUND', 'post', `/seller/orders/${id}/cancel`, 'books', { reason: 'unavailable' });
     await refused(404, 'NOT_FOUND', 'get', `/seller/orders/${new mongoose.Types.ObjectId()}`, 'gadget');
     await refused(404, 'NOT_FOUND', 'get', '/seller/orders/nope', 'gadget');
     assert.equal((await details(id)).status, 'pending');
@@ -193,7 +194,7 @@ describe('what a seller sees', () => {
       ['get', `/seller/orders/${id}`],
       ['get', `/seller/orders/${id}/history`],
       ['patch', `/seller/orders/${id}/status`, { status: 'confirmed' }],
-      ['post', `/seller/orders/${id}/cancel`, { reason: 'I changed my mind' }],
+      ['post', `/seller/orders/${id}/cancel`, { reason: 'unavailable' }],
     ] as [Method, string, object?][]) {
       await refused(401, 'NO_TOKEN', method, url, undefined, body);
       await refused(403, 'FORBIDDEN', method, url, 'rahim', body);
@@ -260,7 +261,7 @@ describe('changing the status', () => {
     const other = await place();
     await Order.updateOne({ _id: other.id }, { $set: { 'fulfillments.0.status': 'returned' } });
     await refused(409, 'CONFLICT', 'patch', `/seller/orders/${other.id}/status`, 'gadget', { status: 'delivered' });
-    await refused(409, 'CONFLICT', 'post', `/seller/orders/${other.id}/cancel`, 'gadget', { reason: 'It came back' });
+    await refused(409, 'CONFLICT', 'post', `/seller/orders/${other.id}/cancel`, 'gadget', { reason: 'unavailable' });
   });
 
   it('of the same change sent several times at once, one counts', async () => {
@@ -322,18 +323,18 @@ describe('cancelling', () => {
   it('needs a reason, puts the stock back and tells the customer', async () => {
     const { id } = await place({ phone: 3 });
     assert.equal(await stockOf('phone'), STOCK - 3);
-    for (const body of [{}, { reason: '' }, { reason: 'no' }, { reason: 'x'.repeat(301) }, { reason: '<b>sorry</b>' }]) {
+    for (const body of [{}, { reason: '' }, { reason: 'changed_mind' }, { reason: 'other' }, { reason: 'unavailable', description: 'x'.repeat(501) }, { reason: 'unavailable', description: '<b>sorry</b>' }]) {
       await refused(400, 'VALIDATION_ERROR', 'post', `/seller/orders/${id}/cancel`, 'gadget', body);
     }
     assert.equal(await stockOf('phone'), STOCK - 3);
     const { order } = await cancel(id);
     assert.equal(order.status, 'cancelled');
-    assert.deepEqual([order.cancellation.reason, order.cancellation.by], ['The last one is damaged', 'seller']);
+    assert.deepEqual([order.cancellation.reason, order.cancellation.by], ['Product out of stock: The last one is damaged', 'seller']);
     assert.deepEqual(order.history.map((e: { status: string }) => e.status), ['pending', 'cancelled']);
     assert.equal(await stockOf('phone'), STOCK);
     assert.equal((await Product.findById(products.phone).lean())!.sold, 0);
     const seen = await forCustomer(id);
-    assert.deepEqual([seen.status, seen.paymentStatus, seen.fulfillments[0].cancelReason], ['cancelled', 'pending', 'The last one is damaged']);
+    assert.deepEqual([seen.status, seen.paymentStatus, seen.fulfillments[0].cancelReason], ['cancelled', 'pending', 'Product out of stock: The last one is damaged']);
   });
 
   it('is possible until the parcel is on its way', async () => {
@@ -347,7 +348,7 @@ describe('cancelling', () => {
       const { id } = await place();
       await moveTo(id, status);
       assert.equal((await details(id)).canCancel, false);
-      await refused(409, 'CONFLICT', 'post', `/seller/orders/${id}/cancel`, 'gadget', { reason: 'Too late now' });
+      await refused(409, 'CONFLICT', 'post', `/seller/orders/${id}/cancel`, 'gadget', { reason: 'unavailable' });
       assert.equal((await details(id)).status, status);
     }
     assert.equal(await stockOf('phone'), STOCK - 3);
@@ -356,8 +357,8 @@ describe('cancelling', () => {
   it('several times at once puts the stock back once', async () => {
     const { id } = await place({ phone: 2 });
     const results = await Promise.all([
-      ...[1, 2, 3].map(() => call('post', `/seller/orders/${id}/cancel`, 'gadget', { reason: 'Out of stock here' })),
-      admin(id, { status: 'cancelled' }),
+      ...[1, 2, 3].map(() => call('post', `/seller/orders/${id}/cancel`, 'gadget', { reason: 'out_of_stock' })),
+      adminCancel(id),
     ]);
     assert.equal(results.filter((r) => r.status === 200).length, 1, JSON.stringify(results.map((r) => r.status)));
     assert.equal(await stockOf('phone'), STOCK);
@@ -415,8 +416,8 @@ describe('an order of several sellers', () => {
     const order = await forCustomer(id);
     assert.deepEqual([order.status, order.total, order.cancelledAmount, order.itemsTotal], ['placed', 1000, 500, 1500]);
     assert.deepEqual([await stockOf('novel'), await stockOf('phone')], [STOCK, STOCK - 1]);
-    const email = (await emails()).find((e) => e.key.includes(':cancelled:'))!;
-    const { subject, text } = renderEmail('packageUpdate', email.data as never);
+    const email = (await emails()).find((e) => e.key.includes(':cancellation:'))!;
+    const { subject, text } = renderEmail('cancellation', email.data as never);
     assert.match(subject, /^Part of order #SS-.* was cancelled$/);
     assert.match(text, /rest of your order comes to ৳1,000/);
     assert.ok(!text.includes('Galaxy Phone'));
@@ -503,10 +504,11 @@ describe('an admin', () => {
   it('cancelling an order that partly arrived cancels only the rest', async () => {
     const { id } = await place({ phone: 1, novel: 1 });
     await moveTo(id, 'delivered');
-    const { order } = (await admin(id, { status: 'cancelled' })).body;
+    assert.equal((await admin(id, { status: 'cancelled' })).status, 400, 'cancelling has its own endpoint');
+    const { order } = (await adminCancel(id)).body;
     assert.deepEqual([order.status, order.total, await stockOf('phone'), await stockOf('novel')], ['delivered', 1000, STOCK - 1, STOCK]);
-    const last = (await emails()).at(-1)!;
-    assert.deepEqual([last.template, last.data.status, last.data.shopName], ['packageUpdate', 'cancelled', 'Book Corner']);
+    const last = (await emails()).filter((e) => e.template === 'cancellation');
+    assert.deepEqual(last.map((e) => [e.to, e.data.status]).sort(), [['books@example.com', 'Cancelled'], ['rahim@example.com', 'Partially cancelled']]);
   });
 });
 

@@ -26,6 +26,7 @@ const AddressBook = lazy(() => import('./components/account/AddressBook.tsx'));
 const MyOrdersPage = lazy(() => import('./pages/orders/MyOrdersPage.tsx'));
 const OrderDetailsPage = lazy(() => import('./pages/orders/OrderDetailsPage.tsx'));
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage.tsx'));
+const AdminCancellationsPage = lazy(() => import('./pages/admin/AdminCancellationsPage.tsx'));
 const AdminOrdersPage = lazy(() => import('./pages/admin/AdminOrdersPage.tsx'));
 const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage.tsx'));
 const AdminProfilePage = lazy(() => import('./pages/admin/AdminProfilePage.tsx'));
@@ -40,6 +41,7 @@ const SellerProducts = lazy(() => import('./pages/seller/SellerProducts.tsx'));
 const SellerProductForm = lazy(() => import('./pages/seller/SellerProductForm.tsx'));
 const SellerOrders = lazy(() => import('./pages/seller/SellerOrders.tsx'));
 const SellerOrderDetails = lazy(() => import('./pages/seller/SellerOrderDetails.tsx'));
+const SellerInventory = lazy(() => import('./pages/seller/SellerInventory.tsx'));
 const SellerShop = lazy(() => import('./pages/seller/SellerShop.tsx'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'));
 
@@ -94,6 +96,7 @@ export default function App() {
                 <Route path="admin/profile" element={<AdminProfilePage />} />
                 <Route path="admin/dashboard" element={<AdminDashboardPage />} />
                 <Route path="admin/orders" element={<AdminOrdersPage />} />
+                <Route path="admin/cancellations" element={<AdminCancellationsPage />} />
                 <Route path="admin/sellers" element={<AdminSellersPage />} />
                 <Route path="admin/products" element={<AdminProductsPage />} />
                 <Route path="admin/products/new" element={<AdminProductFormPage />} />
@@ -111,6 +114,7 @@ export default function App() {
                 <Route path="products/:id/edit" element={<SellerProductForm />} />
                 <Route path="orders" element={<SellerOrders />} />
                 <Route path="orders/:id" element={<SellerOrderDetails />} />
+                <Route path="inventory" element={<SellerInventory />} />
                 <Route path="shop" element={<SellerShop />} />
               </Route>
             </Route>

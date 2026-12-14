@@ -1,8 +1,16 @@
-import type { FulfillmentStatus } from '@shopsphere/shared';
+import type { CancelReason, FulfillmentStatus } from '@shopsphere/shared';
 import type mongoose from 'mongoose';
-import Order, { type FulfillmentEvent, type OrderEvent } from '../models/Order.ts';
+import Order, {
+  CANCEL_REASON_LABELS,
+  type CancellationDoc,
+  type CancellationEvent,
+  type CancelRequestRecord,
+  type FulfillmentEvent,
+  type OrderEvent,
+} from '../models/Order.ts';
 import User from '../models/User.js';
 import type { EmailData, EmailTemplate } from '../views/emails/index.ts';
+import type { CancellationEmailData } from '../views/emails/cancellationEmails.ts';
 import type { OrderEmailData, Shipment } from '../views/emails/orderEmails.ts';
 import { queueEmail } from './emailService.ts';
 
@@ -16,14 +24,15 @@ import { queueEmail } from './emailService.ts';
 // marks a cash on delivery order as delivered or confirms its payment, later in the verified callback of
 // a payment gateway.
 //
-// An event is about the whole order ('shipped'), or about the part of one seller ('shipped:<part id>').
+// An event is about the whole order ('shipped'), about the part of one seller ('shipped:<part id>'), or about
+// a cancellation ('cancellation:<its id>'), which the sellers of the items hear about too.
 
 interface OrderDoc {
   _id: mongoose.Types.ObjectId;
   user: mongoose.Types.ObjectId;
   orderNumber: string;
   createdAt: Date;
-  items: (OrderEmailData['items'][number] & { seller?: mongoose.Types.ObjectId })[];
+  items: (OrderEmailData['items'][number] & { seller?: mongoose.Types.ObjectId; cancelledQuantity?: number })[];
   shippingAddress: OrderEmailData['shippingAddress'];
   paymentMethod: string;
   paymentStatus: string;
@@ -33,17 +42,21 @@ interface OrderDoc {
   discount?: number;
   couponCode?: string;
   total: number;
+  status: string;
   shipment?: Shipment;
   statusHistory: { status: string; at: Date }[];
   fulfillments: {
     _id: mongoose.Types.ObjectId;
     seller?: mongoose.Types.ObjectId;
     shopName: string;
+    status: FulfillmentStatus;
     statusHistory: { status: FulfillmentStatus; at: Date }[];
     shipment?: Shipment;
     cancelReason?: string;
+    cancelRequest?: CancelRequestRecord;
   }[];
-  pendingEmails?: (OrderEvent | FulfillmentEvent)[];
+  cancellations?: CancellationDoc[];
+  pendingEmails?: (OrderEvent | FulfillmentEvent | CancellationEvent)[];
 }
 
 const TEMPLATES: Record<OrderEvent, EmailTemplate> = {
@@ -73,6 +86,14 @@ const emailData = (order: OrderDoc, name: string, event: OrderEvent) => ({
   status: event,
 });
 
+type Items = OrderDoc['items'];
+
+/** Without what was cancelled one by one. */
+const stillOrdered = (items: Items, status: FulfillmentStatus) =>
+  items
+    .map(({ title, image, price, quantity, cancelledQuantity = 0 }) => ({ title, image, price, quantity: status === 'cancelled' ? quantity : quantity - cancelledQuantity }))
+    .filter((i) => i.quantity > 0);
+
 /** null when the order has no such part, or it never had that status. */
 const packageEmailData = (order: OrderDoc, name: string, status: string, partId: string) => {
   const part = order.fulfillments.find((f) => String(f._id) === partId);
@@ -81,7 +102,7 @@ const packageEmailData = (order: OrderDoc, name: string, status: string, partId:
   const items = order.items.filter((i) => String(i.seller ?? '') === String(part.seller ?? ''));
   return {
     ...emailData(order, name, 'placed'),
-    items: items.map(({ title, image, price, quantity }) => ({ title, image, price, quantity })),
+    items: stillOrdered(items, part.status),
     shopName: part.shopName,
     previousStatus: part.statusHistory[step - 1]?.status ?? null,
     status: part.statusHistory[step].status,
@@ -92,6 +113,94 @@ const packageEmailData = (order: OrderDoc, name: string, status: string, partId:
     orderCancelled: order.statusHistory.some((e) => e.status === 'cancelled'),
   };
 };
+
+// ---------- Cancellations ----------
+
+export const reasonText = (reason: CancelReason, description?: string) => {
+  const label = CANCEL_REASON_LABELS[reason] ?? reason;
+  if (!description) return label;
+  return reason === 'other' ? description : `${label}: ${description}`;
+};
+
+type SellerId = mongoose.Types.ObjectId | undefined;
+const sameSeller = (a: SellerId, b: SellerId) => String(a ?? '') === String(b ?? '');
+const capital = (status: string) => status.charAt(0).toUpperCase() + status.slice(1).replaceAll('_', ' ');
+
+interface CancellationMail {
+  /** undefined: the customer. */
+  seller?: mongoose.Types.ObjectId;
+  data: Omit<CancellationEmailData, 'name'>;
+}
+
+const cancellationMails = (order: OrderDoc, kind: string, id: string): CancellationMail[] => {
+  const orderCancelled = order.statusHistory.some((e) => e.status === 'cancelled');
+  const base = { orderId: String(order._id), orderNumber: order.orderNumber, orderCancelled, total: order.total, refund: null };
+
+  if (kind === 'cancel_asked' || kind === 'cancel_declined') {
+    const part = order.fulfillments.find((f) => String(f._id) === id);
+    const request = part?.cancelRequest;
+    const asked = kind === 'cancel_asked';
+    // ShopSphere's own products: admins see the request in their list.
+    if (!part || !request || (asked && !part.seller)) return [];
+    return [
+      {
+        ...(asked && { seller: part.seller }),
+        data: {
+          ...base,
+          to: asked ? 'seller' : 'customer',
+          event: asked ? 'asked' : 'declined',
+          items: stillOrdered(order.items.filter((i) => sameSeller(i.seller, part.seller)), part.status),
+          reason: reasonText(request.reason, request.description),
+          by: '',
+          status: capital(part.status),
+          at: asked ? request.at : (request.answeredAt ?? request.at),
+          ...(!asked && request.answer && { answer: request.answer }),
+        },
+      },
+    ];
+  }
+
+  const c = order.cancellations?.find((x) => String(x._id) === id);
+  if (!c) return [];
+  const shopOf = (seller: SellerId) => order.fulfillments.find((f) => sameSeller(f.seller, seller))?.shopName || 'The seller';
+  const itemsFor = (items: CancellationDoc['items']) => items.map(({ title, image = '', price, quantity }) => ({ title, image, price, quantity }));
+  const about = { ...base, reason: reasonText(c.reason, c.description) };
+  const customer: CancellationMail = {
+    data: {
+      ...about,
+      to: 'customer',
+      event: kind === 'refunded' ? 'refunded' : 'cancelled',
+      items: itemsFor(c.items),
+      // A request that was accepted is the customer's own wish.
+      by: c.role === 'customer' || c.requested ? '' : c.role === 'seller' ? shopOf(c.by) : 'ShopSphere',
+      status: order.status === 'cancelled' ? 'Cancelled' : 'Partially cancelled',
+      at: kind === 'refunded' ? (c.refund?.updatedAt ?? c.at) : c.at,
+      refund: c.refund ? { status: kind === 'refunded' ? 'refunded' : 'pending', amount: c.refund.amount, reference: c.refund.reference ?? '' } : null,
+    },
+  };
+  if (kind === 'refunded') return [customer];
+
+  const sellers = new Map(c.items.flatMap((i) => (i.seller && !i.seller.equals(c.by) ? [[String(i.seller), i.seller] as const] : [])));
+  return [
+    customer,
+    ...[...sellers.values()].map((seller): CancellationMail => ({
+      seller,
+      data: {
+        ...about,
+        to: 'seller',
+        event: 'cancelled',
+        items: itemsFor(c.items.filter((i) => i.seller?.equals(seller))),
+        by: c.role === 'customer' ? 'The customer' : 'ShopSphere',
+        status: order.fulfillments.some((f) => f.seller?.equals(seller) && f.status === 'cancelled') ? 'Cancelled' : 'Partially cancelled',
+        at: c.at,
+      },
+    })),
+  ];
+};
+
+const CANCELLATION_EVENTS = ['cancellation', 'refunded', 'cancel_asked', 'cancel_declined'];
+
+// ---------- Sending ----------
 
 /** Template and data for one event; null when there is nothing to tell. */
 const emailFor = (order: OrderDoc, name: string, event: OrderEvent | FulfillmentEvent) => {
@@ -108,19 +217,32 @@ export const queueOrderEmails = async (orderId: mongoose.Types.ObjectId | string
   try {
     const order = (await Order.findById(orderId).select('+pendingEmails').lean()) as unknown as OrderDoc | null;
     if (!order?.pendingEmails?.length) return;
-    const user = (await User.findById(order.user).select('name email').lean()) as { name: string; email: string } | null;
+    const accountOf = (id: mongoose.Types.ObjectId) =>
+      User.findById(id).select('name email').lean() as unknown as Promise<{ name: string; email: string } | null>;
+    const user = await accountOf(order.user);
 
     for (const event of order.pendingEmails) {
-      // A deleted account has nobody to tell.
-      const email = user && emailFor(order, user.name, event);
-      const done =
-        !email ||
-        (await queueEmail({
-          key: `order:${order._id}:${event}`,
-          to: user.email,
-          template: email.template,
-          data: email.data as EmailData<EmailTemplate>,
-        }));
+      const key = `order:${order._id}:${event}`;
+      const [kind, id] = event.split(':');
+      let done = true;
+      if (CANCELLATION_EVENTS.includes(kind)) {
+        for (const { seller, data } of cancellationMails(order, kind, id)) {
+          const person = seller ? await accountOf(seller) : user;
+          const saved =
+            !person ||
+            (await queueEmail({
+              key: seller ? `${key}:${seller}` : key,
+              to: person.email,
+              template: 'cancellation',
+              data: { ...data, name: person.name },
+            }));
+          done &&= saved;
+        }
+      } else {
+        // A deleted account has nobody to tell.
+        const email = user && emailFor(order, user.name, event as OrderEvent | FulfillmentEvent);
+        if (email) done = await queueEmail({ key, to: user.email, template: email.template, data: email.data as EmailData<EmailTemplate> });
+      }
       if (done) await Order.updateOne({ _id: order._id }, { $pull: { pendingEmails: event } }, { timestamps: false });
     }
   } catch (err) {

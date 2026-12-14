@@ -1,4 +1,4 @@
-import type { ConfirmPaymentRequest, CreateOrderRequest, OrderStatus, Shipment } from '@shopsphere/shared';
+import type { ConfirmPaymentRequest, CreateOrderRequest, Shipment, UpdateOrderStatusRequest } from '@shopsphere/shared';
 import * as z from 'zod';
 import { ORDER_STATUSES, PAYMENT_METHODS } from '../models/Order.ts';
 import { cartItems } from './cartValidator.ts';
@@ -8,6 +8,8 @@ import { cleanCouponCode } from './couponValidator.ts';
 // What the order endpoints (/api/orders) accept.
 
 const REQUEST_ID = 'requestId must be 16 to 64 letters, digits or dashes';
+/** Chosen by the browser, so that sending something twice does it once. */
+export const requestId = z.string(REQUEST_ID).regex(/^[\w-]{16,64}$/, REQUEST_ID);
 
 // POST /api/orders
 // No prices, discount, total or payment status: those are refused, and worked out by the server.
@@ -20,11 +22,11 @@ export const placeOrderRequest = {
       (v) => v || undefined,
       z.string('Invalid coupon code.').overwrite(cleanCouponCode).min(1, 'Invalid coupon code.').optional(),
     ),
-    requestId: z.string(REQUEST_ID).regex(/^[\w-]{16,64}$/, REQUEST_ID).optional(),
+    requestId: requestId.optional(),
   }) satisfies z.ZodType<CreateOrderRequest>,
 };
 
-const orderParams = z.object({ id: idInUrl('Order not found', 'NOT_FOUND', 404) });
+export const orderParams = z.object({ id: idInUrl('Order not found', 'NOT_FOUND', 404) });
 
 // GET /api/orders/:id
 export const orderRequest = { params: orderParams };
@@ -37,6 +39,10 @@ export const myOrdersRequest = { query: z.object(paging(10)) };
 const lowerCase = (v: unknown) => (typeof v === 'string' ? v.toLowerCase() : v);
 
 const orderStatus = z.preprocess(lowerCase, z.enum(ORDER_STATUSES, `Status must be one of: ${ORDER_STATUSES.join(', ')}`));
+
+// Cancelling needs a reason: cancellationValidator.ts.
+const SETTABLE = ORDER_STATUSES.filter((s) => s !== 'cancelled');
+const settableStatus = z.preprocess(lowerCase, z.enum(SETTABLE, `Status must be one of: ${SETTABLE.join(', ')}`));
 
 // GET /api/orders
 export const listOrdersRequest = {
@@ -80,9 +86,9 @@ export const filledIn = (details: Record<string, string | undefined> = {}): Ship
 export const updateOrderStatusRequest = {
   params: orderParams,
   body: z
-    .strictObject({ status: orderStatus, shipment: shipmentDetails.optional(), fulfillmentId: objectId('Package not found').optional() })
+    .strictObject({ status: settableStatus, shipment: shipmentDetails.optional(), fulfillmentId: objectId('Package not found').optional() })
     // Shipping details belong to the moment an order is shipped.
-    .transform(({ status, shipment, fulfillmentId }): { status: OrderStatus; shipment?: Shipment; fulfillmentId?: string } => ({
+    .transform(({ status, shipment, fulfillmentId }): UpdateOrderStatusRequest => ({
       status,
       fulfillmentId,
       shipment: status === 'shipped' ? filledIn(shipment) : undefined,

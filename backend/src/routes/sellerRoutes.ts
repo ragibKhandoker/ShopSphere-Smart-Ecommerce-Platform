@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { answerMyCancelRequest, cancelMyPart, getMyInventoryTransactions } from '../controllers/cancellationController.ts';
 import {
   deleteShopPhoto,
   getMyProduct,
@@ -9,7 +10,6 @@ import {
   updateShop,
 } from '../controllers/sellerController.ts';
 import {
-  cancelSellerOrder,
   getSellerOrder,
   getSellerOrderHistory,
   getSellerOrders,
@@ -20,8 +20,8 @@ import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
 import { sellerOrderLimiter, shopWriteLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { shopPhotoUpload } from '../middleware/uploadMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
+import { answerCancelRequestRequest, cancelSellerOrderRequest, listInventoryTransactionsRequest } from '../validators/cancellationValidator.ts';
 import {
-  cancelSellerOrderRequest,
   listSellerOrdersRequest,
   listSellerProductsRequest,
   sellerOrderRequest,
@@ -52,6 +52,8 @@ router.get('/orders/stats', getSellerOrderStats);
 router.get('/orders/:id', validateRequest(sellerOrderRequest), getSellerOrder);
 router.get('/orders/:id/history', validateRequest(sellerOrderRequest), getSellerOrderHistory);
 router.patch('/orders/:id/status', sellerOrderLimiter, validateRequest(updateSellerOrderRequest), updateSellerOrder);
-router.post('/orders/:id/cancel', sellerOrderLimiter, validateRequest(cancelSellerOrderRequest), cancelSellerOrder);
+router.post('/orders/:id/cancel', sellerOrderLimiter, validateRequest(cancelSellerOrderRequest), cancelMyPart);
+router.post('/orders/:id/cancellation-request', sellerOrderLimiter, validateRequest(answerCancelRequestRequest), answerMyCancelRequest);
+router.get('/inventory/transactions', validateRequest(listInventoryTransactionsRequest), getMyInventoryTransactions);
 
 export default router;

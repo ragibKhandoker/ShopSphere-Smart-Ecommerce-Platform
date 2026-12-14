@@ -14,6 +14,16 @@ import type {
   ApiError,
   ApiErrorCode,
   Banner,
+  Cancellation,
+  CancellationRecord,
+  CancelledItem,
+  CancelReason,
+  CancelRequest,
+  CancelRequestRecord,
+  CustomerCancelReason,
+  InventoryTransaction,
+  Refund,
+  SellerCancellation,
   Category,
   Coupon,
   CouponQuote,
@@ -331,6 +341,39 @@ const orderStatus = oneOf('placed', 'shipped', 'delivered', 'cancelled');
 const paymentStatus = oneOf('pending', 'paid', 'failed', 'refunded');
 const fulfillmentStatus = oneOf('pending', 'confirmed', 'processing', 'packed', 'shipped', 'out_for_delivery', 'delivered', 'cancelled', 'returned');
 const shipment = obj<Shipment>({ courier: opt(str), trackingNumber: opt(str), trackingUrl: opt(str), estimatedDelivery: opt(str) });
+const by = oneOf('customer', 'seller', 'admin');
+const cancelReason = oneOf<CancelReason>(
+  'changed_mind', 'ordered_by_mistake', 'found_better_price', 'delivery_too_slow', 'wrong_product', 'out_of_stock', 'unavailable', 'pricing_error',
+  'unable_to_fulfil', 'fraud', 'payment_issue', 'policy_violation', 'customer_request', 'seller_dispute', 'other',
+);
+const refundStatus = oneOf('pending', 'processing', 'refunded', 'failed');
+const cancelRequestFields = {
+  status: oneOf('open', 'accepted', 'declined'),
+  reason: oneOf<CustomerCancelReason>('changed_mind', 'ordered_by_mistake', 'found_better_price', 'delivery_too_slow', 'wrong_product', 'other'),
+  description: str,
+  at: iso,
+  answer: str,
+  answeredAt: orNull(iso),
+};
+const cancelRequest = obj<CancelRequest>(cancelRequestFields);
+const sellerCancellationFields = {
+  id: str,
+  at: iso,
+  by,
+  reason: cancelReason,
+  description: str,
+  requested: bool,
+  override: bool,
+  items: list(obj<CancelledItem>({ product: str, title: str, image: str, price: num, quantity: num, previousStatus: fulfillmentStatus })),
+  amount: num,
+  stockRestoredAt: orNull(iso),
+};
+const cancellationFields = {
+  ...sellerCancellationFields,
+  type: oneOf('order', 'items'),
+  refund: orNull(obj<Refund>({ status: refundStatus, amount: num, updatedAt: iso, reference: str })),
+};
+const cancellation = obj<Cancellation>(cancellationFields);
 const fulfillment = obj<Fulfillment>({
   id: str,
   seller: opt(str),
@@ -340,13 +383,15 @@ const fulfillment = obj<Fulfillment>({
   subtotal: num,
   shipment: opt(shipment),
   cancelReason: opt(str),
+  customerCancel: oneOf('cancel', 'request', 'none'),
+  cancelRequest: opt(cancelRequest),
 });
 const order = (customer: Check<Order['user']>) =>
   obj<Order>({
     id: str,
     orderNumber: str,
     user: customer,
-    items: list(obj<OrderItem>({ product: str, title: str, brand: str, image: str, price: num, quantity: num, seller: opt(str) })),
+    items: list(obj<OrderItem>({ product: str, title: str, brand: str, image: str, price: num, quantity: num, cancelledQuantity: num, seller: opt(str) })),
     shippingAddress: obj(shippingAddress),
     paymentMethod: oneOf('cod'),
     paymentStatus,
@@ -356,18 +401,21 @@ const order = (customer: Check<Order['user']>) =>
     discount: num,
     couponCode: opt(str),
     cancelledAmount: num,
+    refundAmount: num,
     total: num,
     status: orderStatus,
     statusHistory: list(obj({ status: orderStatus, at: iso })),
     shipment: opt(shipment),
     fulfillments: list(fulfillment),
+    partiallyCancelled: bool,
+    cancellations: list(cancellation),
     createdAt: iso,
     updatedAt: iso,
   });
 const ownOrder = order(str);
 const adminOrder = order(orNull(obj<Exclude<Order['user'], string | null>>({ id: str, name: str, email: str })));
 const settable = oneOf('confirmed', 'processing', 'packed', 'shipped', 'out_for_delivery', 'delivered');
-const sellerOrderItem = { productId: str, title: str, image: str, price: num, quantity: num };
+const sellerOrderItem = { productId: str, title: str, image: str, price: num, quantity: num, cancelledQuantity: num };
 const sellerOrderFields = {
   id: str,
   orderNumber: str,
@@ -376,6 +424,7 @@ const sellerOrderFields = {
   statusAt: iso,
   nextStatuses: list(settable),
   canCancel: bool,
+  cancelRequested: bool,
   paymentMethod: oneOf('cod'),
   paymentStatus,
   customerName: str,
@@ -393,6 +442,8 @@ const sellerOrderDetails = obj<SellerOrderDetails>({
   paidAt: orNull(iso),
   shipment: orNull(shipment),
   cancellation: orNull(obj({ reason: str, by: updatedByRole, at: iso })),
+  cancellations: list(obj<SellerCancellation>({ ...sellerCancellationFields, refundStatus: orNull(refundStatus) })),
+  cancelRequest: orNull(cancelRequest),
   history: list(sellerOrderEvent),
 });
 const sellerOrderStats = obj<SellerOrderStats>({
@@ -413,6 +464,31 @@ const sellerOrderStats = obj<SellerOrderStats>({
   averageOrderValue: num,
   paymentsReceived: num,
   paymentsDue: num,
+});
+
+const orderSummary = obj<CancellationRecord['order']>({ id: str, orderNumber: str, status: orderStatus, paymentStatus });
+const cancellationRecord = obj<CancellationRecord>({ ...cancellationFields, order: orderSummary, customerName: str, byName: str, shops: list(str) });
+const cancelRequestRecord = obj<CancelRequestRecord>({
+  ...cancelRequestFields,
+  order: orderSummary,
+  customerName: str,
+  fulfillmentId: str,
+  shopName: str,
+  partStatus: fulfillmentStatus,
+  items: list(obj({ title: str, quantity: num })),
+});
+const inventoryTransaction = obj<InventoryTransaction>({
+  id: str,
+  type: oneOf('STOCK_DEDUCTED', 'STOCK_RESTORED'),
+  reason: oneOf('ORDER_PLACED', 'ORDER_CANCELLED'),
+  product: str,
+  title: str,
+  order: str,
+  orderNumber: str,
+  quantity: num,
+  previousStock: orNull(num),
+  newStock: orNull(num),
+  at: iso,
 });
 
 const couponTerms = {
@@ -671,6 +747,46 @@ describe('replies match the contract', () => {
     list(adminCoupon)((await ok('get', '/admin/coupons', 'admin')).coupons, 'admin coupons');
   });
 
+  it('cancelling, refunds and stock movements', async () => {
+    const { order } = await ok('post', '/orders', 'customer', { items: [{ productId: sellerProductId, quantity: 2 }, { productId, quantity: 1 }], addressId, paymentMethod: 'cod' });
+    const url = `/orders/${order.id}`;
+    const items = [{ productId: sellerProductId, quantity: 1 }];
+    ownOrder((await ok('post', `${url}/cancel`, 'customer', { reason: 'changed_mind', items })).order, 'partly cancelled');
+    for (const status of ['confirmed', 'processing']) await ok('patch', `/seller${url}/status`, 'seller', { status });
+    const fulfillmentId = order.fulfillments.find((f: Fulfillment) => f.seller).id;
+    ownOrder((await ok('post', `${url}/cancellation-requests`, 'customer', { fulfillmentId, reason: 'wrong_product' })).order, 'asked');
+    const waiting = await ok('get', '/admin/cancellation-requests', 'admin');
+    paging(waiting, 'page');
+    assert.equal(waiting.requests.length, 1);
+    list(cancelRequestRecord)(waiting.requests, 'requests');
+    sellerOrderDetails((await ok('post', `/seller${url}/cancellation-request`, 'seller', { decision: 'decline', answer: 'Already packed' })).order, 'declined');
+    sellerOrderDetails((await ok('post', `/seller${url}/cancel`, 'seller', { reason: 'out_of_stock' })).order, 'cancelled by the seller');
+    for (const status of ['shipped', 'delivered']) await ok('patch', `${url}/status`, 'admin', { status });
+    const undone = await ok('post', `/admin${url}/cancel`, 'admin', { reason: 'seller_dispute', override: true, description: 'It arrived broken', items: [{ productId, quantity: 1 }] });
+    adminOrder(undone.order, 'cancelled by an admin');
+    const last = undone.order.cancellations.at(-1);
+    assert.ok(last.refund);
+    adminOrder((await ok('patch', `/admin${url}/cancellations/${last.id}/refund`, 'admin', { status: 'refunded' })).order, 'refunded');
+    const { cancellations } = await ok('get', `${url}/cancellation-history`, 'customer');
+    assert.equal(cancellations.length, 3);
+    list(cancellation)(cancellations, 'history');
+    const all = await ok('get', '/admin/cancellations', 'admin');
+    paging(all, 'page');
+    num(all.openRequests, 'openRequests');
+    num(all.openRefunds, 'openRefunds');
+    list(cancellationRecord)(all.cancellations, 'all cancellations');
+    for (const who of ['seller', 'admin'] as const) {
+      const movements = await ok('get', `/${who}/inventory/transactions`, who);
+      paging(movements, 'page');
+      assert.ok(movements.transactions.length > 2);
+      list(inventoryTransaction)(movements.transactions, 'stock movements');
+    }
+    // What a product remembers about cancellations stays inside.
+    for (const [path, who] of [['/products'], ['/admin/products', 'admin'], ['/seller/products', 'seller']] as [string, Who?][]) {
+      assert.doesNotMatch(JSON.stringify(await ok('get', path, who)), /restockRefs/, path);
+    }
+  });
+
   it('seller center, seller review, dashboard and the home page', async () => {
     const overview = await ok('get', '/seller/overview', 'seller');
     sellerInfo(overview.seller, 'seller');
@@ -680,7 +796,7 @@ describe('replies match the contract', () => {
     list(sellerApplication)(review.sellers, 'sellers');
     const stats = await ok('get', '/admin/dashboard/stats?range=7d', 'admin');
     iso(stats.generatedAt, 'generatedAt');
-    assert.equal(stats.recentOrders[0].id, orderId);
+    assert.ok(stats.recentOrders.some((o: { id: string }) => o.id === orderId));
 
     await Banner_.create({ placement: 'hero', title: 'Sale', image: 'https://example.com/b.jpg' });
     await Testimonial_.create({ name: 'Rahim', text: 'Great' });

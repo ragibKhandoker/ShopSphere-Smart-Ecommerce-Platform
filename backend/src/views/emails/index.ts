@@ -1,4 +1,5 @@
 import { securityAlertEmail, welcomeEmail } from './accountEmails.ts';
+import { cancellationEmail } from './cancellationEmails.ts';
 import { orderConfirmationEmail, orderShippedEmail, orderStatusEmail, packageUpdateEmail, paymentConfirmationEmail } from './orderEmails.ts';
 
 // Every email the queue can send, by the name stored with the job. Each takes plain data and returns
@@ -11,6 +12,7 @@ export const EMAIL_TEMPLATES = {
   orderShipped: orderShippedEmail,
   orderStatus: orderStatusEmail,
   packageUpdate: packageUpdateEmail,
+  cancellation: cancellationEmail,
 };
 
 export type EmailTemplate = keyof typeof EMAIL_TEMPLATES;

@@ -1,12 +1,12 @@
-import { ImageOff, MapPin } from 'lucide-react';
+import { MapPin, MessageSquareWarning } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { SellerOrder } from '../../../types/seller.ts';
 import { formatPrice } from '../../../utils/format.js';
-import { fixedImg } from '../../../utils/image.js';
-import { formatDateTime, PAYMENT_LABELS } from '../../../utils/orderStatus.ts';
+import { formatDateTime, PAYMENT_LABELS, unitsOf } from '../../../utils/orderStatus.ts';
 import { nextStepLabel } from '../../../utils/sellerOrders.ts';
 import Avatar from '../../account/Avatar.tsx';
 import FulfillmentBadge from '../../orders/FulfillmentBadge.tsx';
+import ItemPhoto from '../../orders/ItemPhoto.tsx';
 import PaymentPill from '../../orders/PaymentPill.tsx';
 
 interface SellerOrderTableProps {
@@ -17,17 +17,6 @@ interface SellerOrderTableProps {
 }
 
 const SHOWN = 2;
-
-/** The photo of an order line, also when the product had none. */
-export function ItemPhoto({ image, size }: { image: string; size: number }) {
-  return image ? (
-    <img className="so-photo" {...fixedImg(image, size)} width={size} height={size} alt="" loading="lazy" decoding="async" />
-  ) : (
-    <span className="so-photo" style={{ width: size, height: size }} aria-hidden="true">
-      <ImageOff size={16} />
-    </span>
-  );
-}
 
 // A table on wide screens, cards on tablets and phones (admin-table in orders.css).
 export default function SellerOrderTable({ orders, loading, onUpdate, onCancel }: SellerOrderTableProps) {
@@ -76,7 +65,10 @@ export default function SellerOrderTable({ orders, loading, onUpdate, onCancel }
                       <div>
                         <span title={i.title}>{i.title}</span>
                         <small>
-                          {formatPrice(i.price)} × {i.quantity}
+                          {formatPrice(i.price)} × {unitsOf(i)}
+                          {o.status !== 'cancelled' && i.cancelledQuantity > 0 && (
+                            <em className="cancelled-note">{i.cancelledQuantity === i.quantity ? 'cancelled' : `${i.cancelledQuantity} cancelled`}</em>
+                          )}
                         </small>
                       </div>
                     </li>
@@ -99,6 +91,11 @@ export default function SellerOrderTable({ orders, loading, onUpdate, onCancel }
                 <div className="so-status">
                   <FulfillmentBadge status={o.status} />
                   <small>{formatDateTime(o.statusAt)}</small>
+                  {o.cancelRequested && (
+                    <Link to={`/seller/orders/${o.id}`} className="request-flag">
+                      <MessageSquareWarning size={13} aria-hidden="true" /> Wants to cancel
+                    </Link>
+                  )}
                 </div>
               </td>
               <td className="so-actions">

@@ -63,6 +63,8 @@ const productSchema = new mongoose.Schema(
     stock: { type: Number, default: 0, min: 0 },
     lowStockThreshold: { type: Number, default: DEFAULT_LOW_STOCK, min: 0 },
     sold: { type: Number, default: 0, min: 0 },
+    // The latest cancellations that put some of it back in stock, so none does so twice (services/inventory.ts).
+    restockRefs: { type: [String], default: undefined, select: false },
     // The main photo's URL, kept in step with `images` (cards, cart and orders use it).
     // Required unless the product is a draft or archived (set below).
     image: { type: String },

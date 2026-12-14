@@ -62,7 +62,7 @@ A sign-in from a new browser is also emailed to the owner, who can revoke device
 
 ## Emails
 
-Customers get a welcome email, order confirmation, shipping (with tracking), delivered / cancelled, payment receipt
+Customers get a welcome email, order confirmation, shipping (with tracking), delivered / cancelled, refund, payment receipt
 and security alerts, through a queue with retries and no duplicates. Preview them with
 `npm run email:preview` in `backend`. Setup, rules and testing: [docs/EMAIL.md](docs/EMAIL.md).
 
@@ -95,6 +95,12 @@ a Follow button. Rules and full API: [docs/STORES.md](docs/STORES.md).
 
 Sellers move their own part of each order from pending to delivered, or cancel it, at `/seller/orders`. Customers follow
 each package. Statuses, payment and full API: [docs/SELLER_ORDERS.md](docs/SELLER_ORDERS.md).
+
+## Cancelling orders
+
+Customers, sellers and admins can cancel orders or single items, each within their own rules. Stock goes back by itself
+exactly once, refunds are tracked separately, and everything stays in a history:
+[docs/CANCELLATIONS.md](docs/CANCELLATIONS.md).
 
 ## Wishlist
 
@@ -189,6 +195,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | GET    | `/api/stores/:slug`      | A seller's public store; also `/stats`, `/products`, `/reviews`, `/follow` 🔒 and `/view`: see [docs/STORES.md](docs/STORES.md) |
 | PUT    | `/api/reviews`           | 🔒 Review a delivered product of a seller; `GET /mine`, `DELETE /:productId` |
 | GET    | `/api/seller/orders`     | 🔒 Seller: own orders; also `/stats`, `/:id`, `/:id/history`, `PATCH /:id/status`, `POST /:id/cancel`: see [docs/SELLER_ORDERS.md](docs/SELLER_ORDERS.md) |
+| POST   | `/api/orders/:id/cancel` | 🔒 Customer: own order or items; also for sellers (`/api/seller/orders/:id/cancel`) and admins (`/api/admin/orders/:id/cancel`, `GET /api/admin/cancellations`): see [docs/CANCELLATIONS.md](docs/CANCELLATIONS.md) |
 | PATCH  | `/api/orders/:id/payment` | 🔒 Admin: the cash of a delivered order arrived                      |
 | GET    | `/api/categories`, `/api/categories/tree` | Active categories with live `productCount` (flat / nested) |
 | GET    | `/api/categories/slug/:slug` | One category, its breadcrumb and sub-categories                  |

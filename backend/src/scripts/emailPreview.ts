@@ -9,6 +9,7 @@ import { sendMail } from '../config/mailer.ts';
 import { EMAIL_RE } from '../validators/commonValidator.ts';
 import { verificationCodeEmail, passwordResetCodeEmail, twoStepCodeEmail } from '../views/emails/authEmails.ts';
 import { renderEmail, type RenderedEmail } from '../views/emails/index.ts';
+import type { CancellationEmailData } from '../views/emails/cancellationEmails.ts';
 import type { OrderEmailData } from '../views/emails/orderEmails.ts';
 
 const name = 'Rahim Ahmed';
@@ -34,6 +35,23 @@ const inThreeDays = new Date(now.getTime() + 3 * 86_400_000).toISOString().slice
 const shipment = { courier: 'Example Courier', trackingNumber: 'EX123456789', trackingUrl: 'https://example.com/track/EX123456789', estimatedDelivery: inThreeDays };
 
 const part = { shopName: 'Gadget House', partOfOrder: true, orderCancelled: false };
+
+const cancellation: CancellationEmailData = {
+  name,
+  to: 'customer',
+  event: 'cancelled',
+  orderId: order.orderId,
+  orderNumber: order.orderNumber,
+  items: order.items.slice(1, 2),
+  reason: 'Product out of stock: The last one was damaged in our store',
+  by: part.shopName,
+  status: 'Partially cancelled',
+  orderCancelled: false,
+  at: now,
+  total: 13240,
+  refund: null,
+};
+const refund = { status: 'pending' as const, amount: 6900, reference: '' };
 
 const coupon = { code: 'WELCOME-7KX92PAB', percent: 10, maxDiscount: 500, minPurchase: 1000, expiresAt: new Date(now.getTime() + 30 * 86_400_000) };
 
@@ -61,6 +79,12 @@ const samples: Record<string, RenderedEmail> = {
     status: 'cancelled',
     cancelReason: 'The last one was damaged in our store',
   }),
+  itemsCancelled: renderEmail('cancellation', cancellation),
+  orderCancelledByCustomer: renderEmail('cancellation', { ...cancellation, by: '', reason: 'Changed my mind', status: 'Cancelled', orderCancelled: true, refund, items: order.items }),
+  cancelledForSeller: renderEmail('cancellation', { ...cancellation, name: 'Karim', to: 'seller', by: 'The customer', reason: 'Changed my mind', status: 'Cancelled' }),
+  cancelRequestForSeller: renderEmail('cancellation', { ...cancellation, name: 'Karim', to: 'seller', event: 'asked', reason: 'Wrong product ordered', status: 'Processing' }),
+  cancelRequestDeclined: renderEmail('cancellation', { ...cancellation, event: 'declined', reason: 'Wrong product ordered', status: 'Packed', answer: 'The parcel is already with the courier' }),
+  refundSent: renderEmail('cancellation', { ...cancellation, event: 'refunded', refund: { status: 'refunded', amount: 6900, reference: 'BKASH-8F3K2' } }),
   paymentConfirmation: renderEmail('paymentConfirmation', { ...order, paid: true }),
   passwordChanged: renderEmail('securityAlert', { name, event: 'password_changed', at: now }),
   emailChanged: renderEmail('securityAlert', { name, event: 'email_changed', at: now, newEmail: 'ne***@example.com' }),

@@ -10,7 +10,7 @@ import { dashboardStatsRequest } from '../validators/dashboardValidator.ts';
 // MongoDB aggregation. Nothing is estimated or filled in on the frontend.
 //
 // Rules:
-// - Sales = sum of `total` of PAID orders, counted on the day they were paid
+// - Sales = sum of `total` of PAID orders, less what has to be given back for cancelled items, counted on the day they were paid
 //   (Cash on Delivery: the day it was delivered). Unpaid, cancelled and refunded orders never count.
 // - Customers = users with role "customer" (admins are left out).
 // - Days, weeks and months follow Bangladesh time (Asia/Dhaka, UTC+6, no daylight saving).
@@ -135,7 +135,7 @@ interface RecentOrderRow {
   _id: unknown;
   orderNumber: string;
   user?: { name?: string } | null;
-  items: { quantity: number }[];
+  items: { quantity: number; cancelledQuantity?: number }[];
   total: number;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
@@ -152,11 +152,11 @@ const orderStats = async (w: Window) => {
     {
       $project: {
         status: 1,
-        total: 1,
+        total: { $subtract: ['$total', { $ifNull: ['$refundAmount', 0] }] },
         createdAt: 1,
         deliveredAt: deliveredAtExpr,
         paidOn: {
-          $cond: [{ $eq: ['$paymentStatus', 'paid'] }, { $ifNull: ['$paidAt', { $ifNull: [deliveredAtExpr, '$createdAt'] }] }, null],
+          $cond: [{ $and: [{ $eq: ['$paymentStatus', 'paid'] }, { $or: [{ $gt: ['$total', { $ifNull: ['$refundAmount', 0] }] }, { $eq: ['$total', 0] }] }] }, { $ifNull: ['$paidAt', { $ifNull: [deliveredAtExpr, '$createdAt'] }] }, null],
         },
       },
     },
@@ -229,7 +229,7 @@ const recentOrders = async () => {
   const rows = (await Order.find()
     .sort({ createdAt: -1 })
     .limit(RECENT_ORDERS)
-    .select('orderNumber user items.quantity total status paymentStatus paymentMethod createdAt')
+    .select('orderNumber user items.quantity items.cancelledQuantity total status paymentStatus paymentMethod createdAt')
     .populate('user', 'name')
     .lean()) as unknown as RecentOrderRow[];
 
@@ -237,7 +237,8 @@ const recentOrders = async () => {
     id: String(o._id),
     orderNumber: o.orderNumber,
     customerName: o.user?.name ?? 'Deleted account',
-    itemCount: o.items.reduce((sum, i) => sum + i.quantity, 0),
+    // Of an order that is cancelled altogether: what was ordered.
+    itemCount: o.items.reduce((sum, i) => sum + i.quantity - (o.status === 'cancelled' ? 0 : (i.cancelledQuantity ?? 0)), 0),
     total: o.total,
     status: o.status,
     paymentStatus: o.paymentStatus,

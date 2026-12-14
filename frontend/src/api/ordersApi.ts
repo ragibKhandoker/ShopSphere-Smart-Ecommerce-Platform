@@ -2,6 +2,8 @@
 import type {
   AdminOrderListResponse,
   AdminOrderQuery,
+  AskToCancelRequest,
+  CancelOrderRequest,
   ConfirmPaymentRequest,
   CreateOrderRequest,
   OrderListResponse,
@@ -27,6 +29,13 @@ export const ordersApi = {
   mine: (page = 1, limit = 10) => request<OrderListResponse>(`/orders/my-orders${query({ page, limit })}`),
 
   get: (id: string) => request<OrderResponse>(`/orders/${encodeURIComponent(id)}`),
+
+  /** Everything that can still be cancelled, or only `items`. */
+  cancel: (id: string, data: CancelOrderRequest) => send<SaveOrderResponse>('POST', `/orders/${encodeURIComponent(id)}/cancel`, data),
+
+  /** For a part that the seller is already preparing. */
+  askToCancel: (id: string, data: AskToCancelRequest) =>
+    send<SaveOrderResponse>('POST', `/orders/${encodeURIComponent(id)}/cancellation-requests`, data),
 
   // ---------- Admin ----------
   all: (params: AdminOrderQuery = {}) => request<AdminOrderListResponse>(`/orders${query(params)}`),

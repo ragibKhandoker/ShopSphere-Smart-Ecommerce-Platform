@@ -1,18 +1,22 @@
 import { AlertCircle, ChevronLeft, ChevronRight, ClipboardList, Loader2, RefreshCw } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { cancellationApi } from '../../api/cancellationApi.ts';
 import { ordersApi } from '../../api/ordersApi.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
 import ConfirmDialog from '../../components/common/ConfirmDialog.tsx';
-import AdminOrderParts, { PartSteps } from '../../components/orders/AdminOrderParts.tsx';
+import AdminOrderParts, { PartSteps, RequestFlag } from '../../components/orders/AdminOrderParts.tsx';
+import CancelItemsDialog, { type CancelInput } from '../../components/orders/CancelItemsDialog.tsx';
 import OrderStatusBadge from '../../components/orders/OrderStatusBadge.tsx';
+import PartlyCancelled from '../../components/orders/PartlyCancelled.tsx';
 import PaymentPill from '../../components/orders/PaymentPill.tsx';
 import ShipOrderDialog from '../../components/orders/ShipOrderDialog.tsx';
 import { useShop } from '../../context/ShopContext.tsx';
 import type { Fulfillment, Order, OrderStatus, Shipment } from '../../types/order.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
+import { adminLines } from '../../utils/cancellation.ts';
 import { formatPrice } from '../../utils/format.js';
-import { FULFILLMENT_LABELS, NEXT_STATUSES, STATUS_LABELS, formatDateTime, itemCount } from '../../utils/orderStatus.ts';
+import { FULFILLMENT_LABELS, NEXT_STATUSES, STATUS_LABELS, formatDateTime, itemCount, type AdminStep } from '../../utils/orderStatus.ts';
 
 const PAGE_SIZE = 20;
 const FILTERS: (OrderStatus | 'all')[] = ['all', 'placed', 'shipped', 'delivered', 'cancelled'];
@@ -26,8 +30,8 @@ interface Target {
 const customerOf = (o: Order) => (typeof o.user === 'object' && o.user ? o.user : null);
 
 // /admin/orders: every order in the store, newest first, with buttons to move each one to
-// its next status (Placed → Shipped → Delivered, or Cancelled). Customers see the change
-// on their tracking page straight away. Sellers move their own parts along in the Seller Center; here
+// its next status (Placed → Shipped → Delivered), and to cancel it or some of its items. Customers see the
+// change on their tracking page straight away. Sellers move their own parts along in the Seller Center; here
 // an admin can step in for one part, and confirms the cash of orders that sellers delivered.
 export default function AdminOrdersPage() {
   const { notify } = useShop();
@@ -37,7 +41,8 @@ export default function AdminOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState('');
-  const [toCancel, setToCancel] = useState<Target | null>(null);
+  const [toCancel, setToCancel] = useState<(Target & { id: number }) | null>(null);
+  const [cancelErrors, setCancelErrors] = useState<Record<string, string | undefined>>({});
   const [toShip, setToShip] = useState<Target | null>(null);
   const [toConfirm, setToConfirm] = useState<Order | null>(null);
   const [shipErrors, setShipErrors] = useState<Record<string, string | undefined>>({});
@@ -66,7 +71,7 @@ export default function AdminOrdersPage() {
     load();
   };
 
-  const setStatus = async ({ order, part }: Target, status: OrderStatus, shipment?: Shipment) => {
+  const setStatus = async ({ order, part }: Target, status: AdminStep, shipment?: Shipment) => {
     setBusyId(order.id);
     setShipErrors({});
     try {
@@ -87,7 +92,30 @@ export default function AdminOrdersPage() {
       load();
     } finally {
       setBusyId('');
+    }
+  };
+
+  const startCancel = (target: Target) => {
+    setCancelErrors({});
+    setToCancel({ ...target, id: Date.now() });
+  };
+
+  const cancel = async (order: Order, input: CancelInput<'admin'>) => {
+    setBusyId(order.id);
+    setCancelErrors({});
+    try {
+      const res = await cancellationApi.cancel(order.id, input);
+      notify(`#${order.orderNumber}: ${res.message}. The stock is updated, and the customer and the sellers get an email.`, { title: 'Cancelled' });
+      saved(res.order);
       setToCancel(null);
+    } catch (err) {
+      const { message, fields } = readApiError(err);
+      if (Object.keys(fields).some((f) => f !== 'status')) return setCancelErrors(fields);
+      setToCancel(null);
+      notify(message, { title: 'Could not cancel', variant: 'info' });
+      load();
+    } finally {
+      setBusyId('');
     }
   };
 
@@ -106,8 +134,7 @@ export default function AdminOrdersPage() {
     }
   };
 
-  const step = (target: Target) => (status: OrderStatus) => {
-    if (status === 'cancelled') return setToCancel(target);
+  const step = (target: Target) => (status: AdminStep) => {
     if (status !== 'shipped') return setStatus(target, status);
     setShipErrors({});
     setToShip(target);
@@ -168,7 +195,7 @@ export default function AdminOrdersPage() {
       ) : (
         <>
           <div className={`admin-table-wrap ${loading ? 'is-loading' : ''}`}>
-            <table className="admin-table">
+            <table className="admin-table admin-orders">
               <thead>
                 <tr>
                   <th>Order</th>
@@ -185,6 +212,7 @@ export default function AdminOrdersPage() {
                   const next = NEXT_STATUSES[o.status];
                   const busy = busyId === o.id;
                   const only = o.fulfillments.length === 1 ? o.fulfillments[0] : null;
+                  const onCancel = adminLines(o).length ? () => startCancel({ order: o }) : undefined;
                   return (
                     <Fragment key={o.id}>
                       <tr>
@@ -208,7 +236,9 @@ export default function AdminOrdersPage() {
                         </td>
                         <td data-label="Status">
                           <div>
-                            <OrderStatusBadge status={o.status} />
+                            <OrderStatusBadge status={o.status} />{' '}
+                            {o.partiallyCancelled && <PartlyCancelled />}{' '}
+                            {only && <RequestFlag part={only} />}
                             {/* Where the seller is with it, when that says more. */}
                             {only && o.status !== 'cancelled' && !['pending', o.status].includes(only.status) && (
                               <small className="admin-table__step">{FULFILLMENT_LABELS[only.status]}</small>
@@ -217,18 +247,26 @@ export default function AdminOrdersPage() {
                         </td>
                         <td className="admin-table__actions">
                           {o.status === 'delivered' && o.paymentStatus === 'pending' ? (
-                            <button type="button" className="btn btn--primary btn--sm" onClick={() => setToConfirm(o)} disabled={Boolean(busyId)}>
-                              Confirm payment
-                            </button>
-                          ) : next.length === 0 ? (
+                            <>
+                              <button type="button" className="btn btn--primary btn--sm" onClick={() => setToConfirm(o)} disabled={Boolean(busyId)}>
+                                Confirm payment
+                              </button>
+                              <PartSteps steps={[]} disabled={Boolean(busyId)} onStep={step({ order: o })} onCancel={onCancel} />
+                            </>
+                          ) : next.length === 0 && !onCancel ? (
                             <small className="admin-table__final">No further steps</small>
                           ) : (
-                            <PartSteps steps={next} busy={busy} disabled={Boolean(busyId)} onStep={step({ order: o })} />
+                            <PartSteps steps={next} busy={busy} disabled={Boolean(busyId)} onStep={step({ order: o })} onCancel={onCancel} />
                           )}
                         </td>
                       </tr>
                       {o.fulfillments.length > 1 && (
-                        <AdminOrderParts order={o} disabled={Boolean(busyId)} onStep={(part, status) => step({ order: o, part })(status)} />
+                        <AdminOrderParts
+                          order={o}
+                          disabled={Boolean(busyId)}
+                          onStep={(part, status) => step({ order: o, part })(status)}
+                          onCancel={(part) => startCancel({ order: o, part })}
+                        />
                       )}
                     </Fragment>
                   );
@@ -268,18 +306,16 @@ export default function AdminOrdersPage() {
         onCancel={() => setToShip(null)}
       />
 
-      <ConfirmDialog
+      <CancelItemsDialog
+        key={`cancel-${toCancel?.id ?? 0}`}
+        role="admin"
         open={Boolean(toCancel)}
-        title={toCancel?.part ? 'Cancel this part of the order?' : 'Cancel this order?'}
-        message={
-          toCancel
-            ? `${toCancel.part ? `The items from ${toCancel.part.shopName || 'ShopSphere'} in order` : 'Order'} #${toCancel.order.orderNumber} will be cancelled and put back in stock. The customer gets an email. This can’t be undone.`
-            : ''
-        }
-        confirmLabel="Cancel order"
-        cancelLabel="Keep order"
+        orderNumber={toCancel?.order.orderNumber ?? ''}
+        lines={toCancel ? adminLines(toCancel.order, toCancel.part?.id) : []}
+        paid={toCancel?.order.paymentStatus === 'paid'}
+        errors={cancelErrors}
         busy={Boolean(busyId)}
-        onConfirm={() => toCancel && setStatus(toCancel, 'cancelled')}
+        onConfirm={(input) => toCancel && cancel(toCancel.order, input)}
         onCancel={() => setToCancel(null)}
       />
 

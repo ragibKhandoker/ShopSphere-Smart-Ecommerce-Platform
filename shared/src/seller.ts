@@ -1,5 +1,6 @@
 // The Seller Center (/api/seller) and the admin's seller review (/api/admin/sellers).
 import type { ApiOk, FilterOptions, IsoDate, PageOptions, PaginatedResponse } from './common.ts';
+import type { CancelRequest, Cancellation, RefundStatus } from './cancellation.ts';
 import type { FulfillmentStatus, PaymentMethod, PaymentStatus, Shipment } from './order.ts';
 import type { SellerProduct } from './product.ts';
 import type { StoreStats } from './store.ts';
@@ -12,7 +13,16 @@ export interface SellerOrderItem {
   title: string;
   image: string;
   price: number;
+  /** How many were ordered. */
   quantity: number;
+  /** How many of those were cancelled; all of them when the order is. */
+  cancelledQuantity: number;
+}
+
+/** A cancellation as a seller sees it: only their own items. What the customer gets back is ShopSphere's affair. */
+export interface SellerCancellation extends Omit<Cancellation, 'type' | 'refund'> {
+  /** null: nothing was paid for it. */
+  refundStatus: RefundStatus | null;
 }
 
 /** An order as a seller sees it: only their own lines and status, no customer contact details. */
@@ -26,6 +36,8 @@ export interface SellerOrder {
   /** What this seller may change the status to now. */
   nextStatuses: SellerSettableStatus[];
   canCancel: boolean;
+  /** The customer asks to cancel it and waits for an answer. Until then it can't move on. */
+  cancelRequested: boolean;
   paymentMethod: PaymentMethod;
   /** Set by ShopSphere, never by a seller. */
   paymentStatus: PaymentStatus;
@@ -33,7 +45,7 @@ export interface SellerOrder {
   customerAvatar: string;
   city: string;
   items: SellerOrderItem[];
-  /** This seller's lines together, at the price they were sold for. */
+  /** This seller's lines together, at the price they were sold for, without what was cancelled one by one. */
   subtotal: number;
 }
 
@@ -66,6 +78,9 @@ export interface SellerOrderDetails extends SellerOrder {
   paidAt: IsoDate | null;
   shipment: Shipment | null;
   cancellation: { reason: string; by: SellerOrderEvent['by']; at: IsoDate } | null;
+  /** Everything that was cancelled, oldest first. */
+  cancellations: SellerCancellation[];
+  cancelRequest: CancelRequest | null;
   /** Oldest first. */
   history: SellerOrderEvent[];
 }
@@ -177,13 +192,7 @@ export interface UpdateSellerOrderRequest {
   shipment?: Shipment;
 }
 
-/** POST /seller/orders/:id/cancel */
-export interface CancelSellerOrderRequest {
-  /** The customer sees it. */
-  reason: string;
-}
-
-/** PATCH /seller/orders/:id/status and POST /seller/orders/:id/cancel */
+/** PATCH /seller/orders/:id/status, POST /seller/orders/:id/cancel and POST /seller/orders/:id/cancellation-request */
 export type SaveSellerOrderResponse = ApiOk<{ message: string; order: SellerOrderDetails }>;
 
 // ---------- Admin review ----------

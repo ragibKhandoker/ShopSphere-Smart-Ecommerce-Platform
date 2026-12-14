@@ -10,7 +10,8 @@ ShopSphere sends email over SMTP with Nodemailer. Gmail, Brevo, Mailgun, SES or 
 | Welcome, with the member's [coupon](COUPONS.md) | The account is created (code verified, or first Google sign-in) | `welcome` |
 | Order confirmation | The order is saved | `orderConfirmation` |
 | Shipped, with courier and tracking if entered | An admin marks the order as shipped | `orderShipped` |
-| Delivered / cancelled | An admin changes the status | `orderStatus` |
+| Delivered | An admin changes the status | `orderStatus` |
+| Items or order cancelled, request sent or declined, refund sent | Right after it happened, to the customer and the sellers concerned ([CANCELLATIONS.md](CANCELLATIONS.md)) | `cancellation` |
 | One seller's part changed | The seller, or an admin for that part only ([SELLER_ORDERS.md](SELLER_ORDERS.md)) | `packageUpdate` |
 | Payment receipt | The server records the payment: for cash on delivery, when an admin marks the order delivered or confirms the payment | `paymentConfirmation` |
 | Security alert | Password changed, reset or added; email changed (sent to the **old** address); Google sign-in linked; two-step sign-in turned on or off; [sign-in paused](ACCOUNT_LOCKOUT.md) after wrong passwords (once a day at most); sign-in from a [new device](DEVICES.md) | `securityAlert` |

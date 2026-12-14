@@ -1,8 +1,11 @@
 // Seller Center calls. Product add / edit / delete go to /api/products, where the server
 // lets a seller touch only their own products, and only once their shop is approved.
 import type {
+  AnswerCancelRequest,
   ApiMessage,
   CancelSellerOrderRequest,
+  InventoryTransactionListResponse,
+  InventoryTransactionQuery,
   SaveProductResponse,
   SaveSellerOrderResponse,
   SellerOrderListResponse,
@@ -25,7 +28,7 @@ import type {
 import { request, send } from './client.ts';
 import { sendForm } from './upload.ts';
 
-const query = (params: SellerProductQuery | SellerOrderQuery) => {
+const query = (params: SellerProductQuery | SellerOrderQuery | InventoryTransactionQuery) => {
   const q = new URLSearchParams(
     Object.entries(params)
       .filter(([, v]) => v !== undefined && v !== '' && v !== 'all')
@@ -64,6 +67,13 @@ export const sellerApi = {
 
   cancelOrder: (id: string, data: CancelSellerOrderRequest) =>
     send<SaveSellerOrderResponse>('POST', `/seller/orders/${encodeURIComponent(id)}/cancel`, data),
+
+  /** The customer asked to cancel what is already being prepared. */
+  answerCancelRequest: (id: string, data: AnswerCancelRequest) =>
+    send<SaveSellerOrderResponse>('POST', `/seller/orders/${encodeURIComponent(id)}/cancellation-request`, data),
+
+  stockMovements: (params: InventoryTransactionQuery = {}) =>
+    request<InventoryTransactionListResponse>(`/seller/inventory/transactions${query(params)}`),
 
   createProduct: (data: SellerProductRequest) => send<SaveProductResponse<SellerProduct>>('POST', '/products', data),
 

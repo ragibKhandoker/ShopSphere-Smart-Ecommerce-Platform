@@ -1,47 +1,63 @@
-import { Loader2 } from 'lucide-react';
-import type { Fulfillment, Order, OrderStatus } from '../../types/order.ts';
+import { Loader2, MessageSquareWarning } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import type { Fulfillment, Order } from '../../types/order.ts';
 import { formatPrice } from '../../utils/format.js';
-import { itemCount, itemsOf, nextForPart } from '../../utils/orderStatus.ts';
+import { adminLines } from '../../utils/cancellation.ts';
+import { itemCount, itemsOf, nextForPart, type AdminStep } from '../../utils/orderStatus.ts';
 import FulfillmentBadge from './FulfillmentBadge.tsx';
 
-const ACTION_LABELS: Record<OrderStatus, string> = {
-  placed: 'Mark placed',
+const ACTION_LABELS: Record<AdminStep, string> = {
   shipped: 'Mark shipped',
   delivered: 'Mark delivered',
-  cancelled: 'Cancel',
 };
 
-interface PartStepsProps {
-  steps: OrderStatus[];
-  busy?: boolean;
-  disabled: boolean;
-  onStep: (status: OrderStatus) => void;
+/** The customer asked to cancel; until that is answered nothing moves. */
+export function RequestFlag({ part }: { part: Fulfillment }) {
+  if (part.cancelRequest?.status !== 'open') return null;
+  return (
+    <Link to="/admin/cancellations?tab=requests" className="request-flag">
+      <MessageSquareWarning size={13} aria-hidden="true" /> Wants to cancel
+    </Link>
+  );
 }
 
-/** A button for each status that can come next. */
-export function PartSteps({ steps, busy = false, disabled, onStep }: PartStepsProps) {
-  return steps.map((s) => (
-    <button
-      key={s}
-      type="button"
-      className={`btn btn--sm ${s === 'cancelled' ? 'btn--ghost admin-table__cancel' : 'btn--primary'}`}
-      onClick={() => onStep(s)}
-      disabled={disabled}
-    >
-      {busy && s !== 'cancelled' && <Loader2 size={14} className="spin" />}
-      {ACTION_LABELS[s]}
-    </button>
-  ));
+interface PartStepsProps {
+  steps: AdminStep[];
+  busy?: boolean;
+  disabled: boolean;
+  onStep: (status: AdminStep) => void;
+  /** Left out when there is nothing to cancel. */
+  onCancel?: () => void;
+}
+
+/** A button for each status that can come next, and one to cancel. */
+export function PartSteps({ steps, busy = false, disabled, onStep, onCancel }: PartStepsProps) {
+  return (
+    <>
+      {steps.map((s) => (
+        <button key={s} type="button" className="btn btn--sm btn--primary" onClick={() => onStep(s)} disabled={disabled}>
+          {busy && <Loader2 size={14} className="spin" />}
+          {ACTION_LABELS[s]}
+        </button>
+      ))}
+      {onCancel && (
+        <button type="button" className="btn btn--sm btn--ghost admin-table__cancel" onClick={onCancel} disabled={disabled}>
+          Cancel…
+        </button>
+      )}
+    </>
+  );
 }
 
 interface AdminOrderPartsProps {
   order: Order;
   disabled: boolean;
-  onStep: (part: Fulfillment, status: OrderStatus) => void;
+  onStep: (part: Fulfillment, status: AdminStep) => void;
+  onCancel: (part: Fulfillment) => void;
 }
 
 /** Under an order of several sellers: each one's part, which can be moved along by itself. */
-export default function AdminOrderParts({ order, disabled, onStep }: AdminOrderPartsProps) {
+export default function AdminOrderParts({ order, disabled, onStep, onCancel }: AdminOrderPartsProps) {
   return (
     <tr className="admin-parts">
       <td colSpan={6}>
@@ -56,9 +72,10 @@ export default function AdminOrderParts({ order, disabled, onStep }: AdminOrderP
                     {units} {units === 1 ? 'item' : 'items'} · {formatPrice(part.subtotal)}
                   </small>
                 </div>
+                <RequestFlag part={part} />
                 <FulfillmentBadge status={part.status} />
                 <div className="admin-parts__buttons">
-                  <PartSteps steps={nextForPart(part.status)} disabled={disabled} onStep={(s) => onStep(part, s)} />
+                  <PartSteps steps={nextForPart(part.status)} disabled={disabled} onStep={(s) => onStep(part, s)} onCancel={adminLines(order, part.id).length ? () => onCancel(part) : undefined} />
                 </div>
               </li>
             );

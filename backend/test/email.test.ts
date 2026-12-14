@@ -455,7 +455,7 @@ describe('order emails', () => {
 
   it('a cancelled order is emailed once', async () => {
     const { id } = (await place()).body.order;
-    await setStatus(id, { status: 'cancelled' });
+    await request(app).post(`/api/orders/${id}/cancel`).set('Authorization', `Bearer ${customer.token}`).send({ reason: 'changed_mind' }).expect(200);
     await settle();
     assert.equal(inbox.filter((m) => /was cancelled/.test(m.subject)).length, 1);
     assert.match(inbox.find((m) => /was cancelled/.test(m.subject))!.body, /haven’t been charged/);

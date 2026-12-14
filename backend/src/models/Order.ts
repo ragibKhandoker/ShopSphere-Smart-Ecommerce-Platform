@@ -1,13 +1,28 @@
-import type { FulfillmentStatus, OrderStatus, PaymentMethod, PaymentStatus, SellerSettableStatus } from '@shopsphere/shared';
+import type {
+  AdminCancelReason,
+  CancelReason,
+  CancelRequest,
+  CancelRole,
+  CustomerCancelOption,
+  CustomerCancelReason,
+  FulfillmentStatus,
+  OrderStatus,
+  PaymentMethod,
+  PaymentStatus,
+  RefundStatus,
+  SellerCancelReason,
+  SellerSettableStatus,
+} from '@shopsphere/shared';
 import mongoose from 'mongoose';
 
 export const ORDER_STATUSES = ['placed', 'shipped', 'delivered', 'cancelled'] as const satisfies readonly OrderStatus[];
 
 // Which status of a whole order may follow which, for admins. Delivered and cancelled are final.
+// Cancelling has rules of its own, further down.
 // The status of the order itself is never set directly: it follows from its parts (services/fulfillments.ts).
 export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
-  placed: ['shipped', 'cancelled'],
-  shipped: ['delivered', 'cancelled'],
+  placed: ['shipped'],
+  shipped: ['delivered'],
   delivered: [],
   cancelled: [],
 };
@@ -37,21 +52,71 @@ export const SELLER_NEXT: Record<FulfillmentStatus, SellerSettableStatus[]> = {
   cancelled: [],
   returned: [],
 };
-/** A seller can cancel until the parcel is on its way. After that only an admin can. */
-export const SELLER_CAN_CANCEL: readonly FulfillmentStatus[] = ['pending', 'confirmed', 'processing', 'packed'];
 
 /** What an admin may change one part to: the steps of NEXT_STATUSES. */
-export const ADMIN_NEXT: Record<FulfillmentStatus, Exclude<OrderStatus, 'placed'>[]> = {
-  pending: ['shipped', 'cancelled'],
-  confirmed: ['shipped', 'cancelled'],
-  processing: ['shipped', 'cancelled'],
-  packed: ['shipped', 'cancelled'],
-  shipped: ['delivered', 'cancelled'],
-  out_for_delivery: ['delivered', 'cancelled'],
+export const ADMIN_NEXT: Record<FulfillmentStatus, Exclude<OrderStatus, 'placed' | 'cancelled'>[]> = {
+  pending: ['shipped'],
+  confirmed: ['shipped'],
+  processing: ['shipped'],
+  packed: ['shipped'],
+  shipped: ['delivered'],
+  out_for_delivery: ['delivered'],
   delivered: [],
   cancelled: [],
   returned: [],
 };
+
+// Who can cancel a part while it has which status (docs/CANCELLATIONS.md).
+/** The customer, until the seller starts preparing it… */
+export const CUSTOMER_CAN_CANCEL: readonly FulfillmentStatus[] = ['pending', 'confirmed'];
+/** …and while it is being prepared they can ask the seller. */
+export const CUSTOMER_CAN_ASK: readonly FulfillmentStatus[] = ['processing', 'packed'];
+/** Sellers, until the parcel is on its way. */
+export const SELLER_CAN_CANCEL: readonly FulfillmentStatus[] = ['pending', 'confirmed', 'processing', 'packed'];
+export const ADMIN_CAN_CANCEL = SELLER_CAN_CANCEL;
+/** Only an admin, as an exception that needs an explanation. Nobody can cancel what came back or is cancelled. */
+export const ADMIN_CAN_OVERRIDE: readonly FulfillmentStatus[] = ['shipped', 'out_for_delivery', 'delivered'];
+
+export const CUSTOMER_CANCEL_REASONS = [
+  'changed_mind',
+  'ordered_by_mistake',
+  'found_better_price',
+  'delivery_too_slow',
+  'wrong_product',
+  'other',
+] as const satisfies readonly CustomerCancelReason[];
+export const SELLER_CANCEL_REASONS = ['out_of_stock', 'unavailable', 'pricing_error', 'unable_to_fulfil', 'other'] as const satisfies readonly SellerCancelReason[];
+export const ADMIN_CANCEL_REASONS = [
+  'fraud',
+  'payment_issue',
+  'policy_violation',
+  'customer_request',
+  'seller_dispute',
+  'other',
+] as const satisfies readonly AdminCancelReason[];
+
+/** As they are written in emails and in the history of a part. */
+export const CANCEL_REASON_LABELS: Record<CancelReason, string> = {
+  changed_mind: 'Changed my mind',
+  ordered_by_mistake: 'Ordered by mistake',
+  found_better_price: 'Found a better price',
+  delivery_too_slow: 'Delivery taking too long',
+  wrong_product: 'Wrong product ordered',
+  out_of_stock: 'Product out of stock',
+  unavailable: 'Product unavailable',
+  pricing_error: 'Pricing or listing error',
+  unable_to_fulfil: 'Unable to fulfill order',
+  fraud: 'Fraudulent order',
+  payment_issue: 'Payment issue',
+  policy_violation: 'Policy violation',
+  customer_request: 'Customer request',
+  seller_dispute: 'Seller dispute',
+  other: 'Other',
+};
+
+export const CANCEL_ROLES = ['customer', 'seller', 'admin'] as const satisfies readonly CancelRole[];
+export const REFUND_STATUSES = ['pending', 'processing', 'refunded', 'failed'] as const satisfies readonly RefundStatus[];
+export const CANCEL_REQUEST_STATUSES = ['open', 'accepted', 'declined'] as const satisfies readonly CancelRequest['status'][];
 
 /** Only cash on delivery for now: card / bKash / Nagad need a payment gateway first. */
 export const PAYMENT_METHODS = ['cod'] as const satisfies readonly PaymentMethod[];
@@ -61,6 +126,8 @@ const PAYMENT_STATUSES = ['pending', 'paid', 'failed', 'refunded'] as const sati
 export type OrderEvent = OrderStatus | 'paid';
 /** The same about one part of the order: "packed:<id of the part>". */
 export type FulfillmentEvent = `${FulfillmentStatus}:${string}`;
+/** A cancellation or its refund, by the id of the cancellation; or a request, by the id of the part. */
+export type CancellationEvent = `${'cancellation' | 'refunded' | 'cancel_asked' | 'cancel_declined'}:${string}`;
 
 export const FREE_SHIPPING_MIN = 999;
 export const SHIPPING_FEE = 60;
@@ -77,6 +144,8 @@ const orderItemSchema = new mongoose.Schema(
     image: { type: String, default: '' },
     price: { type: Number, required: true, min: 0 },
     quantity: { type: Number, required: true, min: 1, max: MAX_ITEM_QTY },
+    // How many of them were cancelled (services/cancellations.ts).
+    cancelledQuantity: { type: Number, min: 0 },
     // Who sells it (empty for ShopSphere's own products), so sellers can see their orders.
     seller: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
@@ -124,11 +193,67 @@ const fulfillmentEventSchema = new mongoose.Schema(
     status: { type: String, enum: FULFILLMENT_STATUSES, required: true },
     at: { type: Date, required: true, default: Date.now },
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-    role: { type: String, enum: ['customer', 'seller', 'admin'], required: true },
+    role: { type: String, enum: CANCEL_ROLES, required: true },
     note: { type: String, default: '' },
   },
   { _id: false },
 );
+
+// The customer asked to cancel a part that was already being prepared.
+const cancelRequestSchema = new mongoose.Schema(
+  {
+    status: { type: String, enum: CANCEL_REQUEST_STATUSES, required: true },
+    reason: { type: String, enum: CUSTOMER_CANCEL_REASONS, required: true },
+    description: { type: String, default: '' },
+    at: { type: Date, required: true },
+    answer: { type: String, default: '' },
+    answeredAt: { type: Date, default: null },
+    answeredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  },
+  { _id: false },
+);
+
+// Money to give back. Only an admin moves it on: there is no payment gateway that could.
+const refundSchema = new mongoose.Schema(
+  {
+    status: { type: String, enum: REFUND_STATUSES, required: true },
+    amount: { type: Number, required: true, min: 0 },
+    updatedAt: { type: Date, required: true },
+    updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    reference: { type: String, default: '' },
+  },
+  { _id: false },
+);
+
+// Who cancelled what, when and why. Only ever added to.
+const cancellationSchema = new mongoose.Schema({
+  at: { type: Date, required: true },
+  by: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  role: { type: String, enum: CANCEL_ROLES, required: true },
+  reason: { type: String, enum: Object.keys(CANCEL_REASON_LABELS) as CancelReason[], required: true },
+  description: { type: String, default: '' },
+  type: { type: String, enum: ['order', 'items'], required: true },
+  requested: { type: Boolean, default: false },
+  override: { type: Boolean, default: false },
+  items: [
+    new mongoose.Schema(
+      {
+        product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true },
+        title: { type: String, required: true },
+        image: { type: String, default: '' },
+        price: { type: Number, required: true, min: 0 },
+        seller: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        quantity: { type: Number, required: true, min: 1 },
+        previousStatus: { type: String, enum: FULFILLMENT_STATUSES, required: true },
+      },
+      { _id: false },
+    ),
+  ],
+  amount: { type: Number, required: true, min: 0 },
+  refund: { type: refundSchema },
+  stockRestoredAt: { type: Date, default: null },
+  requestId: { type: String },
+});
 
 // One seller's part of the order: which lines those are follows from the seller of each line.
 const fulfillmentSchema = new mongoose.Schema({
@@ -142,10 +267,85 @@ const fulfillmentSchema = new mongoose.Schema({
   discount: { type: Number, min: 0, default: 0 },
   shipment: { type: shipmentSchema },
   cancelReason: { type: String },
+  cancelRequest: { type: cancelRequestSchema },
+});
+
+/** In an aggregation: how many of a line weren't cancelled. `line` is the path of the line. */
+export const unitsLeft = (line: string) => ({ $subtract: [`${line}.quantity`, { $ifNull: [`${line}.cancelledQuantity`, 0] }] });
+
+/** What the customer can do about a part. */
+export const customerOption = (status: FulfillmentStatus, asked: boolean): CustomerCancelOption => {
+  if (CUSTOMER_CAN_CANCEL.includes(status)) return 'cancel';
+  return CUSTOMER_CAN_ASK.includes(status) && !asked ? 'request' : 'none';
+};
+
+export interface CancelRequestRecord extends Omit<CancelRequest, 'at' | 'answeredAt'> {
+  at: Date;
+  answeredAt?: Date | null;
+}
+
+/** Without who answered. */
+export const publicCancelRequest = ({ status, reason, description, at, answer, answeredAt }: CancelRequestRecord) => ({
+  status,
+  reason,
+  description: description ?? '',
+  at,
+  answer: answer ?? '',
+  answeredAt: answeredAt ?? null,
+});
+
+export interface CancellationDoc {
+  _id: mongoose.Types.ObjectId;
+  at: Date;
+  by: mongoose.Types.ObjectId;
+  role: CancelRole;
+  reason: CancelReason;
+  description?: string;
+  type: 'order' | 'items';
+  requested?: boolean;
+  override?: boolean;
+  items: {
+    product: mongoose.Types.ObjectId;
+    title: string;
+    image?: string;
+    price: number;
+    seller?: mongoose.Types.ObjectId;
+    quantity: number;
+    previousStatus: FulfillmentStatus;
+  }[];
+  amount: number;
+  refund?: { status: RefundStatus; amount: number; updatedAt: Date; reference?: string };
+  stockRestoredAt?: Date | null;
+  requestId?: string;
+}
+
+/** Without the accounts behind it. */
+export const publicCancellation = (c: CancellationDoc) => ({
+  id: String(c._id),
+  at: c.at,
+  by: c.role,
+  reason: c.reason,
+  description: c.description ?? '',
+  type: c.type,
+  requested: c.requested ?? false,
+  override: c.override ?? false,
+  items: c.items.map(({ product, title, image, price, quantity, previousStatus }) => ({
+    product: String(product),
+    title,
+    image: image ?? '',
+    price,
+    quantity,
+    previousStatus,
+  })),
+  amount: c.amount,
+  refund: c.refund
+    ? { status: c.refund.status, amount: c.refund.amount, updatedAt: c.refund.updatedAt, reference: c.refund.reference ?? '' }
+    : null,
+  stockRestoredAt: c.stockRestoredAt ?? null,
 });
 
 /** The part as customers and admins get it: without who changed it, or the seller's own notes. */
-const publicFulfillment = ({ _id, seller, shopName, status, statusHistory, subtotal, shipment, cancelReason }: Record<string, unknown>) => ({
+const publicFulfillment = ({ _id, seller, shopName, status, statusHistory, subtotal, shipment, cancelReason, cancelRequest }: Record<string, unknown>) => ({
   id: String(_id),
   ...(seller ? { seller } : {}),
   shopName,
@@ -154,6 +354,8 @@ const publicFulfillment = ({ _id, seller, shopName, status, statusHistory, subto
   subtotal,
   ...(shipment ? { shipment } : {}),
   ...(cancelReason ? { cancelReason } : {}),
+  customerCancel: customerOption(status as FulfillmentStatus, Boolean(cancelRequest)),
+  ...(cancelRequest ? { cancelRequest: publicCancelRequest(cancelRequest as CancelRequestRecord) } : {}),
 });
 
 const orderSchema = new mongoose.Schema(
@@ -177,15 +379,22 @@ const orderSchema = new mongoose.Schema(
     couponCode: { type: String },
     // Taken off the total for parts that were cancelled before the order was paid.
     cancelledAmount: { type: Number, min: 0, default: 0 },
+    // Of what was paid: to be given back for cancelled items, or given back already.
+    refundAmount: { type: Number, min: 0, default: 0 },
     total: { type: Number, required: true, min: 0 },
     status: { type: String, enum: ORDER_STATUSES, default: 'placed' },
     statusHistory: { type: [statusEventSchema], default: [] },
     shipment: { type: shipmentSchema },
     fulfillments: { type: [fulfillmentSchema], default: [] },
+    cancellations: { type: [cancellationSchema], default: [] },
+    // Cancellations whose items still have to be put back in stock (services/inventory.ts).
+    pendingRestocks: { type: [String], default: undefined, select: false },
+    // Goes up with every change of a part, so that two people never work from the same old state.
+    revision: { type: Number },
     // Chosen by the checkout page: sending the same order again finds this one instead of making another.
     requestId: { type: String, select: false },
     // Events the customer still has to be emailed about, written together with the change itself:
-    // OrderEvent or FulfillmentEvent.
+    // OrderEvent, FulfillmentEvent or CancellationEvent.
     pendingEmails: { type: [String], default: undefined, select: false },
   },
   {
@@ -197,7 +406,19 @@ const orderSchema = new mongoose.Schema(
         delete ret.__v;
         delete ret.requestId;
         delete ret.pendingEmails;
-        ret.fulfillments = ((ret.fulfillments as Record<string, unknown>[]) ?? []).map(publicFulfillment);
+        delete ret.pendingRestocks;
+        delete ret.revision;
+        const parts = (ret.fulfillments as { seller?: unknown; status: FulfillmentStatus }[]) ?? [];
+        const key = (seller: unknown) => (seller ? String(seller) : '');
+        const gone = new Set(parts.filter((p) => p.status === 'cancelled').map((p) => key(p.seller)));
+        const items = ((ret.items as { quantity: number; cancelledQuantity?: number; seller?: unknown }[]) ?? []).map((i) => ({
+          ...i,
+          cancelledQuantity: gone.has(key(i.seller)) ? i.quantity : (i.cancelledQuantity ?? 0),
+        }));
+        ret.items = items;
+        ret.partiallyCancelled = ret.status !== 'cancelled' && items.some((i) => i.cancelledQuantity > 0);
+        ret.fulfillments = parts.map(publicFulfillment);
+        ret.cancellations = ((ret.cancellations as CancellationDoc[]) ?? []).map(publicCancellation);
         return ret;
       },
     },
@@ -218,6 +439,11 @@ orderSchema.index(
   { user: 1, requestId: 1 },
   { unique: true, partialFilterExpression: { requestId: { $type: 'string' } } },
 );
+// Admin: the latest cancellations, and the requests that wait for an answer.
+orderSchema.index({ 'cancellations.at': -1 });
+orderSchema.index({ 'fulfillments.cancelRequest.status': 1 }, { sparse: true });
+// Only the orders, hopefully none, with stock still to be put back.
+orderSchema.index({ createdAt: 1 }, { partialFilterExpression: { 'pendingRestocks.0': { $exists: true } } });
 // Only the few orders with an email still to be queued.
 orderSchema.index({ updatedAt: 1 }, { partialFilterExpression: { 'pendingEmails.0': { $exists: true } } });
 

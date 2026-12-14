@@ -10,7 +10,6 @@ import mongoose from 'mongoose';
 import type { AuthUser } from '../middleware/authMiddleware.ts';
 import { validated } from '../middleware/validateMiddleware.ts';
 import {
-  cancelSellerOrderPart,
   findSellerOrder,
   listSellerOrders,
   moveSellerOrder,
@@ -19,13 +18,12 @@ import {
 } from '../services/sellerOrders.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
 import {
-  cancelSellerOrderRequest,
   listSellerOrdersRequest,
   sellerOrderRequest,
   updateSellerOrderRequest,
 } from '../validators/sellerValidator.ts';
 
-// Seller Center, orders (docs/SELLER_ORDERS.md). The seller always comes from the verified JWT, and every
+// Seller Center, orders (docs/SELLER_ORDERS.md; cancelling is in cancellationController.ts). The seller always comes from the verified JWT, and every
 // query is limited to their own part of an order. Someone else's order answers like one that doesn't exist.
 
 const sellerId = (req: Request) => new mongoose.Types.ObjectId((req as Request & { user: AuthUser }).user.id);
@@ -68,12 +66,4 @@ export const updateSellerOrder = async (req: Request, res: Reply<SaveSellerOrder
   const result = await moveSellerOrder(sellerId(req), params.id, body);
   if ('problem' in result) return notSaved(res, result);
   res.json({ success: true, message: `Order marked as ${body.status.replaceAll('_', ' ')}`, order: result.order });
-};
-
-// POST /api/seller/orders/:id/cancel   body: { reason }
-export const cancelSellerOrder = async (req: Request, res: Reply<SaveSellerOrderResponse>) => {
-  const { params, body } = validated(req, cancelSellerOrderRequest);
-  const result = await cancelSellerOrderPart(sellerId(req), params.id, body);
-  if ('problem' in result) return notSaved(res, result);
-  res.json({ success: true, message: 'Order cancelled', order: result.order });
 };

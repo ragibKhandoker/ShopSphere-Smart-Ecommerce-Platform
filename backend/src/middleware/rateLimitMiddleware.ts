@@ -216,6 +216,14 @@ export const shopWriteLimiter = limiter(
   byAccount,
 );
 
+/** Cancelling an order or asking for it: 60 per account per 15 minutes. Goes after authMiddleware. */
+export const orderCancelLimiter = limiter(
+  'ORDER_CANCEL_RATE_LIMIT',
+  60,
+  'Too many cancellations in a short time. Please wait a few minutes and try again.',
+  byAccount,
+);
+
 /** Changing /api/seller/orders: 300 per account per 15 minutes. Goes after authMiddleware. */
 export const sellerOrderLimiter = limiter(
   'SELLER_ORDER_RATE_LIMIT',

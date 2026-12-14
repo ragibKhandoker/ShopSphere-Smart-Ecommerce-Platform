@@ -1,5 +1,4 @@
 import type {
-  CancelSellerOrderRequest,
   FulfillmentStatus,
   ReviewSellerRequest,
   SellerOrderRange,
@@ -16,7 +15,7 @@ import * as z from 'zod';
 import { FULFILLMENT_STATUSES } from '../models/Order.ts';
 import { loadCategoryTree } from '../services/categoryTree.ts';
 import { businessType, shopName, shopSlug } from './authValidator.ts';
-import { ALWAYS, PHONE_MESSAGE, PHONE_RE, choice, email, idInUrl, lineOfText, oneLine, onlySent, optionalInUrl, paging, phoneDigits, requiredLine, searchText } from './commonValidator.ts';
+import { ALWAYS, PHONE_MESSAGE, PHONE_RE, choice, email, idInUrl, lineOfText, oneLine, onlySent, optionalInUrl, paging, phoneDigits, searchText } from './commonValidator.ts';
 import { filledIn, shipmentDetails } from './orderValidator.ts';
 import { storeSlug } from './storeValidator.ts';
 
@@ -121,12 +120,6 @@ export const updateSellerOrderRequest = {
       shipment: shipmentDetails.optional(),
     } satisfies Record<keyof UpdateSellerOrderRequest, z.ZodType>)
     .transform(({ status, note, shipment }) => ({ status, note, shipment: status === 'shipped' ? filledIn(shipment) : undefined })),
-};
-
-// POST /api/seller/orders/:id/cancel
-export const cancelSellerOrderRequest = {
-  params: orderParams,
-  body: z.strictObject({ reason: requiredLine('A reason', { min: 5, max: 300 }) }) satisfies z.ZodType<CancelSellerOrderRequest>,
 };
 
 // ---------- Admin review ----------

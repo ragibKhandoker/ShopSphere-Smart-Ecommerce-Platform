@@ -4,11 +4,12 @@ import { Link } from 'react-router-dom';
 import { ordersApi } from '../../api/ordersApi.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
 import OrderStatusBadge from '../../components/orders/OrderStatusBadge.tsx';
+import PartlyCancelled from '../../components/orders/PartlyCancelled.tsx';
 import type { Order } from '../../types/order.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
 import { formatPrice } from '../../utils/format.js';
 import { fixedImg } from '../../utils/image.js';
-import { PAYMENT_LABELS, formatDate, itemCount, statusMessage } from '../../utils/orderStatus.ts';
+import { PAYMENT_LABELS, formatDate, itemCount, statusMessage, unitsOf } from '../../utils/orderStatus.ts';
 
 const PAGE_SIZE = 10;
 const THUMBS = 4;
@@ -37,15 +38,18 @@ function OrderCard({ order }: { order: Order }) {
             <span>{PAYMENT_LABELS[order.paymentMethod]}</span>
           </div>
         </div>
-        <OrderStatusBadge status={order.status} />
+        <div className="order-card__badges">
+          {order.partiallyCancelled && <PartlyCancelled />}
+          <OrderStatusBadge status={order.status} />
+        </div>
       </div>
 
       <div className="order-card__body">
         <ul className="order-card__thumbs" aria-label={`${count} ${count === 1 ? 'item' : 'items'}`}>
           {order.items.slice(0, THUMBS).map((item) => (
-            <li key={item.product} title={`${item.title} × ${item.quantity}`}>
+            <li key={item.product} title={`${item.title} × ${unitsOf(item)}`} className={order.partiallyCancelled && item.cancelledQuantity === item.quantity ? 'is-cancelled' : ''}>
               <img {...fixedImg(item.image, 64)} alt="" loading="lazy" decoding="async" />
-              {item.quantity > 1 && <span>×{item.quantity}</span>}
+              {unitsOf(item) > 1 && <span>×{unitsOf(item)}</span>}
             </li>
           ))}
           {extra > 0 && <li className="order-card__more">+{extra}</li>}
@@ -59,6 +63,11 @@ function OrderCard({ order }: { order: Order }) {
             {count} {count === 1 ? 'item' : 'items'} · {statusMessage(order)}
           </small>
         </div>
+        {order.fulfillments.some((f) => f.customerCancel === 'cancel') && (
+          <Link to={`/my-orders/${order.id}?cancel=1`} className="order-card__cancel" aria-label={`Cancel order ${order.orderNumber}`}>
+            Cancel order
+          </Link>
+        )}
         <Link to={`/my-orders/${order.id}`} className="btn btn--ghost btn--sm order-card__btn">
           {order.status === 'delivered' || order.status === 'cancelled' ? 'View details' : 'Track order'}
           <ChevronRight size={16} />

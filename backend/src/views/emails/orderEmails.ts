@@ -11,12 +11,19 @@ export interface Shipment {
   estimatedDelivery?: string;
 }
 
+export interface EmailItem {
+  title: string;
+  image: string;
+  price: number;
+  quantity: number;
+}
+
 export interface OrderEmailData {
   name: string;
   orderId: string;
   orderNumber: string;
   placedAt: Date;
-  items: { title: string; image: string; price: number; quantity: number }[];
+  items: EmailItem[];
   itemsTotal: number;
   shippingFee: number;
   /** Taken off by a coupon. */
@@ -36,8 +43,8 @@ export interface OrderEmailData {
 
 const PAYMENT_LABELS: Record<string, string> = { cod: 'Cash on delivery' };
 
-const moment = (d: Date) => d.toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Dhaka' });
-const orderPath = (d: OrderEmailData) => `/my-orders/${d.orderId}`;
+export const moment = (d: Date) => d.toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Dhaka' });
+const orderPath = (d: { orderId: string }) => `/my-orders/${d.orderId}`;
 const paymentLabel = (d: OrderEmailData) => PAYMENT_LABELS[d.paymentMethod] ?? d.paymentMethod;
 
 /** A small copy of the photo. Photos on our own server have no public address, so they are left out. */
@@ -50,8 +57,8 @@ const thumbnail = (url: string) => {
 
 const discountLabel = (d: OrderEmailData) => (d.couponCode ? `Discount (${d.couponCode})` : 'Discount');
 
-const itemRows = (d: OrderEmailData) =>
-  d.items
+const itemRows = (items: EmailItem[]) =>
+  items
     .map((i) => {
       const photo = thumbnail(i.image);
       return `<tr>
@@ -69,13 +76,18 @@ const itemRows = (d: OrderEmailData) =>
     })
     .join('\n');
 
+/** Only the products, without totals. */
+export const itemList = (items: EmailItem[]) =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;">${itemRows(items)}</table>`;
+export const itemListText = (items: EmailItem[]) => items.map((i) => `- ${i.title} (${money(i.price)} x ${i.quantity})`);
+
 const itemsTable = (d: OrderEmailData) => {
   const row = (label: string, value: string, strong = false) => `<tr>
         <td colspan="2" style="padding:${strong ? '10px' : '6px'} 0 0;font-size:${strong ? 16 : 14}px;${strong ? 'font-weight:700;color:#0F172A;' : 'color:#64748B;'}">${label}</td>
         <td align="right" style="padding:${strong ? '10px' : '6px'} 0 0;font-size:${strong ? 16 : 14}px;color:#0F172A;white-space:nowrap;${strong ? 'font-weight:700;' : ''}">${value}</td>
       </tr>`;
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;">
-      ${itemRows(d)}
+      ${itemRows(d.items)}
       <tr><td colspan="3" style="height:8px;font-size:0;line-height:0;">&nbsp;</td></tr>
       ${row('Subtotal', money(d.itemsTotal))}
       ${d.discount ? row(escapeHtml(discountLabel(d)), `-${money(d.discount)}`) : ''}
@@ -85,7 +97,7 @@ const itemsTable = (d: OrderEmailData) => {
 };
 
 /** Label / value rows in a tinted box. Rows without a value are left out, never filled with a guess. */
-const facts = (rows: [label: string, value: string | undefined][]) => {
+export const facts = (rows: [label: string, value: string | undefined][]) => {
   const known = rows.filter((r): r is [string, string] => Boolean(r[1]));
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;background:#F8FAFC;border-radius:12px;">
       <tr><td style="padding:10px 16px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
@@ -100,7 +112,7 @@ const facts = (rows: [label: string, value: string | undefined][]) => {
       </table></td></tr>
     </table>`;
 };
-const factsText = (rows: [string, string | undefined][]) => rows.filter((r) => r[1]).map(([label, value]) => `${label}: ${value}`);
+export const factsText = (rows: [string, string | undefined][]) => rows.filter((r) => r[1]).map(([label, value]) => `${label}: ${value}`);
 
 const addressLines = ({ shippingAddress: a }: OrderEmailData) => [
   a.fullName,
@@ -130,22 +142,25 @@ interface OrderEmail {
   cta?: string;
 }
 
-const build = (d: OrderEmailData, { subject, title, intro, html, text, cta = 'View order details' }: OrderEmail) => ({
+/** `path`: where the button leads, when that isn't the customer's own order page. `because`: why they get it. */
+type Recipient = Pick<OrderEmailData, 'name' | 'orderNumber'> & ({ orderId: string; path?: undefined } | { path: string }) & { because?: string };
+
+export const build = (d: Recipient, { subject, title, intro, html, text, cta = 'View order details' }: OrderEmail, path = d.path ?? orderPath(d)) => ({
   subject,
   html: layout({
     preheader: intro,
     hasCode: false,
-    reason: `you placed order #${d.orderNumber} on ${BRAND}`,
+    reason: d.because ?? `you placed order #${d.orderNumber} on ${BRAND}`,
     body: [
       heading(title),
       paragraph(`Hello ${escapeHtml(firstName(d.name))},`),
       paragraph(escapeHtml(intro)),
       ...html,
-      button(cta, orderPath(d)),
+      button(cta, path),
       signOff,
     ].join('\n'),
   }),
-  text: [`Hello ${firstName(d.name)},`, '', intro, '', ...text, '', ...textLink(cta, orderPath(d)), ...textFooter()].join('\n'),
+  text: [`Hello ${firstName(d.name)},`, '', intro, '', ...text, '', ...textLink(cta, path), ...textFooter()].join('\n'),
 });
 
 export const orderConfirmationEmail = (d: OrderEmailData) => {
@@ -291,17 +306,16 @@ export const packageUpdateEmail = (d: PackageEmailData) => {
   const link = s.trackingUrl
     ? paragraph(`<a href="${escapeHtml(s.trackingUrl)}" style="color:${VIOLET};font-weight:700;">Track it on the courier’s website</a>`)
     : '';
-  const items = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;">${itemRows(d)}</table>`;
   return build(d, {
     subject: `${d.partOfOrder ? 'Part of order' : 'Order'} #${d.orderNumber} ${subject}`,
     title: `${d.partOfOrder ? 'Part of your order' : 'Your order'} ${subject}`,
     intro: intro + (cancelled ? afterCancelling(d) : ''),
-    html: [facts(rows), link, items],
+    html: [facts(rows), link, itemList(d.items)],
     text: [
       ...factsText(rows),
       ...(s.trackingUrl ? [`Courier tracking: ${s.trackingUrl}`] : []),
       '',
-      ...d.items.map((i) => `- ${i.title} (${money(i.price)} x ${i.quantity})`),
+      ...itemListText(d.items),
     ],
     cta: 'Track your order',
   });

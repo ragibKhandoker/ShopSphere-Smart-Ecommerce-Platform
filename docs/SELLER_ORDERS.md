@@ -14,11 +14,11 @@ pending → confirmed → processing → packed → shipped → (out for deliver
    └──────────┴────────────┴──────────┴→ cancelled
 ```
 
-- The server decides what is allowed (`SELLER_NEXT`, `SELLER_CAN_CANCEL` and `ADMIN_NEXT` in `models/Order.ts`).
+- The server decides what is allowed (`SELLER_NEXT` and `ADMIN_NEXT` in `models/Order.ts`).
   A step can't be skipped or taken back, except that "out for delivery" may be left out.
-- Admins can still move a whole order, or one part of it, straight to shipped, delivered or cancelled.
-- A seller can cancel until the parcel is shipped, and must give a reason, which the customer sees. The items go back in
-  stock. If the order isn't paid yet, its total goes down by that part.
+- Admins can still move a whole order, or one part of it, straight to shipped or delivered.
+- A seller can cancel their part, or some of its items, until the parcel is shipped. Reasons, stock, refunds and requests
+  from customers: [CANCELLATIONS.md](CANCELLATIONS.md).
 - `returned` exists for a future return flow. Nothing leads to it yet, and nothing is refunded automatically.
 - `Order.status` (placed, shipped, delivered, cancelled) follows from the parts: the slowest one that isn't cancelled.
 - Each change is one write that only succeeds if the parts still have the status that was checked. Two changes at the
@@ -44,8 +44,8 @@ Counted from the seller's lines in all orders.
 | Number | How |
 | --- | --- |
 | Total, and each status | The seller's parts |
-| Items sold | Units, without cancelled and returned parts |
-| Order value | Subtotals, without cancelled and returned parts, paid or not |
+| Items sold | Units, without what was cancelled or returned |
+| Order value | Subtotals, without what was cancelled or returned, paid or not |
 | Paid by customers | The part of the order value in paid orders |
 | Not paid yet | Order value minus the paid part |
 | Average order | Order value divided by the orders it counts |
@@ -63,7 +63,7 @@ All need a seller's access token (`401` without one, `403` for customers and adm
 | GET | `/api/seller/orders/:id` | One order with address, tracking and history |
 | GET | `/api/seller/orders/:id/history` | Every change: from, to, when, by whom, note |
 | PATCH | `/api/seller/orders/:id/status` | `{ status, note?, shipment? }`; `shipment` as in [EMAIL.md](EMAIL.md) |
-| POST | `/api/seller/orders/:id/cancel` | `{ reason }`, 5 to 300 characters |
+| POST | `/api/seller/orders/:id/cancel` | `{ reason, description?, items? }`, see [CANCELLATIONS.md](CANCELLATIONS.md) |
 
 | Query | Values |
 | --- | --- |
