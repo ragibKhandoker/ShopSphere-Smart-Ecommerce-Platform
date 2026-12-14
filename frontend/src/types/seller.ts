@@ -8,6 +8,7 @@ export type {
   SellerOverview,
   SellerProduct,
   SellerProductRequest as ProductInput,
+  ShopPhoto,
   StockFilter,
   UpdateShopRequest as ShopInput,
 } from '@shopsphere/shared';

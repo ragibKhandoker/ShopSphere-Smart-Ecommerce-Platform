@@ -307,6 +307,11 @@ export const listProductsRequest = {
   ),
 };
 
+// GET /api/stores/:slug/products
+export const storeProductQuery = withPriceRange(
+  z.object({ search: searchText, facets: yesOrNo('facets'), ...filterFields, ...paging(24, 100) }),
+);
+
 // GET /api/products/search-suggestions
 export const suggestionsRequest = {
   query: z.object({ search: searchText, category: filterFields.category, limit: paging(8, 10).limit }),

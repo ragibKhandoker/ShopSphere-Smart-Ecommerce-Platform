@@ -1,5 +1,6 @@
 import { AlertCircle, Ban, CheckCircle2, ChevronLeft, ChevronRight, Mail, Phone, RefreshCw, Search, Store, X } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { adminApi } from '../../api/adminApi.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
 import Avatar from '../../components/account/Avatar.tsx';
@@ -10,6 +11,7 @@ import type { SellerStatus } from '../../types/account.ts';
 import type { SellerApplication, SellerCounts } from '../../types/seller.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
 import { formatDate } from '../../utils/orderStatus.ts';
+import { storeUrl } from '../../utils/stores.ts';
 
 const TABS: { value: SellerStatus; label: string }[] = [
   { value: 'pending', label: 'Waiting for review' },
@@ -211,6 +213,11 @@ export default function AdminSellersPage() {
                 )}
 
                 <div className="seller-app__actions">
+                  {s.seller.status === 'approved' && (
+                    <Link to={storeUrl(s.seller.slug)} className="btn btn--ghost btn--sm">
+                      <Store size={15} aria-hidden="true" /> View store
+                    </Link>
+                  )}
                   {s.seller.status !== 'approved' && (
                     <button type="button" className="btn btn--primary btn--sm" onClick={() => open(s, 'approved')}>
                       <CheckCircle2 size={15} aria-hidden="true" /> Approve

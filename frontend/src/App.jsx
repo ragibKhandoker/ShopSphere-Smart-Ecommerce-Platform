@@ -14,6 +14,7 @@ const RegisterPage = lazy(() => import('./pages/RegisterPage.tsx'));
 const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage.tsx'));
 const TwoFactorPage = lazy(() => import('./pages/TwoFactorPage.tsx'));
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage.tsx'));
+const StorePage = lazy(() => import('./pages/StorePage.tsx'));
 const ProductPage = lazy(() => import('./pages/ProductPage.jsx'));
 const AccountLayout = lazy(() => import('./pages/account/AccountLayout.tsx'));
 const AccountOverview = lazy(() => import('./pages/account/AccountOverview.tsx'));
@@ -60,6 +61,7 @@ export default function App() {
           <Route index element={<HomePage />} />
           <Route path="shop" element={<ShopPage />} />
           <Route path="category/*" element={<CategoryPage />} />
+          <Route path="store/:slug" element={<StorePage />} />
           <Route path="product/:id" element={<ProductPage />} />
           <Route element={<GuestRoute />}>
             <Route path="login" element={<LoginPage />} />

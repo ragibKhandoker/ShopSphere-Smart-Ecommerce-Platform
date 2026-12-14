@@ -8,13 +8,19 @@ import type {
   SellerOverviewResponse,
   SellerProductListResponse,
   SellerProductResponse,
+  ShopStatsResponse,
 } from '@shopsphere/shared';
 import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
+import { uploadConfig } from '../config/uploadConfig.ts';
+import { uploadedImages } from '../middleware/uploadMiddleware.ts';
 import { validated } from '../middleware/validateMiddleware.ts';
 import Order from '../models/Order.ts';
 import Product from '../models/Product.js';
 import User from '../models/User.js';
+import { cleanupUploadedImages, ImageError, uploadImage, validateImageFiles, type StoredImage } from '../services/imageStorage.ts';
+import { nameTaken, slugTaken } from '../services/stores.ts';
+import { sellerStats } from '../services/storeStats.ts';
 import { fail, type BeforeJson, type Reply } from '../utils/apiResponse.ts';
 import { productJson } from '../utils/modelJson.ts';
 import { sellerResponse, shopNameTaken } from './authController.ts';
@@ -23,6 +29,7 @@ import {
   listSellerOrdersRequest,
   listSellerProductsRequest,
   sellerProductRequest,
+  shopPhotoRequest,
   updateShopRequest,
 } from '../validators/sellerValidator.ts';
 
@@ -205,27 +212,50 @@ export const getMyOrders = async (req: Request, res: Reply<SellerOrderListRespon
   });
 };
 
-// PUT /api/seller/shop   body: { shopName, businessType, description }
+// ---------- Shop settings ----------
+
+/** Links to older addresses keep working, up to this many moves back. */
+const MAX_PREVIOUS_SLUGS = 10;
+
+const storeUrlTaken = (res: Response) =>
+  fail(res, 409, 'STORE_URL_TAKEN', 'This store address is already taken. Please choose another.', {
+    errors: { slug: 'This store address is already taken' },
+  });
+
+interface ShopDoc {
+  seller: { status: string; slug: string; previousSlugs?: string[]; logo?: StoredImage; banner?: StoredImage };
+}
+
+const loadShop = async (me: mongoose.Types.ObjectId) =>
+  (await User.findOne({ _id: me, role: 'seller', seller: { $exists: true } }).select('seller').lean()) as ShopDoc | null;
+
+// PUT /api/seller/shop   body: { shopName, businessType, description, slug?, category?, location?, contactEmail?, contactPhone? }
 export const updateShop = async (req: Request, res: Reply<SellerInfoResponse>) => {
-  const { body: data } = validated(req, updateShopRequest);
+  const { fields, slug, nameKey } = validated(req, updateShopRequest).body;
 
   const me = sellerId(req);
-  if (await User.exists({ _id: { $ne: me }, 'seller.slug': data.slug })) return shopNameTaken(res);
+  const current = await loadShop(me);
+  if (!current) return sellerNotFound(res);
+  const { status, slug: oldSlug, previousSlugs = [] } = current.seller;
 
-  const current = (await User.findOne({ _id: me, role: 'seller' }).select('seller.status').lean()) as SellerDoc | null;
-  if (!current?.seller) return sellerNotFound(res);
+  if (await nameTaken(nameKey, me)) return shopNameTaken(res);
+  const moves = slug !== undefined && slug !== oldSlug;
+  if (moves && (await slugTaken(slug, me))) return storeUrlTaken(res);
+
   // A rejected seller who fixes their details applies again: back to the admin's review list.
-  const reapply = current.seller.status === 'rejected';
+  const reapply = status === 'rejected';
 
   try {
     const user = (await User.findOneAndUpdate(
       { _id: me, role: 'seller' },
       {
         $set: {
-          'seller.shopName': data.shopName,
-          'seller.slug': data.slug,
-          'seller.businessType': data.businessType,
-          'seller.description': data.description,
+          ...Object.fromEntries(Object.entries(fields).map(([name, value]) => [`seller.${name}`, value])),
+          'seller.nameKey': nameKey,
+          ...(moves && {
+            'seller.slug': slug,
+            'seller.previousSlugs': [...previousSlugs.filter((s) => s !== slug && s !== oldSlug), oldSlug].slice(-MAX_PREVIOUS_SLUGS),
+          }),
           ...(reapply && { 'seller.status': 'pending', 'seller.statusReason': '', 'seller.appliedAt': new Date() }),
         },
       },
@@ -240,7 +270,57 @@ export const updateShop = async (req: Request, res: Reply<SellerInfoResponse>) =
       seller: sellerResponse(user.seller),
     });
   } catch (err) {
-    if ((err as { code?: number }).code === 11000) return shopNameTaken(res);
-    throw err;
+    const e = err as { code?: number; keyPattern?: Record<string, unknown> };
+    if (e.code !== 11000) throw err;
+    return e.keyPattern?.['seller.slug'] ? storeUrlTaken(res) : shopNameTaken(res);
   }
+};
+
+/** Puts the photo in place of the old one, or removes it, and deletes the old file. */
+const replacePhoto = async (req: Request, res: Reply<SellerInfoResponse>, image: StoredImage | null) => {
+  const { photo } = validated(req, shopPhotoRequest).params;
+  const field = `seller.${photo}`;
+  const saved = image && { secure_url: image.secure_url, public_id: image.public_id, provider: image.provider };
+  // The document as it was: two uploads at once each delete the one they replaced.
+  const before = (await User.findOneAndUpdate(
+    { _id: sellerId(req), role: 'seller', seller: { $exists: true } },
+    saved ? { $set: { [field]: saved } } : { $unset: { [field]: 1 } },
+    { returnDocument: 'before', runValidators: true },
+  )
+    .select('seller')
+    .lean()) as ShopDoc | null;
+  if (!before) {
+    if (image) await cleanupUploadedImages([image], { checkReferences: false });
+    return sellerNotFound(res);
+  }
+  const old = before.seller[photo];
+  if (old) await cleanupUploadedImages([old]);
+
+  const user = await loadSeller(req);
+  if (!user?.seller) return sellerNotFound(res);
+  const name = photo === 'logo' ? 'Logo' : 'Banner';
+  res.json({ success: true, message: image ? `${name} saved` : `${name} removed`, seller: sellerResponse(user.seller) });
+};
+
+// PUT /api/seller/shop/photos/:photo   (logo | banner)   multipart/form-data with the photo in "images"
+export const saveShopPhoto = async (req: Request, res: Reply<SellerInfoResponse>) => {
+  const cfg = { ...uploadConfig(), maxImages: 1, cloudinaryFolder: 'shops' };
+  let image: StoredImage;
+  try {
+    const [file] = validateImageFiles(uploadedImages(req), cfg);
+    if (!file) throw new ImageError(400, 'INVALID_UPLOAD', 'Choose a photo first');
+    ({ image } = await uploadImage(file, cfg));
+  } catch (err) {
+    if (!(err instanceof ImageError)) throw err;
+    return fail(res, err.status, err.code, err.message, { errors: { images: err.message } });
+  }
+  return replacePhoto(req, res, image);
+};
+
+// DELETE /api/seller/shop/photos/:photo
+export const deleteShopPhoto = (req: Request, res: Reply<SellerInfoResponse>) => replacePhoto(req, res, null);
+
+// GET /api/seller/shop/stats   Counted now; nothing here can be changed by the seller.
+export const getShopStats = async (req: Request, res: Reply<ShopStatsResponse>) => {
+  res.json({ success: true, stats: await sellerStats(sellerId(req)) });
 };

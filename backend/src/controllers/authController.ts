@@ -23,6 +23,12 @@ interface SellerRecord {
   slug: string;
   businessType: string;
   description?: string | null;
+  logo?: { secure_url: string } | null;
+  banner?: { secure_url: string } | null;
+  category?: string | null;
+  location?: string | null;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
   status: string;
   statusReason?: string | null;
   appliedAt: Date;
@@ -52,6 +58,12 @@ export const sellerResponse = (seller: SellerRecord): BeforeJson<SellerInfo> => 
   slug: seller.slug,
   businessType: seller.businessType as BusinessType,
   description: seller.description || '',
+  logo: seller.logo?.secure_url ?? '',
+  banner: seller.banner?.secure_url ?? '',
+  category: seller.category || '',
+  location: seller.location || '',
+  contactEmail: seller.contactEmail || '',
+  contactPhone: seller.contactPhone || '',
   status: seller.status as SellerStatus,
   statusReason: seller.status === 'rejected' ? seller.statusReason || '' : '',
   appliedAt: seller.appliedAt,

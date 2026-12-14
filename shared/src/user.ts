@@ -11,6 +11,15 @@ export interface SellerInfo {
   slug: string;
   businessType: BusinessType;
   description: string;
+  /** Photo URLs, '' for none. */
+  logo: string;
+  banner: string;
+  /** Slug of the category it mainly sells, '' for none. */
+  category: string;
+  /** Shown to everyone on the store page, '' when not given. */
+  location: string;
+  contactEmail: string;
+  contactPhone: string;
   status: SellerStatus;
   /** Why the application was rejected (empty otherwise). */
   statusReason: string;

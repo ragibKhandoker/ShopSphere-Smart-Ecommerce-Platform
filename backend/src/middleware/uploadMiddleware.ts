@@ -48,12 +48,12 @@ const tempName = () => `${crypto.randomUUID()}.upload`;
 
 /**
  * Parses photos from a multipart request into `req.files` as in-memory buffers.
- * Only admins may upload files; everyone else gets 403 before any byte is stored.
+ * Only `role` may upload files; everyone else gets 403 before any byte is stored.
  */
-const imageUpload = (maxFiles?: number) => (req: Request, res: Response, next: NextFunction) => {
+const imageUpload = (maxFiles?: number, allowed = 'admin') => (req: Request, res: Response, next: NextFunction) => {
   if (!req.is('multipart/form-data')) return next();
   const { role } = (req as Request & { user: AuthUser }).user;
-  if (role !== 'admin') {
+  if (role !== allowed) {
     return fail(res, 403, 'FORBIDDEN', 'Only admins can upload photos. Use a photo link instead.');
   }
 
@@ -119,6 +119,9 @@ export const productImageUpload = imageUpload();
 
 /** A category's picture: one file. */
 export const categoryImageUpload = imageUpload(1);
+
+/** A shop's logo or banner, by its seller: one file. */
+export const shopPhotoUpload = imageUpload(1, 'seller');
 
 /** The photos parsed by the upload middleware (empty for JSON requests). */
 export const uploadedImages = (req: Request) => (req as Request & { images?: IncomingImage[] }).images ?? [];

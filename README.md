@@ -86,6 +86,11 @@ forms follow it. Rules and full API: [docs/CATEGORIES.md](docs/CATEGORIES.md).
 Product suggestions while typing, recent searches (in the account, or in the browser for guests) and popular searches
 counted from real ones. Rules and full API: [docs/SEARCH.md](docs/SEARCH.md).
 
+## Seller stores
+
+Every approved seller has a public page at `/store/:slug` with real statistics, products, reviews by verified buyers and
+a Follow button. Rules and full API: [docs/STORES.md](docs/STORES.md).
+
 ## Wishlist
 
 Saved per account in MongoDB: hearts on every product, `/wishlist` with sorting and pages, add to cart.
@@ -120,7 +125,7 @@ backend/                       # Model + Controller
   src/
     app.js                     # Express app, middleware, route mounting
     config/db.js               # MongoDB Atlas connection
-    models/                    # M: User, Product, Category, Wishlist, Banner, Testimonial, Subscriber
+    models/                    # M: User, Product, Category, Wishlist, Review, StoreFollow, StoreVisit, Banner, Testimonial, Subscriber
     controllers/               # C: request handling / business logic
     routes/                    # URL -> controller mapping only
     services/                  # sessionService: refresh-token sessions (rotation, reuse detection)
@@ -176,6 +181,8 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | GET    | `/api/admin/products`    | 🔒 Admin: every product, status counts, filters                       |
 | GET    | `/api/admin/products/:id`| 🔒 Admin: one product for the edit form (with cost price)             |
 | GET    | `/api/uploads/products/:file` | Photos saved on the server (local storage / fallback)            |
+| GET    | `/api/stores/:slug`      | A seller's public store; also `/stats`, `/products`, `/reviews`, `/follow` 🔒 and `/view`: see [docs/STORES.md](docs/STORES.md) |
+| PUT    | `/api/reviews`           | 🔒 Review a delivered product of a seller; `GET /mine`, `DELETE /:productId` |
 | GET    | `/api/categories`, `/api/categories/tree` | Active categories with live `productCount` (flat / nested) |
 | GET    | `/api/categories/slug/:slug` | One category, its breadcrumb and sub-categories                  |
 | GET    | `/api/categories/slug/:slug/products` | Its products: filters, sorting, pages                   |
@@ -194,7 +201,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 
 > 🔒 = access token, 🍪 = refresh cookie. How sign-in sessions work: [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md). Two-step sign-in: [docs/TWO_FACTOR.md](docs/TWO_FACTOR.md).
 >
-> Product endpoints in detail: [docs/PRODUCTS.md](docs/PRODUCTS.md). Search: [docs/SEARCH.md](docs/SEARCH.md). Categories: [docs/CATEGORIES.md](docs/CATEGORIES.md). Wishlist: [docs/WISHLIST.md](docs/WISHLIST.md).
+> Product endpoints in detail: [docs/PRODUCTS.md](docs/PRODUCTS.md). Search: [docs/SEARCH.md](docs/SEARCH.md). Stores: [docs/STORES.md](docs/STORES.md). Categories: [docs/CATEGORIES.md](docs/CATEGORIES.md). Wishlist: [docs/WISHLIST.md](docs/WISHLIST.md).
 > Profile: [docs/PROFILE.md](docs/PROFILE.md). Coupons: [docs/COUPONS.md](docs/COUPONS.md).
 > The banner / testimonial write endpoints are not protected yet.
 
@@ -207,7 +214,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | `backend`  | `npm run seed`         | Replace data in Atlas with the demo data   |
 | `backend`  | `npm run seed:destroy` | Delete products, categories, banners, testimonials |
 | `backend`  | `npm run organize-categories` | Group the flat demo categories under Electronics and Fashion |
-| `backend`  | `npm test`             | Backend tests (in-memory MongoDB, never touches Atlas) |
+| `backend`  | `npm test`             | Backend tests (in-memory MongoDB, never touches Atlas; temporary files go to `.tmp/`) |
 | `frontend` | `npm run dev`          | Start React dev server                     |
 | `frontend` | `npm run build`        | Production build into `frontend/dist`      |
 | both       | `npm run typecheck`    | Check the types, shared contract included  |

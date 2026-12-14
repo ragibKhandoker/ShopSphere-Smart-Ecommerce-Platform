@@ -183,6 +183,39 @@ export const searchEventLimiter = limiter(
   'Too many searches from this network. Please wait a few minutes and try again.',
 );
 
+const byAccount = { keyGenerator: (req: Request) => (req as Request & { user: { id: string } }).user.id };
+
+/** POST /api/stores/:slug/view: 120 visits per IP per 15 minutes, to all stores together. */
+export const storeViewLimiter = limiter(
+  'STORE_VIEW_RATE_LIMIT',
+  120,
+  'Too many requests from this network. Please wait a few minutes and try again.',
+);
+
+/** /api/stores/:slug/follow: 200 per account per 15 minutes. Goes after authMiddleware. */
+export const followLimiter = limiter(
+  'STORE_FOLLOW_RATE_LIMIT',
+  200,
+  'You’re doing that too often. Please wait a few minutes and try again.',
+  byAccount,
+);
+
+/** PUT / DELETE /api/reviews: 60 per account per 15 minutes. Goes after authMiddleware. */
+export const reviewWriteLimiter = limiter(
+  'REVIEW_WRITE_RATE_LIMIT',
+  60,
+  'Too many reviews in a short time. Please wait a few minutes and try again.',
+  byAccount,
+);
+
+/** Changing /api/seller/shop and its photos: 60 per account per 15 minutes. Goes after authMiddleware. */
+export const shopWriteLimiter = limiter(
+  'SHOP_WRITE_RATE_LIMIT',
+  60,
+  'Too many changes to your shop. Please wait a few minutes and try again.',
+  byAccount,
+);
+
 /** /api/search/recent: 300 per account per 15 minutes. Goes after authMiddleware. */
 export const recentSearchLimiter = limiter(
   'RECENT_SEARCH_RATE_LIMIT',

@@ -11,6 +11,7 @@ import useApi from '../hooks/useApi.js';
 import { notOrderable } from '../utils/availability.ts';
 import { categoryUrl } from '../utils/categories.ts';
 import { formatPrice } from '../utils/format.js';
+import { storeUrl } from '../utils/stores.ts';
 
 const MAX_QTY = 10;
 
@@ -128,7 +129,14 @@ export default function ProductPage() {
           {/* Marketplace products name their shop; only approved shops' products are shown at all. */}
           <p className="pdp__seller">
             <Store size={16} aria-hidden="true" />
-            Sold by <strong>{product.seller?.shopName ?? 'ShopSphere'}</strong>
+            Sold by{' '}
+            {product.seller ? (
+              <Link to={storeUrl(product.seller.slug)} className="pdp__store">
+                {product.seller.shopName}
+              </Link>
+            ) : (
+              <strong>ShopSphere</strong>
+            )}
             <span className="pdp__seller-badge">
               <BadgeCheck size={14} aria-hidden="true" /> {product.seller ? 'Verified seller' : 'Official store'}
             </span>
@@ -211,7 +219,7 @@ export default function ProductPage() {
             )}
             <div>
               <dt>Sold by</dt>
-              <dd>{product.seller?.shopName ?? 'ShopSphere'}</dd>
+              <dd>{product.seller ? <Link to={storeUrl(product.seller.slug)}>{product.seller.shopName}</Link> : 'ShopSphere'}</dd>
             </div>
             <div>
               <dt>Availability</dt>

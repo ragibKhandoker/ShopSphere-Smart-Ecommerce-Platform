@@ -22,13 +22,15 @@ interface ProductBrowserProps {
   categories: CategoryNode[];
   /** Shown when there is nothing here even without filters. */
   empty: ReactNode;
+  /** What the list's own order is called, when nothing is searched for. */
+  usualOrder?: string;
 }
 
 /**
  * Products with filters, sorting and pages: the body of the shop and of every category page. What is
  * chosen is kept in the URL (utils/productFilters.ts), and the server does the work.
  */
-export default function ProductBrowser({ load, categories, empty }: ProductBrowserProps) {
+export default function ProductBrowser({ load, categories, empty, usualOrder }: ProductBrowserProps) {
   const { pathname } = useLocation();
   const [params, setParams] = useSearchParams();
   const { categories: allCategories } = useCategories();
@@ -122,7 +124,7 @@ export default function ProductBrowser({ load, categories, empty }: ProductBrows
             <select value={sort} onChange={(e) => change({ sort: e.target.value as ProductSort })}>
               {SORT_OPTIONS.map((s) => (
                 <option key={s.value} value={s.value}>
-                  {s.label}
+                  {s.value === 'relevance' && usualOrder ? usualOrder : s.label}
                 </option>
               ))}
             </select>

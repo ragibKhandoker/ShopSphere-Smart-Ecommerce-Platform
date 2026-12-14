@@ -8,21 +8,24 @@ const SIZE = 400;
 /** Must stay under the server's limit (MAX_PHOTO_BYTES in backend models/ProfilePhoto.ts). */
 const MAX_UPLOAD_BYTES = 290 * 1024;
 
-const toBlob = (canvas: HTMLCanvasElement, type: string, quality: number) =>
+export const toBlob = (canvas: HTMLCanvasElement, type: string, quality: number) =>
   new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
 
-export async function prepareProfilePhoto(file: File): Promise<Blob> {
+/** Checks a chosen file and opens it. Close the bitmap afterwards. */
+export async function openPicture(file: File): Promise<ImageBitmap> {
   if (!ACCEPTED.includes(file.type)) throw new Error('Please choose a JPG, PNG or WebP image.');
   if (file.size > MAX_SOURCE_BYTES) throw new Error('That image is over 10 MB. Please choose a smaller one.');
 
-  let bitmap: ImageBitmap;
   try {
     // Respects the photo's rotation from the camera (EXIF orientation).
-    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    return await createImageBitmap(file, { imageOrientation: 'from-image' });
   } catch {
     throw new Error('This image could not be opened. Please try another one.');
   }
+}
 
+export async function prepareProfilePhoto(file: File): Promise<Blob> {
+  const bitmap = await openPicture(file);
   const side = Math.min(bitmap.width, bitmap.height);
   if (side < 64) {
     bitmap.close();

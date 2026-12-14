@@ -77,7 +77,11 @@ type CatalogCode =
   | 'CATEGORY_HAS_CHILDREN'
   | 'CATEGORY_HAS_PRODUCTS'
   | 'CATEGORY_IN_USE'
-  | 'WISHLIST_FULL';
+  | 'WISHLIST_FULL'
+  | 'STORE_NOT_FOUND'
+  | 'STORE_URL_TAKEN'
+  | 'OWN_STORE'
+  | 'NOT_PURCHASED';
 
 /** Product and category photos. */
 type UploadCode =

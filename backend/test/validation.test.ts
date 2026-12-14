@@ -176,6 +176,8 @@ const ROUTERS: Record<string, string> = {
   '/api/coupons': 'couponRoutes.ts',
   '/api/admin': 'adminRoutes.ts',
   '/api/seller': 'sellerRoutes.ts',
+  '/api/stores': 'storeRoutes.ts',
+  '/api/reviews': 'reviewRoutes.ts',
   '/api/products': 'productRoutes.js',
   '/api/search': 'searchRoutes.ts',
   '/api/categories': 'categoryRoutes.ts',
@@ -226,13 +228,21 @@ const NO_INPUT = [
   'GET /api/admin/categories',
   'GET /api/admin/coupons/settings',
   'GET /api/seller/overview',
+  'GET /api/seller/shop/stats',
   'GET /api/products/brands',
   'GET /api/categories',
   'GET /api/categories/tree',
   'GET /api/testimonials',
 ];
 // They change something, but everything they need is in the URL.
-const NO_BODY = ['DELETE', 'PATCH /api/users/addresses/:addressId/default', 'POST /api/auth/devices/:deviceId/'];
+const NO_BODY = [
+  'DELETE',
+  'PATCH /api/users/addresses/:addressId/default',
+  'POST /api/auth/devices/:deviceId/',
+  'POST /api/stores/:slug/',
+  // A photo: checked by services/imageStorage.ts.
+  'PUT /api/seller/shop/photos/:photo',
+];
 
 describe('every route', () => {
   it('belongs to a router this test knows', () => {

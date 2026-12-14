@@ -4,10 +4,13 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { ordersApi } from '../../api/ordersApi.ts';
 import { ApiError } from '../../api/client.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
+import ItemReview from '../../components/orders/ItemReview.tsx';
 import OrderStatusBadge from '../../components/orders/OrderStatusBadge.tsx';
 import OrderTimeline from '../../components/orders/OrderTimeline.tsx';
 import ShipmentInfo from '../../components/orders/ShipmentInfo.tsx';
-import type { Order } from '../../types/order.ts';
+import { useAuth } from '../../context/AuthContext.jsx';
+import useMyReviews from '../../hooks/useMyReviews.ts';
+import type { Order, OrderItem } from '../../types/order.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
 import { formatPrice } from '../../utils/format.js';
 import { fixedImg } from '../../utils/image.js';
@@ -77,6 +80,12 @@ export default function OrderDetailsPage() {
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [order, final, load]);
+
+  // Products of sellers' stores can be reviewed once they were delivered and paid for.
+  const { user } = useAuth();
+  const canReview = (item: OrderItem) =>
+    order?.status === 'delivered' && order.paymentStatus === 'paid' && Boolean(item.seller) && item.seller !== user?.id;
+  const { reviews, change: changeReview } = useMyReviews(order?.items.filter(canReview).map((i) => i.product) ?? []);
 
   const back = (
     <Link to="/my-orders" className="order-back">
@@ -199,6 +208,7 @@ export default function OrderDetailsPage() {
                   <span>
                     {formatPrice(item.price)} × {item.quantity}
                   </span>
+                  {reviews && canReview(item) && <ItemReview item={item} review={reviews.get(item.product)} onChange={changeReview} />}
                 </div>
                 <strong className="order-item__total">{formatPrice(item.price * item.quantity)}</strong>
               </li>

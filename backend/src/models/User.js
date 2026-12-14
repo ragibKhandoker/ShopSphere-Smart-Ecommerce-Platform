@@ -36,12 +36,35 @@ const addressSchema = new mongoose.Schema(
   },
 );
 
-// Shop details, only on seller accounts.
+// A photo of the shop. The URL is public; provider and public_id are for deleting it.
+const shopPhotoSchema = new mongoose.Schema(
+  {
+    secure_url: { type: String, required: true },
+    public_id: { type: String, required: true },
+    provider: { type: String, enum: ['cloudinary', 'local'], required: true },
+  },
+  { _id: false },
+);
+
+// Shop details, only on seller accounts. Customers see them at /store/<slug> once approved (services/stores.ts).
 const sellerSchema = new mongoose.Schema(
   {
     shopName: { type: String, required: true, trim: true, minlength: 3, maxlength: 50 },
     // URL-friendly, unique version of the shop name (e.g. "gadget-house").
     slug: { type: String, required: true, lowercase: true, trim: true },
+    // Addresses it had before: their links lead to the new one, and no other shop can take them.
+    previousSlugs: { type: [String], default: undefined },
+    // The name as a slug, so no two shops share a name. Missing on shops from before the address could be
+    // chosen: theirs is the slug itself.
+    nameKey: { type: String },
+    logo: { type: shopPhotoSchema, default: undefined },
+    banner: { type: shopPhotoSchema, default: undefined },
+    // Slug of a category.
+    category: { type: String, trim: true, lowercase: true, default: '' },
+    // Public contact details, apart from the account's own email and phone.
+    location: { type: String, trim: true, maxlength: 120, default: '' },
+    contactEmail: { type: String, trim: true, lowercase: true, maxlength: 254, default: '' },
+    contactPhone: { type: String, trim: true, default: '' },
     businessType: { type: String, enum: BUSINESS_TYPES, default: 'individual' },
     description: { type: String, trim: true, maxlength: 500, default: '' },
     status: { type: String, enum: SELLER_STATUSES, default: 'pending' },
@@ -216,6 +239,8 @@ userSchema.pre('save', async function () {
 userSchema.index({ role: 1, createdAt: -1 });
 // One shop per name; admin list of seller applications by status.
 userSchema.index({ 'seller.slug': 1 }, { unique: true, sparse: true });
+userSchema.index({ 'seller.nameKey': 1 }, { unique: true, sparse: true });
+userSchema.index({ 'seller.previousSlugs': 1 }, { sparse: true });
 userSchema.index({ 'seller.status': 1, 'seller.appliedAt': -1 });
 
 // The few members whose welcome was interrupted.

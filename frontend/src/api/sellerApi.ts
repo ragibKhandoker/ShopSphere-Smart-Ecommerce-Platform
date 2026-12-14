@@ -12,10 +12,13 @@ import type {
   SellerProductRequest,
   SellerProductResponse,
   SellerInfoResponse,
+  ShopPhoto,
+  ShopStatsResponse,
   UpdateSellerProductRequest,
   UpdateShopRequest,
 } from '@shopsphere/shared';
 import { request, send } from './client.ts';
+import { sendForm } from './upload.ts';
 
 const query = (params: SellerProductQuery | SellerOrderQuery) => {
   const q = new URLSearchParams(
@@ -30,6 +33,16 @@ export const sellerApi = {
   overview: () => request<SellerOverviewResponse>('/seller/overview'),
 
   updateShop: (data: UpdateShopRequest) => send<SellerInfoResponse>('PUT', '/seller/shop', data),
+
+  shopStats: () => request<ShopStatsResponse>('/seller/shop/stats'),
+
+  saveShopPhoto: (photo: ShopPhoto, image: Blob) => {
+    const form = new FormData();
+    form.append('images', image, `${photo}.${image.type.split('/')[1]}`);
+    return sendForm<SellerInfoResponse>('PUT', `/seller/shop/photos/${photo}`, form);
+  },
+
+  removeShopPhoto: (photo: ShopPhoto) => send<SellerInfoResponse>('DELETE', `/seller/shop/photos/${photo}`),
 
   products: (params: SellerProductQuery = {}) => request<SellerProductListResponse>(`/seller/products${query(params)}`),
 

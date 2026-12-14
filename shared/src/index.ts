@@ -11,5 +11,6 @@ export type * from './coupon.ts';
 export type * from './wishlist.ts';
 export type * from './search.ts';
 export type * from './seller.ts';
+export type * from './store.ts';
 export type * from './dashboard.ts';
 export type * from './content.ts';

@@ -9,7 +9,7 @@ import Product, { LISTED } from '../models/Product.js';
 import SearchAnalytics from '../models/SearchAnalytics.ts';
 import SearchClaim from '../models/SearchClaim.ts';
 import { normalizeKeyword } from '../utils/searchKeyword.ts';
-import type { SearchVisitor } from '../utils/searchVisitor.ts';
+import type { Visitor } from '../utils/visitor.ts';
 import { loadCategoryTree, type CategoryTree } from './categoryTree.ts';
 import { productSearch } from './productListing.ts';
 
@@ -26,7 +26,7 @@ const findsProducts = async (keyword: string, tree: CategoryTree) =>
   Boolean(await Product.exists({ $and: [LISTED, productSearch(keyword, tree).filter] }));
 
 /** True the first time today that this visitor searches for this. */
-const claim = async ({ visitor, network }: SearchVisitor, normalizedKeyword: string) => {
+const claim = async ({ visitor, network }: Visitor, normalizedKeyword: string) => {
   if (network && (await SearchClaim.countDocuments({ network, normalizedKeyword }).limit(MAX_GUESTS_PER_NETWORK)) >= MAX_GUESTS_PER_NETWORK) {
     return false;
   }
@@ -77,7 +77,7 @@ export const addSearch = async (keyword: string, at = new Date()) => {
  * Counts a search someone made: once a day per person, and only when it finds products, so that typing
  * mistakes, personal details and abuse never end up in a public list.
  */
-export const countSearch = async (visitor: SearchVisitor, keyword: string) => {
+export const countSearch = async (visitor: Visitor, keyword: string) => {
   if (!(await claim(visitor, normalizeKeyword(keyword)))) return;
   if (await findsProducts(keyword, await loadCategoryTree())) await addSearch(keyword);
 };

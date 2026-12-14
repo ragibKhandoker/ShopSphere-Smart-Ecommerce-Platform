@@ -4,7 +4,7 @@ import { validated } from '../middleware/validateMiddleware.ts';
 import { countSearch, popularSearches } from '../services/popularSearches.ts';
 import { clearRecent, listRecent, removeRecent, saveRecent } from '../services/recentSearches.ts';
 import type { Reply } from '../utils/apiResponse.ts';
-import { accountVisitor, guestVisitor } from '../utils/searchVisitor.ts';
+import { accountVisitor, guestVisitor } from '../utils/visitor.ts';
 import { mergeSearchesRequest, popularSearchesRequest, recentSearchRequest, searchedRequest } from '../validators/searchValidator.ts';
 
 // Recent searches of the signed-in user, and the searches that are popular with everyone.
@@ -26,7 +26,7 @@ export const addRecentSearch = async (req: Request, res: Reply<RecentSearchesRes
   await saveRecent(userId(req), [keyword]);
   await sendRecent(req, res);
   // After the answer: the visitor doesn't wait for it, and it can't make saving fail.
-  await countSearch(accountVisitor(userId(req)), keyword).catch((err) => console.error('[search] not counted:', err));
+  await countSearch(accountVisitor('search', userId(req)), keyword).catch((err) => console.error('[search] not counted:', err));
 };
 
 // POST /api/search/recent/merge   { keywords }   Searches made before signing in. They were counted back then.
@@ -49,7 +49,7 @@ export const clearRecentSearches = async (req: Request, res: Reply<RecentSearche
 
 // POST /api/search/events   { keyword }   A guest's search: only counted, their history stays in their browser.
 export const countGuestSearch = async (req: Request, res: Reply<ApiOk>) => {
-  await countSearch(guestVisitor(req, res), validated(req, searchedRequest).body.keyword);
+  await countSearch(guestVisitor('search', req, res), validated(req, searchedRequest).body.keyword);
   res.status(202).json({ success: true });
 };
 

@@ -17,6 +17,7 @@ import { sellerApi } from '../../api/sellerApi.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
 import StatisticsCard from '../../components/admin/StatisticsCard.tsx';
 import OrderStatusBadge from '../../components/orders/OrderStatusBadge.tsx';
+import StoreLogo from '../../components/store/StoreLogo.tsx';
 import SellerStatusBanner, { SellerStatusPill } from '../../components/seller/SellerStatusBanner.tsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import type { SellerOverview as Overview } from '../../types/seller.ts';
@@ -24,6 +25,7 @@ import { readApiError } from '../../utils/accountValidation.ts';
 import { formatCount } from '../../utils/dashboard.ts';
 import { formatPrice } from '../../utils/format.js';
 import { formatDate } from '../../utils/orderStatus.ts';
+import { storeUrl } from '../../utils/stores.ts';
 
 // /seller: the shop at a glance. Status, key numbers, latest orders and products running low.
 export default function SellerOverview() {
@@ -82,9 +84,7 @@ export default function SellerOverview() {
   return (
     <div className="seller-page">
       <header className="seller-hero">
-        <span className="seller-hero__logo" aria-hidden="true">
-          {seller?.shopName.slice(0, 1).toUpperCase() ?? <Store size={22} />}
-        </span>
+        <StoreLogo name={seller?.shopName ?? ''} logo={seller?.logo ?? ''} size={64} />
         <div className="seller-hero__text">
           <p className="dash-head__eyebrow">Seller Center</p>
           <h2>{seller?.shopName ?? 'Your shop'}</h2>
@@ -101,6 +101,9 @@ export default function SellerOverview() {
         {/* Until approved, the banner below carries the next step instead. */}
         {approved && (
           <div className="seller-hero__actions">
+            <Link to={storeUrl(seller.slug)} className="btn btn--ghost">
+              <Store size={17} aria-hidden="true" /> View store
+            </Link>
             <Link to="/seller/products/new" className="btn btn--primary">
               <PackagePlus size={17} aria-hidden="true" /> Add product
             </Link>

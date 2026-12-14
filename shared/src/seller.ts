@@ -2,6 +2,7 @@
 import type { ApiOk, FilterOptions, IsoDate, PageOptions, PaginatedResponse } from './common.ts';
 import type { OrderCounts, OrderStatus, PaymentStatus } from './order.ts';
 import type { SellerProduct } from './product.ts';
+import type { StoreStats } from './store.ts';
 import type { BusinessType, SellerInfo, SellerStatus } from './user.ts';
 
 export type StockFilter = 'all' | 'in_stock' | 'low_stock' | 'out_of_stock' | 'hidden';
@@ -51,9 +52,23 @@ export interface UpdateShopRequest {
   shopName: string;
   businessType: BusinessType;
   description: string;
+  /** The last part of /store/<slug>. These are unchanged when left out; '' clears the ones after it. */
+  slug?: string;
+  category?: string;
+  location?: string;
+  contactEmail?: string;
+  contactPhone?: string;
 }
 
-/** PUT /seller/shop and PATCH /admin/sellers/:id/status */
+/** PUT and DELETE /seller/shop/photos/:photo */
+export type ShopPhoto = 'logo' | 'banner';
+
+/** GET /seller/shop/stats */
+export type ShopStatsResponse = ApiOk<{
+  stats: StoreStats & { viewsToday: number; views30Days: number; newFollowers30Days: number };
+}>;
+
+/** PUT /seller/shop, the shop's photos, and PATCH /admin/sellers/:id/status */
 export type SellerInfoResponse = ApiOk<{ message: string; seller: SellerInfo }>;
 
 /** Query of GET /seller/products */

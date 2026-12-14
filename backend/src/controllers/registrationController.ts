@@ -8,6 +8,7 @@ import { validated } from '../middleware/validateMiddleware.ts';
 import PendingRegistration from '../models/PendingRegistration.ts';
 import User from '../models/User.js';
 import { couponView } from '../services/coupons.ts';
+import { shopTaken } from '../services/stores.ts';
 import { welcomeNewMember } from '../services/welcome.ts';
 import { fail, type Reply } from '../utils/apiResponse.ts';
 import {
@@ -146,7 +147,7 @@ export const register = async (req: Request, res: Reply<RegisterResponse>) => {
 
   const isSeller = data.accountType === 'seller';
   // Shop names are public (they're on every product), so saying one is taken reveals nothing.
-  if (isSeller && (await User.exists({ 'seller.slug': data.seller!.slug }))) return shopNameTaken(res);
+  if (isSeller && (await shopTaken(data.seller!.slug))) return shopNameTaken(res);
 
   const cfg = otpConfig();
   const now = new Date();
@@ -274,7 +275,7 @@ export const verifyOtp = async (req: Request, res: Reply<VerifyEmailResponse>) =
     emailVerifiedAt: now,
     isActive: true,
     welcomePending: true,
-    ...(claimed.role === 'seller' && claimed.seller && { seller: { ...claimed.seller, status: 'pending', appliedAt: now } }),
+    ...(claimed.role === 'seller' && claimed.seller && { seller: { ...claimed.seller, nameKey: claimed.seller.slug, status: 'pending', appliedAt: now } }),
   });
   // Already a bcrypt hash: stored as it is (see the User model's save hook).
   user.password = claimed.passwordHash;
@@ -285,7 +286,7 @@ export const verifyOtp = async (req: Request, res: Reply<VerifyEmailResponse>) =
   } catch (err) {
     const e = err as { code?: number; keyPattern?: Record<string, unknown> };
     if (e.code === 11000) {
-      return e.keyPattern?.['seller.slug']
+      return e.keyPattern?.['seller.slug'] || e.keyPattern?.['seller.nameKey']
         ? fail(res, 409, 'SHOP_NAME_TAKEN', 'Your email was verified, but another seller took this shop name meanwhile. Please sign up again with a different shop name.')
         : fail(res, 409, 'ACCOUNT_EXISTS', 'An account with this email already exists. Please sign in.');
     }

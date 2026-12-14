@@ -1,14 +1,25 @@
-import type { OrderStatus, ReviewSellerRequest, SellerStatus, StockFilter, UpdateShopRequest } from '@shopsphere/shared';
+import type { OrderStatus, ReviewSellerRequest, SellerStatus, ShopPhoto, StockFilter, UpdateShopRequest } from '@shopsphere/shared';
 import * as z from 'zod';
 import { ORDER_STATUSES } from '../models/Order.ts';
+import { loadCategoryTree } from '../services/categoryTree.ts';
 import { businessType, shopName, shopSlug } from './authValidator.ts';
-import { ALWAYS, choice, idInUrl, oneLine, paging, searchText } from './commonValidator.ts';
+import { ALWAYS, PHONE_MESSAGE, PHONE_RE, choice, email, idInUrl, lineOfText, oneLine, onlySent, paging, phoneDigits, searchText } from './commonValidator.ts';
+import { storeSlug } from './storeValidator.ts';
 
 // The Seller Center (/api/seller) and the admin's seller review (/api/admin/sellers).
 
 // ---------- Seller Center ----------
 
-// PUT /api/seller/shop   The shop's status and address can't be set here: the server decides them.
+const PICK_CATEGORY = 'Choose a category from the list';
+
+/** The slug of a category customers can see; '' for none. */
+const shopCategory = z
+  .string(PICK_CATEGORY)
+  .overwrite((v) => oneLine(v).toLowerCase())
+  .refine(async (slug) => !slug || (await loadCategoryTree()).bySlug.get(slug)?.visible, PICK_CATEGORY);
+
+// PUT /api/seller/shop   Its status and its statistics can't be set: the server decides them.
+// The fields after the description stay as they are when left out.
 export const updateShopRequest = {
   body: z
     .strictObject({
@@ -20,8 +31,22 @@ export const updateShopRequest = {
         .max(500, 'About your shop must be at most 500 characters')
         .refine((v) => !/[<>{}$]/.test(v), 'About your shop contains invalid characters')
         .default(''),
+      slug: storeSlug.optional(),
+      category: shopCategory.optional(),
+      location: lineOfText('Location', { max: 120 }).optional(),
+      contactEmail: z.union([z.literal(''), email], 'Please enter a valid email address').optional(),
+      contactPhone: phoneDigits(PHONE_MESSAGE).refine((v) => !v || PHONE_RE.test(v), PHONE_MESSAGE).optional(),
     } satisfies Record<keyof UpdateShopRequest, z.ZodType>)
-    .transform((shop) => ({ ...shop, slug: shopSlug(shop.shopName) })),
+    .transform(({ slug, ...shop }) => ({ slug, nameKey: shopSlug(shop.shopName), fields: onlySent(shop) })),
+};
+
+const SHOP_PHOTOS = ['logo', 'banner'] as const satisfies readonly ShopPhoto[];
+
+// PUT and DELETE /api/seller/shop/photos/:photo   The photo itself is checked by services/imageStorage.ts.
+export const shopPhotoRequest = {
+  params: z.object({
+    photo: z.enum(SHOP_PHOTOS, { error: 'Only a logo and a banner can be set' }),
+  }),
 };
 
 export const STOCK_FILTERS = ['all', 'in_stock', 'low_stock', 'out_of_stock', 'hidden'] as const satisfies readonly StockFilter[];
