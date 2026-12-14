@@ -175,3 +175,18 @@ export const wishlistWriteLimiter = limiter(
   300,
   'Too many wishlist changes from this network. Please wait a few minutes and try again.',
 );
+
+/** POST /api/search/events: 100 searches of guests per IP per 15 minutes. */
+export const searchEventLimiter = limiter(
+  'SEARCH_EVENT_RATE_LIMIT',
+  100,
+  'Too many searches from this network. Please wait a few minutes and try again.',
+);
+
+/** /api/search/recent: 300 per account per 15 minutes. Goes after authMiddleware. */
+export const recentSearchLimiter = limiter(
+  'RECENT_SEARCH_RATE_LIMIT',
+  300,
+  'Too many requests. Please wait a few minutes and try again.',
+  { keyGenerator: (req) => (req as Request & { user: { id: string } }).user.id },
+);

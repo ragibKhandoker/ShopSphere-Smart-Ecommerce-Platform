@@ -81,6 +81,11 @@ Full API, setup and storage rules: [docs/PRODUCTS.md](docs/PRODUCTS.md).
 Admins manage the category tree at `/admin/categories`; the menus, `/category/...` pages, filters and product
 forms follow it. Rules and full API: [docs/CATEGORIES.md](docs/CATEGORIES.md).
 
+## Search
+
+Product suggestions while typing, recent searches (in the account, or in the browser for guests) and popular searches
+counted from real ones. Rules and full API: [docs/SEARCH.md](docs/SEARCH.md).
+
 ## Wishlist
 
 Saved per account in MongoDB: hearts on every product, `/wishlist` with sorting and pages, add to cart.
@@ -162,6 +167,8 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | GET    | `/api/products`          | Query: `search`, filters, `sort`, `page`, `limit`: see [docs/PRODUCT_FILTERS.md](docs/PRODUCT_FILTERS.md) |
 | GET    | `/api/products/brands`   | Brands with product counts                                            |
 | GET    | `/api/products/search-suggestions` | Products for the search box while typing: see [docs/SEARCH.md](docs/SEARCH.md) |
+| *      | `/api/search/recent`     | 🔒 Own recent searches: list, add, merge, remove, clear                |
+| GET    | `/api/search/popular`    | Popular searches; `POST /api/search/events` counts a guest's search   |
 | GET    | `/api/products/:id`      | Live products only (no drafts); never includes the cost price         |
 | POST   | `/api/products`          | 🔒 Admin (multipart, photos) or approved seller (JSON, photo link)    |
 | PUT    | `/api/products/:id`      | 🔒 Same; sellers only their own products                              |

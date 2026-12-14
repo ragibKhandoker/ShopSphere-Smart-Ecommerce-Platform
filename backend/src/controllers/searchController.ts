@@ -1,0 +1,59 @@
+import type { ApiOk, PopularSearchesResponse, RecentSearchesResponse } from '@shopsphere/shared';
+import type { Request } from 'express';
+import { validated } from '../middleware/validateMiddleware.ts';
+import { countSearch, popularSearches } from '../services/popularSearches.ts';
+import { clearRecent, listRecent, removeRecent, saveRecent } from '../services/recentSearches.ts';
+import type { Reply } from '../utils/apiResponse.ts';
+import { accountVisitor, guestVisitor } from '../utils/searchVisitor.ts';
+import { mergeSearchesRequest, popularSearchesRequest, recentSearchRequest, searchedRequest } from '../validators/searchValidator.ts';
+
+// Recent searches of the signed-in user, and the searches that are popular with everyone.
+// The account always comes from the access token: a user id sent by the client is never read.
+
+const userId = (req: Request) => (req as Request & { user: { id: string } }).user.id;
+
+/** Every change answers with the whole list, so the page can't get out of step. */
+const sendRecent = async (req: Request, res: Reply<RecentSearchesResponse>) => {
+  res.json({ success: true, searches: await listRecent(userId(req)) });
+};
+
+// GET /api/search/recent
+export const getRecentSearches = sendRecent;
+
+// POST /api/search/recent   { keyword }   Saves a search, and counts it for the popular ones.
+export const addRecentSearch = async (req: Request, res: Reply<RecentSearchesResponse>) => {
+  const { keyword } = validated(req, searchedRequest).body;
+  await saveRecent(userId(req), [keyword]);
+  await sendRecent(req, res);
+  // After the answer: the visitor doesn't wait for it, and it can't make saving fail.
+  await countSearch(accountVisitor(userId(req)), keyword).catch((err) => console.error('[search] not counted:', err));
+};
+
+// POST /api/search/recent/merge   { keywords }   Searches made before signing in. They were counted back then.
+export const mergeRecentSearches = async (req: Request, res: Reply<RecentSearchesResponse>) => {
+  await saveRecent(userId(req), validated(req, mergeSearchesRequest).body.keywords);
+  await sendRecent(req, res);
+};
+
+// DELETE /api/search/recent/:id   Also fine when it isn't there. Someone else's id looks the same as none.
+export const removeRecentSearch = async (req: Request, res: Reply<RecentSearchesResponse>) => {
+  await removeRecent(userId(req), validated(req, recentSearchRequest).params.id);
+  await sendRecent(req, res);
+};
+
+// DELETE /api/search/recent/clear
+export const clearRecentSearches = async (req: Request, res: Reply<RecentSearchesResponse>) => {
+  await clearRecent(userId(req));
+  res.json({ success: true, searches: [] });
+};
+
+// POST /api/search/events   { keyword }   A guest's search: only counted, their history stays in their browser.
+export const countGuestSearch = async (req: Request, res: Reply<ApiOk>) => {
+  await countSearch(guestVisitor(req, res), validated(req, searchedRequest).body.keyword);
+  res.status(202).json({ success: true });
+};
+
+// GET /api/search/popular?limit
+export const getPopularSearches = async (req: Request, res: Reply<PopularSearchesResponse>) => {
+  res.json({ success: true, searches: await popularSearches(validated(req, popularSearchesRequest).query.limit) });
+};

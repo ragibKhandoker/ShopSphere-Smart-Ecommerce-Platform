@@ -175,7 +175,7 @@
   flex: 1;
   min-width: 0;
   height: 100%;
-  padding: 0 14px;
+  padding: 0 10px;
   border: 0;
   outline: none;
   background: transparent;
@@ -187,8 +187,9 @@
   color: var(--light);
 }
 
+/* The box has its own clear button, the same in every browser. */
 .search-bar__input::-webkit-search-cancel-button {
-  cursor: pointer;
+  display: none;
 }
 
 .search-bar__btn {

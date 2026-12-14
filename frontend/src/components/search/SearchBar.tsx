@@ -1,9 +1,12 @@
-import { ChevronDown, LoaderCircle, Search, SearchX, WifiOff } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { ChevronDown, LoaderCircle, Search, SearchX, WifiOff, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useCategories } from '../../context/CategoryContext.tsx';
+import usePopularSearches from '../../hooks/usePopularSearches.ts';
+import useRecentSearches from '../../hooks/useRecentSearches.ts';
 import useSearchSuggestions, { MIN_SEARCH } from '../../hooks/useSearchSuggestions.ts';
 import { categoryUrl, optionLabel } from '../../utils/categories.ts';
+import SearchHistory from './SearchHistory.tsx';
 import SuggestionOption from './SuggestionOption.tsx';
 
 /** Space kept under the list, and the least it gets. */
@@ -11,11 +14,12 @@ const BOTTOM_GAP = 12;
 const MIN_HEIGHT = 160;
 
 /**
- * The search box of the header, with products suggested while typing.
+ * The search box of the header. Until something is typed it offers the visitor's recent searches and the
+ * popular ones; while typing it suggests products.
  *
- * Arrows choose a suggestion, Tab puts its name in the box, Enter searches for it (or for what is typed),
- * Escape closes the list. The focus never leaves the box: the chosen one is told to screen readers with
- * aria-activedescendant.
+ * Arrows choose an option, Tab puts its name in the box, Enter searches for it (or for what is typed),
+ * Delete removes a chosen recent search, Escape closes the list. The focus stays in the box: the chosen
+ * option is told to screen readers with aria-activedescendant.
  */
 export default function SearchBar() {
   const navigate = useNavigate();
@@ -30,22 +34,46 @@ export default function SearchBar() {
   const [query, setQuery] = useState(searched);
   const [category, setCategory] = useState(wanted);
   const [open, setOpen] = useState(false);
-  /** The id of the chosen product, so it stays chosen (or not) when the list changes. */
-  const [chosenId, setChosenId] = useState('');
+  /** Typed in since the last search. Until then the box offers other searches, not products for the same one. */
+  const [edited, setEdited] = useState(false);
+  /** The key of the chosen option, so it stays chosen (or not) when the list changes. */
+  const [chosenKey, setChosenKey] = useState('');
+  const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const windowLeft = useRef(false);
   const listId = useId();
 
-  const { items, search, loading, failed, retry } = useSearchSuggestions(query, category, open);
   const typed = query.trim();
-  const showPanel = open && typed.length >= MIN_SEARCH;
+  const showPanel = open && edited && typed.length >= MIN_SEARCH;
+  const showHistory = open && !showPanel;
+  const { items, search, loading, failed, retry } = useSearchSuggestions(query, category, showPanel);
+  const recent = useRecentSearches(showHistory);
+  const popular = usePopularSearches(showHistory);
   const showList = showPanel && items.length > 0;
-  const chosenAt = showList ? items.findIndex((p) => p.id === chosenId) : -1;
+
+  // What the arrow keys go through.
+  const options = showList
+    ? items.map((p) => ({ key: p.id, text: p.title }))
+    : showHistory
+      ? [
+          ...recent.keywords.map((text) => ({ key: `recent:${text}`, text })),
+          ...popular.keywords.map((text) => ({ key: `popular:${text}`, text })),
+        ]
+      : [];
+  const chosenAt = options.findIndex((o) => o.key === chosenKey);
   const optionId = (i: number) => `${listId}-${i}`;
+  const recentListId = `${listId}-recent`;
+  const popularListId = `${listId}-popular`;
+  const openLists = showList
+    ? listId
+    : showHistory
+      ? [recent.keywords.length && recentListId, popular.keywords.length && popularListId].filter(Boolean).join(' ')
+      : '';
 
   const close = () => {
     setOpen(false);
-    setChosenId('');
+    setChosenKey('');
   };
 
   /** Leaving for another page: the on-screen keyboard would cover it. */
@@ -58,12 +86,13 @@ export default function SearchBar() {
   useEffect(() => {
     setQuery(searched);
     setCategory(wanted);
+    setEdited(false);
   }, [params, searched, wanted]);
   useEffect(close, [location]);
 
   // The list ends above the bottom of the screen, or above the on-screen keyboard.
   useEffect(() => {
-    if (!showPanel) return;
+    if (!open) return;
     const view = window.visualViewport;
     const fit = () => {
       const top = panel.current?.getBoundingClientRect().top ?? 0;
@@ -78,54 +107,103 @@ export default function SearchBar() {
       target.removeEventListener('resize', fit);
       window.removeEventListener('scroll', fit);
     };
-  }, [showPanel]);
+  }, [open]);
 
-  const searchFor = (text: string) => {
+  // Losing the focus closes the list (onBlur below). Some touch browsers keep it when the page is tapped.
+  useEffect(() => {
+    if (!open) return;
+    const onPress = (e: PointerEvent) => {
+      if (!form.current?.contains(e.target as Node)) close();
+    };
+    document.addEventListener('pointerdown', onPress);
+    return () => document.removeEventListener('pointerdown', onPress);
+  }, [open]);
+
+  const searchFor = (text: string, inCategory = category) => {
     leave();
-    const chosen = categories.find((c) => c.slug === category);
+    if (text) recent.add(text);
+    const chosen = categories.find((c) => c.slug === inCategory);
     // Only a category, nothing typed: open its page.
     if (chosen && !text) return navigate(categoryUrl(chosen));
     const next = new URLSearchParams();
     if (text) next.set('q', text);
-    if (category) next.set('category', category);
+    if (inCategory) next.set('category', inCategory);
     navigate(`/shop${next.toString() ? `?${next}` : ''}`);
+  };
+
+  /** A recent or popular search: in the whole shop, as it may find nothing in the category shown now. */
+  const searchAgain = (text: string) => {
+    setQuery(text);
+    setCategory('');
+    searchFor(text, '');
   };
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const text = items[chosenAt]?.title ?? typed;
+    const chosen = options[chosenAt]?.text;
+    if (chosen && showHistory) return searchAgain(chosen);
+    const text = chosen ?? typed;
     setQuery(text);
     searchFor(text);
+  };
+
+  const removeRecent = (text: string) => {
+    recent.remove(text);
+    input.current?.focus(); // the button that had it is gone
+  };
+
+  /** Moving on to another control of the box keeps the list open, so its buttons can be reached with Tab. */
+  const onBlur = (e: FocusEvent) => {
+    const next = e.relatedTarget;
+    if (next && form.current?.contains(next) && next.tagName !== 'SELECT') return;
+    // Another window came to the front: coming back gives the focus back, which shouldn't open the list.
+    windowLeft.current = document.activeElement === input.current;
+    close();
+  };
+
+  const onFocus = () => {
+    if (!windowLeft.current) setOpen(true);
+    windowLeft.current = false;
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
     // Keys that belong to an input method (Bangla, Chinese...) choosing a character.
     if (e.nativeEvent.isComposing) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      if (!showPanel) {
-        if (e.key === 'ArrowUp' || typed.length < MIN_SEARCH) return;
+      if (!open) {
+        if (e.key === 'ArrowUp') return;
         e.preventDefault();
         return setOpen(true);
       }
-      if (!items.length) return;
+      if (!options.length) return;
       e.preventDefault();
       // -1 is the box itself: after the last one and before the first one.
-      const places = items.length + 1;
+      const places = options.length + 1;
       const next = ((chosenAt + 1 + (e.key === 'ArrowDown' ? 1 : -1) + places) % places) - 1;
-      setChosenId(items[next]?.id ?? '');
+      setChosenKey(options[next]?.key ?? '');
     } else if (e.key === 'Tab' && !e.shiftKey && chosenAt >= 0) {
       e.preventDefault();
-      setQuery(items[chosenAt].title);
+      setQuery(options[chosenAt].text);
+      setEdited(true);
       close();
-    } else if (e.key === 'Escape' && showPanel) {
-      // Without this the browser empties the box as well.
+    } else if (e.key === 'Delete' && showHistory && chosenAt >= 0 && chosenAt < recent.keywords.length) {
       e.preventDefault();
-      close();
+      setChosenKey(chosenAt + 1 < recent.keywords.length ? options[chosenAt + 1].key : '');
+      recent.remove(options[chosenAt].text);
     }
   };
 
+  /** Also from the buttons in the list. */
+  const onEscape = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || !open || e.nativeEvent.isComposing) return;
+    // Without this the browser empties the box as well.
+    e.preventDefault();
+    input.current?.focus();
+    close();
+  };
+
   return (
-    <form className="search-bar" role="search" onSubmit={onSubmit}>
+    <form ref={form} className="search-bar" role="search" onSubmit={onSubmit} onBlur={onBlur} onKeyDown={onEscape}>
       <label className="search-bar__category">
         <span className="sr-only">Category</span>
         <select value={category} onChange={(e) => setCategory(e.target.value)}>
@@ -138,6 +216,7 @@ export default function SearchBar() {
         </select>
         <ChevronDown size={16} aria-hidden="true" />
       </label>
+      <Search className="search-bar__icon" size={18} aria-hidden="true" />
       <input
         ref={input}
         className="search-bar__input"
@@ -146,12 +225,13 @@ export default function SearchBar() {
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
-          setChosenId('');
+          setEdited(true);
+          setChosenKey('');
           setOpen(true);
         }}
         onClick={() => setOpen(true)}
         onKeyDown={onKeyDown}
-        onBlur={close}
+        onFocus={onFocus}
         autoComplete="off"
         autoCorrect="off"
         spellCheck={false}
@@ -159,63 +239,118 @@ export default function SearchBar() {
         role="combobox"
         aria-label="Search products"
         aria-autocomplete="list"
-        aria-expanded={showList}
-        aria-controls={showList ? listId : undefined}
+        aria-expanded={openLists !== ''}
+        aria-controls={openLists || undefined}
         aria-activedescendant={chosenAt >= 0 ? optionId(chosenAt) : undefined}
       />
       {showPanel && loading && <LoaderCircle className="search-bar__spinner" size={18} aria-hidden="true" />}
+      {query && (
+        <button
+          type="button"
+          className="search-bar__clear"
+          aria-label="Clear the search box"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            setQuery('');
+            setChosenKey('');
+            input.current?.focus();
+            setOpen(true);
+          }}
+        >
+          <X size={16} aria-hidden="true" />
+        </button>
+      )}
       <button className="search-bar__btn" type="submit">
         Search
       </button>
 
       <p className="sr-only" role="status">
         {showPanel && !loading && !failed && (items.length ? `${items.length} suggestions. Use the arrow keys to choose one.` : 'No suggestions')}
+        {showHistory &&
+          options.length > 0 &&
+          `${recent.keywords.length} recent and ${popular.keywords.length} popular searches. Use the arrow keys to choose one${recent.keywords.length ? ', and Delete to remove a recent one' : ''}.`}
       </p>
 
-      {showPanel && (
+      {open && (
         // Pressing the mouse in here must not take the focus from the box: that would close the list.
         <div ref={panel} className="suggestions" onMouseDown={(e) => e.preventDefault()}>
-          {showList ? (
-            <div id={listId} className="suggestions__list" role="listbox" aria-label="Suggested products">
-              {items.map((product, i) => (
-                <SuggestionOption key={product.id} id={optionId(i)} product={product} search={search} selected={i === chosenAt} onOpen={leave} />
-              ))}
-            </div>
-          ) : loading ? (
-            <div className="suggestions__list" aria-hidden="true">
-              {[70, 55, 80, 60].map((width) => (
-                <div key={width} className="suggestion">
-                  <span className="suggestion__image skeleton" />
-                  <span className="suggestion__text">
-                    <span className="skeleton skeleton--line" style={{ width: `${width}%` }} />
-                    <span className="skeleton skeleton--line" style={{ width: '30%' }} />
+          {showHistory ? (
+            <>
+              <SearchHistory
+                recent={recent}
+                popular={popular}
+                recentListId={recentListId}
+                popularListId={popularListId}
+                optionId={optionId}
+                chosenAt={chosenAt}
+                onPick={searchAgain}
+                onRemove={removeRecent}
+                onClear={() => {
+                  recent.clear();
+                  input.current?.focus();
+                }}
+                onRetry={recent.retry}
+              />
+              {options.length > 0 && (
+                <div className="suggestions__foot suggestions__foot--keys" aria-hidden="true">
+                  <span className="suggestions__keys">
+                    <kbd>↑</kbd>
+                    <kbd>↓</kbd> choose <kbd>Enter</kbd> search{' '}
+                    {recent.keywords.length > 0 && (
+                      <>
+                        <kbd>Del</kbd> remove{' '}
+                      </>
+                    )}
+                    <kbd>Esc</kbd> close
                   </span>
                 </div>
-              ))}
-            </div>
-          ) : (
-            <div className="suggestions__state" role={failed ? 'alert' : undefined}>
-              {failed ? <WifiOff size={22} aria-hidden="true" /> : <SearchX size={22} aria-hidden="true" />}
-              <strong>{failed ? 'Couldn’t load suggestions' : `No products match “${search}”`}</strong>
-              <span>{failed ? 'Check your connection. You can still press Search.' : 'Check the spelling, or try a shorter or more general word.'}</span>
-              {failed && (
-                <button type="button" className="btn btn--ghost btn--sm" tabIndex={-1} onClick={retry}>
-                  Try again
-                </button>
               )}
-            </div>
-          )}
-          {showList && (
-            <div className="suggestions__foot">
-              <button type="button" tabIndex={-1} onClick={() => searchFor(typed)}>
-                <Search size={15} aria-hidden="true" />
-                <span>See all results for “{typed}”</span>
-              </button>
-              <span className="suggestions__keys" aria-hidden="true">
-                <kbd>↑</kbd>
-                <kbd>↓</kbd> choose <kbd>Tab</kbd> complete <kbd>Enter</kbd> search
-              </span>
-            </div>
+            </>
+          ) : (
+            <>
+              {showList ? (
+                <div id={listId} className="suggestions__list" role="listbox" aria-label="Suggested products">
+                  {items.map((product, i) => (
+                    <SuggestionOption key={product.id} id={optionId(i)} product={product} search={search} selected={i === chosenAt} onOpen={leave} />
+                  ))}
+                </div>
+              ) : loading ? (
+                <div className="suggestions__list" aria-hidden="true">
+                  {[70, 55, 80, 60].map((width) => (
+                    <div key={width} className="suggestion">
+                      <span className="suggestion__image skeleton" />
+                      <span className="suggestion__text">
+                        <span className="skeleton skeleton--line" style={{ width: `${width}%` }} />
+                        <span className="skeleton skeleton--line" style={{ width: '30%' }} />
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="suggestions__state" role={failed ? 'alert' : undefined}>
+                  {failed ? <WifiOff size={22} aria-hidden="true" /> : <SearchX size={22} aria-hidden="true" />}
+                  <strong>{failed ? 'Couldn’t load suggestions' : `No products match “${search}”`}</strong>
+                  <span>{failed ? 'Check your connection. You can still press Search.' : 'Check the spelling, or try a shorter or more general word.'}</span>
+                  {failed && (
+                    <button type="button" className="btn btn--ghost btn--sm" tabIndex={-1} onClick={retry}>
+                      Try again
+                    </button>
+                  )}
+                </div>
+              )}
+              {showList && (
+                <div className="suggestions__foot">
+                  <button type="button" tabIndex={-1} onClick={() => searchFor(typed)}>
+                    <Search size={15} aria-hidden="true" />
+                    <span>See all results for “{typed}”</span>
+                  </button>
+                  <span className="suggestions__keys" aria-hidden="true">
+                    <kbd>↑</kbd>
+                    <kbd>↓</kbd> choose <kbd>Tab</kbd> complete <kbd>Enter</kbd> search
+                  </span>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}

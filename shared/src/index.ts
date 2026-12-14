@@ -9,6 +9,7 @@ export type * from './product.ts';
 export type * from './order.ts';
 export type * from './coupon.ts';
 export type * from './wishlist.ts';
+export type * from './search.ts';
 export type * from './seller.ts';
 export type * from './dashboard.ts';
 export type * from './content.ts';

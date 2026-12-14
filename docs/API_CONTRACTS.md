@@ -7,7 +7,7 @@ Change a field there and TypeScript points at every place, on both sides, that n
 
 | What | Where |
 | ---- | ----- |
-| The contract | `shared/src/*.ts`, one file per module (`auth`, `user`, `product`, `category`, `order`, `coupon`, `wishlist`, `seller`, `dashboard`, `content`) |
+| The contract | `shared/src/*.ts`, one file per module (`auth`, `user`, `product`, `category`, `order`, `coupon`, `wishlist`, `search`, `seller`, `dashboard`, `content`) |
 | Building blocks | `shared/src/common.ts` (`ApiOk`, `ApiResponse`, `PaginatedResponse`, `SortOptions`, `FilterOptions`), `shared/src/error.ts` (`ApiError`, `ApiErrorCode`, `ValidationErrors`) |
 | Backend helpers | `backend/src/utils/apiResponse.ts` (`Reply`, `fail`, `validationError`), `backend/src/utils/modelJson.ts` (database document → contract type) |
 | Frontend API layer | `frontend/src/api/*.ts` (`request<T>`, `send<T>`, `ApiError`) |
