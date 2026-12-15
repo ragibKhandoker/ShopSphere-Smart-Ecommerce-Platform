@@ -13,6 +13,7 @@ import { createAnnouncement, getAnnouncements } from '../controllers/announcemen
 import { getAdminCategory, listAdminCategories } from '../controllers/categoryController.ts';
 import { getCouponSettings, listCoupons, updateCouponSettings } from '../controllers/couponController.ts';
 import { getDashboardStats } from '../controllers/dashboardController.ts';
+import { getEmailLogById, getEmailLogs, getEmailLogStats, retryEmail } from '../controllers/emailLogController.ts';
 import {
   createPromoCode,
   deletePromoCode,
@@ -24,7 +25,7 @@ import {
   updatePromoCode,
 } from '../controllers/promoCodeController.ts';
 import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
-import { announcementLimiter, orderCancelLimiter } from '../middleware/rateLimitMiddleware.ts';
+import { announcementLimiter, emailRetryLimiter, orderCancelLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
 import { createAnnouncementRequest, listAnnouncementsRequest } from '../validators/announcementValidator.ts';
 import {
@@ -38,6 +39,7 @@ import {
 import { categoryRequest } from '../validators/categoryValidator.ts';
 import { couponSettingsRequest, listCouponsRequest } from '../validators/couponValidator.ts';
 import { dashboardStatsRequest } from '../validators/dashboardValidator.ts';
+import { emailLogRequest, listEmailLogsRequest } from '../validators/emailLogValidator.ts';
 import { listAdminProductsRequest, productRequest } from '../validators/productValidator.ts';
 import {
   createPromoCodeRequest,
@@ -85,6 +87,13 @@ router
   .route('/announcements')
   .get(validateRequest(listAnnouncementsRequest), getAnnouncements)
   .post(announcementLimiter, validateRequest(createAnnouncementRequest), createAnnouncement);
+
+// The email log: how each queued email's delivery went, and sending a failed one again (docs/EMAIL.md).
+router.get('/email-logs', validateRequest(listEmailLogsRequest), getEmailLogs);
+// Before '/email-logs/:id', so "statistics" isn't read as an id.
+router.get('/email-logs/statistics', getEmailLogStats);
+router.get('/email-logs/:id', validateRequest(emailLogRequest), getEmailLogById);
+router.post('/email-logs/:id/retry', emailRetryLimiter, validateRequest(emailLogRequest), retryEmail);
 
 // Cancelling orders, refunds and stock movements (docs/CANCELLATIONS.md). The orders themselves: /api/orders.
 router.post('/orders/:id/cancel', orderCancelLimiter, validateRequest(adminCancelOrderRequest), adminCancelOrder);

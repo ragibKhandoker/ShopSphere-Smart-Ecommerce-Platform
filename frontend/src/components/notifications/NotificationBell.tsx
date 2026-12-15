@@ -1,4 +1,4 @@
-import { Bell, BellOff, CheckCheck, Loader2 } from 'lucide-react';
+import { ArrowRight, Bell, BellOff, CheckCheck, Loader2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { notificationApi } from '../../api/notificationApi.ts';
@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useNotifications } from '../../context/NotificationContext.tsx';
 import type { Notification } from '../../types/notification.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
-import { timeAgo } from '../../utils/relativeTime.ts';
+import { actionLabel, relativeTime } from '../../utils/notifications.ts';
 import NotificationIcon from './NotificationIcon.tsx';
 import UnreadCount from './UnreadCount.tsx';
 
@@ -112,7 +112,15 @@ function BellMenu() {
                     <span className="ntf-panel__text">
                       <strong>{n.title}</strong>
                       <span>{n.message}</span>
-                      <time dateTime={n.createdAt}>{timeAgo(n.createdAt)}</time>
+                      <span className="ntf-panel__meta">
+                        {n.order && <b>#{n.order.orderNumber}</b>}
+                        <time dateTime={n.createdAt}>{relativeTime(n.createdAt)}</time>
+                        {n.order && n.link && (
+                          <span className="ntf-panel__go" aria-hidden="true">
+                            {actionLabel(n)} <ArrowRight size={12} />
+                          </span>
+                        )}
+                      </span>
                     </span>
                     {!n.isRead && (
                       <span className="ntf-dot">

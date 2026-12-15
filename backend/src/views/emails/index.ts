@@ -1,3 +1,4 @@
+import type { EmailType } from '@shopsphere/shared';
 import { securityAlertEmail, welcomeEmail } from './accountEmails.ts';
 import { cancellationEmail } from './cancellationEmails.ts';
 import { newOrderEmail, orderConfirmationEmail, orderShippedEmail, orderStatusEmail, packageUpdateEmail, paymentConfirmationEmail } from './orderEmails.ts';
@@ -27,3 +28,38 @@ export interface RenderedEmail {
 
 export const renderEmail = <T extends EmailTemplate>(template: T, data: EmailData<T>) =>
   (EMAIL_TEMPLATES[template] as (d: EmailData<T>) => RenderedEmail)(data);
+
+/** What a template is about when its data is gone (an old job): the type it is most often. */
+const TEMPLATE_TYPES: Record<EmailTemplate, EmailType> = {
+  welcome: 'welcome',
+  securityAlert: 'security',
+  orderConfirmation: 'order_received',
+  newOrder: 'seller_new_order',
+  paymentConfirmation: 'payment_received',
+  orderShipped: 'order_shipped',
+  orderStatus: 'order_update',
+  packageUpdate: 'order_update',
+  cancellation: 'order_cancelled',
+};
+
+const STEP_TYPES: Partial<Record<string, EmailType>> = {
+  confirmed: 'order_confirmed',
+  shipped: 'order_shipped',
+  delivered: 'order_delivered',
+  cancelled: 'order_cancelled',
+};
+
+const CANCELLATION_TYPES: Record<string, EmailType> = {
+  cancelled: 'order_cancelled',
+  asked: 'cancellation_request',
+  declined: 'cancellation_request',
+  refunded: 'refund',
+};
+
+/** The type shown in the admins' email log, from the template and what it was sent about. */
+export const emailTypeOf = (template: string, data?: unknown): EmailType => {
+  const d = (data ?? {}) as { status?: string; event?: string };
+  if (template === 'orderStatus' || template === 'packageUpdate') return STEP_TYPES[d.status ?? ''] ?? 'order_update';
+  if (template === 'cancellation' && d.event) return CANCELLATION_TYPES[d.event] ?? 'order_cancelled';
+  return TEMPLATE_TYPES[template as EmailTemplate] ?? 'order_update';
+};

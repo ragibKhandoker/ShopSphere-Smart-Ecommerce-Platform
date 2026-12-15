@@ -1,0 +1,289 @@
+/* ---------- Admin: email delivery (/admin/emails) ---------- */
+
+.eml-stats {
+  margin-bottom: 20px;
+}
+
+.eml-toolbar {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.eml-toolbar .admin-filters {
+  margin: 0;
+}
+
+.eml-toolbar__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.eml-type select {
+  height: 42px;
+  min-width: 210px;
+  padding: 0 34px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+.eml-search {
+  flex: 1;
+  min-width: 220px;
+}
+
+.eml-count {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.eml-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--danger-border);
+  border-radius: 10px;
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+  font-size: 14px;
+}
+
+.eml-muted {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.eml-table td {
+  vertical-align: top;
+}
+
+.eml-table__email,
+.eml-table__to,
+.eml-table__status {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.eml-table__email strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.eml-table__email small {
+  max-width: 240px;
+}
+
+.eml-table__email small,
+.eml-table__status small {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.eml-table__to .admin-table__order {
+  align-self: flex-start;
+  font-size: 13px;
+}
+
+.eml-table__to span {
+  display: inline-block;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.eml-table tr.is-open td {
+  border-bottom-color: transparent;
+}
+
+.eml-table .admin-table__actions {
+  width: 1%;
+  white-space: nowrap;
+}
+
+/* Stacked, so the table fits beside the sidebar without scrolling sideways. */
+.eml-table__buttons {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.eml-table__buttons .btn {
+  justify-content: center;
+}
+
+.eml-table__more svg {
+  transition: transform 0.2s;
+}
+
+.eml-table__more[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.eml-badge {
+  align-self: flex-start;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.eml-badge--sent {
+  background: rgba(22, 163, 74, 0.12);
+  color: var(--success);
+}
+
+.eml-badge--pending,
+.eml-badge--sending {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.eml-badge--failed {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+}
+
+.eml-table__detail td {
+  padding-top: 0;
+  background: var(--surface-2);
+}
+
+.eml-detail {
+  display: grid;
+  gap: 10px;
+  padding: 12px 0 4px;
+}
+
+.eml-detail dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px 24px;
+  margin: 0;
+}
+
+.eml-detail dt {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.eml-detail dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.eml-detail__error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--danger-border);
+  border-radius: 10px;
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.eml-detail__error.is-past {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.eml-detail__error svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+/* Phones and tablets: the rows are cards (orders.css); the cells line up label / value. */
+@media (max-width: 1024px) {
+  .eml-table td {
+    vertical-align: middle;
+  }
+
+  .eml-table__email,
+  .eml-table__to,
+  .eml-table__status {
+    align-items: flex-end;
+    text-align: right;
+  }
+
+  .eml-badge,
+  .eml-table__to .admin-table__order {
+    align-self: flex-end;
+  }
+
+  .eml-table .admin-table__actions {
+    width: auto;
+  }
+
+  .eml-table__buttons {
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+
+  .eml-table__email small,
+  .eml-table__status small,
+  .eml-table__to span {
+    max-width: 60vw;
+  }
+
+  .eml-table tr.eml-table__detail {
+    margin-top: -12px;
+    border-top: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    background: var(--surface-2);
+  }
+
+  .eml-table tr.is-open {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .eml-table__detail td {
+    display: block;
+    text-align: left;
+  }
+
+  .eml-table__detail td::before {
+    content: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .eml-type,
+  .eml-type select {
+    width: 100%;
+  }
+
+  .eml-table__buttons {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}

@@ -17,6 +17,7 @@ export type NotificationType =
   | 'order_delivered'
   | 'order_cancelled'
   | 'cancel_requested'
+  | 'cancel_approved'
   | 'cancel_declined'
   // payments
   | 'payment_received'
@@ -42,6 +43,17 @@ export type NotificationType =
   | 'promotion'
   | 'system_update';
 
+/** What an order notification is about, for the page to show. Each field only when it is known. */
+export interface NotificationDetails {
+  /** The order's or the package's status after the event, e.g. "shipped". */
+  status?: string;
+  previousStatus?: string;
+  courier?: string;
+  trackingNumber?: string;
+  /** Why it was cancelled, or why a cancellation request was declined. */
+  reason?: string;
+}
+
 export interface Notification {
   id: string;
   type: NotificationType;
@@ -57,6 +69,8 @@ export interface Notification {
   link: string | null;
   /** The product or order was deleted since: `link` is null. */
   gone: boolean;
+  /** Order notifications: status, tracking, reason. null for the others. */
+  details: NotificationDetails | null;
 }
 
 export type NotificationStatus = 'all' | 'unread' | 'read';

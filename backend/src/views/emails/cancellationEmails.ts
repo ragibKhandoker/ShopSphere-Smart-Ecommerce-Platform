@@ -1,6 +1,6 @@
 import type { RefundStatus } from '@shopsphere/shared';
 import { BRAND, money } from './layout.ts';
-import { build, facts, factsText, itemList, itemListText, moment, type EmailItem } from './orderEmails.ts';
+import { build, facts, factsText, itemList, itemListText, moment, paymentLabel, type EmailItem } from './orderEmails.ts';
 
 // Emails about cancelled items, for the customer and for the seller who sold them.
 
@@ -30,6 +30,10 @@ export interface CancellationEmailData {
   refund: { status: RefundStatus; amount: number; reference: string } | null;
   /** Why a request was declined. */
   answer?: string;
+  /** It was cancelled because the seller or ShopSphere accepted the customer's request. */
+  requested?: boolean;
+  /** How the order is paid. Missing in emails queued before it was added. */
+  paymentMethod?: string;
 }
 
 const REFUND_LABELS: Record<RefundStatus, string> = {
@@ -47,16 +51,20 @@ const forCustomer = (d: CancellationEmailData): [subject: string, title: string,
   if (d.event === 'declined') {
     return [`Your cancellation request for ${order}`, 'Your order will still be delivered', 'You asked to cancel the items below. That wasn’t possible any more, so they’re still on their way to you.'];
   }
-  const what = d.orderCancelled ? `Order #${d.orderNumber}` : `Part of ${order}`;
   const paying = d.refund
     ? ` You’ll get ${money(d.refund.amount)} back. We’ll email you when it’s sent.`
     : d.orderCancelled
       ? ' You haven’t been charged, so there is nothing to pay.'
       : ` You won’t be charged for them: the rest of your order comes to ${money(d.total)}.`;
+  const what = d.orderCancelled ? 'your order has' : 'the items below have';
   return [
-    `${what} was cancelled`,
+    `${d.orderCancelled ? 'Your Order Has Been Cancelled' : 'Some Items in Your Order Have Been Cancelled'} – Order #${d.orderNumber}`,
     d.orderCancelled ? 'Your order was cancelled' : 'Some of your items were cancelled',
-    (d.by ? `${d.by} cancelled the items below, so they won’t be delivered.` : 'As you asked, we’ve cancelled the items below.') + paying,
+    (d.by
+      ? `We’re sorry to inform you that ${what} been cancelled by ${d.by}, so ${d.orderCancelled ? 'it' : 'they'} won’t be delivered.`
+      : `As you asked, ${what} been cancelled.`) +
+      ' Please review the cancellation details below.' +
+      paying,
   ];
 };
 
@@ -83,6 +91,8 @@ export const cancellationEmail = (d: CancellationEmailData) => {
     ['Cancelled by', d.event === 'cancelled' ? d.by || 'You' : undefined],
     ['Reason', d.reason],
     ['Answer', d.answer],
+    ['Payment', d.to === 'customer' && d.paymentMethod ? paymentLabel({ paymentMethod: d.paymentMethod }) : undefined],
+    [d.orderCancelled ? 'Order total' : 'Rest of your order', d.to === 'customer' && d.event === 'cancelled' ? money(d.total) : undefined],
     ['Refund', d.to === 'customer' && d.event !== 'declined' ? refund : undefined],
     ['Refund reference', d.event === 'refunded' ? d.refund?.reference : undefined],
   ];

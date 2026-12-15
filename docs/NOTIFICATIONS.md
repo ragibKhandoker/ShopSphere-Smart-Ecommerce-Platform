@@ -15,11 +15,13 @@ Nothing is made up: each comes from something that was saved. Order events use t
 
 | Category | When | Who gets it | Where in the code |
 | --- | --- | --- | --- |
-| Orders | Order placed | Customer; each seller, about their own items | `services/orderNotifications.ts` |
-| Orders | Confirmed, processing, packed, shipped, out for delivery, delivery failed, delivered | Customer | same |
+| Orders | Order placed | Customer; each seller, about their own items; admins ("New order received") | `services/orderNotifications.ts` |
+| Orders | Confirmed, processing, packed, shipped (with courier and tracking number), out for delivery, delivered | Customer | same |
+| Orders | Delivery failed | Customer; admins, with the seller's note | same |
 | Orders | Cancelled (all or part) | Customer, and the sellers who didn't do it themselves | same |
-| Orders | Cancellation asked / declined | Seller / customer | same |
-| Payments | Payment recorded; refund sent | Customer; for a payment also the sellers | same |
+| Orders | Cancellation asked | Seller; admins; the customer gets a copy ("Cancellation request sent") | same |
+| Orders | Cancellation approved (`cancel_approved`) / declined, with the answer as reason | Customer | same |
+| Payments | Payment recorded; refund sent | Customer; for a payment also the sellers and admins ("Payment confirmed") | same |
 | Products | An order brings the stock to the low stock limit, or to 0 | Seller | `services/stockAlerts.ts` |
 | Products | An admin changes, takes off sale, puts on sale or deletes the product | Seller | `productController.ts` |
 | Products | An admin approves or rejects the shop | Seller | `adminSellerController.ts` |
@@ -29,7 +31,24 @@ Nothing is made up: each comes from something that was saved. Order events use t
 | Promotions | An admin sends an offer from `/admin/announcements` | Everyone, customers or sellers (active accounts) | `services/announcements.ts` |
 | System Updates | An admin sends a notice about the site from `/admin/announcements` | same | same |
 
-The texts and links are in `backend/src/views/notifications/index.ts`.
+The texts and links are in `backend/src/views/notifications/index.ts`. Admin notifications link to
+`/admin/orders?order=<id>` (that order only) or `/admin/cancellations?tab=requests`, and reach active admins only,
+with the key `<event key>:admin`. Their messages name the customer's city, never the name, address or phone.
+
+**Order notification details.** Order notifications carry `details`: `status`, `previousStatus`, and when there is
+one `courier`, `trackingNumber` and `reason` (cancellation or declined request). The card shows the order number
+and the tracking number, and its button says **Track order**; a delivered order also offers **Rate your purchase**
+(the order's items). The dropdown shows the order number and **View order**.
+
+**Admin dashboard.** `components/admin/OrderNotificationsCard.tsx`: unread order notifications, cancellation
+requests still waiting, the latest five. It updates when a notification arrives live, when the tab is opened again
+and once a minute (a seller answering a request notifies no admin).
+
+**Order details page.** `/my-orders/:id` loads the order again when a notification arrives live, so the timeline
+and tracking change without a reload.
+
+**Failures.** If a notification can't be saved, the event stays in `pendingEmails` and is tried again
+(`queueMissedOrderEmails`); the key keeps it from coming twice. The order itself is already saved.
 
 **Adding one:** add the type to `shared/src/notification.ts` and `NOTIFICATION_TYPES` in `models/Notification.ts`,
 write its text in `views/notifications`, give it an icon in `NotificationIcon.tsx`, and call

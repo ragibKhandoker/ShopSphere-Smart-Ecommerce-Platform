@@ -85,8 +85,11 @@ export const relativeTime = (iso: string) => {
 };
 
 /** The words of the button that opens what a notification is about. null when there is nothing to open. */
-export const actionLabel = ({ type, category, link }: Notification): string | null => {
+export const actionLabel = ({ type, category, link, details }: Notification): string | null => {
   if (!link) return null;
+  if (link.startsWith('/admin/orders')) return 'Manage order';
+  if (link.startsWith('/admin/cancellations')) return 'Review request';
+  if (type === 'order_shipped' && details?.trackingNumber) return 'Track order';
   if (category === 'orders' || category === 'payments') return 'View order';
   if (type === 'security_alert') return 'Review security';
   if (link.startsWith('/account/coupons')) return 'View coupons';
@@ -100,3 +103,11 @@ export const actionLabel = ({ type, category, link }: Notification): string | nu
   if (link === '/shop') return 'Start shopping';
   return 'View details';
 };
+
+/** A second button: after a delivery, the customer can review what they bought. */
+export const secondaryAction = ({ type, link }: Notification): { label: string; to: string } | null =>
+  type === 'order_delivered' && link?.startsWith('/my-orders/') ? { label: 'Rate your purchase', to: `${link}#items` } : null;
+
+/** "Pathao · PTH-77881" for a shipped order, when the seller gave them. */
+export const trackingText = ({ details }: Notification) =>
+  [details?.courier, details?.trackingNumber].filter(Boolean).join(' · ') || null;

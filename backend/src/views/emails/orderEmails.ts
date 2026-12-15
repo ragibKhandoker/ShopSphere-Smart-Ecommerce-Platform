@@ -1,5 +1,5 @@
 import type { FulfillmentStatus } from '@shopsphere/shared';
-import { BRAND, VIOLET, button, day, escapeHtml, firstName, heading, layout, money, paragraph, signOff, textFooter, textLink } from './layout.ts';
+import { BRAND, button, day, escapeHtml, firstName, heading, layout, money, paragraph, secondaryButton, signOff, textFooter, textLink } from './layout.ts';
 
 // Emails about an order. They show what was saved with the order, never the product as it is now.
 
@@ -43,13 +43,15 @@ export interface OrderEmailData {
   paid?: boolean;
   /** From a payment gateway. Cash on delivery has none. */
   transactionId?: string;
+  /** Some items came from a seller's store, so they can be reviewed once delivered and paid for. */
+  reviewable?: boolean;
 }
 
 const PAYMENT_LABELS: Record<string, string> = { cod: 'Cash on delivery' };
 
 export const moment = (d: Date) => d.toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Dhaka' });
 const orderPath = (d: { orderId: string }) => `/my-orders/${d.orderId}`;
-const paymentLabel = (d: { paymentMethod: string }) => PAYMENT_LABELS[d.paymentMethod] ?? d.paymentMethod;
+export const paymentLabel = (d: { paymentMethod: string }) => PAYMENT_LABELS[d.paymentMethod] ?? d.paymentMethod;
 
 /** A small copy of the photo. Photos on our own server have no public address, so they are left out. */
 const thumbnail = (url: string) => {
@@ -90,20 +92,20 @@ export const itemList = (items: EmailItem[]) =>
   `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;">${itemRows(items)}</table>`;
 export const itemListText = (items: EmailItem[]) => items.map((i) => `- ${i.title} (${money(i.price)} x ${i.quantity})`);
 
-const itemsTable = (d: OrderEmailData) => {
-  const row = (label: string, value: string, strong = false) => `<tr>
+/** `label` is HTML: escape what a person typed. */
+const totalRow = (label: string, value: string, strong = false) => `<tr>
         <td colspan="2" style="padding:${strong ? '10px' : '6px'} 0 0;font-size:${strong ? 16 : 14}px;${strong ? 'font-weight:700;color:#0F172A;' : 'color:#64748B;'}">${label}</td>
         <td align="right" style="padding:${strong ? '10px' : '6px'} 0 0;font-size:${strong ? 16 : 14}px;color:#0F172A;white-space:nowrap;${strong ? 'font-weight:700;' : ''}">${value}</td>
       </tr>`;
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;">
+
+const itemsTable = (d: OrderEmailData) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;">
       ${itemRows(d.items)}
       <tr><td colspan="3" style="height:8px;font-size:0;line-height:0;">&nbsp;</td></tr>
-      ${row('Subtotal', money(d.itemsTotal))}
-      ${d.discount ? row(escapeHtml(discountLabel(d)), `-${money(d.discount)}`) : ''}
-      ${row('Delivery', escapeHtml(deliveryLabel(d)))}
-      ${row('Total', money(d.total), true)}
+      ${totalRow('Subtotal', money(d.itemsTotal))}
+      ${d.discount ? totalRow(escapeHtml(discountLabel(d)), `-${money(d.discount)}`) : ''}
+      ${totalRow('Delivery', escapeHtml(deliveryLabel(d)))}
+      ${totalRow('Total', money(d.total), true)}
     </table>`;
-};
 
 /** Label / value rows in a tinted box. Rows without a value are left out, never filled with a guess. */
 export const facts = (rows: [label: string, value: string | undefined][]) => {
@@ -148,6 +150,37 @@ const itemsText = (d: OrderEmailData) => [
   `Total: ${money(d.total)}`,
 ];
 
+/**
+ * The items shown and what they add up to. The full bill (subtotal, discount, delivery, total) only when the
+ * items shown are all of the order as it was billed; after part of it was cancelled, or for one seller's part,
+ * the items' own sum and the order's total as it is now, so no line ever disagrees with another.
+ */
+const orderSummary = (d: OrderEmailData & { partOfOrder?: boolean; shopName?: string }) => {
+  const shown = d.items.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  if (!d.partOfOrder && shown === d.itemsTotal) return { html: itemsTable(d), text: itemsText(d) };
+  const label = d.partOfOrder ? `Items from ${d.shopName || BRAND}` : 'Items';
+  return {
+    html: `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;">
+      ${itemRows(d.items)}
+      <tr><td colspan="3" style="height:8px;font-size:0;line-height:0;">&nbsp;</td></tr>
+      ${totalRow(escapeHtml(label), money(shown))}
+      ${totalRow('Order total', money(d.total), true)}
+    </table>`,
+    text: [
+      ...d.items.map((i) => `- ${i.title} (${money(i.price)} x ${i.quantity}) = ${money(i.price * i.quantity)}`),
+      '',
+      `${label}: ${money(shown)}`,
+      `Order total: ${money(d.total)}`,
+    ],
+  };
+};
+
+interface Action {
+  label: string;
+  /** A page of this site, or a courier's tracking page. */
+  href: string;
+}
+
 interface OrderEmail {
   subject: string;
   title: string;
@@ -155,12 +188,20 @@ interface OrderEmail {
   html: string[];
   text: string[];
   cta?: string;
+  /** Outlined buttons under the main one. */
+  more?: Action[];
 }
+
+/** "Your Order Has Been Delivered – Order #SS-…", the same form for every order email to the customer. */
+const subjectFor = (d: { orderNumber: string }, what: string) => `${what} – Order #${d.orderNumber}`;
 
 /** `path`: where the button leads, when that isn't the customer's own order page. `because`: why they get it. */
 type Recipient = Pick<OrderEmailData, 'name' | 'orderNumber'> & ({ orderId: string; path?: undefined } | { path: string }) & { because?: string };
 
-export const build = (d: Recipient, { subject, title, intro, html, text, cta = 'View order details' }: OrderEmail, path = d.path ?? orderPath(d)) => ({
+const moreText = (more: Action[]) =>
+  more.flatMap(({ label, href }) => (href.startsWith('/') ? textLink(label, href) : [`${label}: ${href}`, '']));
+
+export const build = (d: Recipient, { subject, title, intro, html, text, cta = 'View order details', more = [] }: OrderEmail, path = d.path ?? orderPath(d)) => ({
   subject,
   html: layout({
     preheader: intro,
@@ -172,12 +213,14 @@ export const build = (d: Recipient, { subject, title, intro, html, text, cta = '
       paragraph(escapeHtml(intro)),
       ...html,
       button(cta, path),
+      ...more.map((a) => secondaryButton(a.label, a.href)),
       signOff,
     ].join('\n'),
   }),
-  text: [`Hello ${firstName(d.name)},`, '', intro, '', ...text, '', ...textLink(cta, path), ...textFooter()].join('\n'),
+  text: [`Hello ${firstName(d.name)},`, '', intro, '', ...text, '', ...textLink(cta, path), ...moreText(more), ...textFooter()].join('\n'),
 });
 
+/** The receipt for a new order. "Confirmed" comes later, from the seller (`confirmedEmail`). */
 export const orderConfirmationEmail = (d: OrderEmailData) => {
   const rows: [string, string | undefined][] = [
     ['Order', `#${d.orderNumber}`],
@@ -185,11 +228,11 @@ export const orderConfirmationEmail = (d: OrderEmailData) => {
     ['Payment', paymentLabel(d)],
   ];
   return build(d, {
-    subject: `Order confirmed: #${d.orderNumber}`,
+    subject: subjectFor(d, 'We’ve Received Your Order'),
     title: 'Thank you for your order!',
-    intro: `We’ve received your order and are getting it ready.${
+    intro: `We’ve received your order. We’ll email you as soon as it’s confirmed, and again when it ships.${
       d.paymentMethod === 'cod' ? ` You’ll pay ${money(d.total)} in cash when it’s delivered.` : ''
-    } We’ll email you when it ships.`,
+    }`,
     html: [facts(rows), itemsTable(d), addressBlock(d), noteBlock(d)],
     text: [...factsText(rows), '', ...itemsText(d), '', 'Delivery address:', ...addressLines(d), ...(d.sellerNote ? ['', 'Your note to the seller:', d.sellerNote] : [])],
     cta: 'Track your order',
@@ -218,52 +261,125 @@ export const paymentConfirmationEmail = (d: OrderEmailData) => {
 /** "2026-12-15" as a date people read. */
 const deliveryDay = (value?: string) => (value ? day(new Date(`${value}T00:00:00+06:00`)) : undefined);
 
-export const orderShippedEmail = (d: OrderEmailData) => {
+// ---------- Confirmed, shipped, delivered, cancelled ----------
+//
+// The same four emails for the whole order (an admin moved it) and for one seller's part of it. They show
+// only what the order has saved: no tracking number, delivery date or refund is ever made up.
+
+/** One seller's part, or the whole order when `partOfOrder` is false. */
+type StepData = OrderEmailData & { partOfOrder?: boolean; shopName?: string; orderCancelled?: boolean; cancelReason?: string };
+
+/** The shop of one seller's part; the whole order (an admin moved it) names none. */
+const seller = (d: StepData) => d.shopName || (d.partOfOrder ? BRAND : undefined);
+
+export const confirmedEmail = (d: StepData) => {
   const s = d.shipment ?? {};
   const rows: [string, string | undefined][] = [
     ['Order', `#${d.orderNumber}`],
-    ['Status', 'Shipped'],
+    ['Order date', moment(d.placedAt)],
+    ['Confirmed on', moment(d.at)],
+    ['Sold by', seller(d)],
+    ['Payment', paymentLabel(d)],
+    ['Expected by', deliveryDay(s.estimatedDelivery)],
+  ];
+  const summary = orderSummary(d);
+  return build(d, {
+    subject: subjectFor(d, d.partOfOrder ? 'Part of Your Order Has Been Confirmed' : 'Your Order Has Been Confirmed'),
+    title: d.partOfOrder ? 'Part of your order is confirmed' : 'Your order is confirmed',
+    intro: d.partOfOrder
+      ? `Good news! ${d.shopName || BRAND} has confirmed your items below and is now preparing them for shipment. You can track your order using the button below.`
+      : 'Good news! Your order has been successfully confirmed. Our team is now preparing your items for shipment. You can track your order using the button below.',
+    html: [facts(rows), summary.html, addressBlock(d)],
+    text: [...factsText(rows), '', ...summary.text, '', 'Delivery address:', ...addressLines(d)],
+    cta: 'View order',
+  });
+};
+
+export const shippedEmail = (d: StepData) => {
+  const s = d.shipment ?? {};
+  const tracking = Boolean(s.trackingNumber || s.trackingUrl);
+  const rows: [string, string | undefined][] = [
+    ['Order', `#${d.orderNumber}`],
     ['Shipped on', moment(d.at)],
+    ['Sold by', seller(d)],
     ['Courier', s.courier],
     ['Tracking number', s.trackingNumber],
     ['Expected by', deliveryDay(s.estimatedDelivery)],
   ];
-  const link = s.trackingUrl
-    ? paragraph(`<a href="${escapeHtml(s.trackingUrl)}" style="color:${VIOLET};font-weight:700;">Track it on the courier’s website</a>`)
-    : '';
   return build(d, {
-    subject: `Your order #${d.orderNumber} is on its way`,
-    title: 'Your order has shipped',
-    intro: `Good news: your order is on its way to you.${
-      d.paymentMethod === 'cod' && !d.paid ? ` Please keep ${money(d.total)} ready for the courier.` : ''
-    }`,
-    html: [facts(rows), link, addressBlock(d)],
-    text: [...factsText(rows), ...(s.trackingUrl ? [`Courier tracking: ${s.trackingUrl}`] : []), '', 'Delivery address:', ...addressLines(d)],
+    subject: subjectFor(d, d.partOfOrder ? 'Part of Your Order Is On Its Way!' : 'Your Order Is On Its Way!'),
+    title: d.partOfOrder ? 'Part of your order is on its way' : 'Your order is on its way',
+    intro:
+      `Great news! ${d.partOfOrder ? `Your items from ${d.shopName || BRAND} have` : 'Your order has'} been shipped and ${d.partOfOrder ? 'are' : 'is'} on ${
+        d.partOfOrder ? 'their' : 'its'
+      } way to you.` +
+      (tracking ? ' Use your tracking information below to follow your package.' : '') +
+      (d.paymentMethod === 'cod' && !d.paid ? ` Please keep ${money(d.total)} ready for the courier.` : ''),
+    html: [facts(rows), itemList(d.items), addressBlock(d)],
+    text: [...factsText(rows), '', ...itemListText(d.items), '', 'Delivery address:', ...addressLines(d)],
+    cta: 'View order',
+    more: s.trackingUrl ? [{ label: 'Track shipment', href: s.trackingUrl }] : [],
   });
 };
+
+export const deliveredEmail = (d: StepData) => {
+  // Reviews open once the order is delivered and paid for, and only for products of sellers' stores.
+  const review = Boolean(d.paid && d.reviewable);
+  const rows: [string, string | undefined][] = [
+    ['Order', `#${d.orderNumber}`],
+    ['Delivered on', moment(d.at)],
+    ['Sold by', seller(d)],
+    ['Order total', money(d.total)],
+  ];
+  return build(d, {
+    subject: subjectFor(d, d.partOfOrder ? 'Part of Your Order Has Been Delivered' : 'Your Order Has Been Delivered'),
+    title: d.partOfOrder ? 'Part of your order was delivered' : 'Your order was delivered',
+    intro:
+      `${d.partOfOrder ? `Your items from ${d.shopName || BRAND} have` : 'Your order has'} been successfully delivered. We hope you enjoy your purchase. Thank you for shopping with us!` +
+      (review ? ' Tell other shoppers what you think with a quick review.' : '') +
+      ' If something isn’t right, contact us within 7 days.',
+    html: [facts(rows), itemList(d.items)],
+    text: [...factsText(rows), '', ...itemListText(d.items)],
+    cta: 'View order',
+    more: review ? [{ label: 'Review your products', href: `${orderPath(d)}#items` }] : [],
+  });
+};
+
+/** What a cancellation means for the money. Never says a refund was made: a refund has its own email. */
+const afterCancelling = (d: StepData, whole: boolean) => {
+  if (d.paid) return ' Our support team will contact you about your refund.';
+  return whole ? ' You haven’t been charged, so there is nothing to pay.' : ` You won’t be charged for them: the rest of your order comes to ${money(d.total)}.`;
+};
+
+export const cancelledEmail = (d: StepData) => {
+  const whole = !d.partOfOrder || Boolean(d.orderCancelled);
+  const rows: [string, string | undefined][] = [
+    ['Order', `#${d.orderNumber}`],
+    ['Cancelled on', moment(d.at)],
+    ['Sold by', seller(d)],
+    ['Reason', d.cancelReason],
+    ['Payment', paymentLabel(d)],
+    [whole ? 'Order total' : 'Rest of your order', money(d.total)],
+  ];
+  return build(d, {
+    subject: subjectFor(d, whole ? 'Your Order Has Been Cancelled' : 'Some Items in Your Order Have Been Cancelled'),
+    title: whole ? 'Your order was cancelled' : 'Some of your items were cancelled',
+    intro:
+      `We’re sorry to inform you that ${whole ? 'your order has' : 'the items below have'} been cancelled. Please review the cancellation details below.` +
+      afterCancelling(d, whole),
+    html: [facts(rows), itemList(d.items)],
+    text: [...factsText(rows), '', ...itemListText(d.items)],
+  });
+};
+
+/** An admin shipped the whole order. */
+export const orderShippedEmail = (d: OrderEmailData) => shippedEmail(d);
 
 export type StatusEmail = 'delivered' | 'cancelled';
 
-export const orderStatusEmail = (d: OrderEmailData & { status: StatusEmail }) => {
-  const delivered = d.status === 'delivered';
-  const rows: [string, string | undefined][] = [
-    ['Order', `#${d.orderNumber}`],
-    ['Status', delivered ? 'Delivered' : 'Cancelled'],
-    ['Updated', moment(d.at)],
-    ['Total', money(d.total)],
-  ];
-  return build(d, {
-    subject: `Order #${d.orderNumber} was ${d.status}`,
-    title: delivered ? 'Your order was delivered' : 'Your order was cancelled',
-    intro: delivered
-      ? 'Your order has been handed over. We hope you enjoy it! If something isn’t right, contact us within 7 days.'
-      : `Your order was cancelled and won’t be delivered. ${
-          d.paid ? 'Our support team will contact you about your refund.' : 'You haven’t been charged, so there is nothing to pay.'
-        }`,
-    html: [facts(rows)],
-    text: factsText(rows),
-  });
-};
+/** An admin delivered or cancelled the whole order. */
+export const orderStatusEmail = (d: OrderEmailData & { status: StatusEmail }) =>
+  d.status === 'delivered' ? deliveredEmail(d) : cancelledEmail({ ...d, orderCancelled: true });
 
 // ---------- A new order, for each seller in it ----------
 
@@ -340,43 +456,31 @@ const PACKAGE_STATUS: Record<FulfillmentStatus, { label: string; subject: string
   returned: { label: 'Returned', subject: 'was returned', intro: 'Your items were returned to the seller.' },
 };
 
-/** What a cancellation means for the money. */
-const afterCancelling = (d: PackageEmailData) => {
-  if (d.paid) return ' Our support team will contact you about your refund.';
-  return d.orderCancelled
-    ? ' You haven’t been charged, so there is nothing to pay.'
-    : ` You won’t be charged for them: the rest of your order comes to ${money(d.total)}.`;
-};
-
 export const packageUpdateEmail = (d: PackageEmailData) => {
+  if (d.status === 'confirmed') return confirmedEmail(d);
+  if (d.status === 'shipped') return shippedEmail(d);
+  if (d.status === 'delivered') return deliveredEmail(d);
+  if (d.status === 'cancelled') return cancelledEmail(d);
+
   const { label, subject, intro } = PACKAGE_STATUS[d.status];
-  const cancelled = d.status === 'cancelled';
-  const onTheWay = d.status === 'shipped' || d.status === 'out_for_delivery';
+  const onTheWay = d.status === 'out_for_delivery';
   const s: Shipment = (onTheWay && d.shipment) || {};
   const rows: [string, string | undefined][] = [
     ['Order', `#${d.orderNumber}`],
     ['Sold by', d.shopName || BRAND],
     ['Status', d.previousStatus ? `${PACKAGE_STATUS[d.previousStatus].label} → ${label}` : label],
     ['Updated', moment(d.at)],
-    ['Reason', cancelled ? d.cancelReason : undefined],
     ['Courier', s.courier],
     ['Tracking number', s.trackingNumber],
     ['Expected by', deliveryDay(s.estimatedDelivery)],
   ];
-  const link = s.trackingUrl
-    ? paragraph(`<a href="${escapeHtml(s.trackingUrl)}" style="color:${VIOLET};font-weight:700;">Track it on the courier’s website</a>`)
-    : '';
   return build(d, {
     subject: `${d.partOfOrder ? 'Part of order' : 'Order'} #${d.orderNumber} ${subject}`,
     title: `${d.partOfOrder ? 'Part of your order' : 'Your order'} ${subject}`,
-    intro: intro + (cancelled ? afterCancelling(d) : ''),
-    html: [facts(rows), link, itemList(d.items)],
-    text: [
-      ...factsText(rows),
-      ...(s.trackingUrl ? [`Courier tracking: ${s.trackingUrl}`] : []),
-      '',
-      ...itemListText(d.items),
-    ],
+    intro,
+    html: [facts(rows), itemList(d.items)],
+    text: [...factsText(rows), '', ...itemListText(d.items)],
     cta: 'Track your order',
+    more: s.trackingUrl ? [{ label: 'Track shipment', href: s.trackingUrl }] : [],
   });
 };

@@ -1,6 +1,6 @@
-import { AlertCircle, ChevronLeft, ChevronRight, ClipboardList, Loader2, RefreshCw } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ChevronLeft, ChevronRight, ClipboardList, Loader2, RefreshCw } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { cancellationApi } from '../../api/cancellationApi.ts';
 import { ordersApi } from '../../api/ordersApi.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
@@ -30,12 +30,15 @@ interface Target {
 
 const customerOf = (o: Order) => (typeof o.user === 'object' && o.user ? o.user : null);
 
+// ?order=<id>: only that order, with the same buttons. Admin notifications ("New order received") open it.
 // /admin/orders: every order in the store, newest first, with buttons to move each one to
 // its next status (Placed → Shipped → Delivered), and to cancel it or some of its items. Customers see the
 // change on their tracking page straight away. Sellers move their own parts along in the Seller Center; here
 // an admin can step in for one part, and confirms the cash of orders that sellers delivered.
 export default function AdminOrdersPage() {
   const { notify } = useShop();
+  const [params] = useSearchParams();
+  const focus = /^[0-9a-f]{24}$/i.test(params.get('order') ?? '') ? (params.get('order') as string) : '';
   const [filter, setFilter] = useState<OrderStatus | 'all'>('all');
   const [page, setPage] = useState(1);
   const [data, setData] = useState<{ orders: Order[]; pages: number; total: number; counts: Partial<Record<OrderStatus, number>> } | null>(null);
@@ -53,14 +56,18 @@ export default function AdminOrdersPage() {
     setLoading(true);
     setError('');
     try {
-      const res = await ordersApi.all({ status: filter === 'all' ? undefined : filter, page, limit: PAGE_SIZE });
-      setData(res);
+      if (focus) {
+        const { order } = await ordersApi.get(focus);
+        setData((d) => ({ orders: [order], pages: 1, total: 1, counts: d?.counts ?? {} }));
+      } else {
+        setData(await ordersApi.all({ status: filter === 'all' ? undefined : filter, page, limit: PAGE_SIZE }));
+      }
     } catch (err) {
       setError(readApiError(err).message);
     } finally {
       setLoading(false);
     }
-  }, [filter, page]);
+  }, [filter, page, focus]);
 
   useEffect(() => {
     document.title = 'Manage orders | ShopSphere';
@@ -157,24 +164,41 @@ export default function AdminOrdersPage() {
         </button>
       }
     >
-      <div className="admin-filters" role="tablist" aria-label="Filter by status">
-        {FILTERS.map((f) => (
-          <button
-            key={f}
-            type="button"
-            role="tab"
-            aria-selected={filter === f}
-            className={filter === f ? 'is-active' : ''}
-            onClick={() => {
-              setFilter(f);
-              setPage(1);
-            }}
-          >
-            {f === 'all' ? 'All' : STATUS_LABELS[f]}
-            <span>{f === 'all' ? all : (counts[f] ?? 0)}</span>
-          </button>
-        ))}
-      </div>
+      {focus ? (
+        <div className="admin-focus">
+          <span>
+            {data?.orders[0] && data.orders[0].id === focus ? (
+              <>
+                Showing order <strong>#{data.orders[0].orderNumber}</strong> only.
+              </>
+            ) : (
+              'Showing one order.'
+            )}
+          </span>
+          <Link to="/admin/orders" className="acc-link">
+            <ArrowLeft size={14} aria-hidden="true" /> All orders
+          </Link>
+        </div>
+      ) : (
+        <div className="admin-filters" role="tablist" aria-label="Filter by status">
+          {FILTERS.map((f) => (
+            <button
+              key={f}
+              type="button"
+              role="tab"
+              aria-selected={filter === f}
+              className={filter === f ? 'is-active' : ''}
+              onClick={() => {
+                setFilter(f);
+                setPage(1);
+              }}
+            >
+              {f === 'all' ? 'All' : STATUS_LABELS[f]}
+              <span>{f === 'all' ? all : (counts[f] ?? 0)}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {error ? (
         <EmptyState

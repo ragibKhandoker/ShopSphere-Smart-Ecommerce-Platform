@@ -41,6 +41,7 @@ const AdminCouponsPage = lazy(() => import('./pages/admin/AdminCouponsPage.tsx')
 const AdminPromoCodeFormPage = lazy(() => import('./pages/admin/AdminPromoCodeFormPage.tsx'));
 const AdminPromoCodePage = lazy(() => import('./pages/admin/AdminPromoCodePage.tsx'));
 const AdminAnnouncementsPage = lazy(() => import('./pages/admin/AdminAnnouncementsPage.tsx'));
+const AdminEmailsPage = lazy(() => import('./pages/admin/AdminEmailsPage.tsx'));
 const SellerOverview = lazy(() => import('./pages/seller/SellerOverview.tsx'));
 const SellerProducts = lazy(() => import('./pages/seller/SellerProducts.tsx'));
 const SellerProductForm = lazy(() => import('./pages/seller/SellerProductForm.tsx'));
@@ -114,6 +115,7 @@ export default function App() {
                 <Route path="admin/coupons/:id" element={<AdminPromoCodePage />} />
                 <Route path="admin/coupons/:id/edit" element={<AdminPromoCodeFormPage />} />
                 <Route path="admin/announcements" element={<AdminAnnouncementsPage />} />
+                <Route path="admin/emails" element={<AdminEmailsPage />} />
                 <Route path="admin/categories" element={<AdminCategoriesPage />} />
                 <Route path="admin/categories/new" element={<AdminCategoryFormPage />} />
                 <Route path="admin/categories/:id/edit" element={<AdminCategoryFormPage />} />

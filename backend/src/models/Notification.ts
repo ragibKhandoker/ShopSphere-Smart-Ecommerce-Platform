@@ -20,6 +20,7 @@ export const NOTIFICATION_TYPES: Record<NotificationType, NotificationCategory> 
   order_delivered: 'orders',
   order_cancelled: 'orders',
   cancel_requested: 'orders',
+  cancel_approved: 'orders',
   cancel_declined: 'orders',
   payment_received: 'payments',
   payment_refunded: 'payments',
@@ -58,6 +59,20 @@ const notificationSchema = new mongoose.Schema(
     product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product' },
     // A page of this site. Always written by the server, never taken from a request.
     link: { type: String, match: /^\/(?!\/)/ },
+    // Order notifications: what the page shows besides the text (status, tracking, reason).
+    details: {
+      type: new mongoose.Schema(
+        {
+          status: { type: String, maxlength: 40 },
+          previousStatus: { type: String, maxlength: 40 },
+          courier: { type: String, maxlength: 80 },
+          trackingNumber: { type: String, maxlength: 80 },
+          reason: { type: String, maxlength: 300 },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
     // null: not read yet.
     readAt: { type: Date, default: null },
     deletedAt: { type: Date, default: null },

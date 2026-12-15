@@ -58,11 +58,11 @@ export const sendAnnouncement = async (adminId: string, { category, audience, ti
   for await (const user of cursor) {
     batch.push((user as { _id: unknown })._id);
     if (batch.length === BATCH) {
-      recipients += await notifyMany(batch, key, notice);
+      recipients += (await notifyMany(batch, key, notice)).saved;
       batch = [];
     }
   }
-  recipients += await notifyMany(batch, key, notice);
+  recipients += (await notifyMany(batch, key, notice)).saved;
 
   await Announcement.updateOne({ _id: announcement._id }, { $set: { recipients } });
   const admin = (await User.findById(adminId).select('name').lean()) as { name?: string } | null;

@@ -1,5 +1,5 @@
 // Email tests: the queue (delivery, retries, duplicates), and the welcome, order, payment and
-// security emails that the API sends through it.
+// security emails that the API sends through it; the admins' email log and the separate worker.
 //
 //   npm test
 //
@@ -91,7 +91,7 @@ const { default: User } = await import('../src/models/User.js');
 const { default: Order } = await import('../src/models/Order.ts');
 const { default: Product } = await import('../src/models/Product.js');
 const { default: EmailJob } = await import('../src/models/EmailJob.ts');
-const { MAX_EMAIL_ATTEMPTS, processEmailQueue, queueEmail } = await import('../src/services/emailService.ts');
+const { MAX_EMAIL_ATTEMPTS, processEmailQueue, queueEmail, startEmailWorker } = await import('../src/services/emailService.ts');
 const { queueMissedOrderEmails, queueOrderEmails } = await import('../src/services/orderNotifications.ts');
 const { renderEmail } = await import('../src/views/emails/index.ts');
 
@@ -436,7 +436,7 @@ describe('order emails', () => {
     assert.equal((await setStatus(id, { status: 'delivered' })).status, 409);
     await queueOrderEmails(id);
     await settle();
-    assert.deepEqual(inbox.map((m) => m.subject.split(' ')[0]).sort(), ['Order', 'Payment']);
+    assert.deepEqual(inbox.map((m) => m.subject.split(' ')[0]).sort(), ['Payment', 'Your']);
     const receipt = inbox.find((m) => /^Payment/.test(m.subject))!;
     assert.match(receipt.body, /৳3,000/);
     assert.ok(!/Transaction ID/.test(receipt.body), 'cash has no transaction ID');
@@ -457,8 +457,8 @@ describe('order emails', () => {
     const { id } = (await place()).body.order;
     await request(app).post(`/api/orders/${id}/cancel`).set('Authorization', `Bearer ${customer.token}`).send({ reason: 'changed_mind' }).expect(200);
     await settle();
-    assert.equal(inbox.filter((m) => /was cancelled/.test(m.subject)).length, 1);
-    assert.match(inbox.find((m) => /was cancelled/.test(m.subject))!.body, /haven’t been charged/);
+    assert.equal(inbox.filter((m) => /Has Been Cancelled/.test(m.subject)).length, 1);
+    assert.match(inbox.find((m) => /Has Been Cancelled/.test(m.subject))!.body, /haven’t been charged/);
   });
 
   it('finds the emails of an order that was saved just before a crash', async () => {
@@ -490,5 +490,247 @@ describe('templates', () => {
     const { html, text } = renderEmail('welcome', { name: 'Rahim' });
     assert.ok(!/<script/i.test(html));
     assert.ok(text.length > 100 && !/<[a-z]/i.test(text));
+  });
+});
+
+// ---------- The four order emails ----------
+
+const mailAbout = (subject: RegExp) => inbox.find((m) => subject.test(m.subject))!;
+
+describe('order emails: confirmed, shipped, delivered, cancelled', () => {
+  it('confirmed (by the seller): the whole order as it was saved, with the address and support', async () => {
+    // Sellers confirm their own part: the product becomes a store's.
+    const seller = await User.create({
+      name: 'Gazi Seller', email: 'gadget@example.com', password: PASSWORD, role: 'seller', isEmailVerified: true,
+      seller: { shopName: 'Gadget House', slug: 'gadget-house', status: 'approved', businessType: 'individual', appliedAt: new Date() },
+    });
+    await Product.collection.updateOne({ _id: new mongoose.Types.ObjectId(productId) }, { $set: { seller: seller._id } });
+    const token = (await request(app).post('/api/auth/login').send({ email: 'gadget@example.com', password: PASSWORD })).body.data.accessToken;
+    const { id, orderNumber } = (await place()).body.order;
+    await settle();
+    inbox.length = 0;
+    const confirmed = await request(app).patch(`/api/seller/orders/${id}/status`).set('Authorization', `Bearer ${token}`).send({ status: 'confirmed' });
+    assert.equal(confirmed.status, 200, JSON.stringify(confirmed.body));
+    await settle();
+    assert.equal(inbox.length, 1);
+    const { to, subject, body } = inbox[0];
+    assert.equal(to, EMAIL, 'the customer, from their account');
+    assert.equal(subject, `Your Order Has Been Confirmed – Order #${orderNumber}`);
+    for (const part of ['Hello Rahim', 'Good news! Your order has been successfully confirmed', 'Order date', 'Gadget House', 'Phone &lt;script&gt;', '৳1,500', 'Subtotal', 'Delivery', '৳3,000', 'Cash on delivery', 'House 12, Road 5', `/my-orders/${id}`, 'support@shopsphere.com.bd']) {
+      assert.ok(body.includes(part), part);
+    }
+    assert.ok(!/Expected by|Tracking/.test(body), 'no delivery date or tracking that nobody entered');
+    assert.equal((await EmailJob.findOne({ template: 'packageUpdate' }).lean())?.type, 'order_confirmed');
+  });
+
+  it('shipped: the tracking that was entered, and a Track shipment button only with a link', async () => {
+    const { id, orderNumber } = (await place()).body.order;
+    await setStatus(id, { status: 'shipped', shipment: { courier: 'RedX', trackingNumber: 'RX-9', trackingUrl: 'https://redx.example/RX-9' } });
+    await settle();
+    const mail = mailAbout(/On Its Way/);
+    assert.equal(mail.subject, `Your Order Is On Its Way! – Order #${orderNumber}`);
+    for (const part of ['Great news!', 'Use your tracking information below', 'Track shipment', 'href="https://redx.example/RX-9"', 'RX-9']) assert.ok(mail.body.includes(part), part);
+
+    const other = (await place()).body.order;
+    await setStatus(other.id, { status: 'shipped', shipment: { courier: 'RedX' } });
+    await settle();
+    const plain = inbox.filter((m) => /On Its Way/.test(m.subject)).at(-1)!;
+    assert.ok(plain.body.includes('RedX'));
+    assert.ok(!/Track shipment|tracking information|Tracking number/.test(plain.body));
+  });
+
+  it('delivered: a review button only when the products can be reviewed', async () => {
+    const { id, orderNumber } = (await place()).body.order;
+    await setStatus(id, { status: 'shipped' });
+    await setStatus(id, { status: 'delivered' });
+    await settle();
+    const mail = mailAbout(/Delivered/);
+    assert.equal(mail.subject, `Your Order Has Been Delivered – Order #${orderNumber}`);
+    assert.match(mail.body, /successfully delivered\. We hope you enjoy your purchase/);
+    // ShopSphere's own product: no store review.
+    assert.ok(!mail.body.includes('Review your products'));
+
+    assert.equal((await EmailJob.findOne({ template: 'orderStatus' }).lean())?.type, 'order_delivered');
+    const base = {
+      name: 'Rahim', orderId: id, orderNumber, placedAt: new Date(), items: [{ title: 'Phone', image: '', price: 1500, quantity: 2 }],
+      itemsTotal: 3000, shippingFee: 0, total: 3000, paymentMethod: 'cod', at: new Date(), status: 'delivered' as const,
+      shippingAddress: { fullName: 'Rahim', phone: '', street: '', city: 'Dhaka', state: '', postalCode: '', country: '' },
+    };
+    const reviewable = renderEmail('orderStatus', { ...base, paid: true, reviewable: true });
+    assert.ok(reviewable.html.includes('Review your products') && reviewable.html.includes(`/my-orders/${id}#items`));
+    assert.ok(reviewable.text.includes(`Review your products: https://shop.example.com/my-orders/${id}#items`));
+    assert.ok(!renderEmail('orderStatus', { ...base, paid: false, reviewable: true }).html.includes('Review your products'), 'not before it is paid');
+  });
+
+  it('cancelled: the details, and never a refund that did not happen', async () => {
+    const { id, orderNumber } = (await place()).body.order;
+    await request(app).post(`/api/orders/${id}/cancel`).set('Authorization', `Bearer ${customer.token}`).send({ reason: 'changed_mind' }).expect(200);
+    await settle();
+    const mail = mailAbout(/Cancelled/);
+    assert.equal(mail.subject, `Your Order Has Been Cancelled – Order #${orderNumber}`);
+    for (const part of ['your order has been cancelled', 'Please review the cancellation details below', 'Cancelled on', 'Changed my mind', 'Cash on delivery', '৳3,000', 'Not needed, nothing was paid']) {
+      assert.ok(mail.body.includes(part), part);
+    }
+    assert.ok(!/Refunded|refund was sent|You’ll get/.test(mail.body));
+
+    const job = await EmailJob.findOne({ template: 'cancellation' }).lean();
+    assert.equal(job?.type, 'order_cancelled');
+    const paid = { name: 'Rahim', to: 'customer' as const, event: 'cancelled' as const, orderId: id, orderNumber, items: [], reason: 'x', by: '', status: 'Cancelled', orderCancelled: true, at: new Date(), total: 3000, paymentMethod: 'cod' };
+    const label = (status: 'pending' | 'processing' | 'refunded' | 'failed') => renderEmail('cancellation', { ...paid, refund: { status, amount: 3000, reference: '' } }).text;
+    assert.match(label('pending'), /Refund: Refund pending: ৳3,000/);
+    assert.match(label('failed'), /Refund: Refund delayed/);
+    assert.ok(!/Refunded/.test(label('pending')));
+  });
+
+  it('every one of them has a plain-text version without HTML', async () => {
+    const { id } = (await place()).body.order;
+    await setStatus(id, { status: 'shipped' });
+    await setStatus(id, { status: 'delivered' });
+    await settle();
+    assert.ok(inbox.length >= 4, 'received, shipped, delivered, payment');
+    for (const m of inbox) assert.match(m.raw, /Content-Type: text\/plain/i, m.subject);
+  });
+});
+
+// ---------- The email log (admins) ----------
+
+const asAdmin = (method: 'get' | 'post', url: string, token = admin.token) => request(app)[method](`/api/admin/email-logs${url}`).set('Authorization', `Bearer ${token}`);
+
+describe('email log', () => {
+  it('shows what each email is about and how it went, never its contents', async () => {
+    const { id, orderNumber } = (await place()).body.order;
+    await settle();
+    const res = await asAdmin('get', '').expect(200);
+    assert.equal(res.body.total, 1);
+    const [log] = res.body.logs;
+    assert.deepEqual(
+      [log.type, log.status, log.recipient, log.orderId, log.orderNumber, log.attempts, log.maxAttempts, log.canRetry, log.lastError],
+      ['order_received', 'sent', EMAIL, id, orderNumber, 1, MAX_EMAIL_ATTEMPTS, false, null],
+    );
+    assert.equal(log.subject, `We’ve Received Your Order – Order #${orderNumber}`);
+    assert.ok(log.sentAt && log.lastAttemptAt);
+    assert.equal(log.data, undefined);
+    const one = (await asAdmin('get', `/${log.id}`).expect(200)).body.log;
+    assert.equal(one.event, `order:${id}:placed`);
+    assert.equal(JSON.stringify(one).includes('House 12'), false, 'no address');
+    const job = await EmailJob.findById(log.id).lean();
+    assert.equal(job?.data, undefined, 'contents removed once sent');
+    assert.equal(String(job?.user), String(customer.user._id));
+  });
+
+  it('is for admins only', async () => {
+    await request(app).get('/api/admin/email-logs').expect(401);
+    for (const url of ['', '/statistics', `/${new mongoose.Types.ObjectId()}`]) await asAdmin('get', url, customer.token).expect(403);
+    await asAdmin('post', `/${new mongoose.Types.ObjectId()}/retry`, customer.token).expect(403);
+    await asAdmin('get', '/not-an-id').expect(404);
+    await asAdmin('get', `/${new mongoose.Types.ObjectId()}`).expect(404);
+    await asAdmin('post', `/${new mongoose.Types.ObjectId()}/retry`).expect(404);
+  });
+
+  it('filters by status and type, and finds an order number or an address', async () => {
+    const first = (await place()).body.order;
+    await settle();
+    mode = 'reject';
+    const second = (await place()).body.order;
+    await settle();
+    await queueWelcome('welcome:x', 'karim@example.com');
+    await processEmailQueue();
+
+    const list = async (query: string) => (await asAdmin('get', query).expect(200)).body;
+    assert.deepEqual((await list('?status=failed')).logs.map((l: { orderNumber: string }) => l.orderNumber).sort(), [null, second.orderNumber].sort());
+    assert.equal((await list('?type=order_received')).total, 2);
+    assert.equal((await list('?type=welcome&status=failed')).total, 1);
+    assert.deepEqual((await list(`?search=%23${first.orderNumber.toLowerCase()}`)).logs.map((l: { orderId: string }) => l.orderId), [first.id]);
+    assert.equal((await list('?search=karim')).total, 1);
+    assert.equal((await list('?search=.*')).total, 0, 'the search is text, not a pattern');
+    assert.equal((await list('?limit=1&page=2')).logs.length, 1);
+    await asAdmin('get', '?status=lost').expect(400);
+    await asAdmin('get', '?type=spam').expect(400);
+  });
+
+  it('counts them', async () => {
+    await place();
+    await settle();
+    mode = 'reject';
+    await place();
+    await settle();
+    const { stats } = (await asAdmin('get', '/statistics').expect(200)).body;
+    assert.deepEqual([stats.total, stats.sent, stats.pending, stats.sending, stats.failed], [2, 1, 0, 0, 1]);
+    assert.deepEqual(stats.today, { sent: 1, failed: 1 });
+    assert.deepEqual(stats.byType, [{ type: 'order_received', total: 2, sent: 1, failed: 1 }]);
+  });
+
+  it('a failed email can be sent again, once, to its own recipient', async () => {
+    mode = 'reject';
+    await place();
+    await settle();
+    const [log] = (await asAdmin('get', '?status=failed').expect(200)).body.logs;
+    assert.equal(log.canRetry, true);
+    assert.ok(!log.lastError.includes(EMAIL), 'the address is masked in the reason');
+    assert.ok((await EmailJob.findById(log.id).lean())?.data, 'kept, so it can be sent again');
+
+    mode = 'ok';
+    const [a, b] = await Promise.all([asAdmin('post', `/${log.id}/retry`), asAdmin('post', `/${log.id}/retry`)]);
+    assert.deepEqual([a.status, b.status].sort(), [200, 409]);
+    await settle();
+    assert.equal(inbox.length, 1);
+    assert.equal(inbox[0].to, EMAIL);
+    const after = (await asAdmin('get', `/${log.id}`).expect(200)).body.log;
+    assert.deepEqual([after.status, after.retries, after.attempts, after.canRetry], ['sent', 1, 1, false]);
+    assert.equal((await asAdmin('post', `/${log.id}/retry`).expect(409)).body.message, 'This email was already sent.');
+    await settle();
+    assert.equal(inbox.length, 1, 'never twice');
+  });
+
+  it('a failed email without its contents cannot be sent again', async () => {
+    mode = 'reject';
+    await place();
+    await settle();
+    const job = await EmailJob.findOne({ status: 'failed' });
+    await EmailJob.updateOne({ _id: job!._id }, { $unset: { data: 1 } });
+    const [log] = (await asAdmin('get', '?status=failed').expect(200)).body.logs;
+    assert.equal(log.canRetry, false);
+    assert.match((await asAdmin('post', `/${job!._id}/retry`).expect(409)).body.message, /can’t be sent again/);
+  });
+});
+
+// ---------- The separate worker ----------
+
+describe('email worker', () => {
+  it('with EMAIL_WORKER=separate the API only queues, and the worker sends', async () => {
+    process.env.EMAIL_WORKER = 'separate';
+    try {
+      const res = await place();
+      assert.equal(res.status, 201, 'the order does not wait for the mail server');
+      for (let i = 0; i < 200 && !(await EmailJob.exists({})); i++) await new Promise((r) => setTimeout(r, 10));
+      await new Promise((r) => setTimeout(r, 100));
+      assert.equal(inbox.length, 0);
+      assert.equal((await EmailJob.findOne().lean())?.status, 'pending');
+
+      const stop = startEmailWorker(undefined, { everyMs: 50 });
+      for (let i = 0; i < 200 && !inbox.length; i++) await new Promise((r) => setTimeout(r, 10));
+      await stop();
+      assert.equal(inbox.length, 1);
+      assert.equal((await EmailJob.findOne().lean())?.status, 'sent');
+    } finally {
+      delete process.env.EMAIL_WORKER;
+    }
+  });
+
+  it('stopping waits for the email being sent, and leaves the rest queued', async () => {
+    process.env.EMAIL_WORKER = 'separate';
+    try {
+      await queueWelcome('welcome:a');
+      const stop = startEmailWorker(undefined, { everyMs: 10_000 });
+      for (let i = 0; i < 200 && !inbox.length; i++) await new Promise((r) => setTimeout(r, 10));
+      await stop();
+      assert.equal(inbox.length, 1);
+      assert.ok(!(await EmailJob.exists({ status: 'sending' })), 'nothing left half sent');
+      await queueWelcome('welcome:b');
+      await new Promise((r) => setTimeout(r, 50));
+      assert.equal(await EmailJob.countDocuments({ status: 'pending' }), 1, 'a stopped worker sends nothing more');
+    } finally {
+      delete process.env.EMAIL_WORKER;
+    }
   });
 });

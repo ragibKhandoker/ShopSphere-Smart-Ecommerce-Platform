@@ -1,5 +1,5 @@
 import { AlertCircle, ArrowLeft, CheckCircle2, MapPin, PackageSearch, RefreshCw, Wallet } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { ordersApi } from '../../api/ordersApi.ts';
 import { ApiError } from '../../api/client.ts';
@@ -17,6 +17,7 @@ import OrderTimeline from '../../components/orders/OrderTimeline.tsx';
 import PartlyCancelled from '../../components/orders/PartlyCancelled.tsx';
 import ShipmentInfo from '../../components/orders/ShipmentInfo.tsx';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { useNotifications } from '../../context/NotificationContext.tsx';
 import useMyReviews from '../../hooks/useMyReviews.ts';
 import type { Order, OrderItem } from '../../types/order.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
@@ -102,6 +103,23 @@ export default function OrderDetailsPage() {
     };
   }, [order, final, load]);
 
+  // A notification just arrived live (shipped, delivered, a cancellation answered...): show the new status at once.
+  const { arrivals } = useNotifications();
+  const seenArrivals = useRef(arrivals);
+  useEffect(() => {
+    if (arrivals === seenArrivals.current) return;
+    seenArrivals.current = arrivals;
+    load(true);
+  }, [arrivals, load]);
+
+  // From "Rate your purchase" in a notification: straight to the items, where the reviews are.
+  const scrolled = useRef(false);
+  useEffect(() => {
+    if (!order || scrolled.current || location.hash !== '#items') return;
+    scrolled.current = true;
+    requestAnimationFrame(() => document.getElementById('items')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }, [order, location.hash]);
+
   // Products of sellers' stores can be reviewed once they were delivered and paid for.
   const { user } = useAuth();
   const canReview = (item: OrderItem) =>
@@ -167,7 +185,7 @@ export default function OrderDetailsPage() {
   }
 
   // Admins open the orders of customers here too; they cancel on their own page.
-  const isMine = order.user === user?.id;
+  const isMine = (typeof order.user === 'object' ? order.user?.id : order.user) === user?.id;
   const count = itemCount(order);
   const a = order.shippingAddress;
   const parts = order.fulfillments;
@@ -238,7 +256,7 @@ export default function OrderDetailsPage() {
       <CancellationHistory cancellations={order.cancellations} viewer={isMine ? 'customer' : 'admin'} />
 
       <div className="order-detail-grid">
-        <AccountPanel title={`Items (${count})`}>
+        <AccountPanel id="items" title={`Items (${count})`}>
           <ul className="order-items">
             {order.items.map((item) => (
               <li key={item.product} className={`order-item ${item.cancelledQuantity === item.quantity ? 'is-cancelled' : ''}`}>

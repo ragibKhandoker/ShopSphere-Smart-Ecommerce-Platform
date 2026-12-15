@@ -285,7 +285,7 @@ describe('ordering with a coupon', () => {
     await place({ couponCode: code });
     for (let i = 0; i < 100 && !(await EmailJob.exists({ template: 'orderConfirmation' })); i++) await new Promise((r) => setTimeout(r, 10));
     await processEmailQueue();
-    const mail = outbox.find((m) => /^Order confirmed/.test(m.subject))!;
+    const mail = outbox.find((m) => /^We’ve Received Your Order/.test(m.subject))!;
     assert.ok(mail.text.includes(`Discount (${code}): -৳120`));
     assert.ok(mail.text.includes('Total: ৳1,080'));
   });

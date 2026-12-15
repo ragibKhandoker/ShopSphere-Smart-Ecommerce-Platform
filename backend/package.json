@@ -15,6 +15,7 @@
     "make-admin": "node src/scripts/makeAdmin.ts",
     "organize-categories": "node src/scripts/organizeCategories.ts",
     "email:preview": "node src/scripts/emailPreview.ts",
+    "email:worker": "node src/workers/emailWorker.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

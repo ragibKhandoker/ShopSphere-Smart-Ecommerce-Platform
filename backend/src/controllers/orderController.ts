@@ -233,7 +233,11 @@ export const getOrderById = async (req: Request, res: Reply<OrderResponse>) => {
   const { id } = validated(req, orderRequest).params;
   const { id: userId, role } = authUser(req);
   // Someone else's order answers exactly like a missing one, so ids can't be probed.
-  const order = await Order.findOne(role === 'admin' ? { _id: id } : { _id: id, user: userId });
+  // Admins also get the customer's name and email, as in their order list.
+  const order =
+    role === 'admin'
+      ? await Order.findById(id).populate('user', 'name email')
+      : await Order.findOne({ _id: id, user: userId });
   if (!order) return orderNotFound(res);
 
   res.json({ success: true, order: orderJson(order) });

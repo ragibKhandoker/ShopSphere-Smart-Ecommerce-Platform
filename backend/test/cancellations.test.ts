@@ -675,7 +675,7 @@ const suite = (transactions: boolean) => {
       const first = await place({ phone: 1, novel: 1 });
       await cancel('gadget', first.id, undefined, { description: 'Broken in our store' });
       assert.deepEqual(await who(), ['rahim']);
-      assert.match((await emails())[0].text, /Gadget House cancelled[\s\S]*Partially cancelled[\s\S]*Product out of stock: Broken in our store/);
+      assert.match((await emails())[0].text, /been cancelled by Gadget House[\s\S]*Partially cancelled[\s\S]*Product out of stock: Broken in our store/);
       await cancel('admin', first.id);
       assert.deepEqual(await who(), ['books', 'rahim', 'rahim']);
     });

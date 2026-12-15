@@ -234,6 +234,30 @@
   font-size: 12px;
 }
 
+/* Also a span inside .ntf-panel__text, so it must beat the two-line clamp above. */
+.ntf-panel__text > .ntf-panel__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  margin-top: 2px;
+  font-size: 12px;
+}
+
+.ntf-panel__meta b {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ntf-panel__go {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--primary);
+}
+
 .ntf-panel__note {
   display: flex;
   flex-direction: column;
@@ -651,13 +675,32 @@
 }
 
 /* Above the card's own link, like the buttons on the right. */
+.ntf-item__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
 .ntf-item__action {
   position: relative;
   z-index: 1;
   display: inline-flex;
   gap: 6px;
-  margin-top: 12px;
   background: var(--surface);
+}
+
+.ntf-item__order {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ntf-item__tracking {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
+  color: var(--text);
 }
 
 .ntf-item__action:hover svg {

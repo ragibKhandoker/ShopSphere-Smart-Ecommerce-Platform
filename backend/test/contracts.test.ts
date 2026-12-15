@@ -63,6 +63,9 @@ import type {
   Notification,
   NotificationStats,
   Announcement,
+  EmailLog,
+  EmailLogDetail,
+  EmailLogStats,
   Fulfillment,
 } from '@shopsphere/shared';
 import assert from 'node:assert/strict';
@@ -598,6 +601,7 @@ const notification = obj<Notification>({
   productId: orNull(str),
   link: orNull(str),
   gone: bool,
+  details: orNull(obj({ status: opt(str), previousStatus: opt(str), courier: opt(str), trackingNumber: opt(str), reason: opt(str) })),
 });
 const notificationStats = obj<NotificationStats>({
   total: num,
@@ -616,6 +620,37 @@ const announcement = obj<Announcement>({
   recipients: num,
   sentBy: str,
   createdAt: iso,
+});
+const EMAIL_TYPES = ['order_received', 'order_confirmed', 'order_shipped', 'order_delivered', 'order_cancelled', 'order_update', 'payment_received', 'refund', 'cancellation_request', 'seller_new_order', 'welcome', 'security'] as const;
+const emailLogFields = {
+  id: str,
+  type: oneOf(...EMAIL_TYPES),
+  status: oneOf('pending', 'sending', 'sent', 'failed'),
+  recipient: str,
+  subject: orNull(str),
+  orderId: orNull(str),
+  orderNumber: orNull(str),
+  attempts: num,
+  maxAttempts: num,
+  lastAttemptAt: orNull(iso),
+  nextAttemptAt: orNull(iso),
+  sentAt: orNull(iso),
+  lastError: orNull(str),
+  retries: num,
+  canRetry: bool,
+  createdAt: iso,
+  updatedAt: iso,
+};
+const emailLog = obj<EmailLog>(emailLogFields);
+const emailLogDetail = obj<EmailLogDetail>({ ...emailLogFields, event: str, retriedAt: orNull(iso) });
+const emailLogStats = obj<EmailLogStats>({
+  total: num,
+  sent: num,
+  pending: num,
+  sending: num,
+  failed: num,
+  today: obj({ sent: num, failed: num }),
+  byType: list(obj({ type: oneOf(...EMAIL_TYPES), total: num, sent: num, failed: num })),
 });
 const paging = obj<PaginationMeta>({ total: num, page: num, pages: num });
 
@@ -941,6 +976,15 @@ describe('replies match the contract', () => {
     const history = await ok('get', '/admin/announcements', 'admin');
     paging({ total: history.total, page: history.page, pages: history.pages }, 'page');
     list(announcement)(history.announcements, 'announcements');
+
+    const emails = await ok('get', '/admin/email-logs?search=example', 'admin');
+    paging({ total: emails.total, page: emails.page, pages: emails.pages }, 'page');
+    list(emailLog)(emails.logs, 'logs');
+    assert.ok(emails.logs.length > 0);
+    emailLogDetail((await ok('get', `/admin/email-logs/${emails.logs[0].id}`, 'admin')).log, 'log');
+    emailLogStats((await ok('get', '/admin/email-logs/statistics', 'admin')).stats, 'stats');
+    await refused(403, 'FORBIDDEN', 'get', '/admin/email-logs', 'customer');
+    await refused(404, 'NOT_FOUND', 'get', '/admin/email-logs/0123456789abcdef01234567', 'admin');
   });
 
   it('seller center, seller review, dashboard and the home page', async () => {

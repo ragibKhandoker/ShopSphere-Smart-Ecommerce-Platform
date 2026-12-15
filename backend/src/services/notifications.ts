@@ -1,4 +1,4 @@
-import type { Notification as Contract, NotificationCategory, NotificationStats } from '@shopsphere/shared';
+import type { Notification as Contract, NotificationCategory, NotificationDetails, NotificationStats } from '@shopsphere/shared';
 import mongoose from 'mongoose';
 import Notification, { NOTIFICATION_CATEGORIES, NOTIFICATION_TYPES } from '../models/Notification.ts';
 import Order from '../models/Order.ts';
@@ -26,6 +26,7 @@ interface Doc {
   orderNumber?: string;
   product?: Id;
   link?: string;
+  details?: NotificationDetails;
   readAt: Date | null;
   createdAt: Date;
 }
@@ -34,11 +35,17 @@ interface Doc {
 
 const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
+/** Only the fields that have a value, each within its length; undefined when none has. */
+const cleanDetails = (details?: NotificationDetails) => {
+  const kept = Object.entries(details ?? {}).flatMap(([k, v]) => (typeof v === 'string' && v.trim() ? [[k, cut(v.trim(), k === 'reason' ? 300 : 80)]] : []));
+  return kept.length ? (Object.fromEntries(kept) as NotificationDetails) : undefined;
+};
+
 /**
  * Puts a notification in an account's inbox. `key` names the event: the same one is never added twice.
  * Never throws: what it is about has already happened. Returns false if it wasn't saved.
  */
-export const notify = async (userId: unknown, key: string, { type, title, message, link, order, product }: Notice) => {
+export const notify = async (userId: unknown, key: string, { type, title, message, link, order, product, details }: Notice) => {
   let doc;
   try {
     doc = await Notification.create({
@@ -49,6 +56,7 @@ export const notify = async (userId: unknown, key: string, { type, title, messag
       title: cut(title, 120),
       message: cut(message, 400),
       link,
+      details: cleanDetails(details),
       ...(order && { order: new mongoose.Types.ObjectId(order.id), orderNumber: order.orderNumber }),
       ...(product && { product: new mongoose.Types.ObjectId(product) }),
     });
@@ -64,14 +72,25 @@ export const notify = async (userId: unknown, key: string, { type, title, messag
 };
 
 /**
- * The same notification for many accounts at once (announcements): one write for all of them. `key` is
+ * The same notification for many accounts at once (announcements, admins): one write for all of them. `key` is
  * unique per account, like in `notify`, so an account that already has it doesn't get it again. Never throws.
- * Returns how many were saved, and pushes those to the tabs that are open.
+ * `saved`: how many are new, and pushed to the tabs that are open. `ok`: false only when some couldn't be
+ * saved for another reason than being there already, so the caller can try again later.
  */
-export const notifyMany = async (userIds: readonly unknown[], key: string, { type, title, message, link }: Notice) => {
-  if (!userIds.length) return 0;
-  const shared = { key, type, category: NOTIFICATION_TYPES[type], title: cut(title, 120), message: cut(message, 400), link };
+export const notifyMany = async (userIds: readonly unknown[], key: string, { type, title, message, link, order, details }: Notice) => {
+  if (!userIds.length) return { saved: 0, ok: true };
+  const shared = {
+    key,
+    type,
+    category: NOTIFICATION_TYPES[type],
+    title: cut(title, 120),
+    message: cut(message, 400),
+    link,
+    details: cleanDetails(details),
+    ...(order && { order: new mongoose.Types.ObjectId(order.id), orderNumber: order.orderNumber }),
+  };
   let saved: Doc[];
+  let ok = true;
   try {
     saved = (await Notification.insertMany(
       userIds.map((id) => ({ ...shared, user: new mongoose.Types.ObjectId(String(id)) })),
@@ -80,12 +99,12 @@ export const notifyMany = async (userIds: readonly unknown[], key: string, { typ
   } catch (err) {
     // With ordered: false the others are saved anyway; those that were are in insertedDocs.
     const { insertedDocs = [], code, writeErrors } = err as { insertedDocs?: Doc[]; code?: number; writeErrors?: { code?: number }[] };
-    const onlyRepeats = code === 11000 || (writeErrors?.length && writeErrors.every((e) => e.code === 11000));
-    if (!onlyRepeats) console.error(`[notifications] ${type} not saved for everyone:`, (err as Error).message);
+    ok = Boolean(code === 11000 || (writeErrors?.length && writeErrors.every((e) => e.code === 11000)));
+    if (!ok) console.error(`[notifications] ${type} not saved for everyone:`, (err as Error).message);
     saved = insertedDocs;
   }
   await pushMany(saved.map((d) => ((d as unknown as { toObject?: () => Doc }).toObject?.() ?? d) as Doc & { user: Id }));
-  return saved.length;
+  return { saved: saved.length, ok };
 };
 
 /** Like pushNew, for many accounts: one count query for all of them. Never throws. */
@@ -154,6 +173,7 @@ const views = async (docs: Doc[]): Promise<BeforeJson<Contract>[]> => {
       productId: d.product ? String(d.product) : null,
       link: gone ? null : (d.link ?? null),
       gone,
+      details: d.details && Object.keys(d.details).length ? d.details : null,
     };
   });
 };

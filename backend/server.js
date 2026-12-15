@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import http from 'node:http';
+import mongoose from 'mongoose';
 import app from './src/app.js';
 import connectDB from './src/config/db.js';
 import { isCloudinaryConfigured } from './src/config/cloudinary.ts';
@@ -8,7 +9,7 @@ import { attachRealtime } from './src/config/socket.ts';
 import { uploadConfig } from './src/config/uploadConfig.ts';
 import seedIfEmpty from './src/seed/seedIfEmpty.js';
 import { linkProductsToCategories } from './src/services/categoryTree.ts';
-import { startEmailWorker } from './src/services/emailService.ts';
+import { sendsHere, startEmailWorker } from './src/services/emailService.ts';
 import { addMissingFulfillments } from './src/services/fulfillments.ts';
 import { finishRestocks } from './src/services/inventory.ts';
 import { queueMissedOrderEmails } from './src/services/orderNotifications.ts';
@@ -81,8 +82,13 @@ const start = async () => {
       // Sign-up codes go out by email: say right away if SMTP isn't usable.
       verifyMailer();
       // Retries failed emails and sends the ones a restart left waiting. Also puts back in stock what a
-      // cancellation couldn't, if the server stopped halfway.
-      startEmailWorker(() => Promise.all([queueMissedOrderEmails(), resumeWelcomes(), finishRestocks()]));
+      // cancellation couldn't, if the server stopped halfway. With EMAIL_WORKER=separate the emails are
+      // sent by `npm run email:worker` instead, and this server only queues them.
+      const stopEmails = startEmailWorker(() => Promise.all([queueMissedOrderEmails(), resumeWelcomes(), finishRestocks()]), {
+        send: sendsHere(),
+      });
+      console.log(` ➜  Emails:      ${sendsHere() ? 'sent by this server, in the background' : 'queued here, sent by the email worker'}`);
+      stopGracefully(server, stopEmails);
     });
   } catch (err) {
     console.error('\n======================================================');
@@ -93,6 +99,27 @@ const start = async () => {
     console.error('======================================================\n');
     process.exit(1);
   }
+};
+
+/**
+ * Ctrl+C, or the host stopping the server (SIGTERM): no new requests, the email being sent is finished
+ * (the rest stay queued in MongoDB), then the database connection is closed. Forced after 10 seconds.
+ */
+const stopGracefully = (server, stopEmails) => {
+  let stopping = false;
+  const stop = async (signal) => {
+    if (stopping) return;
+    stopping = true;
+    console.log(`\n${signal}: stopping…`);
+    setTimeout(() => process.exit(1), 10_000).unref();
+    server.close();
+    server.closeAllConnections?.();
+    await stopEmails();
+    await mongoose.disconnect();
+    process.exit(0);
+  };
+  process.once('SIGINT', () => void stop('SIGINT'));
+  process.once('SIGTERM', () => void stop('SIGTERM'));
 };
 
 start();

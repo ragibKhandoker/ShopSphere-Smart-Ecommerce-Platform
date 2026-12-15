@@ -6,6 +6,7 @@ import { EmptyState } from '../../components/account/AccountPanel.tsx';
 import ChartCard, { Figure } from '../../components/admin/ChartCard.tsx';
 import CustomerGrowthChart, { CustomerGrowthTable } from '../../components/admin/CustomerGrowthChart.tsx';
 import DashboardDateFilter from '../../components/admin/DashboardDateFilter.tsx';
+import OrderNotificationsCard from '../../components/admin/OrderNotificationsCard.tsx';
 import OrderStatusChart, { OrderStatusTable } from '../../components/admin/OrderStatusChart.tsx';
 import RecentOrdersTable from '../../components/admin/RecentOrdersTable.tsx';
 import SalesChart, { SalesTable } from '../../components/admin/SalesChart.tsx';
@@ -160,6 +161,8 @@ export default function AdminDashboardPage() {
               hint={`Delivered in ${period}`}
             />
           </div>
+
+          <OrderNotificationsCard />
 
           {first ? (
             <div className="dash-card dash-card--loading" aria-busy="true">

@@ -28,6 +28,7 @@ export const sendWelcome = async (user: AccountUser, coupon: CouponDoc | null) =
   const queued = await queueEmail({
     key: `welcome:${user._id}`,
     to: text(user.email),
+    user: String(user._id),
     template: 'welcome',
     data: {
       name: text(user.name),
@@ -57,6 +58,7 @@ export const sendSecurityAlert = async (user: AccountUser, event: SecurityEvent,
   return queueEmail({
     key,
     to,
+    user: String(user._id),
     template: 'securityAlert',
     data: {
       name: text(user.name),
@@ -91,6 +93,7 @@ export const sendNewDeviceAlert = async (user: AccountUser, { userAgent, ip, loc
   return queueEmail({
     key,
     to: text(user.email),
+    user: String(user._id),
     template: 'securityAlert',
     data: { name: text(user.name), event: 'new_device', at, device: { ...device, ip: plainIp(ip), location } },
   });

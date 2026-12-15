@@ -263,3 +263,6 @@ export const announcementLimiter = limiter(
   'Too many announcements in a short time. Please wait a while before sending another.',
   { ...byAccount, windowMs: 60 * 60_000 },
 );
+
+/** POST /api/admin/email-logs/:id/retry: 60 per admin per 15 minutes. Each email is sent again once anyway. */
+export const emailRetryLimiter = limiter('EMAIL_RETRY_RATE_LIMIT', 60, 'Too many emails sent again in a short time. Please wait a few minutes.', byAccount);

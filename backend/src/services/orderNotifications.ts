@@ -12,9 +12,21 @@ import User from '../models/User.js';
 import type { EmailData, EmailTemplate } from '../views/emails/index.ts';
 import type { CancellationEmailData } from '../views/emails/cancellationEmails.ts';
 import type { NewOrderEmailData, OrderEmailData, Shipment } from '../views/emails/orderEmails.ts';
-import { cancellationNotice, newOrderNotice, orderNotice, parcelNotice, sellerPaidNotice } from '../views/notifications/index.ts';
+import {
+  adminCancelRequestNotice,
+  adminDeliveryFailedNotice,
+  adminNewOrderNotice,
+  adminPaidNotice,
+  cancellationNotice,
+  cancelRequestSentNotice,
+  newOrderNotice,
+  orderNotice,
+  parcelNotice,
+  sellerPaidNotice,
+  type Notice,
+} from '../views/notifications/index.ts';
 import { queueEmail } from './emailService.ts';
-import { notify } from './notifications.ts';
+import { notify, notifyMany } from './notifications.ts';
 
 // Emails and notifications (docs/NOTIFICATIONS.md) about an order.
 //
@@ -28,6 +40,9 @@ import { notify } from './notifications.ts';
 // a payment gateway.
 //
 // 'placed' also tells every seller in the order about their own items.
+//
+// Admins (every active admin account) hear about new orders, cancellation requests, payments and failed
+// deliveries. The customer also gets a copy of their own cancellation request.
 //
 // An event is about the whole order ('shipped'), about the part of one seller ('shipped:<part id>'), or about
 // a cancellation ('cancellation:<its id>'), which the sellers of the items hear about too.
@@ -57,7 +72,7 @@ interface OrderDoc {
     seller?: mongoose.Types.ObjectId;
     shopName: string;
     status: FulfillmentStatus;
-    statusHistory: { status: FulfillmentStatus; at: Date }[];
+    statusHistory: { status: FulfillmentStatus; at: Date; note?: string }[];
     shipment?: Shipment;
     cancelReason?: string;
     cancelRequest?: CancelRequestRecord;
@@ -91,6 +106,7 @@ const emailData = (order: OrderDoc, name: string, event: OrderEvent) => ({
   shippingAddress: order.shippingAddress,
   ...(order.shipment && { shipment: order.shipment }),
   paid: order.paymentStatus === 'paid',
+  reviewable: order.items.some((i) => Boolean(i.seller)),
   at: (event === 'paid' ? order.paidAt : order.statusHistory.find((e) => e.status === event)?.at) ?? order.createdAt,
   status: event,
 });
@@ -119,6 +135,7 @@ const packageEmailData = (order: OrderDoc, name: string, status: string, partId:
     status: part.statusHistory[step].status,
     at: part.statusHistory[step].at,
     partOfOrder: order.fulfillments.length > 1,
+    reviewable: Boolean(part.seller),
     ...(part.shipment && { shipment: part.shipment }),
     ...(part.cancelReason && { cancelReason: part.cancelReason }),
     orderCancelled: order.statusHistory.some((e) => e.status === 'cancelled'),
@@ -208,6 +225,8 @@ const cancellationMails = (order: OrderDoc, kind: string, id: string): Cancellat
       status: order.status === 'cancelled' ? 'Cancelled' : 'Partially cancelled',
       at: kind === 'refunded' ? (c.refund?.updatedAt ?? c.at) : c.at,
       refund: c.refund ? { status: kind === 'refunded' ? 'refunded' : 'pending', amount: c.refund.amount, reference: c.refund.reference ?? '' } : null,
+      requested: Boolean(c.requested),
+      paymentMethod: order.paymentMethod,
     },
   };
   if (kind === 'refunded') return [customer];
@@ -232,6 +251,44 @@ const cancellationMails = (order: OrderDoc, kind: string, id: string): Cancellat
 
 const CANCELLATION_EVENTS = ['cancellation', 'refunded', 'cancel_asked', 'cancel_declined'];
 
+// ---------- Admins, and the customer's copy of a request ----------
+
+/** Every admin account that can sign in. */
+const admins = async () => (await User.find({ role: 'admin', isActive: { $ne: false } }).select('_id').lean()).map((u) => u._id);
+
+/** false when it couldn't be saved for every admin: the event is tried again later. */
+const toAdmins = async (key: string, notice: Notice | null) => (notice ? (await notifyMany(await admins(), `${key}:admin`, notice)).ok : true);
+
+const about = (order: OrderDoc) => ({ orderId: String(order._id), orderNumber: order.orderNumber });
+
+/** What admins are told about an event; null for the events that are none of their business. */
+const adminNotice = (order: OrderDoc, event: string): Notice | null => {
+  const [kind, partId, time = 1] = event.split(':');
+  if (kind === 'placed') {
+    return adminNewOrderNotice({ ...about(order), items: stillOrdered(order.items, 'pending'), total: order.total, paymentMethod: order.paymentMethod, city: order.shippingAddress.city });
+  }
+  if (kind === 'paid') return adminPaidNotice({ ...about(order), total: order.total });
+  const part = partId ? order.fulfillments.find((f) => String(f._id) === partId) : undefined;
+  if (!part) return null;
+  if (kind === 'cancel_asked' && part.cancelRequest) {
+    const items = stillOrdered(order.items.filter((i) => sameSeller(i.seller, part.seller)), part.status);
+    return adminCancelRequestNotice({ ...about(order), items, shopName: part.shopName, reason: reasonText(part.cancelRequest.reason, part.cancelRequest.description) });
+  }
+  if (kind === 'delivery_failed') {
+    const step = part.statusHistory.filter((e) => e.status === 'delivery_failed')[Number(time) - 1];
+    return step ? adminDeliveryFailedNotice({ ...about(order), shopName: part.shopName, note: step.note ?? '' }) : null;
+  }
+  return null;
+};
+
+/** The customer asked to cancel: their own copy, to know it was sent. */
+const requestSentNotice = (order: OrderDoc, partId: string) => {
+  const part = order.fulfillments.find((f) => String(f._id) === partId);
+  if (!part?.cancelRequest) return null;
+  const items = stillOrdered(order.items.filter((i) => sameSeller(i.seller, part.seller)), part.status);
+  return cancelRequestSentNotice({ ...about(order), items, shopName: part.shopName, reason: reasonText(part.cancelRequest.reason, part.cancelRequest.description) });
+};
+
 // ---------- Sending ----------
 
 /** Template and data for one event, and the notification; null when there is nothing to tell. */
@@ -253,6 +310,7 @@ export const queueOrderEmails = async (orderId: mongoose.Types.ObjectId | string
     const accountOf = (id: mongoose.Types.ObjectId) =>
       User.findById(id).select('name email').lean() as unknown as Promise<{ name: string; email: string } | null>;
     const user = await accountOf(order.user);
+    const ofOrder = { order: order._id, orderNumber: order.orderNumber };
 
     for (const event of order.pendingEmails) {
       const key = `order:${order._id}:${event}`;
@@ -267,23 +325,32 @@ export const queueOrderEmails = async (orderId: mongoose.Types.ObjectId | string
               (await queueEmail({
                 key: seller ? `${key}:${seller}` : key,
                 to: person.email,
+                user: seller ?? order.user,
+                ...ofOrder,
                 template: 'cancellation',
                 data: { ...data, name: person.name },
               })));
           done &&= saved;
         }
+        if (kind === 'cancel_asked') {
+          const copy = requestSentNotice(order, id);
+          if (copy && user) done = (await notify(order.user, key, copy)) && done;
+        }
       } else {
         // A deleted account has nobody to tell.
         const email = user && emailFor(order, user.name, event as OrderEvent | FulfillmentEvent);
         if (email?.notice) done = await notify(order.user, key, email.notice);
-        if (email) done = (await queueEmail({ key, to: user.email, template: email.template, data: email.data as EmailData<EmailTemplate> })) && done;
+        if (email) {
+          const job = { key, to: user.email, user: order.user, ...ofOrder, template: email.template, data: email.data as EmailData<EmailTemplate> };
+          done = (await queueEmail(job)) && done;
+        }
         if (event === 'placed') {
           for (const { seller, data } of newOrderMails(order, user?.name ?? 'Deleted account')) {
             const person = await accountOf(seller);
             const saved =
               !person ||
               ((await notify(seller, key, newOrderNotice(data))) &&
-                (await queueEmail({ key: `${key}:${seller}`, to: person.email, template: 'newOrder', data: { ...data, name: person.name } })));
+                (await queueEmail({ key: `${key}:${seller}`, to: person.email, user: seller, ...ofOrder, template: 'newOrder', data: { ...data, name: person.name } })));
             done &&= saved;
           }
         }
@@ -295,6 +362,7 @@ export const queueOrderEmails = async (orderId: mongoose.Types.ObjectId | string
           }
         }
       }
+      done = (await toAdmins(key, adminNotice(order, event))) && done;
       if (done) await Order.updateOne({ _id: order._id }, { $pull: { pendingEmails: event } }, { timestamps: false });
     }
   } catch (err) {

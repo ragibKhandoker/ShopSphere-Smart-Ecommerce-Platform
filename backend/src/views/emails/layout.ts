@@ -39,6 +39,19 @@ export const button = (label: string, path: string) =>
       </td></tr></table>`
     : '';
 
+/**
+ * A second, outlined button. `href` is a full address (a courier's tracking page, already checked to be
+ * http(s) when it was saved) or a page of this site; a page of the site is left out when its address isn't known.
+ */
+export const secondaryButton = (label: string, href: string) => {
+  const url = href.startsWith('/') ? (siteUrl() ? siteUrl() + href : '') : href;
+  return url
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:-12px 0 24px;"><tr><td style="border:2px solid ${VIOLET};border-radius:10px;">
+        <a href="${escapeHtml(url)}" style="display:inline-block;padding:11px 24px;font-size:15px;font-weight:700;color:${VIOLET};text-decoration:none;">${escapeHtml(label)}</a>
+      </td></tr></table>`
+    : '';
+};
+
 /** The same link in the plain-text version. */
 export const textLink = (label: string, path: string) => (siteUrl() ? [`${label}: ${siteUrl()}${path}`, ''] : []);
 

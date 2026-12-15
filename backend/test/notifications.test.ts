@@ -7,7 +7,7 @@
 
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { after, before, beforeEach, describe, it } from 'node:test';
+import { after, before, beforeEach, describe, it, mock } from 'node:test';
 import type { Notification as NotificationJson, Order as OrderJson } from '@shopsphere/shared';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
@@ -147,8 +147,10 @@ describe('orders', () => {
     const [mine] = (await list('rahim')).notifications;
     assert.deepEqual(
       [mine.type, mine.category, mine.title, mine.isRead, mine.readAt, mine.link, mine.gone],
-      ['order_placed', 'orders', 'Order placed', false, null, `/my-orders/${order.id}`, false],
+      ['order_placed', 'orders', 'Order placed successfully', false, null, `/my-orders/${order.id}`, false],
     );
+    assert.match(mine.message, /placed successfully\. The total is ৳[\d,]+\. We’ll let you know when it’s confirmed\./);
+    assert.deepEqual(mine.details, { status: 'placed' });
     assert.deepEqual(mine.order, { id: order.id, orderNumber: order.orderNumber });
     assert.match(mine.message, new RegExp(`#${order.orderNumber}`));
 
@@ -159,7 +161,17 @@ describe('orders', () => {
     const [books] = (await list('books')).notifications;
     assert.match(books.message, /Bengali Novel, ৳500/);
     assert.doesNotMatch(books.message, /Phone/);
-    assert.deepEqual([(await list('karim')).total, (await list('admin')).total], [0, 0], 'nobody else');
+    assert.equal((await list('karim')).total, 0, 'nobody else');
+    const [admin] = (await list('admin')).notifications;
+    assert.deepEqual([admin.type, admin.title, admin.link, admin.order], ['new_order', 'New order received', `/admin/orders?order=${order.id}`, mine.order]);
+    assert.match(admin.message, new RegExp(`#${order.orderNumber} has been placed by a customer in Dhaka: .+, ৳[\\d,]+, cash on delivery\\.`));
+    assert.doesNotMatch(admin.message, /Rahim|House 12|017/, 'no name, address or phone');
+    // The link opens that order; the admin sees who placed it, the customer only their own id.
+    const own = (await ok('get', `/orders/${order.id}`, 'rahim')).order;
+    const seen = (await ok('get', `/orders/${order.id}`, 'admin')).order;
+    assert.equal(typeof own.user, 'string');
+    assert.deepEqual(Object.keys(seen.user).sort(), ['email', 'id', 'name']);
+    assert.equal(seen.user.id, own.user);
   });
 
   it('an order that fails tells nobody', async () => {
@@ -175,7 +187,12 @@ describe('orders', () => {
     await moveTo(order.id, 'delivered');
     assert.deepEqual(await types('rahim'), ['order_confirmed', 'order_processing', 'order_packed', 'order_shipped', 'order_out_for_delivery', 'order_delivered']);
     const { notifications } = await list('rahim');
-    assert.equal(notifications[0].message, `Your order #${order.orderNumber} was delivered. We hope you enjoy it! From Gadget House: Galaxy Phone.`);
+    assert.equal(notifications[0].message, `Your order #${order.orderNumber} has been delivered successfully. Thank you for shopping with us! From Gadget House: Galaxy Phone.`);
+    assert.deepEqual(notifications[0].details, { status: 'delivered', previousStatus: 'out_for_delivery' });
+    assert.deepEqual(
+      notifications.slice(1, 3).map((n) => n.title),
+      ['Your order is out for delivery', 'Your order has been shipped!'],
+    );
     assert.deepEqual([(await list('gadget')).total, (await list('books')).total, (await list('karim')).total], [0, 0, 0]);
   });
 
@@ -201,6 +218,103 @@ describe('orders', () => {
       const [n] = (await list(seller, 'category=payments')).notifications;
       assert.deepEqual([n.type, n.link], ['payment_received', `/seller/orders/${order.id}`]);
     }
+    const [admin] = (await list('admin', 'category=payments')).notifications;
+    assert.deepEqual([admin.type, admin.title, admin.link], ['payment_received', 'Payment confirmed', `/admin/orders?order=${order.id}`]);
+  });
+
+  it('shipping tells the tracking number and the courier', async () => {
+    const order = await place();
+    await moveTo(order.id, 'packed');
+    await Notification.deleteMany({});
+    await ok('patch', `/seller/orders/${order.id}/status`, 'gadget', { status: 'shipped', shipment: { courier: 'Pathao', trackingNumber: 'PTH-77881' } });
+    await settled();
+    const [n] = (await list('rahim')).notifications;
+    assert.equal(n.type, 'order_shipped');
+    assert.match(n.message, /has been shipped and is on its way\. From Gadget House: Galaxy Phone\. Tracking number: PTH-77881 \(Pathao\)\.$/);
+    assert.deepEqual(n.details, { status: 'shipped', previousStatus: 'packed', courier: 'Pathao', trackingNumber: 'PTH-77881' });
+  });
+
+  it('a failed delivery tells the customer and the admins, with the note', async () => {
+    const order = await place();
+    await moveTo(order.id, 'out_for_delivery');
+    await Notification.deleteMany({});
+    await ok('patch', `/seller/orders/${order.id}/status`, 'gadget', { status: 'delivery_failed', note: 'Nobody at home' });
+    await settled();
+    assert.deepEqual(await types('rahim'), ['order_delivery_failed']);
+    const [admin] = (await list('admin')).notifications;
+    assert.deepEqual([admin.type, admin.link, admin.details], ['order_delivery_failed', `/admin/orders?order=${order.id}`, { status: 'delivery_failed', reason: 'Nobody at home' }]);
+    assert.match(admin.message, /from Gadget House failed\. Note: Nobody at home/);
+  });
+
+  it('a cancellation request: the customer’s copy, the seller and the admins; then approved', async () => {
+    const order = await place();
+    await moveTo(order.id, 'processing');
+    await Notification.deleteMany({});
+    const part = order.fulfillments[0].id;
+    await ok('post', `/orders/${order.id}/cancellation-requests`, 'rahim', { fulfillmentId: part, reason: 'wrong_product', description: 'Meant the blue one' });
+    await settled();
+    const [copy] = (await list('rahim')).notifications;
+    assert.deepEqual([copy.type, copy.title, copy.link], ['cancel_requested', 'Cancellation request sent', `/my-orders/${order.id}`]);
+    assert.match(copy.message, /to Gadget House\. You’ll be notified when they answer\./);
+    assert.deepEqual(await types('gadget'), ['cancel_requested']);
+    const [admin] = (await list('admin')).notifications;
+    assert.deepEqual([admin.type, admin.link], ['cancel_requested', '/admin/cancellations?tab=requests']);
+    assert.match(admin.message, /Gadget House will answer, or you can\. Reason: Wrong product ordered: Meant the blue one/);
+
+    await Notification.deleteMany({});
+    await ok('post', `/seller/orders/${order.id}/cancellation-request`, 'gadget', { decision: 'accept' });
+    await settled();
+    const [approved] = (await list('rahim')).notifications;
+    assert.deepEqual([approved.type, approved.category, approved.title], ['cancel_approved', 'orders', 'Cancellation approved']);
+    assert.match(approved.message, new RegExp(`Your request to cancel Galaxy Phone in order #${order.orderNumber} was approved\\.`));
+    assert.equal(await Notification.countDocuments({ user: ids.admin }), 0, 'answered requests don’t bother admins');
+  });
+
+  it('a declined request tells the customer why', async () => {
+    const order = await place();
+    await moveTo(order.id, 'packed');
+    await ok('post', `/orders/${order.id}/cancellation-requests`, 'rahim', { fulfillmentId: order.fulfillments[0].id, reason: 'changed_mind' });
+    await settled();
+    await Notification.deleteMany({});
+    await ok('post', `/seller/orders/${order.id}/cancellation-request`, 'gadget', { decision: 'decline', answer: 'It is already with the courier' });
+    await settled();
+    const [n] = (await list('rahim')).notifications;
+    assert.deepEqual([n.type, n.title, n.details], ['cancel_declined', 'Cancellation request declined', { reason: 'It is already with the courier' }]);
+    assert.match(n.message, /was declined\. Reason: It is already with the courier$/);
+  });
+
+  it('admin notifications reach active admins only', async () => {
+    const second = await User.create({ name: 'Second Admin', email: 'admin2@example.com', password: PASSWORD, role: 'admin' });
+    const off = await User.create({ name: 'Old Admin', email: 'admin3@example.com', password: PASSWORD, role: 'admin', isActive: false });
+    const order = await place();
+    for (const id of [ids.admin, String(second._id)]) assert.equal(await Notification.countDocuments({ user: id, type: 'new_order' }), 1);
+    assert.equal(await Notification.countDocuments({ user: off._id }), 0);
+    // Customers and sellers never get the admin's copy, and can't open it.
+    assert.equal(await Notification.countDocuments({ key: `order:${order.id}:placed:admin`, user: { $in: [ids.rahim, ids.karim, ids.gadget] } }), 0);
+    const [adminCopy] = (await list('admin')).notifications;
+    for (const who of ['rahim', 'gadget'] as const) assert.equal((await call('patch', `/notifications/${adminCopy.id}/read`, who)).status, 404);
+  });
+
+  it('a notification that can’t be saved leaves the order as it is, and comes later', async () => {
+    const create = mock.method(Notification, 'create', async () => {
+      throw new Error('database unavailable');
+    });
+    const insertMany = mock.method(Notification, 'insertMany', async () => {
+      throw new Error('database unavailable');
+    });
+    let order;
+    try {
+      order = await place();
+    } finally {
+      create.mock.restore();
+      insertMany.mock.restore();
+    }
+    const saved = (await Order.findById(order.id).select('+pendingEmails').lean()) as unknown as { status: string; pendingEmails: string[] };
+    assert.deepEqual([saved.status, saved.pendingEmails], ['placed', ['placed']], 'the order is saved; the event waits');
+    assert.equal(await Notification.countDocuments(), 0);
+    await queueOrderEmails(order.id);
+    assert.deepEqual([(await list('rahim')).total, (await list('gadget')).total, (await list('admin')).total], [1, 1, 1]);
+    assert.deepEqual((await Order.findById(order.id).select('+pendingEmails').lean())?.pendingEmails, []);
   });
 
   it('a cancellation tells those who didn’t do it, and the customer', async () => {
@@ -226,7 +340,7 @@ describe('orders', () => {
       await Order.updateOne({ _id: order.id }, { $set: { pendingEmails: ['placed'] } });
       await Promise.all([queueOrderEmails(order.id), queueOrderEmails(order.id), queueOrderEmails(order.id)]);
     }
-    assert.deepEqual([(await list('rahim')).total, (await list('gadget')).total], [1, 1]);
+    assert.deepEqual([(await list('rahim')).total, (await list('gadget')).total, (await list('admin')).total], [1, 1, 1]);
 
     // Also not after it was deleted.
     await ok('delete', '/notifications/clear-all', 'rahim');
@@ -238,7 +352,15 @@ describe('orders', () => {
   it('the same request sent twice places one order, and tells once', async () => {
     const requestId = crypto.randomUUID();
     await Promise.all([place({ phone: 1 }, 'rahim', { requestId }), place({ phone: 1 }, 'rahim', { requestId })]);
-    assert.deepEqual([(await list('rahim')).total, (await list('gadget')).total], [1, 1]);
+    assert.deepEqual([(await list('rahim')).total, (await list('gadget')).total, (await list('admin')).total], [1, 1, 1]);
+  });
+
+  it('the same status sent twice is told once', async () => {
+    const order = await place();
+    await ok('patch', `/seller/orders/${order.id}/status`, 'gadget', { status: 'confirmed' });
+    assert.ok((await call('patch', `/seller/orders/${order.id}/status`, 'gadget', { status: 'confirmed' })).status >= 400);
+    await settled();
+    assert.equal((await types('rahim')).filter((t) => t === 'order_confirmed').length, 1);
   });
 });
 
@@ -501,8 +623,8 @@ describe('announcements', () => {
 
   it('a list given twice the same key is saved once per account', async () => {
     const notice = { type: 'promotion', title: 'Offer', message: 'An offer for you' } as const;
-    assert.equal(await notifyMany([ids.rahim, ids.karim], 'announcement:test', notice), 2);
-    assert.equal(await notifyMany([ids.rahim, ids.karim, ids.gadget], 'announcement:test', notice), 1);
+    assert.deepEqual(await notifyMany([ids.rahim, ids.karim], 'announcement:test', notice), { saved: 2, ok: true });
+    assert.deepEqual(await notifyMany([ids.rahim, ids.karim, ids.gadget], 'announcement:test', notice), { saved: 1, ok: true });
     assert.deepEqual([await unread('rahim'), await unread('karim'), await unread('gadget')], [1, 1, 1]);
   });
 
@@ -569,6 +691,6 @@ describe('privacy', () => {
     }
     await place();
     const [n] = (await list('rahim')).notifications;
-    assert.deepEqual(Object.keys(n).sort(), ['category', 'createdAt', 'gone', 'id', 'isRead', 'link', 'message', 'order', 'productId', 'readAt', 'title', 'type']);
+    assert.deepEqual(Object.keys(n).sort(), ['category', 'createdAt', 'details', 'gone', 'id', 'isRead', 'link', 'message', 'order', 'productId', 'readAt', 'title', 'type']);
   });
 });

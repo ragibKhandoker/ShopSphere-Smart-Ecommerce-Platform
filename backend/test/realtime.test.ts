@@ -188,8 +188,8 @@ describe('notification:new', () => {
     await notify(ids.alice, 'order:1:shipped', NOTICE);
     await wait(100);
     const offer = { type: 'promotion', title: 'Winter sale', message: 'Up to 30% off this week.', link: '/shop' } as const;
-    assert.equal(await notifyMany([ids.alice, ids.bob], 'announcement:1', offer), 2);
-    assert.equal(await notifyMany([ids.alice, ids.bob], 'announcement:1', offer), 0);
+    assert.equal((await notifyMany([ids.alice, ids.bob], 'announcement:1', offer)).saved, 2);
+    assert.equal((await notifyMany([ids.alice, ids.bob], 'announcement:1', offer)).saved, 0);
     await wait(100);
     assert.deepEqual(gotAlice.map((e) => [e.notification.title, e.unread]), [[NOTICE.title, 1], ['Winter sale', 2]]);
     assert.deepEqual(gotBob.map((e) => [e.notification.category, e.unread]), [['promotions', 1]]);

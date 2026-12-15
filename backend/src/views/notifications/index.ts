@@ -1,9 +1,9 @@
-import type { AnnouncementCategory, FulfillmentStatus, NotificationType } from '@shopsphere/shared';
+import type { AnnouncementCategory, FulfillmentStatus, NotificationDetails, NotificationType } from '@shopsphere/shared';
 import { describeDevice } from '../../utils/userAgent.ts';
 import type { SecurityEvent } from '../emails/accountEmails.ts';
 import type { CancellationEmailData } from '../emails/cancellationEmails.ts';
 import { BRAND, money } from '../emails/layout.ts';
-import type { EmailItem, NewOrderEmailData, OrderEmailData, PackageEmailData } from '../emails/orderEmails.ts';
+import type { EmailItem, NewOrderEmailData, OrderEmailData, PackageEmailData, Shipment } from '../emails/orderEmails.ts';
 
 // What the notifications say and where they lead. Plain text: the page shows it as text, never as HTML.
 // Order notifications are made from the same data as the email about the same event, so both agree.
@@ -16,6 +16,8 @@ export interface Notice {
   link?: string;
   order?: { id: string; orderNumber: string };
   product?: string;
+  /** Order notifications: status, tracking, reason (NotificationDetails). */
+  details?: NotificationDetails;
 }
 
 const short = (text: string, max = 60) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
@@ -31,6 +33,16 @@ const what = (items: EmailItem[]) => {
 type AboutOrder = { orderId: string; orderNumber: string };
 const forCustomer = (d: AboutOrder) => ({ link: `/my-orders/${d.orderId}`, order: { id: d.orderId, orderNumber: d.orderNumber } });
 const forSeller = (d: AboutOrder) => ({ link: `/seller/orders/${d.orderId}`, order: { id: d.orderId, orderNumber: d.orderNumber } });
+/** Admins manage the order on their own page. */
+const forAdmin = (d: AboutOrder) => ({ link: `/admin/orders?order=${d.orderId}`, order: { id: d.orderId, orderNumber: d.orderNumber } });
+
+/** " Tracking number: 123 (Pathao)." when the seller gave one. */
+const tracking = (shipment?: Shipment) => {
+  if (!shipment?.trackingNumber && !shipment?.courier) return '';
+  if (!shipment.trackingNumber) return ` Courier: ${shipment.courier}.`;
+  return ` Tracking number: ${shipment.trackingNumber}${shipment.courier ? ` (${shipment.courier})` : ''}.`;
+};
+const shipmentDetails = (shipment?: Shipment): NotificationDetails => ({ courier: shipment?.courier, trackingNumber: shipment?.trackingNumber });
 
 // ---------- The order as a whole, for the customer ----------
 
@@ -39,11 +51,19 @@ export const orderNotice = (event: 'placed' | 'shipped' | 'delivered' | 'cancell
   const texts: Record<typeof event, Pick<Notice, 'type' | 'title' | 'message'>> = {
     placed: {
       type: 'order_placed',
-      title: 'Order placed',
-      message: `We’ve received your order ${number} for ${what(d.items)}. The total is ${money(d.total)}.`,
+      title: 'Order placed successfully',
+      message: `Your order ${number} for ${what(d.items)} has been placed successfully. The total is ${money(d.total)}. We’ll let you know when it’s confirmed.`,
     },
-    shipped: { type: 'order_shipped', title: 'Order shipped', message: `Your order ${number} is on its way to you.` },
-    delivered: { type: 'order_delivered', title: 'Order delivered', message: `Your order ${number} was delivered. We hope you enjoy it!` },
+    shipped: {
+      type: 'order_shipped',
+      title: 'Your order has been shipped!',
+      message: `Great news! Your order ${number} has been shipped and is on its way.${tracking(d.shipment)}`,
+    },
+    delivered: {
+      type: 'order_delivered',
+      title: 'Order delivered successfully',
+      message: `Your order ${number} has been delivered successfully. Thank you for shopping with us!`,
+    },
     cancelled: {
       type: 'order_cancelled',
       title: 'Order cancelled',
@@ -51,23 +71,28 @@ export const orderNotice = (event: 'placed' | 'shipped' | 'delivered' | 'cancell
     },
     paid: { type: 'payment_received', title: 'Payment successful', message: `We’ve received your payment of ${money(d.total)} for order ${number}.` },
   };
-  return { ...texts[event], ...forCustomer(d) };
+  const status = event === 'paid' ? undefined : event;
+  return { ...texts[event], ...forCustomer(d), details: { status, ...(event === 'shipped' && shipmentDetails(d.shipment)) } };
 };
 
 // ---------- One seller's part, for the customer ----------
 
 const PARCEL: Partial<Record<FulfillmentStatus, { type: NotificationType; title: string; text: string }>> = {
-  confirmed: { type: 'order_confirmed', title: 'Order confirmed', text: 'was confirmed. The seller will start preparing it.' },
-  processing: { type: 'order_processing', title: 'Order being prepared', text: 'is being prepared.' },
+  confirmed: { type: 'order_confirmed', title: 'Your order has been confirmed', text: 'has been confirmed and is being prepared.' },
+  processing: { type: 'order_processing', title: 'Order processing', text: 'is now being prepared for shipment.' },
   packed: { type: 'order_packed', title: 'Order packed', text: 'is packed and waiting for the courier.' },
-  shipped: { type: 'order_shipped', title: 'Order shipped', text: 'is on its way to you.' },
-  out_for_delivery: { type: 'order_out_for_delivery', title: 'Out for delivery', text: 'is out for delivery and should reach you soon.' },
+  shipped: { type: 'order_shipped', title: 'Your order has been shipped!', text: 'has been shipped and is on its way.' },
+  out_for_delivery: {
+    type: 'order_out_for_delivery',
+    title: 'Your order is out for delivery',
+    text: 'is out for delivery. Please be available to receive your package.',
+  },
   delivery_failed: {
     type: 'order_delivery_failed',
     title: 'Delivery failed',
     text: 'couldn’t be delivered. Please check that your address and phone number are right.',
   },
-  delivered: { type: 'order_delivered', title: 'Order delivered', text: 'was delivered. We hope you enjoy it!' },
+  delivered: { type: 'order_delivered', title: 'Order delivered successfully', text: 'has been delivered successfully. Thank you for shopping with us!' },
   cancelled: { type: 'order_cancelled', title: 'Items cancelled', text: 'was cancelled and won’t be delivered.' },
 };
 
@@ -77,7 +102,19 @@ export const parcelNotice = (d: PackageEmailData): Notice | null => {
   if (!about) return null;
   // The news first: the bell shows only the first two lines.
   const from = d.shopName ? `From ${d.shopName}` : 'Items';
-  return { type: about.type, title: about.title, message: `Your order #${d.orderNumber} ${about.text} ${from}: ${what(d.items)}.`, ...forCustomer(d) };
+  const shipped = d.status === 'shipped';
+  return {
+    type: about.type,
+    title: about.title,
+    message: `Your order #${d.orderNumber} ${about.text} ${from}: ${what(d.items)}.${shipped ? tracking(d.shipment) : ''}`,
+    ...forCustomer(d),
+    details: {
+      status: d.status,
+      previousStatus: d.previousStatus ?? undefined,
+      ...(shipped && shipmentDetails(d.shipment)),
+      ...(d.status === 'cancelled' && { reason: d.cancelReason }),
+    },
+  };
 };
 
 // ---------- For the seller ----------
@@ -99,9 +136,19 @@ export const sellerPaidNotice = (d: AboutOrder): Notice => ({
 
 // ---------- Cancellations ----------
 
-export const cancellationNotice = (d: Omit<CancellationEmailData, 'name'>): Notice => {
+export const cancellationNotice = (d: Omit<CancellationEmailData, 'name'>): Notice => ({ ...cancellationText(d), details: { reason: d.answer || d.reason } });
+
+const cancellationText = (d: Omit<CancellationEmailData, 'name'>): Notice => {
   const number = `#${d.orderNumber}`;
   const refund = d.refund ? money(d.refund.amount) : '';
+  if (d.event === 'cancelled' && d.to === 'customer' && d.requested) {
+    return {
+      type: 'cancel_approved',
+      title: 'Cancellation approved',
+      message: `Your request to cancel ${what(d.items)} in order ${number} was approved.${d.refund ? ` A refund of ${refund} will follow.` : ''}`,
+      ...forCustomer(d),
+    };
+  }
   if (d.event === 'refunded') {
     return { type: 'payment_refunded', title: 'Refund sent', message: `We’ve sent back ${refund} for order ${number}.`, ...forCustomer(d) };
   }
@@ -116,8 +163,8 @@ export const cancellationNotice = (d: Omit<CancellationEmailData, 'name'>): Noti
   if (d.event === 'declined') {
     return {
       type: 'cancel_declined',
-      title: 'Cancellation declined',
-      message: `Your request to cancel ${what(d.items)} in order ${number} was declined.${d.answer ? ` ${short(d.answer, 160)}` : ''}`,
+      title: 'Cancellation request declined',
+      message: `Your request to cancel ${what(d.items)} in order ${number} was declined.${d.answer ? ` Reason: ${short(d.answer, 160)}` : ''}`,
       ...forCustomer(d),
     };
   }
@@ -132,6 +179,54 @@ export const cancellationNotice = (d: Omit<CancellationEmailData, 'name'>): Noti
     ...(d.to === 'seller' ? forSeller(d) : forCustomer(d)),
   };
 };
+
+/** The customer's own copy of their cancellation request. Only on the site: the seller answers by email too. */
+export const cancelRequestSentNotice = (d: AboutOrder & { items: EmailItem[]; reason: string; shopName: string }): Notice => ({
+  type: 'cancel_requested',
+  title: 'Cancellation request sent',
+  message: `We’ve sent your request to cancel ${what(d.items)} in order #${d.orderNumber} to ${d.shopName || BRAND}. You’ll be notified when they answer.`,
+  ...forCustomer(d),
+  details: { status: 'requested', reason: d.reason },
+});
+
+// ---------- For admins ----------
+// Every active admin gets these. No customer name, address or phone: those are on the order's page.
+
+export const adminNewOrderNotice = (d: AboutOrder & { items: EmailItem[]; total: number; paymentMethod: string; city: string }): Notice => ({
+  type: 'new_order',
+  title: 'New order received',
+  message: `A new order #${d.orderNumber} has been placed by a customer${d.city ? ` in ${d.city}` : ''}: ${what(d.items)}, ${money(d.total)}${d.paymentMethod === 'cod' ? ', cash on delivery' : ''}.`,
+  ...forAdmin(d),
+  details: { status: 'placed' },
+});
+
+export const adminCancelRequestNotice = (d: AboutOrder & { items: EmailItem[]; reason: string; shopName: string }): Notice => ({
+  type: 'cancel_requested',
+  title: 'Cancellation requested',
+  message: `A customer would like to cancel ${what(d.items)} in order #${d.orderNumber}. ${
+    d.shopName ? `${d.shopName} will answer, or you can.` : 'These are ShopSphere’s own products: please answer it.'
+  } Reason: ${short(d.reason, 120)}`,
+  link: '/admin/cancellations?tab=requests',
+  order: { id: d.orderId, orderNumber: d.orderNumber },
+  details: { status: 'requested', reason: d.reason },
+});
+
+export const adminPaidNotice = (d: AboutOrder & { total: number }): Notice => ({
+  type: 'payment_received',
+  title: 'Payment confirmed',
+  message: `The payment of ${money(d.total)} for order #${d.orderNumber} has been received.`,
+  ...forAdmin(d),
+  details: { status: 'paid' },
+});
+
+/** A delivery that didn't work: someone may have to call the customer or the courier. */
+export const adminDeliveryFailedNotice = (d: AboutOrder & { shopName: string; note: string }): Notice => ({
+  type: 'order_delivery_failed',
+  title: 'Delivery failed',
+  message: `A delivery of order #${d.orderNumber}${d.shopName ? ` from ${d.shopName}` : ''} failed.${d.note ? ` Note: ${short(d.note, 160)}` : ''} It can be sent out again.`,
+  ...forAdmin(d),
+  details: { status: 'delivery_failed', reason: d.note || undefined },
+});
 
 // ---------- Products and the shop ----------
 

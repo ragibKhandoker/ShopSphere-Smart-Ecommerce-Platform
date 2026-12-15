@@ -1122,6 +1122,31 @@
   color: var(--light) !important;
 }
 
+.admin-focus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 18px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--primary-soft);
+  font-size: 14px;
+  color: var(--text);
+}
+
+.admin-focus strong {
+  color: var(--ink);
+}
+
+.admin-focus .acc-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .admin-pager {
   display: flex;
   align-items: center;

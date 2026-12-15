@@ -8,12 +8,14 @@ ShopSphere sends email over SMTP with Nodemailer. Gmail, Brevo, Mailgun, SES or 
 | --- | --- | --- |
 | Sign-up code, email confirmation code, password reset code, [two-step sign-in](TWO_FACTOR.md) code | Right when it is asked for | `views/emails/authEmails.ts` |
 | Welcome, with the member's [coupon](COUPONS.md) | The account is created (code verified, or first Google sign-in) | `welcome` |
-| Order confirmation | The order is saved | `orderConfirmation` |
+| We’ve Received Your Order – Order #… | The order is saved | `orderConfirmation` |
 | New order, to each seller in it, with their own items only | The order is saved ([SELLER_ORDERS.md](SELLER_ORDERS.md)) | `newOrder` |
-| Shipped, with courier and tracking if entered | An admin marks the order as shipped | `orderShipped` |
-| Delivered | An admin changes the status | `orderStatus` |
-| Items or order cancelled, request sent or declined, refund sent | Right after it happened, to the customer and the sellers concerned ([CANCELLATIONS.md](CANCELLATIONS.md)) | `cancellation` |
-| One seller's part changed | The seller, or an admin for that part only ([SELLER_ORDERS.md](SELLER_ORDERS.md)) | `packageUpdate` |
+| **Your Order Has Been Confirmed** – Order #… (the whole order: items, prices, subtotal, discount, delivery, total, payment, address) | The seller confirms their part | `packageUpdate` → `confirmedEmail` |
+| **Your Order Is On Its Way!** – Order #… (courier, tracking number, expected date and a **Track shipment** button, each only when entered) | The seller ships their part, or an admin the whole order | `packageUpdate` / `orderShipped` → `shippedEmail` |
+| **Your Order Has Been Delivered** – Order #… (a **Review your products** button once the products can be reviewed: delivered, paid, from a store) | Delivered | `packageUpdate` / `orderStatus` → `deliveredEmail` |
+| **Your Order Has Been Cancelled** – Order #… (date, reason, payment, total, refund status: pending, on its way, refunded or delayed, never made up) | Cancelled, or a cancellation request accepted. A request that was only sent is not a cancellation: no such email | `cancellation`, `packageUpdate` / `orderStatus` → `cancelledEmail` |
+| Request sent or declined, refund sent | Right after it happened, to the customer and the sellers concerned ([CANCELLATIONS.md](CANCELLATIONS.md)) | `cancellation` |
+| The other steps of one seller's part (processing, packed, out for delivery, delivery failed) | The seller, or an admin for that part only ([SELLER_ORDERS.md](SELLER_ORDERS.md)) | `packageUpdate` |
 | Payment receipt | The server records the payment: for cash on delivery, when an admin marks the order delivered or confirms the payment | `paymentConfirmation` |
 | Security alert | Password changed, reset or added; email changed (sent to the **old** address); Google sign-in linked; two-step sign-in turned on or off; [sign-in paused](ACCOUNT_LOCKOUT.md) after wrong passwords (once a day at most); sign-in from a [new device](DEVICES.md) | `securityAlert` |
 
@@ -41,8 +43,53 @@ controller ── change saved ──> services/accountNotifications.ts
 - **"Sent" means accepted by the SMTP server.** If the server crashes between that moment and saving it, the email
   is sent again with the same Message-ID. This is the one case where a duplicate is possible.
 - **Codes are sent directly**, never through the queue, so no code is stored. Passwords are never in an email.
-- Email contents are removed from the job after sending. Jobs are deleted after 90 days.
+- Email contents are removed from the job once it is sent. A failed one keeps them, so an admin can send it
+  again. Jobs are deleted after 90 days.
+- **What the order API waits for:** saving the order and its pending events. Never SMTP: the e2e test measured
+  about 20 ms for placing an order with a mail server attached.
 - There is no API endpoint that sends an email to an address of the caller's choice.
+
+### Why MongoDB and not BullMQ + Redis
+
+The queue is the `emailjobs` collection. It already gives what a Redis queue would: jobs survive restarts,
+each is claimed in one atomic step (several API servers or workers never send the same one), retries wait
+longer each time, failures are kept with their reason, and an admin can send one again. Redis would be a
+second database to run, pay for and back up, and the order and its pending email could no longer be saved in
+one write: an order could then exist without its email. At this volume (one email per order event) MongoDB is
+enough. If it ever isn't, `queueEmail` and `processEmailQueue` are the only places to change.
+
+### The worker
+
+By default the API server sends the emails itself, in the background (`EMAIL_WORKER` unset). To send them in
+a process of its own:
+
+```bash
+# backend/.env of the API server
+EMAIL_WORKER=separate
+
+# a second process, same .env
+npm run email:worker          # looks every 5 s (EMAIL_WORKER_POLL_MS), retries failed ones
+```
+
+The API server then only queues emails (and still finds events a crash left unqueued). Both stop gracefully
+on Ctrl+C or SIGTERM: the email being sent is finished, the rest stay queued.
+
+## The email log (admins)
+
+**Store admin > Email delivery** (`/admin/emails`): every queued email with its type, subject, recipient, order,
+status (pending, processing, sent, failed), tries and last attempt; the totals; filters by status and type;
+search by order number or address. **Details** shows the mail server's answer and the event it was sent for.
+**Send again** is there for a failed email: it is queued again to the same recipient, once, however often it
+is clicked. The contents of an email (names, addresses, order lines) never leave the server.
+
+| Method | URL | |
+| --- | --- | --- |
+| GET | `/api/admin/email-logs` | `status` (all, pending, sending, sent, failed), `type` (order_received, order_confirmed, order_shipped, order_delivered, order_cancelled, order_update, payment_received, refund, cancellation_request, seller_new_order, welcome, security), `search`, `page`, `limit` (20, at most 100) |
+| GET | `/api/admin/email-logs/statistics` | `total`, `sent`, `pending`, `sending`, `failed`, `today` (last 24 hours), `byType` |
+| GET | `/api/admin/email-logs/:id` | One email, also its `event` |
+| POST | `/api/admin/email-logs/:id/retry` | Only a failed one that still has its contents; 409 otherwise. `EMAIL_RETRY_RATE_LIMIT`: 60 per admin per 15 minutes |
+
+Admins only (401 without signing in, 403 for others). Types: `shared/src/email.ts`.
 
 ## Settings (`backend/.env`)
 
@@ -56,6 +103,11 @@ controller ── change saved ──> services/accountNotifications.ts
 | `EMAIL_REQUIRE_TLS` | `false` only for a local test server without TLS |
 | `CLIENT_URL` | Website address. The first one is used for the buttons in emails. Required in production; locally it falls back to `http://localhost:5173` |
 | `SUPPORT_EMAIL`, `SUPPORT_PHONE` | Optional. Contact details in the footer |
+| `EMAIL_WORKER` | Optional. `separate`: the API server only queues, `npm run email:worker` sends |
+| `EMAIL_WORKER_POLL_MS` | Optional. How often the separate worker looks for due emails, default 5000 |
+
+The names differ from some guides: `EMAIL_HOST/PORT/SECURE/USER/PASS` are the usual `SMTP_*`, `EMAIL_FROM`
+holds both the sender's name and address, and `CLIENT_URL` is the site address used in the buttons.
 
 ### Gmail
 
@@ -114,4 +166,5 @@ template already shows a `transactionId` when there is one.
 
 ## Emails that failed
 
-Look in the `emailjobs` collection: `{ status: 'failed' }` shows the reason in `lastError`.
+**Store admin > Email delivery**, filter **Failed**: the reason is under **Details**, and **Send again** queues it
+once more. In the database: `emailjobs` with `{ status: 'failed' }`, the reason in `lastError`.

@@ -423,7 +423,7 @@ describe('an order of several sellers', () => {
     assert.deepEqual([await stockOf('novel'), await stockOf('phone')], [STOCK, STOCK - 1]);
     const email = (await emails()).find((e) => e.key.includes(':cancellation:'))!;
     const { subject, text } = renderEmail('cancellation', email.data as never);
-    assert.match(subject, /^Part of order #SS-.* was cancelled$/);
+    assert.match(subject, /^Some Items in Your Order Have Been Cancelled – Order #SS-\S+$/);
     assert.match(text, /rest of your order comes to ৳1,000/);
     assert.ok(!text.includes('Galaxy Phone'));
 
@@ -526,8 +526,12 @@ it('the customer is emailed about every step, with the one before it', async () 
   assert.deepEqual(jobs.map((j) => [j.data.previousStatus, j.data.status]), STEPS.map((s, i) => [['pending', ...STEPS][i], s]));
   assert.ok(jobs.every((j) => j.to === 'rahim@example.com'));
   const mail = renderEmail('packageUpdate', jobs[0].data as never);
-  assert.equal(mail.subject, `Order #${order.orderNumber} is confirmed`);
-  for (const part of [order.orderNumber, 'Gadget House', 'Pending → Confirmed', 'Galaxy Phone', 'Updated']) assert.ok(mail.html.includes(part) && mail.text.includes(part), part);
+  assert.equal(mail.subject, `Your Order Has Been Confirmed – Order #${order.orderNumber}`);
+  for (const part of [order.orderNumber, 'Gadget House', 'Confirmed on', 'Galaxy Phone', 'Cash on delivery', 'House 12, Road 5']) assert.ok(mail.html.includes(part) && mail.text.includes(part), part);
+  // The steps in between say where it came from.
+  const step = renderEmail('packageUpdate', jobs[1].data as never);
+  assert.equal(step.subject, `Order #${order.orderNumber} is being prepared`);
+  for (const part of ['Confirmed → Processing', 'Updated']) assert.ok(step.html.includes(part) && step.text.includes(part), part);
 });
 
 it('each seller is emailed once about a new order, with their own items only', async () => {

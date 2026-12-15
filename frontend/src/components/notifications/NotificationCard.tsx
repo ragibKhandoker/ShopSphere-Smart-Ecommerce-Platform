@@ -1,8 +1,8 @@
-import { ArrowRight, Loader2, Mail, MailOpen, Trash2 } from 'lucide-react';
+import { ArrowRight, Loader2, Mail, MailOpen, Star, Trash2, Truck } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Notification } from '../../types/notification.ts';
-import { CATEGORY_LABELS, actionLabel, relativeTime } from '../../utils/notifications.ts';
+import { CATEGORY_LABELS, actionLabel, relativeTime, secondaryAction, trackingText } from '../../utils/notifications.ts';
 import { formatDateTime } from '../../utils/orderStatus.ts';
 import NotificationIcon from './NotificationIcon.tsx';
 
@@ -25,6 +25,8 @@ export default function NotificationCard({ notification: n, onOpen, onRead, onDe
   // Set at once, before React shows the button as disabled: a second click in between does nothing.
   const pending = useRef(false);
   const action = actionLabel(n);
+  const second = secondaryAction(n);
+  const tracking = trackingText(n);
   const markOpened = () => {
     if (!n.isRead) void onRead(n.id, true);
   };
@@ -70,15 +72,28 @@ export default function NotificationCard({ notification: n, onOpen, onRead, onDe
         <p>{n.message}</p>
         <small>
           <span className="ntf-item__category">{CATEGORY_LABELS[n.category]}</span>
+          {n.order && <span className="ntf-item__order">#{n.order.orderNumber}</span>}
+          {tracking && (
+            <span className="ntf-item__tracking">
+              <Truck size={13} aria-hidden="true" /> {tracking}
+            </span>
+          )}
           <time dateTime={n.createdAt}>
             {relativeTime(n.createdAt)} <span className="ntf-item__date">· {formatDateTime(n.createdAt)}</span>
           </time>
           {n.gone && <em>{n.productId ? 'Product' : 'Order'} no longer available</em>}
         </small>
         {action && n.link && (
-          <Link to={n.link} className="btn btn--ghost btn--sm ntf-item__action" onClick={markOpened}>
-            {action} <ArrowRight size={14} aria-hidden="true" />
-          </Link>
+          <div className="ntf-item__buttons">
+            <Link to={n.link} className="btn btn--ghost btn--sm ntf-item__action" onClick={markOpened}>
+              {action} <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+            {second && (
+              <Link to={second.to} className="btn btn--ghost btn--sm ntf-item__action" onClick={markOpened}>
+                <Star size={14} aria-hidden="true" /> {second.label}
+              </Link>
+            )}
+          </div>
         )}
       </div>
       <div className="ntf-item__actions">
