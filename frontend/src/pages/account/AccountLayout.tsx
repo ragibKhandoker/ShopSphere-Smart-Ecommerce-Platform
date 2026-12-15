@@ -16,6 +16,7 @@ import {
   Loader2,
   LogOut,
   MapPin,
+  Megaphone,
   NotebookPen,
   Package,
   ShieldCheck,
@@ -71,6 +72,7 @@ const ADMIN_GROUP: { title: string; items: NavItem[] } = {
     { to: '/admin/cancellations', label: 'Cancellations', icon: ClipboardX },
     { to: '/admin/sellers', label: 'Sellers', icon: UserCheck },
     { to: '/admin/coupons', label: 'Coupons', icon: TicketPercent },
+    { to: '/admin/announcements', label: 'Announcements', icon: Megaphone },
   ],
 };
 

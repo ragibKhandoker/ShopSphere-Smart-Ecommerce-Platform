@@ -37,9 +37,11 @@ export const NOTIFICATION_TYPES: Record<NotificationType, NotificationCategory> 
   welcome: 'marketplace',
   new_review: 'marketplace',
   new_follower: 'marketplace',
+  promotion: 'promotions',
+  system_update: 'system',
 };
 
-export const NOTIFICATION_CATEGORIES = ['orders', 'payments', 'products', 'account', 'marketplace'] as const satisfies NotificationCategory[];
+export const NOTIFICATION_CATEGORIES = ['orders', 'payments', 'products', 'account', 'marketplace', 'promotions', 'system'] as const satisfies NotificationCategory[];
 
 const KEEP_DELETED_DAYS = 90;
 

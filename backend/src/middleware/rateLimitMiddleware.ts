@@ -255,3 +255,11 @@ export const notificationWriteLimiter = limiter(
   'Too many changes in a short time. Please wait a few minutes and try again.',
   byAccount,
 );
+
+/** POST /api/admin/announcements: 20 per admin per hour, so a slip can't flood every inbox. */
+export const announcementLimiter = limiter(
+  'ANNOUNCEMENT_RATE_LIMIT',
+  20,
+  'Too many announcements in a short time. Please wait a while before sending another.',
+  { ...byAccount, windowMs: 60 * 60_000 },
+);

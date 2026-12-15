@@ -19,7 +19,7 @@ const ProductPage = lazy(() => import('./pages/ProductPage.jsx'));
 const AccountLayout = lazy(() => import('./pages/account/AccountLayout.tsx'));
 const AccountOverview = lazy(() => import('./pages/account/AccountOverview.tsx'));
 const MyCouponsPage = lazy(() => import('./pages/account/MyCouponsPage.tsx'));
-const NotificationsPage = lazy(() => import('./pages/NotificationsPage.tsx'));
+const NotificationHistoryPage = lazy(() => import('./pages/NotificationHistoryPage.tsx'));
 const WishlistPage = lazy(() => import('./pages/WishlistPage.tsx'));
 const AccountSecurity = lazy(() => import('./pages/account/AccountSecurity.tsx'));
 const ProfileForm = lazy(() => import('./components/account/ProfileForm.tsx'));
@@ -40,6 +40,7 @@ const AdminCategoryFormPage = lazy(() => import('./pages/admin/AdminCategoryForm
 const AdminCouponsPage = lazy(() => import('./pages/admin/AdminCouponsPage.tsx'));
 const AdminPromoCodeFormPage = lazy(() => import('./pages/admin/AdminPromoCodeFormPage.tsx'));
 const AdminPromoCodePage = lazy(() => import('./pages/admin/AdminPromoCodePage.tsx'));
+const AdminAnnouncementsPage = lazy(() => import('./pages/admin/AdminAnnouncementsPage.tsx'));
 const SellerOverview = lazy(() => import('./pages/seller/SellerOverview.tsx'));
 const SellerProducts = lazy(() => import('./pages/seller/SellerProducts.tsx'));
 const SellerProductForm = lazy(() => import('./pages/seller/SellerProductForm.tsx'));
@@ -90,7 +91,7 @@ export default function App() {
                 </Route>
                 <Route path="orders" element={<Navigate to="/my-orders" replace />} />
                 <Route path="wishlist" element={<Navigate to="/wishlist" replace />} />
-                <Route path="notifications" element={<NotificationsPage />} />
+                <Route path="notifications" element={<NotificationHistoryPage />} />
                 <Route path="addresses" element={<AddressBook />} />
                 <Route path="security" element={<AccountSecurity />} />
               </Route>
@@ -112,6 +113,7 @@ export default function App() {
                 <Route path="admin/coupons/new" element={<AdminPromoCodeFormPage />} />
                 <Route path="admin/coupons/:id" element={<AdminPromoCodePage />} />
                 <Route path="admin/coupons/:id/edit" element={<AdminPromoCodeFormPage />} />
+                <Route path="admin/announcements" element={<AdminAnnouncementsPage />} />
                 <Route path="admin/categories" element={<AdminCategoriesPage />} />
                 <Route path="admin/categories/new" element={<AdminCategoryFormPage />} />
                 <Route path="admin/categories/:id/edit" element={<AdminCategoryFormPage />} />
@@ -125,7 +127,7 @@ export default function App() {
                 <Route path="orders" element={<SellerOrders />} />
                 <Route path="orders/:id" element={<SellerOrderDetails />} />
                 <Route path="notes" element={<SellerNotes />} />
-                <Route path="notifications" element={<NotificationsPage />} />
+                <Route path="notifications" element={<NotificationHistoryPage />} />
                 <Route path="inventory" element={<SellerInventory />} />
                 <Route path="shop" element={<SellerShop />} />
               </Route>

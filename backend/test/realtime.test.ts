@@ -29,7 +29,7 @@ const { default: app } = await import('../src/app.js');
 const { attachRealtime } = await import('../src/config/socket.ts');
 const { default: Notification } = await import('../src/models/Notification.ts');
 const { default: User } = await import('../src/models/User.js');
-const { notify } = await import('../src/services/notifications.ts');
+const { notify, notifyMany } = await import('../src/services/notifications.ts');
 const { setRealtimeServer } = await import('../src/services/realtime.ts');
 
 type Who = 'alice' | 'bob';
@@ -180,6 +180,19 @@ describe('notification:new', () => {
     const stored = (await request(app).get('/api/notifications').set('Authorization', `Bearer ${tokens.alice}`)).body.notifications[0];
     assert.deepEqual(notification, stored);
     assert.ok(!('user' in notification) && !('key' in notification));
+  });
+
+  it('an announcement reaches each account once, with its own unread count', async () => {
+    const [alice, bob] = await Promise.all([connected('alice'), connected('bob')]);
+    const [gotAlice, gotBob] = [alice, bob].map((s) => collect<NotificationNewEvent>(s, 'notification:new'));
+    await notify(ids.alice, 'order:1:shipped', NOTICE);
+    await wait(100);
+    const offer = { type: 'promotion', title: 'Winter sale', message: 'Up to 30% off this week.', link: '/shop' } as const;
+    assert.equal(await notifyMany([ids.alice, ids.bob], 'announcement:1', offer), 2);
+    assert.equal(await notifyMany([ids.alice, ids.bob], 'announcement:1', offer), 0);
+    await wait(100);
+    assert.deepEqual(gotAlice.map((e) => [e.notification.title, e.unread]), [[NOTICE.title, 1], ['Winter sale', 2]]);
+    assert.deepEqual(gotBob.map((e) => [e.notification.category, e.unread]), [['promotions', 1]]);
   });
 
   it('is sent once for an event that is reported twice', async () => {

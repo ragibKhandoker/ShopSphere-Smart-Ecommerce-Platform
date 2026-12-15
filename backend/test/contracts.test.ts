@@ -62,6 +62,7 @@ import type {
   WishlistItem,
   Notification,
   NotificationStats,
+  Announcement,
   Fulfillment,
 } from '@shopsphere/shared';
 import assert from 'node:assert/strict';
@@ -587,7 +588,7 @@ const testimonial = obj<Testimonial>({ _id: str, name: str, location: str, ratin
 const notification = obj<Notification>({
   id: str,
   type: str as Check<Notification['type']>,
-  category: oneOf('orders', 'payments', 'products', 'account', 'marketplace'),
+  category: oneOf('orders', 'payments', 'products', 'account', 'marketplace', 'promotions', 'system'),
   title: str,
   message: str,
   isRead: bool,
@@ -603,7 +604,18 @@ const notificationStats = obj<NotificationStats>({
   unread: num,
   read: num,
   today: num,
-  byCategory: obj({ orders: num, payments: num, products: num, account: num, marketplace: num }),
+  byCategory: obj({ orders: num, payments: num, products: num, account: num, marketplace: num, promotions: num, system: num }),
+});
+const announcement = obj<Announcement>({
+  id: str,
+  category: oneOf('promotions', 'system'),
+  audience: oneOf('everyone', 'customers', 'sellers'),
+  title: str,
+  message: str,
+  link: orNull(str),
+  recipients: num,
+  sentBy: str,
+  createdAt: iso,
 });
 const paging = obj<PaginationMeta>({ total: num, page: num, pages: num });
 
@@ -922,8 +934,13 @@ describe('replies match the contract', () => {
     notification((await ok('patch', `/notifications/${latest.id}/unread`, 'customer')).notification, 'notification');
     num((await ok('patch', '/notifications/mark-all-read', 'customer')).updated, 'updated');
     num((await ok('delete', `/notifications/${latest.id}`, 'customer')).unread, 'unread');
-    num((await ok('delete', '/notifications/clear', 'customer')).deleted, 'deleted');
+    num((await ok('delete', '/notifications/clear-all', 'customer')).deleted, 'deleted');
     await refused(404, 'NOT_FOUND', 'delete', `/notifications/${latest.id}`, 'customer');
+    const sent = await ok('post', '/admin/announcements', 'admin', { category: 'promotions', audience: 'customers', title: 'Winter sale', message: 'Up to 30% off this week.', link: '/shop' });
+    announcement(sent.announcement, 'announcement');
+    const history = await ok('get', '/admin/announcements', 'admin');
+    paging({ total: history.total, page: history.page, pages: history.pages }, 'page');
+    list(announcement)(history.announcements, 'announcements');
   });
 
   it('seller center, seller review, dashboard and the home page', async () => {

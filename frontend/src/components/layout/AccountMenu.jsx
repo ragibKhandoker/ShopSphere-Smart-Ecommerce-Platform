@@ -138,6 +138,9 @@ export default function AccountMenu() {
               <Link to="/admin/coupons" role="menuitem">
                 Coupons
               </Link>
+              <Link to="/admin/announcements" role="menuitem">
+                Announcements
+              </Link>
             </>
           )}
           {user.role === 'seller' && (

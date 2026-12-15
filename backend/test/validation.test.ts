@@ -224,7 +224,7 @@ const NO_INPUT = [
   'GET /api/notifications/unread-count',
   'GET /api/notifications/stats',
   'PATCH /api/notifications/mark-all-read',
-  'DELETE /api/notifications/clear',
+  'DELETE /api/notifications/clear-all',
   'GET /api/search/recent',
   'DELETE /api/search/recent/clear',
   'GET /api/coupons/welcome-offer',

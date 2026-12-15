@@ -1,11 +1,12 @@
-import type { Notification as Contract, NotificationCategory, NotificationQuery, NotificationStats } from '@shopsphere/shared';
+import type { Notification as Contract, NotificationCategory, NotificationStats } from '@shopsphere/shared';
 import mongoose from 'mongoose';
 import Notification, { NOTIFICATION_CATEGORIES, NOTIFICATION_TYPES } from '../models/Notification.ts';
 import Order from '../models/Order.ts';
 import Product from '../models/Product.js';
 import type { BeforeJson } from '../utils/apiResponse.ts';
-import { today } from '../utils/days.ts';
+import { betweenDays, today } from '../utils/days.ts';
 import { OBJECT_ID_RE, skipFor } from '../validators/commonValidator.ts';
+import type { NotificationFilters } from '../validators/notificationValidator.ts';
 import type { Notice } from '../views/notifications/index.ts';
 import { containing } from './inventory.ts';
 import { isRealtimeOn, pushToUser, REALTIME_EVENTS } from './realtime.ts';
@@ -62,6 +63,52 @@ export const notify = async (userId: unknown, key: string, { type, title, messag
   return true;
 };
 
+/**
+ * The same notification for many accounts at once (announcements): one write for all of them. `key` is
+ * unique per account, like in `notify`, so an account that already has it doesn't get it again. Never throws.
+ * Returns how many were saved, and pushes those to the tabs that are open.
+ */
+export const notifyMany = async (userIds: readonly unknown[], key: string, { type, title, message, link }: Notice) => {
+  if (!userIds.length) return 0;
+  const shared = { key, type, category: NOTIFICATION_TYPES[type], title: cut(title, 120), message: cut(message, 400), link };
+  let saved: Doc[];
+  try {
+    saved = (await Notification.insertMany(
+      userIds.map((id) => ({ ...shared, user: new mongoose.Types.ObjectId(String(id)) })),
+      { ordered: false },
+    )) as unknown as Doc[];
+  } catch (err) {
+    // With ordered: false the others are saved anyway; those that were are in insertedDocs.
+    const { insertedDocs = [], code, writeErrors } = err as { insertedDocs?: Doc[]; code?: number; writeErrors?: { code?: number }[] };
+    const onlyRepeats = code === 11000 || (writeErrors?.length && writeErrors.every((e) => e.code === 11000));
+    if (!onlyRepeats) console.error(`[notifications] ${type} not saved for everyone:`, (err as Error).message);
+    saved = insertedDocs;
+  }
+  await pushMany(saved.map((d) => ((d as unknown as { toObject?: () => Doc }).toObject?.() ?? d) as Doc & { user: Id }));
+  return saved.length;
+};
+
+/** Like pushNew, for many accounts: one count query for all of them. Never throws. */
+const pushMany = async (docs: (Doc & { user: Id })[]) => {
+  if (!isRealtimeOn() || !docs.length) return;
+  try {
+    const [notifications, counts] = await Promise.all([
+      views(docs),
+      Notification.aggregate<{ _id: Id; unread: number }>([
+        { $match: { user: { $in: docs.map((d) => d.user) }, deletedAt: null, readAt: null } },
+        { $group: { _id: '$user', unread: { $sum: 1 } } },
+      ]),
+    ]);
+    const unread = new Map(counts.map((c) => [String(c._id), c.unread]));
+    docs.forEach((d, i) => {
+      const userId = String(d.user);
+      pushToUser(userId, REALTIME_EVENTS.notificationNew, { notification: notifications[i], unread: unread.get(userId) ?? 0 });
+    });
+  } catch (err) {
+    console.error('[notifications] live push failed:', (err as Error).message);
+  }
+};
+
 /** Only after a new one was saved: an event reported twice is pushed once. Never throws. */
 const pushNew = async (userId: string, doc: Doc) => {
   if (!isRealtimeOn()) return;
@@ -113,10 +160,12 @@ const views = async (docs: Doc[]): Promise<BeforeJson<Contract>[]> => {
 
 const unreadCount = (userId: string) => Notification.countDocuments({ ...mine(userId), readAt: null });
 
-export const listNotifications = async (userId: string, { status, category, search, sort, page, limit }: Required<NotificationQuery>) => {
+export const listNotifications = async (userId: string, { status, category, search, sort, from, to, page, limit }: NotificationFilters) => {
   const words = search.replace(/^#/, '').trim();
+  const days = betweenDays(from, to);
   const filter = {
     ...mine(userId),
+    ...(days && { createdAt: days }),
     ...(status === 'unread' && { readAt: null }),
     ...(status === 'read' && { readAt: { $ne: null } }),
     ...(category !== 'all' && { category }),

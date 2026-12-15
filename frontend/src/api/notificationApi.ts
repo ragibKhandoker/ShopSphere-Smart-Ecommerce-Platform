@@ -19,5 +19,5 @@ export const notificationApi = {
     send<UpdateNotificationResponse>('PATCH', `/notifications/${encodeURIComponent(id)}/${read ? 'read' : 'unread'}`),
   markAllRead: () => send<MarkAllNotificationsResponse>('PATCH', '/notifications/mark-all-read'),
   remove: (id: string) => send<DeleteNotificationResponse>('DELETE', `/notifications/${encodeURIComponent(id)}`),
-  clear: () => send<ClearNotificationsResponse>('DELETE', '/notifications/clear'),
+  clear: () => send<ClearNotificationsResponse>('DELETE', '/notifications/clear-all'),
 };

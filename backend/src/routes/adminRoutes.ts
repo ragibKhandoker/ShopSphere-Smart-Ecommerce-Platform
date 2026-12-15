@@ -9,6 +9,7 @@ import {
   getCancelRequests,
   getInventoryTransactions,
 } from '../controllers/cancellationController.ts';
+import { createAnnouncement, getAnnouncements } from '../controllers/announcementController.ts';
 import { getAdminCategory, listAdminCategories } from '../controllers/categoryController.ts';
 import { getCouponSettings, listCoupons, updateCouponSettings } from '../controllers/couponController.ts';
 import { getDashboardStats } from '../controllers/dashboardController.ts';
@@ -23,8 +24,9 @@ import {
   updatePromoCode,
 } from '../controllers/promoCodeController.ts';
 import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
-import { orderCancelLimiter } from '../middleware/rateLimitMiddleware.ts';
+import { announcementLimiter, orderCancelLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
+import { createAnnouncementRequest, listAnnouncementsRequest } from '../validators/announcementValidator.ts';
 import {
   adminAnswerCancelRequestRequest,
   adminCancelOrderRequest,
@@ -77,6 +79,12 @@ router
   .delete(validateRequest(promoCodeRequest), deletePromoCode);
 router.patch('/promo-codes/:id/status', validateRequest(promoCodeStatusRequest), setPromoCodeStatus);
 router.get('/promo-codes/:id/analytics', validateRequest(promoCodeAnalyticsRequest), getPromoCodeAnalytics);
+
+// Announcements: an offer or a notice about the site, as a notification for many accounts (docs/NOTIFICATIONS.md).
+router
+  .route('/announcements')
+  .get(validateRequest(listAnnouncementsRequest), getAnnouncements)
+  .post(announcementLimiter, validateRequest(createAnnouncementRequest), createAnnouncement);
 
 // Cancelling orders, refunds and stock movements (docs/CANCELLATIONS.md). The orders themselves: /api/orders.
 router.post('/orders/:id/cancel', orderCancelLimiter, validateRequest(adminCancelOrderRequest), adminCancelOrder);

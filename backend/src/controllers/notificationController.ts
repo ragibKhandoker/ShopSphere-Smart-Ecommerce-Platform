@@ -26,7 +26,7 @@ import { listNotificationsRequest, notificationRequest } from '../validators/not
 const userId = (req: Request) => (req as Request & { user: { id: string } }).user.id;
 const notFound = (res: Response) => fail(res, 404, 'NOT_FOUND', 'This notification no longer exists');
 
-// GET /api/notifications?status=&category=&search=&sort=&page=&limit=
+// GET /api/notifications?status=&category=&search=&sort=&from=&to=&page=&limit=
 export const getNotifications = async (req: Request, res: Reply<NotificationListResponse>) => {
   const { query } = validated(req, listNotificationsRequest);
   res.json({ success: true, ...(await listNotifications(userId(req), query)) });
@@ -65,7 +65,7 @@ export const removeNotification = async (req: Request, res: Reply<DeleteNotifica
   res.json({ success: true, message: 'Notification deleted', ...result });
 };
 
-// DELETE /api/notifications/clear
+// DELETE /api/notifications/clear-all
 export const removeAllNotifications = async (req: Request, res: Reply<ClearNotificationsResponse>) => {
   res.json({ success: true, message: 'All notifications are deleted', ...(await clearNotifications(userId(req))) });
 };

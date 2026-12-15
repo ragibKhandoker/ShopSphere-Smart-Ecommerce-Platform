@@ -1,7 +1,7 @@
 // /api/notifications
 import type { ApiOk, IsoDate, PageOptions, PaginatedResponse } from './common.ts';
 
-export type NotificationCategory = 'orders' | 'payments' | 'products' | 'account' | 'marketplace';
+export type NotificationCategory = 'orders' | 'payments' | 'products' | 'account' | 'marketplace' | 'promotions' | 'system';
 
 /** What happened. Only things that really happen in the shop have a type. */
 export type NotificationType =
@@ -37,7 +37,10 @@ export type NotificationType =
   // marketplace
   | 'welcome'
   | 'new_review'
-  | 'new_follower';
+  | 'new_follower'
+  // announcements from the ShopSphere team (POST /admin/announcements)
+  | 'promotion'
+  | 'system_update';
 
 export interface Notification {
   id: string;
@@ -58,12 +61,17 @@ export interface Notification {
 
 export type NotificationStatus = 'all' | 'unread' | 'read';
 
-/** Query of GET /notifications. `search` looks in the title, the message and the order's id and number. */
+/**
+ * Query of GET /notifications. `search` looks in the title, the message and the order's id and number.
+ * `from` and `to` are days (YYYY-MM-DD, Bangladesh time), both included.
+ */
 export interface NotificationQuery extends PageOptions {
   status?: NotificationStatus;
   category?: NotificationCategory | 'all';
   search?: string;
   sort?: 'newest' | 'oldest';
+  from?: string;
+  to?: string;
 }
 
 /** GET /notifications */
@@ -93,8 +101,42 @@ export type MarkAllNotificationsResponse = ApiOk<{ message: string; updated: num
 /** DELETE /notifications/:id */
 export type DeleteNotificationResponse = ApiOk<{ message: string; unread: number }>;
 
-/** DELETE /notifications/clear */
+/** DELETE /notifications/clear-all */
 export type ClearNotificationsResponse = ApiOk<{ message: string; deleted: number; unread: number }>;
+
+// ---------- Announcements: /admin/announcements (admins only) ----------
+
+/** Who gets an announcement. Deactivated accounts never do. */
+export type AnnouncementAudience = 'everyone' | 'customers' | 'sellers';
+export type AnnouncementCategory = Extract<NotificationCategory, 'promotions' | 'system'>;
+
+/** POST /admin/announcements. `link`: a page of this site, e.g. "/shop" or "/category/phones". */
+export interface CreateAnnouncementRequest {
+  category: AnnouncementCategory;
+  audience: AnnouncementAudience;
+  title: string;
+  message: string;
+  link?: string;
+}
+
+export interface Announcement {
+  id: string;
+  category: AnnouncementCategory;
+  audience: AnnouncementAudience;
+  title: string;
+  message: string;
+  link: string | null;
+  /** How many accounts got it. */
+  recipients: number;
+  sentBy: string;
+  createdAt: IsoDate;
+}
+
+/** POST /admin/announcements */
+export type CreateAnnouncementResponse = ApiOk<{ message: string; announcement: Announcement }>;
+
+/** GET /admin/announcements?page=&limit= */
+export type AnnouncementListResponse = PaginatedResponse<'announcements', Announcement>;
 
 // ---------- Live, over Socket.IO (/socket.io) ----------
 // The browser connects with `auth: { token: <access token> }` and only listens: it sends nothing.

@@ -22,9 +22,9 @@ router.use(authMiddleware);
 router.get('/', validateRequest(listNotificationsRequest), getNotifications);
 router.get('/unread-count', getUnreadCount);
 router.get('/stats', getNotificationStats);
-// Before '/:id', or "clear" would be taken for an id.
+// Before '/:id', or "clear-all" would be taken for an id.
 router.patch('/mark-all-read', notificationWriteLimiter, markAllAsRead);
-router.delete('/clear', notificationWriteLimiter, removeAllNotifications);
+router.delete('/clear-all', notificationWriteLimiter, removeAllNotifications);
 router.patch('/:id/read', notificationWriteLimiter, validateRequest(notificationRequest), markRead);
 router.patch('/:id/unread', notificationWriteLimiter, validateRequest(notificationRequest), markUnread);
 router.delete('/:id', notificationWriteLimiter, validateRequest(notificationRequest), removeNotification);

@@ -1,4 +1,4 @@
-import type { FulfillmentStatus, NotificationType } from '@shopsphere/shared';
+import type { AnnouncementCategory, FulfillmentStatus, NotificationType } from '@shopsphere/shared';
 import { describeDevice } from '../../utils/userAgent.ts';
 import type { SecurityEvent } from '../emails/accountEmails.ts';
 import type { CancellationEmailData } from '../emails/cancellationEmails.ts';
@@ -238,3 +238,13 @@ export const securityNotice = (event: SecurityEvent, device?: { userAgent: strin
     link: '/account/security',
   };
 };
+
+// ---------- From the ShopSphere team ----------
+
+/** An offer or a notice about the site, written by an admin (services/announcements.ts). */
+export const announcementNotice = (a: { category: AnnouncementCategory; title: string; message: string; link?: string | null }): Notice => ({
+  type: a.category === 'promotions' ? 'promotion' : 'system_update',
+  title: a.title,
+  message: a.message,
+  ...(a.link && { link: a.link }),
+});

@@ -1,7 +1,7 @@
 # Notifications
 
 Every signed-in account has one inbox: the bell in the header shows how many are unread and the latest six, and the
-page shows the whole history.
+Notification History page shows all of it.
 
 | Who | Page |
 | --- | --- |
@@ -26,6 +26,8 @@ Nothing is made up: each comes from something that was saved. Order events use t
 | Account | Profile changed, email verified, security changes, sign-in from a new device | The owner | `services/accountNotifications.ts`, `userController.ts`, `emailVerificationController.ts` |
 | Marketplace | Welcome, with the coupon | New member | `services/accountNotifications.ts` |
 | Marketplace | New review, new follower | Seller | `services/reviews.ts`, `services/stores.ts` |
+| Promotions | An admin sends an offer from `/admin/announcements` | Everyone, customers or sellers (active accounts) | `services/announcements.ts` |
+| System Updates | An admin sends a notice about the site from `/admin/announcements` | same | same |
 
 The texts and links are in `backend/src/views/notifications/index.ts`.
 
@@ -36,7 +38,8 @@ write its text in `views/notifications`, give it an icon in `NotificationIcon.ts
 ## Rules
 
 - **Never twice.** `key` names the event and is unique per account. `notify` never throws: the order or the password
-  has already been saved.
+  has already been saved. `notifyMany(userIds, key, notice)` is the same for many accounts in one write
+  (announcements, `announcement:<id>`), and pushes each one live with that account's own unread count.
 - **Only one's own.** The account comes from the access token. Somebody else's notification answers 404.
 - **Deleting** hides it (`deletedAt`), so a late second report can't bring it back. The database removes it after 90 days.
 - If the product or order was deleted, `gone` is true and `link` is null; the page says so.
@@ -48,13 +51,31 @@ All need an access token. Errors look as everywhere ([API_CONTRACTS.md](API_CONT
 
 | Method | URL | |
 | --- | --- | --- |
-| GET | `/api/notifications` | `status` (all, unread, read), `category` (all, orders, payments, products, account, marketplace), `search` (title, message, order number or id), `sort` (newest, oldest), `page`, `limit` (10, at most 50) |
+| GET | `/api/notifications` | `status` (all, unread, read), `category` (all, orders, payments, products, account, marketplace, promotions, system), `search` (title, message, order number or id), `from`, `to` (days, YYYY-MM-DD, Bangladesh time, both included), `sort` (newest, oldest), `page`, `limit` (10, at most 50). All filters work together. |
 | GET | `/api/notifications/unread-count` | `unread`, and `latest`: the newest one |
 | GET | `/api/notifications/stats` | `total`, `unread`, `read`, `today` (Bangladesh time), `byCategory` |
 | PATCH | `/api/notifications/:id/read`, `/:id/unread` | The notification and the new `unread` count |
 | PATCH | `/api/notifications/mark-all-read` | `updated`, `unread` |
 | DELETE | `/api/notifications/:id` | `unread` |
-| DELETE | `/api/notifications/clear` | `deleted`, `unread` |
+| DELETE | `/api/notifications/clear-all` | `deleted`, `unread` |
+| GET | `/api/admin/announcements` | Admins: what was sent, newest first, with `recipients`; `page`, `limit` |
+| POST | `/api/admin/announcements` | Admins: `{ category: promotions \| system, audience: everyone \| customers \| sellers, title, message, link? }`. `link` must be a page of this site (`/shop`). |
+
+## The page
+
+`/account/notifications` (`/seller/notifications` for sellers), `frontend/src/pages/NotificationHistoryPage.tsx`:
+
+- Header with the total and unread counts, **Mark all as read** and **Clear all notifications** (asks first:
+  `ClearAllConfirmationModal`).
+- Tabs: All / Unread / Read, and the types: Orders, Payments, Account & Security, Promotions, System Updates
+  (Products and Marketplace for sellers, or when there are such notifications).
+- Search (title and description, also an order number) while typing, after a 0.4 s pause; a date range; newest or
+  oldest first; 10, 20 or 50 per page. Every filter is in the URL, so they stay when paging and after "back".
+- Each card: icon by type, title, message, relative time and the date, read state, a button to what it is about
+  (View order, Review security, View offer...), mark as read or unread, delete. A button waits for the server
+  before it works again, so repeated clicks send one request.
+- Components in `components/notifications/`, the filters and paging in `hooks/useNotificationHistory.ts` and
+  `utils/notifications.ts`.
 
 ## How new ones appear (live, Socket.IO)
 
@@ -106,8 +127,9 @@ in development Vite forwards `/socket.io` to the API. Allowed origins are those 
 
 - Payments are cash on delivery only, so there are no "payment failed" or "payment pending" events. A payment gateway
   would push its event to `pendingEmails`.
-- Products are not approved one by one: the shop is. There are no announcements for everyone.
+- Products are not approved one by one: the shop is.
 - What happened before this was added has no notifications.
 
-Optional setting: `NOTIFICATION_WRITE_RATE_LIMIT` (600 changes per account per 15 minutes).
+Optional settings: `NOTIFICATION_WRITE_RATE_LIMIT` (600 changes per account per 15 minutes), `ANNOUNCEMENT_RATE_LIMIT`
+(20 announcements per admin per hour).
 Tests: `backend/test/notifications.test.ts`, `backend/test/realtime.test.ts` (live).

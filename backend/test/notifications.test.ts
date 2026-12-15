@@ -21,6 +21,7 @@ Object.assign(process.env, {
   ORDER_CANCEL_RATE_LIMIT: '100000',
   ORDER_PLACE_RATE_LIMIT: '100000',
   NOTIFICATION_WRITE_RATE_LIMIT: '100000',
+  ANNOUNCEMENT_RATE_LIMIT: '100000',
 });
 for (const name of ['EMAIL_HOST', 'EMAIL_USER', 'EMAIL_PASS', 'CLIENT_URL', 'JWT_SECRET']) delete process.env[name];
 
@@ -32,7 +33,8 @@ const { default: Product } = await import('../src/models/Product.js');
 const { default: Review } = await import('../src/models/Review.ts');
 const { default: StoreFollow } = await import('../src/models/StoreFollow.ts');
 const { default: User } = await import('../src/models/User.js');
-const { notify } = await import('../src/services/notifications.ts');
+const { default: Announcement } = await import('../src/models/Announcement.ts');
+const { notify, notifyMany } = await import('../src/services/notifications.ts');
 const { queueOrderEmails } = await import('../src/services/orderNotifications.ts');
 const { welcomeNewMember } = await import('../src/services/welcome.ts');
 
@@ -51,7 +53,7 @@ const PEOPLE: Record<Who, { name: string; role: string; shop?: string }> = {
   books: { name: 'Bina Seller', role: 'seller', shop: 'Book Corner' },
   admin: { name: 'Admin User', role: 'admin' },
 };
-const MODELS = [User, Order, Product, EmailJob, Review, StoreFollow] as unknown as mongoose.Model<unknown>[];
+const MODELS = [User, Order, Product, EmailJob, Review, StoreFollow, Announcement] as unknown as mongoose.Model<unknown>[];
 
 const signIn = async (who: Who) => {
   const res = await request(app).post('/api/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
@@ -227,7 +229,7 @@ describe('orders', () => {
     assert.deepEqual([(await list('rahim')).total, (await list('gadget')).total], [1, 1]);
 
     // Also not after it was deleted.
-    await ok('delete', '/notifications/clear', 'rahim');
+    await ok('delete', '/notifications/clear-all', 'rahim');
     await Order.updateOne({ _id: order.id }, { $set: { pendingEmails: ['placed'] } });
     await queueOrderEmails(order.id);
     assert.equal((await list('rahim')).total, 0);
@@ -391,16 +393,29 @@ describe('the list', () => {
     }
   });
 
+  it('filters by day, in Bangladesh time, also with the other filters', async () => {
+    const day = (ms: number) => new Date(ms + 6 * 3_600_000).toISOString().slice(0, 10);
+    const [today, threeDaysAgo, yesterday] = [day(Date.now()), day(Date.now() - 3 * 86_400_000), day(Date.now() - 86_400_000)];
+    assert.deepEqual(await titles(`from=${threeDaysAgo}&to=${threeDaysAgo}`), [0]);
+    assert.deepEqual(await titles(`from=${today}&limit=50`), [11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+    assert.deepEqual(await titles(`to=${yesterday}`), [0]);
+    assert.deepEqual(await titles(`from=${threeDaysAgo}&to=${today}&category=orders&status=read&sort=oldest`), [0]);
+    assert.deepEqual(await titles(`from=${today}&search=message%201&limit=50`), [11, 10, 1]);
+    assert.equal((await list('rahim', `from=${today}&limit=5&page=2`)).pages, 3);
+  });
+
   it('refuses what it doesn’t know', async () => {
-    for (const query of ['status=new', 'category=spam', 'sort=title', 'page=0', 'limit=x']) {
+    for (const query of ['status=new', 'category=spam', 'sort=title', 'page=0', 'limit=x', 'from=yesterday', 'to=2026-13-40', 'from=2026-12-10&to=2026-12-01']) {
       assert.equal((await call('get', `/notifications?${query}`, 'rahim')).status, 400, query);
     }
+    // An operator in the query is no filter at all: the query is plain text, never an object.
+    assert.equal((await list('rahim', 'from[$gt]=&status[$ne]=read&limit=50')).total, 12);
   });
 
   it('statistics', async () => {
     const { stats } = await ok('get', '/notifications/stats', 'rahim');
     assert.deepEqual([stats.total, stats.unread, stats.read, stats.today], [12, 7, 5, 11]);
-    assert.deepEqual(stats.byCategory, { orders: 4, payments: 2, products: 2, account: 2, marketplace: 2 });
+    assert.deepEqual(stats.byCategory, { orders: 4, payments: 2, products: 2, account: 2, marketplace: 2, promotions: 0, system: 0 });
     const empty = (await ok('get', '/notifications/stats', 'karim')).stats;
     assert.deepEqual([empty.total, empty.unread, empty.read, empty.today], [0, 0, 0, 0]);
   });
@@ -450,9 +465,69 @@ describe('deleting', () => {
 
   it('all, only one’s own', async () => {
     await notify(ids.karim, 'x', { type: 'welcome', title: 'Hi', message: 'Hello' });
-    const res = await ok('delete', '/notifications/clear', 'rahim');
+    const res = await ok('delete', '/notifications/clear-all', 'rahim');
     assert.deepEqual([res.deleted, res.unread], [12, 0]);
     assert.deepEqual([(await list('rahim')).total, (await list('karim')).total], [0, 1]);
+  });
+});
+
+describe('announcements', () => {
+  const OFFER = { category: 'promotions', audience: 'customers', title: 'Winter sale', message: 'Up to 30% off warm clothes this week.', link: '/shop' };
+  const inbox = async (who: Who, category: string) => (await list(who, `category=${category}`)).notifications;
+
+  it('an offer reaches the customers, and only them', async () => {
+    const res = await call('post', '/admin/announcements', 'admin', OFFER);
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    assert.deepEqual([res.body.announcement.recipients, res.body.announcement.sentBy], [2, 'Admin User']);
+    for (const who of ['rahim', 'karim'] as const) {
+      const [n] = await inbox(who, 'promotions');
+      assert.deepEqual([n.type, n.category, n.title, n.link, n.isRead], ['promotion', 'promotions', 'Winter sale', '/shop', false]);
+      assert.equal(await unread(who), 1);
+    }
+    for (const who of ['gadget', 'books', 'admin'] as const) assert.equal((await list(who)).total, 0, who);
+    const { announcements, total } = await ok('get', '/admin/announcements', 'admin');
+    assert.deepEqual([total, announcements[0].title, announcements[0].audience], [1, 'Winter sale', 'customers']);
+  });
+
+  it('a system update for sellers, and for everyone but deactivated accounts', async () => {
+    await ok('post', '/admin/announcements', 'admin', { ...OFFER, category: 'system', audience: 'sellers', title: 'New seller tools', link: '' });
+    assert.deepEqual((await inbox('gadget', 'system')).map((n) => [n.type, n.link]), [['system_update', null]]);
+    assert.equal((await list('rahim')).total, 0);
+    await User.updateOne({ _id: ids.karim }, { $set: { isActive: false } });
+    const all = await ok('post', '/admin/announcements', 'admin', { ...OFFER, category: 'system', audience: 'everyone', title: 'Maintenance tonight' });
+    assert.equal(all.announcement.recipients, 4);
+    assert.equal(await Notification.countDocuments({ user: ids.karim }), 0);
+  });
+
+  it('a list given twice the same key is saved once per account', async () => {
+    const notice = { type: 'promotion', title: 'Offer', message: 'An offer for you' } as const;
+    assert.equal(await notifyMany([ids.rahim, ids.karim], 'announcement:test', notice), 2);
+    assert.equal(await notifyMany([ids.rahim, ids.karim, ids.gadget], 'announcement:test', notice), 1);
+    assert.deepEqual([await unread('rahim'), await unread('karim'), await unread('gadget')], [1, 1, 1]);
+  });
+
+  it('only admins can send one, and only a proper one', async () => {
+    assert.equal((await call('post', '/admin/announcements', undefined, OFFER)).status, 401);
+    for (const who of ['rahim', 'gadget'] as const) {
+      assert.equal((await call('post', '/admin/announcements', who, OFFER)).status, 403, who);
+      assert.equal((await call('get', '/admin/announcements', who)).status, 403, who);
+    }
+    const bad = [
+      { link: 'https://evil.example' },
+      { link: '//evil.example' },
+      { link: 'javascript:alert(1)' },
+      { title: '' },
+      { title: '<b>Sale</b>' },
+      { message: 'Short' },
+      { category: 'orders' },
+      { audience: 'admins' },
+      { userId: ids.rahim },
+    ];
+    for (const change of bad) {
+      const res = await call('post', '/admin/announcements', 'admin', { ...OFFER, ...change });
+      assert.deepEqual([res.status, res.body.success], [400, false], JSON.stringify(change));
+    }
+    assert.equal(await Notification.countDocuments(), 0);
   });
 });
 
@@ -464,7 +539,7 @@ describe('privacy', () => {
       ['get', '/unread-count'],
       ['get', '/stats'],
       ['patch', '/mark-all-read'],
-      ['delete', '/clear'],
+      ['delete', '/clear-all'],
       ['patch', `/${id}/read`],
       ['patch', `/${id}/unread`],
       ['delete', `/${id}`],

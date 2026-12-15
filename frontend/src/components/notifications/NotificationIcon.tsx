@@ -8,7 +8,9 @@ import {
   Cog,
   Gift,
   HelpCircle,
+  Info,
   MailCheck,
+  Megaphone,
   PackageCheck,
   PackageMinus,
   PackageOpen,
@@ -58,6 +60,8 @@ const LOOKS: Record<NotificationType, [LucideIcon, Tone]> = {
   welcome: [Gift, 'primary'],
   new_review: [Star, 'warning'],
   new_follower: [UserPlus, 'primary'],
+  promotion: [Megaphone, 'primary'],
+  system_update: [Info, 'info'],
 };
 
 export default function NotificationIcon({ type, size = 19 }: { type: NotificationType; size?: number }) {
