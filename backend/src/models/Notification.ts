@@ -38,6 +38,7 @@ export const NOTIFICATION_TYPES: Record<NotificationType, NotificationCategory> 
   welcome: 'marketplace',
   new_review: 'marketplace',
   new_follower: 'marketplace',
+  new_message: 'marketplace',
   promotion: 'promotions',
   system_update: 'system',
 };

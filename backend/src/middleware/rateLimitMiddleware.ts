@@ -266,3 +266,6 @@ export const announcementLimiter = limiter(
 
 /** POST /api/admin/email-logs/:id/retry: 60 per admin per 15 minutes. Each email is sent again once anyway. */
 export const emailRetryLimiter = limiter('EMAIL_RETRY_RATE_LIMIT', 60, 'Too many emails sent again in a short time. Please wait a few minutes.', byAccount);
+
+/** Writing to /api/chat: 600 per account per 15 minutes. Messages also have a per-minute limit (services/chat.ts). */
+export const chatWriteLimiter = limiter('CHAT_WRITE_RATE_LIMIT', 600, 'Too many messages in a short time. Please wait a few minutes.', byAccount);

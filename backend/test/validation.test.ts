@@ -174,6 +174,7 @@ const ROUTERS: Record<string, string> = {
   '/api/orders': 'orderRoutes.ts',
   '/api/wishlist': 'wishlistRoutes.ts',
   '/api/notifications': 'notificationRoutes.ts',
+  '/api/chat': 'chatRoutes.ts',
   '/api/coupons': 'couponRoutes.ts',
   '/api/admin': 'adminRoutes.ts',
   '/api/seller': 'sellerRoutes.ts',
@@ -222,6 +223,7 @@ const NO_INPUT = [
   'GET /api/wishlist/count',
   'DELETE /api/wishlist/clear',
   'GET /api/notifications/unread-count',
+  'GET /api/chat/unread-count',
   'GET /api/notifications/stats',
   'PATCH /api/notifications/mark-all-read',
   'DELETE /api/notifications/clear-all',
@@ -231,6 +233,7 @@ const NO_INPUT = [
   'GET /api/coupons/my-coupons',
   'GET /api/admin/product-settings',
   'GET /api/admin/promo-codes/analytics',
+  'GET /api/admin/email-logs/statistics',
   'GET /api/admin/categories',
   'GET /api/admin/coupons/settings',
   'GET /api/seller/overview',
@@ -248,6 +251,10 @@ const NO_BODY = [
   'POST /api/auth/devices/:deviceId/',
   'POST /api/stores/:slug/',
   'PATCH /api/notifications/:id/',
+  // Marks read or closes the conversation in the URL.
+  'PATCH /api/chat/conversations/:id/',
+  // Sends a failed email again: which one is in the URL.
+  'POST /api/admin/email-logs/:id/retry',
   // A photo: checked by services/imageStorage.ts.
   'PUT /api/seller/shop/photos/:photo',
 ];

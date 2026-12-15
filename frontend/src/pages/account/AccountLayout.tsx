@@ -18,6 +18,7 @@ import {
   MapPin,
   MailCheck,
   Megaphone,
+  MessageSquareText,
   NotebookPen,
   Package,
   ShieldCheck,
@@ -31,6 +32,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import Avatar from '../../components/account/Avatar.tsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import UnreadCount from '../../components/notifications/UnreadCount.tsx';
+import ChatUnreadBadge from '../../components/chat/ChatUnreadBadge.tsx';
 import WishlistCount from '../../components/wishlist/WishlistCount.tsx';
 import useSignOut from '../../hooks/useSignOut.ts';
 
@@ -47,6 +49,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     items: [
       { to: '/account', label: 'Overview', icon: LayoutDashboard, end: true },
       { to: '/account/notifications', label: 'Notifications', icon: Bell },
+      { to: '/account/messages', label: 'Messages', icon: MessageSquareText },
       { to: '/my-orders', label: 'My orders', icon: Package },
       { to: '/my-cancellations', label: 'My cancellations', icon: ClipboardX },
       { to: '/wishlist', label: 'Wishlist', icon: Heart },
@@ -94,6 +97,7 @@ const SELLER_GROUP: { title: string; items: NavItem[] } = {
     { to: '/seller', label: 'Shop overview', icon: Store, end: true },
     { to: '/seller/products', label: 'My products', icon: Boxes },
     { to: '/seller/orders', label: 'Shop orders', icon: ClipboardCheck },
+    { to: '/seller/messages', label: 'Customer messages', icon: MessageSquareText },
     { to: '/seller/notifications', label: 'Notifications', icon: Bell },
     { to: '/seller/notes', label: 'Customer notes', icon: NotebookPen },
     { to: '/seller/inventory', label: 'Stock history', icon: History },
@@ -102,7 +106,8 @@ const SELLER_GROUP: { title: string; items: NavItem[] } = {
 };
 
 /** Sellers have one list for what they sell and what they buy, in their Seller Center. */
-const SELLER_SHOPPING = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.to !== '/account/notifications') }));
+// Only customer accounts message shops: a seller's messages are the shop's.
+const SELLER_SHOPPING = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.to !== '/account/notifications' && i.to !== '/account/messages') }));
 
 const ALL_ITEMS = [...NAV_GROUPS, ADMIN_GROUP, ADMIN_ACCOUNT_GROUP, SELLER_GROUP].flatMap((g) => g.items);
 
@@ -193,6 +198,7 @@ export default function AccountLayout() {
                         <span>{label}</span>
                         {to === '/wishlist' && <WishlistCount className="acc-side__badge" />}
                         {to.endsWith('/notifications') && <UnreadCount className="acc-side__badge" />}
+                        {to.endsWith('/messages') && <ChatUnreadBadge className="acc-side__badge" />}
                       </NavLink>
                     </li>
                   ))}

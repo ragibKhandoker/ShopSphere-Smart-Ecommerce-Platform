@@ -1,7 +1,8 @@
 import type { IncomingMessage, Server as HttpServer } from 'node:http';
-import { Server, type Socket } from 'socket.io';
+import { Server } from 'socket.io';
 import { authenticateAccessToken, type AuthUser } from '../middleware/authMiddleware.ts';
 import { sessionRoom, setRealtimeServer, userRoom } from '../services/realtime.ts';
+import { registerChat, type ChatServer } from '../sockets/chatSocket.ts';
 import { isTrustedOrigin } from './cors.ts';
 
 // Socket.IO on the same port as the API, at /socket.io (services/realtime.ts sends; docs/NOTIFICATIONS.md).
@@ -36,10 +37,10 @@ export const isAllowedSocketOrigin = (req: IncomingMessage) => {
 };
 
 export const attachRealtime = (httpServer: HttpServer) => {
-  const io = new Server<Record<string, never>, Record<string, never>, Record<string, never>, SocketData>(httpServer, {
+  const io: ChatServer = new Server(httpServer, {
     path: '/socket.io',
-    // The browser never sends anything but the handshake.
-    maxHttpBufferSize: 10_000,
+    // The biggest thing a browser sends is a chat message (2000 characters).
+    maxHttpBufferSize: 20_000,
     allowRequest: (req, done) => done(null, isAllowedSocketOrigin(req)),
     cors: {
       origin: (origin, done) => done(null, !origin || isTrustedOrigin(origin)),
@@ -65,9 +66,11 @@ export const attachRealtime = (httpServer: HttpServer) => {
     }
   });
 
-  io.on('connection', (socket: Socket<Record<string, never>, Record<string, never>, Record<string, never>, SocketData>) => {
+  io.on('connection', (socket) => {
     const { id, sessionId } = socket.data.user;
     void socket.join([userRoom(id), sessionRoom(sessionId)]);
+    // The chat's events (sockets/chatSocket.ts). Nothing else is listened to.
+    registerChat(socket);
   });
 
   setRealtimeServer(io as unknown as Server);

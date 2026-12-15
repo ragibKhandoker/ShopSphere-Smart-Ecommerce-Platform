@@ -280,6 +280,14 @@ export const followerNotice = (slug: string): Notice => ({
   link: `/store/${slug}`,
 });
 
+/** The first message of a conversation that the receiver hasn't read: one notification, not one per message. */
+export const messageNotice = ({ from, text, link }: { from: string; text: string; link: string }): Notice => ({
+  type: 'new_message',
+  title: `New message from ${short(from, 60)}`,
+  message: short(text.replace(/\s+/g, ' '), 160),
+  link,
+});
+
 // ---------- The account ----------
 
 export const welcomeNotice = ({ shopName, coupon }: { shopName: string; coupon: { code: string; percent: number } | null }): Notice => ({

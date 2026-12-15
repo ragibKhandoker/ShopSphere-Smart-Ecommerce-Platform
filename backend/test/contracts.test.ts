@@ -8,6 +8,13 @@
 
 import type {
   Address,
+  ChatCustomerInfo,
+  ChatMessage,
+  ChatPerson,
+  ChatProduct,
+  ChatUnreadCount,
+  Conversation,
+  ConversationDetail,
   AdminCategory,
   AdminCoupon,
   AdminProduct,
@@ -652,6 +659,50 @@ const emailLogStats = obj<EmailLogStats>({
   today: obj({ sent: num, failed: num }),
   byType: list(obj({ type: oneOf(...EMAIL_TYPES), total: num, sent: num, failed: num })),
 });
+const chatProduct = obj<ChatProduct>({ id: str, title: str, image: str, price: num, available: bool });
+const chatPerson = obj<ChatPerson>({
+  id: str,
+  name: str,
+  avatar: str,
+  role: oneOf('customer', 'seller'),
+  storeSlug: orNull(str),
+  online: bool,
+  lastSeenAt: orNull(iso),
+});
+const conversationFields = {
+  id: str,
+  status: oneOf('active', 'closed'),
+  role: oneOf('customer', 'seller'),
+  with: chatPerson,
+  product: orNull(chatProduct),
+  lastMessage: orNull(
+    obj({ preview: str, at: iso, mine: bool, status: oneOf('sent', 'delivered', 'read'), type: oneOf('text', 'image', 'system') }),
+  ),
+  unread: num,
+  closedAt: orNull(iso),
+  createdAt: iso,
+};
+const conversation = obj<Conversation>(conversationFields);
+const conversationDetail = obj<ConversationDetail>({
+  ...conversationFields,
+  customer: orNull(obj<ChatCustomerInfo>({ memberSince: iso, ordersWithShop: num })),
+});
+const chatMessage = obj<ChatMessage>({
+  id: str,
+  conversationId: str,
+  senderId: str,
+  receiverId: str,
+  content: str,
+  type: oneOf('text', 'image', 'system'),
+  attachments: list(obj({ url: str, name: str, type: str })),
+  product: orNull(chatProduct),
+  status: oneOf('sent', 'delivered', 'read'),
+  deliveredAt: orNull(iso),
+  readAt: orNull(iso),
+  clientId: orNull(str),
+  createdAt: iso,
+});
+const chatUnread = obj<ChatUnreadCount>({ messages: num, conversations: num });
 const paging = obj<PaginationMeta>({ total: num, page: num, pages: num });
 
 /** Never in any reply, at any depth. */
@@ -985,6 +1036,30 @@ describe('replies match the contract', () => {
     emailLogStats((await ok('get', '/admin/email-logs/statistics', 'admin')).stats, 'stats');
     await refused(403, 'FORBIDDEN', 'get', '/admin/email-logs', 'customer');
     await refused(404, 'NOT_FOUND', 'get', '/admin/email-logs/0123456789abcdef01234567', 'admin');
+  });
+
+  it('chat', async () => {
+    const started = await ok('post', '/chat/conversations', 'customer', { sellerId, productId: sellerProductId });
+    conversationDetail(started.conversation, 'conversation');
+    bool(started.created, 'created');
+    const id = started.conversation.id;
+    const sent = await ok('post', `/chat/conversations/${id}/messages`, 'customer', { content: 'Is it in stock?', clientId: 'c-1', productId: sellerProductId });
+    chatMessage(sent.message, 'message');
+    conversation(sent.conversation, 'conversation');
+    const page = await ok('get', '/chat/conversations', 'seller');
+    paging({ total: page.total, page: page.page, pages: page.pages }, 'page');
+    list(conversation)(page.conversations, 'conversations');
+    conversationDetail((await ok('get', `/chat/conversations/${id}`, 'seller')).conversation, 'conversation');
+    const messages = await ok('get', `/chat/conversations/${id}/messages`, 'seller');
+    list(chatMessage)(messages.messages, 'messages');
+    bool(messages.hasMore, 'hasMore');
+    chatUnread((await ok('get', '/chat/unread-count', 'seller')).unread, 'unread');
+    const read = await ok('patch', `/chat/conversations/${id}/read`, 'seller');
+    num(read.read, 'read');
+    chatUnread(read.unread, 'unread');
+    conversationDetail((await ok('patch', `/chat/conversations/${id}/close`, 'seller')).conversation, 'conversation');
+    await refused(409, 'CONFLICT', 'post', `/chat/conversations/${id}/messages`, 'customer', { content: 'Hello?' });
+    await refused(404, 'NOT_FOUND', 'get', '/chat/conversations/0123456789abcdef01234567', 'customer');
   });
 
   it('seller center, seller review, dashboard and the home page', async () => {

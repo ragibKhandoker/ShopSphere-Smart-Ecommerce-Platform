@@ -20,6 +20,7 @@ const AccountLayout = lazy(() => import('./pages/account/AccountLayout.tsx'));
 const AccountOverview = lazy(() => import('./pages/account/AccountOverview.tsx'));
 const MyCouponsPage = lazy(() => import('./pages/account/MyCouponsPage.tsx'));
 const NotificationHistoryPage = lazy(() => import('./pages/NotificationHistoryPage.tsx'));
+const MessagesPage = lazy(() => import('./pages/MessagesPage.tsx'));
 const WishlistPage = lazy(() => import('./pages/WishlistPage.tsx'));
 const AccountSecurity = lazy(() => import('./pages/account/AccountSecurity.tsx'));
 const ProfileForm = lazy(() => import('./components/account/ProfileForm.tsx'));
@@ -89,6 +90,7 @@ export default function App() {
                   <Route index element={<AccountOverview />} />
                   <Route path="profile" element={<ProfileForm />} />
                   <Route path="coupons" element={<MyCouponsPage />} />
+                  <Route path="messages/:conversationId?" element={<MessagesPage />} />
                 </Route>
                 <Route path="orders" element={<Navigate to="/my-orders" replace />} />
                 <Route path="wishlist" element={<Navigate to="/wishlist" replace />} />
@@ -130,6 +132,7 @@ export default function App() {
                 <Route path="orders/:id" element={<SellerOrderDetails />} />
                 <Route path="notes" element={<SellerNotes />} />
                 <Route path="notifications" element={<NotificationHistoryPage />} />
+                <Route path="messages/:conversationId?" element={<MessagesPage />} />
                 <Route path="inventory" element={<SellerInventory />} />
                 <Route path="shop" element={<SellerShop />} />
               </Route>

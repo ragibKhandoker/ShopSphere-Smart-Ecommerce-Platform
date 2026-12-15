@@ -1,4 +1,5 @@
 import {
+  MessageSquareText,
   Ban,
   BadgeCheck,
   Banknote,
@@ -62,6 +63,7 @@ const LOOKS: Record<NotificationType, [LucideIcon, Tone]> = {
   welcome: [Gift, 'primary'],
   new_review: [Star, 'warning'],
   new_follower: [UserPlus, 'primary'],
+  new_message: [MessageSquareText, 'primary'],
   promotion: [Megaphone, 'primary'],
   system_update: [Info, 'info'],
 };

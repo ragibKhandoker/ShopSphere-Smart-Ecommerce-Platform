@@ -51,6 +51,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const { notify } = useShop();
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const where = useRef(pathname);
+  where.current = pathname;
   const userId = user?.id ?? '';
   const home = notificationsHome(user?.role);
 
@@ -114,6 +116,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       if (newest.current === null || notification.createdAt > newest.current) newest.current = notification.createdAt;
       setVersion((v) => v + 1);
       setArrivals((a) => a + 1);
+      // On the messages page the conversation list already shows it.
+      if (notification.type === 'new_message' && /^\/(account|seller)\/messages/.test(where.current)) return;
       notify(notification.message, { title: notification.title, variant: 'info' });
     },
     [keep, notify],

@@ -180,6 +180,12 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    // When the account last closed its last tab of the site (chat presence, services/chat.ts). Only the people
+    // it chats with see it.
+    lastSeenAt: {
+      type: Date,
+      default: null,
+    },
     // 'YYYY-MM-DD' or ''. Text, not a Date, so it is the same day in every time zone.
     // Optional, and only ever sent to the user themselves.
     dateOfBirth: {

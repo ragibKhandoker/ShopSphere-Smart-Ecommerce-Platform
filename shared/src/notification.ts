@@ -39,6 +39,8 @@ export type NotificationType =
   | 'welcome'
   | 'new_review'
   | 'new_follower'
+  // chat: the first unread message of a conversation
+  | 'new_message'
   // announcements from the ShopSphere team (POST /admin/announcements)
   | 'promotion'
   | 'system_update';

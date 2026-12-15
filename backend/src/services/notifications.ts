@@ -247,6 +247,23 @@ export const setRead = async (userId: string, id: string, read: boolean) => {
   return doc && { notification: (await views([doc]))[0], unread: pushCount(userId, await unreadCount(userId)) };
 };
 
+/**
+ * Marks read the notifications whose key starts with `keyPrefix`, e.g. "chat:<id>:" once the conversation they
+ * are about was read. Never throws. Returns the new unread count, or null when nothing changed.
+ */
+export const readNotificationsAbout = async (userId: string, keyPrefix: string) => {
+  try {
+    const { modifiedCount } = await Notification.updateMany(
+      { ...mine(userId), readAt: null, key: { $regex: `^${keyPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}` } },
+      { $set: { readAt: new Date() } },
+    );
+    return modifiedCount ? pushCount(userId, await unreadCount(userId)) : null;
+  } catch (err) {
+    console.error('[notifications] not marked read:', (err as Error).message);
+    return null;
+  }
+};
+
 export const markAllRead = async (userId: string) => {
   const { modifiedCount } = await Notification.updateMany({ ...mine(userId), readAt: null }, { $set: { readAt: new Date() } });
   return { updated: modifiedCount, unread: pushCount(userId, await unreadCount(userId)) };

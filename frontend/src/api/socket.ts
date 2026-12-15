@@ -1,17 +1,37 @@
 // The live connection to the server (Socket.IO at /socket.io), for notifications that arrive while the page
-// is open. The server only sends: this side listens (NotificationServerEvents in the shared contract).
+// is open, and for the chat (ChatServerEvents / ChatClientEvents in the shared contract). One per tab: the
+// notifications open it (context/NotificationContext.tsx); the chat uses the same one (liveSocket below).
 //
 // - It signs in with the in-memory access token, read again on every (re)connect.
 // - The server refuses an expired token and closes the connection when the token runs out. Then the token
 //   is renewed with the refresh cookie, like any API call (session.ts), and it connects again.
 // - When the session is over (signed out elsewhere, account disabled) the app is told and signs out.
 // - Lost connections (network, server restart) come back by themselves, waiting longer each time.
-import type { ApiErrorCode, NotificationServerEvents } from '@shopsphere/shared';
+import type { ApiErrorCode, ChatClientEvents, ChatServerEvents, NotificationServerEvents } from '@shopsphere/shared';
 import { io, type Socket } from 'socket.io-client';
 import { accessToken } from '../utils/accessToken.ts';
 import { endSession, refreshAccessToken, sessionEndReason } from './session.ts';
 
-export type LiveSocket = Socket<NotificationServerEvents, Record<string, never>>;
+export type LiveSocket = Socket<NotificationServerEvents & ChatServerEvents, ChatClientEvents>;
+
+// ---------- The connection of this tab, for whoever needs it ----------
+
+type SocketListener = (socket: LiveSocket | null) => void;
+let current: LiveSocket | null = null;
+const listeners = new Set<SocketListener>();
+const publish = (socket: LiveSocket | null) => {
+  current = socket;
+  for (const listener of listeners) listener(socket);
+};
+
+/** The open connection (null when signed out). `subscribe` is told when it is replaced; returns an unsubscribe. */
+export const liveSocket = {
+  get: () => current,
+  subscribe: (listener: SocketListener) => {
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+  },
+};
 
 export interface LiveHandlers extends Partial<NotificationServerEvents> {
   /** Connected, also again after a lost connection: what came meanwhile is in the database, ask for it. */
@@ -86,10 +106,13 @@ export const connectLive = (handlers: LiveHandlers): (() => void) => {
   if (handlers['notification:new']) socket.on('notification:new', handlers['notification:new']);
   if (handlers['notification:count']) socket.on('notification:count', handlers['notification:count']);
 
+  publish(socket);
+
   return () => {
     closed = true;
     clearTimeout(retryTimer);
     socket.removeAllListeners();
     socket.disconnect();
+    if (current === socket) publish(null);
   };
 };

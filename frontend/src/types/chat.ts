@@ -1,0 +1,21 @@
+// Customer–seller chat: from the API contract (shared/src/chat.ts).
+export type {
+  ChatAck,
+  ChatCustomerInfo,
+  ChatMessage,
+  ChatPerson,
+  ChatProduct,
+  ChatRole,
+  ChatUnreadCount,
+  Conversation,
+  ConversationDetail,
+  ConversationFilter,
+  ConversationQuery,
+  MessageNewEvent,
+  MessageStatus,
+  MessageStatusEvent,
+  PresenceEvent,
+  SendMessageBody,
+  StartConversationBody,
+  TypingEvent,
+} from '@shopsphere/shared';

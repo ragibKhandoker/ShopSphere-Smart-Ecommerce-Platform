@@ -2,7 +2,9 @@ import { ChevronDown, User } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { chatHome } from '../../context/ChatContext.tsx';
 import { notificationsHome } from '../../context/NotificationContext.tsx';
+import ChatUnreadBadge from '../chat/ChatUnreadBadge.tsx';
 import { useShop } from '../../context/ShopContext.tsx';
 import { initials } from '../../utils/format.js';
 
@@ -100,6 +102,10 @@ export default function AccountMenu() {
               </Link>
               <Link to={notificationsHome(user.role)} role="menuitem">
                 Notifications
+              </Link>
+              <Link to={chatHome(user.role)} role="menuitem" className="account-menu__with-badge">
+                Messages
+                <ChatUnreadBadge className="account-menu__badge" />
               </Link>
               <Link to="/wishlist" role="menuitem">
                 Wishlist

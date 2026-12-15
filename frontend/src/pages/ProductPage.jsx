@@ -12,6 +12,7 @@ import { notOrderable } from '../utils/availability.ts';
 import { categoryUrl } from '../utils/categories.ts';
 import { formatPrice } from '../utils/format.js';
 import { storeUrl } from '../utils/stores.ts';
+import ChatWithSellerButton from '../components/chat/ChatWithSellerButton.tsx';
 
 const MAX_QTY = 10;
 
@@ -141,6 +142,13 @@ export default function ProductPage() {
               <BadgeCheck size={14} aria-hidden="true" /> {product.seller ? 'Verified seller' : 'Official store'}
             </span>
           </p>
+
+          {product.seller && (
+            <div className="pdp__chat">
+              <span>Questions about this product?</span>
+              <ChatWithSellerButton productId={product.id} className="btn btn--ghost btn--sm" />
+            </div>
+          )}
 
           {product.description && <p className="pdp__lead">{product.description}</p>}
 

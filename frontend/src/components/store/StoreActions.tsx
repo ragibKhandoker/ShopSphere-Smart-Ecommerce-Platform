@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom';
 import useStoreFollow from '../../hooks/useStoreFollow.ts';
 import type { PublicStore } from '../../types/store.ts';
 import { storeUrl } from '../../utils/stores.ts';
+import ChatWithSellerButton from '../chat/ChatWithSellerButton.tsx';
 
-/** Follow and contact; on the seller's own store, the way to its settings. */
+/** Follow, chat and contact; on the seller's own store, the way to its settings. */
 export default function StoreActions({ store, onFollowers }: { store: PublicStore; onFollowers: (count: number) => void }) {
   const { following, busy, isOwn, toggle } = useStoreFollow(store, onFollowers);
   const FollowIcon = busy ? Loader2 : following ? Check : UserPlus;
@@ -19,6 +20,7 @@ export default function StoreActions({ store, onFollowers }: { store: PublicStor
           <FollowIcon size={17} className={busy ? 'spin' : ''} aria-hidden="true" /> {following ? 'Following' : 'Follow'}
         </button>
       )}
+      {!isOwn && <ChatWithSellerButton store={store.slug} />}
       {(store.contactEmail || store.contactPhone) && (
         <Link to={`${storeUrl(store.slug, 'about')}#contact`} className="btn btn--ghost">
           <MessageCircle size={17} aria-hidden="true" /> Contact seller
