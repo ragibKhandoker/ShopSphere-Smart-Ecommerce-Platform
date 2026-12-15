@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  Bell,
   PackageSearch,
   Boxes,
   ClipboardList,
@@ -27,6 +28,7 @@ import { Suspense, useEffect, useRef } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import Avatar from '../../components/account/Avatar.tsx';
 import { useAuth } from '../../context/AuthContext.jsx';
+import UnreadCount from '../../components/notifications/UnreadCount.tsx';
 import WishlistCount from '../../components/wishlist/WishlistCount.tsx';
 import useSignOut from '../../hooks/useSignOut.ts';
 
@@ -42,6 +44,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     title: 'My activity',
     items: [
       { to: '/account', label: 'Overview', icon: LayoutDashboard, end: true },
+      { to: '/account/notifications', label: 'Notifications', icon: Bell },
       { to: '/my-orders', label: 'My orders', icon: Package },
       { to: '/my-cancellations', label: 'My cancellations', icon: ClipboardX },
       { to: '/wishlist', label: 'Wishlist', icon: Heart },
@@ -76,6 +79,7 @@ const ADMIN_ACCOUNT_GROUP: { title: string; items: NavItem[] } = {
   title: 'Admin account',
   items: [
     { to: '/admin/profile', label: 'Admin profile', icon: UserCog },
+    { to: '/account/notifications', label: 'Notifications', icon: Bell },
     { to: '/account/security', label: 'Password & security', icon: ShieldCheck },
   ],
 };
@@ -86,11 +90,15 @@ const SELLER_GROUP: { title: string; items: NavItem[] } = {
     { to: '/seller', label: 'Shop overview', icon: Store, end: true },
     { to: '/seller/products', label: 'My products', icon: Boxes },
     { to: '/seller/orders', label: 'Shop orders', icon: ClipboardCheck },
+    { to: '/seller/notifications', label: 'Notifications', icon: Bell },
     { to: '/seller/notes', label: 'Customer notes', icon: NotebookPen },
     { to: '/seller/inventory', label: 'Stock history', icon: History },
     { to: '/seller/shop', label: 'Shop settings', icon: Settings },
   ],
 };
+
+/** Sellers have one list for what they sell and what they buy, in their Seller Center. */
+const SELLER_SHOPPING = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.to !== '/account/notifications') }));
 
 const ALL_ITEMS = [...NAV_GROUPS, ADMIN_GROUP, ADMIN_ACCOUNT_GROUP, SELLER_GROUP].flatMap((g) => g.items);
 
@@ -133,7 +141,7 @@ export default function AccountLayout() {
   const root = isAdmin ? { to: '/admin/dashboard', label: 'Store admin' } : { to: '/account', label: 'My account' };
   // Sellers see their Seller Center first; they can still shop with the same account.
   const groups =
-    isAdmin ? [ADMIN_GROUP, ADMIN_ACCOUNT_GROUP] : user.role === 'seller' ? [SELLER_GROUP, ...NAV_GROUPS] : NAV_GROUPS;
+    isAdmin ? [ADMIN_GROUP, ADMIN_ACCOUNT_GROUP] : user.role === 'seller' ? [SELLER_GROUP, ...SELLER_SHOPPING] : NAV_GROUPS;
 
   return (
     <div className="container acc">
@@ -180,6 +188,7 @@ export default function AccountLayout() {
                         <Icon size={18} aria-hidden="true" />
                         <span>{label}</span>
                         {to === '/wishlist' && <WishlistCount className="acc-side__badge" />}
+                        {to.endsWith('/notifications') && <UnreadCount className="acc-side__badge" />}
                       </NavLink>
                     </li>
                   ))}

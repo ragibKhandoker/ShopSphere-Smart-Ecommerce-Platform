@@ -60,6 +60,8 @@ import type {
   User,
   VerificationInfo,
   WishlistItem,
+  Notification,
+  NotificationStats,
   Fulfillment,
 } from '@shopsphere/shared';
 import assert from 'node:assert/strict';
@@ -582,6 +584,27 @@ const banner = obj<Banner>({
   order: num,
 });
 const testimonial = obj<Testimonial>({ _id: str, name: str, location: str, rating: num, text: str, product: str, active: bool });
+const notification = obj<Notification>({
+  id: str,
+  type: str as Check<Notification['type']>,
+  category: oneOf('orders', 'payments', 'products', 'account', 'marketplace'),
+  title: str,
+  message: str,
+  isRead: bool,
+  readAt: orNull(iso),
+  createdAt: iso,
+  order: orNull(obj({ id: str, orderNumber: str })),
+  productId: orNull(str),
+  link: orNull(str),
+  gone: bool,
+});
+const notificationStats = obj<NotificationStats>({
+  total: num,
+  unread: num,
+  read: num,
+  today: num,
+  byCategory: obj({ orders: num, payments: num, products: num, account: num, marketplace: num }),
+});
 const paging = obj<PaginationMeta>({ total: num, page: num, pages: num });
 
 /** Never in any reply, at any depth. */
@@ -882,6 +905,25 @@ describe('replies match the contract', () => {
     for (const [path, who] of [['/products'], ['/admin/products', 'admin'], ['/seller/products', 'seller']] as [string, Who?][]) {
       assert.doesNotMatch(JSON.stringify(await ok('get', path, who)), /restockRefs/, path);
     }
+  });
+
+  it('notifications', async () => {
+    const page = await ok('get', '/notifications', 'customer');
+    paging({ total: page.total, page: page.page, pages: page.pages }, 'page');
+    assert.ok(page.notifications.length);
+    list(notification)(page.notifications, 'notifications');
+    notificationStats((await ok('get', '/notifications/stats', 'customer')).stats, 'stats');
+    const { unread, latest } = await ok('get', '/notifications/unread-count', 'customer');
+    num(unread, 'unread');
+    notification(latest, 'latest');
+    const read = await ok('patch', `/notifications/${latest.id}/read`, 'customer');
+    notification(read.notification, 'notification');
+    assert.equal(read.unread, unread - 1);
+    notification((await ok('patch', `/notifications/${latest.id}/unread`, 'customer')).notification, 'notification');
+    num((await ok('patch', '/notifications/mark-all-read', 'customer')).updated, 'updated');
+    num((await ok('delete', `/notifications/${latest.id}`, 'customer')).unread, 'unread');
+    num((await ok('delete', '/notifications/clear', 'customer')).deleted, 'deleted');
+    await refused(404, 'NOT_FOUND', 'delete', `/notifications/${latest.id}`, 'customer');
   });
 
   it('seller center, seller review, dashboard and the home page', async () => {

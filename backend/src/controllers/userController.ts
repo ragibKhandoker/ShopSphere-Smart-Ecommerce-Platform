@@ -13,12 +13,14 @@ import { validated } from '../middleware/validateMiddleware.ts';
 import ProfilePhoto from '../models/ProfilePhoto.ts';
 import User, { MAX_ADDRESSES } from '../models/User.js';
 import { sendSecurityAlert } from '../services/accountNotifications.ts';
+import { notify } from '../services/notifications.ts';
 import { profileCompletion, type CompletionUser } from '../services/profileCompletion.ts';
 import { revokeAllSessions } from '../services/sessionService.ts';
 import { clearAttempts } from '../services/signInLock.ts';
 import { cancelChallenges } from '../services/twoFactor.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
 import { addressJson } from '../utils/modelJson.ts';
+import { profileNotice } from '../views/notifications/index.ts';
 import {
   addAddressRequest,
   addressRequest,
@@ -58,6 +60,7 @@ interface AccountUser extends UserRecord {
   passwordChangedAt?: Date;
   addresses: mongoose.Types.DocumentArray<AddressDoc>;
   comparePassword(candidate: string): Promise<boolean>;
+  isModified(field: string): boolean;
   set(values: object): void;
   save(): Promise<unknown>;
 }
@@ -127,7 +130,10 @@ export const updateProfile = async (req: Request, res: Reply<UserResponse>) => {
     return fail(res, 409, 'CONFLICT', message, { errors: { email: message } });
   }
   user.set(emailChanged ? { ...data, isEmailVerified: false, emailVerifiedAt: undefined } : data);
+  // A new email address has its own notification.
+  const changed = ['name', 'phone', 'dateOfBirth'].some((field) => user.isModified(field));
   await user.save();
+  if (changed) await notify(user._id, `profile:${Date.now()}`, profileNotice());
   // To the old address: if this wasn't the owner, that is the inbox they still read.
   if (emailChanged) await sendSecurityAlert(user, 'email_changed', { to: oldEmail });
 

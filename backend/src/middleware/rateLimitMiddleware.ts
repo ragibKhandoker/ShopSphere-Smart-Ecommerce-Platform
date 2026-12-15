@@ -247,3 +247,11 @@ export const recentSearchLimiter = limiter(
   'Too many requests. Please wait a few minutes and try again.',
   { keyGenerator: (req) => (req as Request & { user: { id: string } }).user.id },
 );
+
+/** Changing /api/notifications: 600 per account per 15 minutes. Goes after authMiddleware. */
+export const notificationWriteLimiter = limiter(
+  'NOTIFICATION_WRITE_RATE_LIMIT',
+  600,
+  'Too many changes in a short time. Please wait a few minutes and try again.',
+  byAccount,
+);

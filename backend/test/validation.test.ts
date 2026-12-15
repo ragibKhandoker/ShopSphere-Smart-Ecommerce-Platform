@@ -173,6 +173,7 @@ const ROUTERS: Record<string, string> = {
   '/api/users': 'userRoutes.ts',
   '/api/orders': 'orderRoutes.ts',
   '/api/wishlist': 'wishlistRoutes.ts',
+  '/api/notifications': 'notificationRoutes.ts',
   '/api/coupons': 'couponRoutes.ts',
   '/api/admin': 'adminRoutes.ts',
   '/api/seller': 'sellerRoutes.ts',
@@ -220,6 +221,10 @@ const NO_INPUT = [
   'GET /api/wishlist/ids',
   'GET /api/wishlist/count',
   'DELETE /api/wishlist/clear',
+  'GET /api/notifications/unread-count',
+  'GET /api/notifications/stats',
+  'PATCH /api/notifications/mark-all-read',
+  'DELETE /api/notifications/clear',
   'GET /api/search/recent',
   'DELETE /api/search/recent/clear',
   'GET /api/coupons/welcome-offer',
@@ -242,6 +247,7 @@ const NO_BODY = [
   'PATCH /api/users/addresses/:addressId/default',
   'POST /api/auth/devices/:deviceId/',
   'POST /api/stores/:slug/',
+  'PATCH /api/notifications/:id/',
   // A photo: checked by services/imageStorage.ts.
   'PUT /api/seller/shop/photos/:photo',
 ];

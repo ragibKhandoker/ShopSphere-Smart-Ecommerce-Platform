@@ -7,6 +7,7 @@ import RefreshToken, { type RevokeReason } from '../models/RefreshToken.ts';
 import UserDevice from '../models/UserDevice.ts';
 import type { BeforeJson } from '../utils/apiResponse.ts';
 import { browserVersion, describeDevice } from '../utils/userAgent.ts';
+import { disconnectSessions } from './realtime.ts';
 
 // Refresh-token sessions: sign-in, rotation with reuse detection, sign-out, listing.
 // Business logic only: controllers turn the results into HTTP responses and cookies.
@@ -92,6 +93,8 @@ export const revokeFamily = async (family: string, reason: RevokeReason, userId?
     { family, revokedAt: null, ...(userId && { user: userId }) },
     { $set: { revokedAt: new Date(), revokedReason: reason } },
   );
+  // Its open tabs stop getting live notifications at once.
+  if (modifiedCount) disconnectSessions([family]);
   return modifiedCount;
 };
 
@@ -103,6 +106,7 @@ export const revokeDeviceSessions = async (userId: UserId, deviceId: UserId) => 
     { family: { $in: sessions }, revokedAt: null },
     { $set: { revokedAt: new Date(), revokedReason: 'device_revoked' } },
   );
+  disconnectSessions(sessions);
 };
 
 /** Parallel sign-ins in one browser must not end each other: any of them may be the one whose cookie stays. */
@@ -137,6 +141,7 @@ export const revokeAllSessions = async (userId: UserId, reason: RevokeReason, ex
     { family: { $in: sessions }, revokedAt: null },
     { $set: { revokedAt: new Date(), revokedReason: reason } },
   );
+  disconnectSessions(sessions);
   return sessions.length;
 };
 

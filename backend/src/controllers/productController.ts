@@ -22,9 +22,11 @@ import {
 } from '../utils/productImages.ts';
 import { loadCategoryTree } from '../services/categoryTree.ts';
 import { listProductPage, productFacets, productFilter, productOrder, productSearch, suggestProducts } from '../services/productListing.ts';
+import { notify } from '../services/notifications.ts';
 import { forgetProduct } from '../services/wishlist.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
 import { productJson } from '../utils/modelJson.ts';
+import { productNotice, type ProductChange } from '../views/notifications/index.ts';
 import {
   createProductRequest,
   listProductsRequest,
@@ -279,6 +281,14 @@ const loadEditable = async (req: Request, productId: string) => {
   return role === 'admin' ? query.select('+costPrice') : query;
 };
 
+const offSale = (status: unknown) => status === 'draft' || status === 'archived';
+
+/** Tells a seller what an admin did to their product. Their own changes are no news to them. */
+const reportToSeller = async (req: Request, product: Doc, change: ProductChange) => {
+  if (authUser(req).role !== 'admin' || !product.seller) return;
+  await notify(product.seller, `product:${product._id}:${change}:${Date.now()}`, productNotice({ id: String(product._id), title: String(product.title) }, change));
+};
+
 // PUT /api/products/:id
 // Photos: "imageLayout" lists the photos to keep and the new files, in order (see utils/productImages.ts).
 // Without it, existing photos stay as they are and new files are added at the end.
@@ -332,6 +342,7 @@ export const updateProduct = async (req: Request, res: Reply<SaveProductResponse
   // 3. Save. The old photos are untouched until this succeeds.
   const { image: _image, sku, oldPrice, costPrice, ...fields } = data;
   let removed: StoredImage[] = [];
+  const wasOffSale = offSale(product.status);
   product.set(fields);
   // Sent empty: the value is removed. Not sent: it stays.
   if (sku !== undefined) product.set('sku', sku || undefined);
@@ -345,6 +356,8 @@ export const updateProduct = async (req: Request, res: Reply<SaveProductResponse
     product.set('images', [{ ...linkImage, isPrimary: true, order: 0 }]);
     removed = existing;
   }
+  // The form always sends the photos: only other ones are a change.
+  const changed = Boolean(upload.images.length || removed.length) || product.directModifiedPaths().some((path) => !path.startsWith('images'));
 
   try {
     await product.save();
@@ -356,6 +369,8 @@ export const updateProduct = async (req: Request, res: Reply<SaveProductResponse
     }
     throw err;
   }
+  const isOffSale = offSale(product.status);
+  if (changed) await reportToSeller(req, product, isOffSale === wasOffSale ? 'updated' : isOffSale ? 'off_sale' : 'on_sale');
 
   // 4. Saved: now remove the photos the product no longer uses (unless something else shows them).
   const cleanup = removed.length ? await cleanupUploadedImages(removed, { productId: product._id }) : null;
@@ -378,6 +393,7 @@ export const deleteProduct = async (req: Request, res: Reply<ApiMessage>) => {
   const images = existingImages(product);
   await product.deleteOne();
   await forgetProduct(product._id);
+  await reportToSeller(req, product, 'deleted');
   // Photos an order still shows are kept, so order history keeps its pictures.
   await cleanupUploadedImages(images, { productId: product._id });
   res.json({ success: true, message: 'Product deleted' });

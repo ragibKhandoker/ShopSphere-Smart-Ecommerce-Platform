@@ -1,0 +1,73 @@
+import type { NotificationCategory, NotificationType } from '@shopsphere/shared';
+import mongoose from 'mongoose';
+
+// One message in the inbox of one account (services/notifications.ts, docs/NOTIFICATIONS.md).
+//
+// `key` names the event, e.g. "order:<id>:placed". It is unique per account: an event that is reported
+// twice, also at the same moment, is one notification. That is why a deleted one stays for a while with
+// `deletedAt`: otherwise a late second report would bring it back.
+
+/** Which filter each type belongs to. */
+export const NOTIFICATION_TYPES: Record<NotificationType, NotificationCategory> = {
+  order_placed: 'orders',
+  new_order: 'orders',
+  order_confirmed: 'orders',
+  order_processing: 'orders',
+  order_packed: 'orders',
+  order_shipped: 'orders',
+  order_out_for_delivery: 'orders',
+  order_delivery_failed: 'orders',
+  order_delivered: 'orders',
+  order_cancelled: 'orders',
+  cancel_requested: 'orders',
+  cancel_declined: 'orders',
+  payment_received: 'payments',
+  payment_refunded: 'payments',
+  shop_approved: 'products',
+  shop_rejected: 'products',
+  product_updated: 'products',
+  product_on_sale: 'products',
+  product_off_sale: 'products',
+  product_deleted: 'products',
+  low_stock: 'products',
+  out_of_stock: 'products',
+  profile_updated: 'account',
+  email_verified: 'account',
+  security_alert: 'account',
+  welcome: 'marketplace',
+  new_review: 'marketplace',
+  new_follower: 'marketplace',
+};
+
+export const NOTIFICATION_CATEGORIES = ['orders', 'payments', 'products', 'account', 'marketplace'] as const satisfies NotificationCategory[];
+
+const KEEP_DELETED_DAYS = 90;
+
+const notificationSchema = new mongoose.Schema(
+  {
+    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, immutable: true },
+    key: { type: String, required: true, immutable: true },
+    type: { type: String, enum: Object.keys(NOTIFICATION_TYPES) as NotificationType[], required: true },
+    category: { type: String, enum: NOTIFICATION_CATEGORIES, required: true },
+    title: { type: String, required: true, maxlength: 120 },
+    message: { type: String, required: true, maxlength: 400 },
+    order: { type: mongoose.Schema.Types.ObjectId, ref: 'Order' },
+    orderNumber: { type: String },
+    product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product' },
+    // A page of this site. Always written by the server, never taken from a request.
+    link: { type: String, match: /^\/(?!\/)/ },
+    // null: not read yet.
+    readAt: { type: Date, default: null },
+    deletedAt: { type: Date, default: null },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } },
+);
+
+notificationSchema.index({ user: 1, key: 1 }, { unique: true });
+notificationSchema.index({ user: 1, deletedAt: 1, createdAt: -1 });
+notificationSchema.index({ user: 1, deletedAt: 1, readAt: 1, createdAt: -1 });
+notificationSchema.index({ user: 1, deletedAt: 1, category: 1, createdAt: -1 });
+// The database removes them by itself. Those that weren't deleted (null) stay.
+notificationSchema.index({ deletedAt: 1 }, { expireAfterSeconds: KEEP_DELETED_DAYS * 24 * 60 * 60 });
+
+export default mongoose.model('Notification', notificationSchema);

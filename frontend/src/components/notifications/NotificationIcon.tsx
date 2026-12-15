@@ -1,0 +1,70 @@
+import {
+  Ban,
+  BadgeCheck,
+  Banknote,
+  Boxes,
+  CircleX,
+  ClipboardList,
+  Cog,
+  Gift,
+  HelpCircle,
+  MailCheck,
+  PackageCheck,
+  PackageMinus,
+  PackageOpen,
+  PackageX,
+  PencilLine,
+  ShieldAlert,
+  ShoppingBag,
+  Star,
+  Store,
+  Trash2,
+  Truck,
+  Undo2,
+  UserPlus,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react';
+import type { NotificationType } from '../../types/notification.ts';
+
+type Tone = 'primary' | 'success' | 'info' | 'warning' | 'danger';
+
+const LOOKS: Record<NotificationType, [LucideIcon, Tone]> = {
+  order_placed: [ShoppingBag, 'primary'],
+  new_order: [ClipboardList, 'primary'],
+  order_confirmed: [BadgeCheck, 'info'],
+  order_processing: [Cog, 'info'],
+  order_packed: [PackageOpen, 'info'],
+  order_shipped: [Truck, 'primary'],
+  order_out_for_delivery: [Truck, 'primary'],
+  order_delivery_failed: [PackageX, 'warning'],
+  order_delivered: [PackageCheck, 'success'],
+  order_cancelled: [CircleX, 'danger'],
+  cancel_requested: [HelpCircle, 'warning'],
+  cancel_declined: [Ban, 'warning'],
+  payment_received: [Banknote, 'success'],
+  payment_refunded: [Undo2, 'success'],
+  shop_approved: [Store, 'success'],
+  shop_rejected: [Store, 'danger'],
+  product_updated: [PencilLine, 'info'],
+  product_on_sale: [BadgeCheck, 'success'],
+  product_off_sale: [PackageMinus, 'warning'],
+  product_deleted: [Trash2, 'danger'],
+  low_stock: [Boxes, 'warning'],
+  out_of_stock: [PackageX, 'danger'],
+  profile_updated: [UserRound, 'info'],
+  email_verified: [MailCheck, 'success'],
+  security_alert: [ShieldAlert, 'warning'],
+  welcome: [Gift, 'primary'],
+  new_review: [Star, 'warning'],
+  new_follower: [UserPlus, 'primary'],
+};
+
+export default function NotificationIcon({ type, size = 19 }: { type: NotificationType; size?: number }) {
+  const [Icon, tone] = LOOKS[type] ?? [ShoppingBag, 'primary'];
+  return (
+    <span className={`ntf-icon ntf-icon--${tone}`} aria-hidden="true">
+      <Icon size={size} />
+    </span>
+  );
+}

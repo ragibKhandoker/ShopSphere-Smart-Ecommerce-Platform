@@ -1,12 +1,14 @@
 import crypto from 'node:crypto';
 import { describeDevice } from '../utils/userAgent.ts';
 import type { SecurityEvent } from '../views/emails/accountEmails.ts';
+import { securityNotice, welcomeNotice } from '../views/notifications/index.ts';
 import type { CouponDoc } from './coupons.ts';
 import { maskEmail, queueEmail } from './emailService.ts';
 import { plainIp } from './ipLocation.ts';
+import { notify } from './notifications.ts';
 import { signInLockConfig } from './signInLock.ts';
 
-// Emails about an account. Neither of these throws or waits for the mail server.
+// Emails and notifications about an account. None of these throws or waits for the mail server.
 
 // The User model is plain JS, so its inferred field types are loose.
 export interface AccountUser {
@@ -20,9 +22,10 @@ export interface AccountUser {
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
 /** Once per account, when it is created (services/welcome.ts). */
-export const sendWelcome = (user: AccountUser, coupon: CouponDoc | null) => {
+export const sendWelcome = async (user: AccountUser, coupon: CouponDoc | null) => {
   const shopName = user.role === 'seller' ? text((user.seller as { shopName?: unknown } | null)?.shopName) : '';
-  return queueEmail({
+  const notified = await notify(user._id, 'welcome', welcomeNotice({ shopName, coupon: coupon && { code: coupon.code, percent: coupon.value } }));
+  const queued = await queueEmail({
     key: `welcome:${user._id}`,
     to: text(user.email),
     template: 'welcome',
@@ -40,16 +43,19 @@ export const sendWelcome = (user: AccountUser, coupon: CouponDoc | null) => {
       }),
     },
   });
+  return notified && queued;
 };
 
 /**
  * Tells the owner that how they sign in has changed. `to` is for an email change: the old address is
  * the one that has to know. Paused sign-ins are reported once a day at most: someone else can cause them.
  */
-export const sendSecurityAlert = (user: AccountUser, event: SecurityEvent, { at = new Date(), to = text(user.email) } = {}) => {
+export const sendSecurityAlert = async (user: AccountUser, event: SecurityEvent, { at = new Date(), to = text(user.email) } = {}) => {
   const { maxAttempts, lockMs } = signInLockConfig();
+  const key = `security:${user._id}:${event}:${event === 'sign_in_paused' ? at.toISOString().slice(0, 10) : at.getTime()}`;
+  await notify(user._id, key, securityNotice(event));
   return queueEmail({
-    key: `security:${user._id}:${event}:${event === 'sign_in_paused' ? at.toISOString().slice(0, 10) : at.getTime()}`,
+    key,
     to,
     template: 'securityAlert',
     data: {
@@ -77,11 +83,13 @@ interface NewDevice {
  * IP address, so a browser that refuses cookies doesn't cause one at every sign-in; the key also makes
  * parallel sign-ins count once. After a device was revoked, the next sign-in is always reported.
  */
-export const sendNewDeviceAlert = (user: AccountUser, { userAgent, ip, location, at, revokedAt }: NewDevice) => {
+export const sendNewDeviceAlert = async (user: AccountUser, { userAgent, ip, location, at, revokedAt }: NewDevice) => {
   const device = describeDevice(userAgent);
   const kind = crypto.createHash('sha256').update([device.browser, device.os, device.type, ip].join('|')).digest('hex').slice(0, 16);
+  const key = `new_device:${user._id}:${kind}:${at.toISOString().slice(0, 10)}:${revokedAt?.getTime() ?? 0}`;
+  await notify(user._id, key, securityNotice('new_device', { userAgent, location }));
   return queueEmail({
-    key: `new_device:${user._id}:${kind}:${at.toISOString().slice(0, 10)}:${revokedAt?.getTime() ?? 0}`,
+    key,
     to: text(user.email),
     template: 'securityAlert',
     data: { name: text(user.name), event: 'new_device', at, device: { ...device, ip: plainIp(ip), location } },

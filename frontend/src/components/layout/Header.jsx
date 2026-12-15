@@ -5,6 +5,7 @@ import { useWishlist } from '../../context/WishlistContext.tsx';
 import { formatPrice } from '../../utils/format.js';
 import Logo from '../common/Logo.jsx';
 import ThemeToggle from '../common/ThemeToggle.jsx';
+import NotificationBell from '../notifications/NotificationBell.tsx';
 import SearchBar from '../search/SearchBar.tsx';
 import WishlistCount from '../wishlist/WishlistCount.tsx';
 import AccountMenu from './AccountMenu.jsx';
@@ -28,6 +29,8 @@ export default function Header({ onOpenMenu }) {
           <AccountMenu />
 
           <ThemeToggle />
+
+          <NotificationBell />
 
           {/* Signed out: the sign-in page opens first, then the wishlist. */}
           <Link to="/wishlist" className="header__circle header__icon-btn" aria-label={`Wishlist, ${saved} ${saved === 1 ? 'item' : 'items'}`}>

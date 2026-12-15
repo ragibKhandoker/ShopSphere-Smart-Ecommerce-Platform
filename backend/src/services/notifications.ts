@@ -1,0 +1,195 @@
+import type { Notification as Contract, NotificationCategory, NotificationQuery, NotificationStats } from '@shopsphere/shared';
+import mongoose from 'mongoose';
+import Notification, { NOTIFICATION_CATEGORIES, NOTIFICATION_TYPES } from '../models/Notification.ts';
+import Order from '../models/Order.ts';
+import Product from '../models/Product.js';
+import type { BeforeJson } from '../utils/apiResponse.ts';
+import { today } from '../utils/days.ts';
+import { OBJECT_ID_RE, skipFor } from '../validators/commonValidator.ts';
+import type { Notice } from '../views/notifications/index.ts';
+import { containing } from './inventory.ts';
+import { isRealtimeOn, pushToUser, REALTIME_EVENTS } from './realtime.ts';
+
+// The notifications of one account. `userId` always comes from the access token: every query has it, so
+// somebody else's notification is simply not found.
+
+type Id = mongoose.Types.ObjectId;
+
+interface Doc {
+  _id: Id;
+  type: Contract['type'];
+  category: NotificationCategory;
+  title: string;
+  message: string;
+  order?: Id;
+  orderNumber?: string;
+  product?: Id;
+  link?: string;
+  readAt: Date | null;
+  createdAt: Date;
+}
+
+// ---------- Writing one ----------
+
+const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+
+/**
+ * Puts a notification in an account's inbox. `key` names the event: the same one is never added twice.
+ * Never throws: what it is about has already happened. Returns false if it wasn't saved.
+ */
+export const notify = async (userId: unknown, key: string, { type, title, message, link, order, product }: Notice) => {
+  let doc;
+  try {
+    doc = await Notification.create({
+      user: new mongoose.Types.ObjectId(String(userId)),
+      key,
+      type,
+      category: NOTIFICATION_TYPES[type],
+      title: cut(title, 120),
+      message: cut(message, 400),
+      link,
+      ...(order && { order: new mongoose.Types.ObjectId(order.id), orderNumber: order.orderNumber }),
+      ...(product && { product: new mongoose.Types.ObjectId(product) }),
+    });
+  } catch (err) {
+    // There already: exactly what the key is for.
+    if ((err as { code?: number }).code === 11000) return true;
+    console.error(`[notifications] ${type} not saved:`, (err as Error).message);
+    return false;
+  }
+  // Saved first, so it is there also for tabs that are closed now. Then to the open ones, live.
+  await pushNew(String(doc.user), doc.toObject() as unknown as Doc);
+  return true;
+};
+
+/** Only after a new one was saved: an event reported twice is pushed once. Never throws. */
+const pushNew = async (userId: string, doc: Doc) => {
+  if (!isRealtimeOn()) return;
+  try {
+    const [[notification], unread] = await Promise.all([views([doc]), unreadCount(userId)]);
+    pushToUser(userId, REALTIME_EVENTS.notificationNew, { notification, unread });
+  } catch (err) {
+    console.error('[notifications] live push failed:', (err as Error).message);
+  }
+};
+
+/** The other tabs of this account take over the new count. */
+const pushCount = (userId: string, unread: number) => {
+  pushToUser(userId, REALTIME_EVENTS.notificationCount, { unread });
+  return unread;
+};
+
+// ---------- Reading ----------
+
+const mine = (userId: string) => ({ user: new mongoose.Types.ObjectId(userId), deletedAt: null });
+
+/** Products and orders can be deleted later. Then there is no page to open any more. */
+const views = async (docs: Doc[]): Promise<BeforeJson<Contract>[]> => {
+  const idsOf = (ids: (Id | undefined)[]) => [...new Map(ids.flatMap((id) => (id ? [[String(id), id] as const] : []))).values()];
+  const [products, orders] = await Promise.all(
+    [
+      { model: Product as unknown as mongoose.Model<unknown>, ids: idsOf(docs.map((d) => d.product)) },
+      { model: Order as unknown as mongoose.Model<unknown>, ids: idsOf(docs.map((d) => d.order)) },
+    ].map(async ({ model, ids }) => new Set(ids.length ? (await model.distinct('_id', { _id: { $in: ids } })).map(String) : [])),
+  );
+  return docs.map((d) => {
+    const gone = Boolean((d.product && !products.has(String(d.product))) || (d.order && !orders.has(String(d.order))));
+    return {
+      id: String(d._id),
+      type: d.type,
+      category: d.category,
+      title: d.title,
+      message: d.message,
+      isRead: d.readAt !== null,
+      readAt: d.readAt,
+      createdAt: d.createdAt,
+      order: d.order ? { id: String(d.order), orderNumber: d.orderNumber ?? '' } : null,
+      productId: d.product ? String(d.product) : null,
+      link: gone ? null : (d.link ?? null),
+      gone,
+    };
+  });
+};
+
+const unreadCount = (userId: string) => Notification.countDocuments({ ...mine(userId), readAt: null });
+
+export const listNotifications = async (userId: string, { status, category, search, sort, page, limit }: Required<NotificationQuery>) => {
+  const words = search.replace(/^#/, '').trim();
+  const filter = {
+    ...mine(userId),
+    ...(status === 'unread' && { readAt: null }),
+    ...(status === 'read' && { readAt: { $ne: null } }),
+    ...(category !== 'all' && { category }),
+    ...(search && {
+      $or: [
+        { title: containing(search) },
+        { message: containing(search) },
+        ...(words ? [{ orderNumber: containing(words) }] : []),
+        ...(OBJECT_ID_RE.test(words) ? [{ order: new mongoose.Types.ObjectId(words) }] : []),
+      ],
+    }),
+  };
+  const direction = sort === 'oldest' ? 1 : -1;
+  const [docs, total] = await Promise.all([
+    Notification.find(filter).sort({ createdAt: direction, _id: direction }).skip(skipFor({ page, limit })).limit(limit).lean(),
+    Notification.countDocuments(filter),
+  ]);
+  return { notifications: await views(docs as unknown as Doc[]), total, page, pages: Math.max(1, Math.ceil(total / limit)) };
+};
+
+/** How many are unread, and the newest one, read or not. */
+export const unreadSummary = async (userId: string) => {
+  const [unread, latest] = await Promise.all([
+    unreadCount(userId),
+    Notification.findOne(mine(userId)).sort({ createdAt: -1, _id: -1 }).lean(),
+  ]);
+  return { unread, latest: latest ? (await views([latest as unknown as Doc]))[0] : null };
+};
+
+export const notificationStats = async (userId: string): Promise<NotificationStats> => {
+  const rows = await Notification.aggregate<{ _id: NotificationCategory; total: number; unread: number; today: number }>([
+    { $match: mine(userId) },
+    {
+      $group: {
+        _id: '$category',
+        total: { $sum: 1 },
+        unread: { $sum: { $cond: [{ $eq: ['$readAt', null] }, 1, 0] } },
+        today: { $sum: { $cond: [{ $gte: ['$createdAt', new Date(today())] }, 1, 0] } },
+      },
+    },
+  ]);
+  const sum = (field: 'total' | 'unread' | 'today') => rows.reduce((n, r) => n + r[field], 0);
+  return {
+    total: sum('total'),
+    unread: sum('unread'),
+    read: sum('total') - sum('unread'),
+    today: sum('today'),
+    byCategory: Object.fromEntries(NOTIFICATION_CATEGORIES.map((c) => [c, rows.find((r) => r._id === c)?.total ?? 0])) as NotificationStats['byCategory'],
+  };
+};
+
+// ---------- Changing ----------
+
+/** null when this account has no such notification. Reading one twice keeps the first time. */
+export const setRead = async (userId: string, id: string, read: boolean) => {
+  const one = { ...mine(userId), _id: id };
+  await Notification.updateOne({ ...one, readAt: read ? null : { $ne: null } }, { $set: { readAt: read ? new Date() : null } });
+  const doc = (await Notification.findOne(one).lean()) as unknown as Doc | null;
+  return doc && { notification: (await views([doc]))[0], unread: pushCount(userId, await unreadCount(userId)) };
+};
+
+export const markAllRead = async (userId: string) => {
+  const { modifiedCount } = await Notification.updateMany({ ...mine(userId), readAt: null }, { $set: { readAt: new Date() } });
+  return { updated: modifiedCount, unread: pushCount(userId, await unreadCount(userId)) };
+};
+
+/** null when this account has no such notification. */
+export const deleteNotification = async (userId: string, id: string) => {
+  const { modifiedCount } = await Notification.updateOne({ ...mine(userId), _id: id }, { $set: { deletedAt: new Date() } });
+  return modifiedCount ? { unread: pushCount(userId, await unreadCount(userId)) } : null;
+};
+
+export const clearNotifications = async (userId: string) => {
+  const { modifiedCount } = await Notification.updateMany(mine(userId), { $set: { deletedAt: new Date() } });
+  return { deleted: modifiedCount, unread: pushCount(userId, await unreadCount(userId)) };
+};

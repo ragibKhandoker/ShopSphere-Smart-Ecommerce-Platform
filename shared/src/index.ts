@@ -11,6 +11,7 @@ export type * from './cancellation.ts';
 export type * from './coupon.ts';
 export type * from './promoCode.ts';
 export type * from './wishlist.ts';
+export type * from './notification.ts';
 export type * from './search.ts';
 export type * from './seller.ts';
 export type * from './store.ts';

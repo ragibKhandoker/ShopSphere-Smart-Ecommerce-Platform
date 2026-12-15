@@ -80,7 +80,7 @@ export const followStore = async (req: Request, res: Reply<StoreFollowResponse>)
   const store = await storeOf(req);
   if (!store) return storeNotFound(res);
   if (String(store._id) === userId(req)) return fail(res, 403, 'OWN_STORE', 'You can’t follow your own store');
-  await follow(userId(req), store._id);
+  await follow(userId(req), store);
   res.json({ success: true, following: true, followers: await followerCount(store._id) });
 };
 

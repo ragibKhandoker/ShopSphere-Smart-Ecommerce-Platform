@@ -11,6 +11,8 @@ export default defineConfig({
     // Forward /api calls to the Express backend during development.
     proxy: {
       '/api': 'http://localhost:3000',
+      // Live notifications (Socket.IO), WebSocket included.
+      '/socket.io': { target: 'http://localhost:3000', ws: true },
     },
   },
 });

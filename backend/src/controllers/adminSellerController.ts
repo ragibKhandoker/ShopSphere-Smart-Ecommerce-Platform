@@ -4,7 +4,9 @@ import type mongoose from 'mongoose';
 import { validated } from '../middleware/validateMiddleware.ts';
 import Product from '../models/Product.js';
 import User from '../models/User.js';
+import { notify } from '../services/notifications.ts';
 import { fail, type Reply } from '../utils/apiResponse.ts';
+import { shopNotice } from '../views/notifications/index.ts';
 import { sellerResponse } from './authController.ts';
 import { skipFor } from '../validators/commonValidator.ts';
 import { SELLER_STATUSES, listSellersRequest, reviewSellerRequest } from '../validators/sellerValidator.ts';
@@ -75,9 +77,11 @@ export const listSellers = async (req: Request, res: Reply<SellerApplicationList
 export const reviewSeller = async (req: Request, res: Reply<SellerInfoResponse>) => {
   const { params, body: data } = validated(req, reviewSellerRequest);
 
+  const reviewedAt = new Date();
+  const before = (await User.findOne({ _id: params.id, role: 'seller' }).select('seller.status').lean()) as { seller?: { status: string } } | null;
   const user = (await User.findOneAndUpdate(
     { _id: params.id, role: 'seller' },
-    { $set: { 'seller.status': data.status, 'seller.statusReason': data.reason, 'seller.reviewedAt': new Date() } },
+    { $set: { 'seller.status': data.status, 'seller.statusReason': data.reason, 'seller.reviewedAt': reviewedAt } },
     { returnDocument: 'after' },
   )
     .select('name seller')
@@ -86,6 +90,10 @@ export const reviewSeller = async (req: Request, res: Reply<SellerInfoResponse>)
 
   // Approved: the shop's products are on sale. Rejected: they are hidden from the shop.
   await Product.updateMany({ seller: user._id }, { $set: { isActive: data.status === 'approved' } });
+  // Saving the same decision again is no news.
+  if (before?.seller?.status !== data.status) {
+    await notify(user._id, `shop:${data.status}:${reviewedAt.getTime()}`, shopNotice(user.seller.shopName, data.status, data.reason));
+  }
 
   res.json({
     success: true,

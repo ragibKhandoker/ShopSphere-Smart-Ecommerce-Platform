@@ -1,0 +1,119 @@
+// /api/notifications
+import type { ApiOk, IsoDate, PageOptions, PaginatedResponse } from './common.ts';
+
+export type NotificationCategory = 'orders' | 'payments' | 'products' | 'account' | 'marketplace';
+
+/** What happened. Only things that really happen in the shop have a type. */
+export type NotificationType =
+  // orders
+  | 'order_placed'
+  | 'new_order'
+  | 'order_confirmed'
+  | 'order_processing'
+  | 'order_packed'
+  | 'order_shipped'
+  | 'order_out_for_delivery'
+  | 'order_delivery_failed'
+  | 'order_delivered'
+  | 'order_cancelled'
+  | 'cancel_requested'
+  | 'cancel_declined'
+  // payments
+  | 'payment_received'
+  | 'payment_refunded'
+  // products
+  | 'shop_approved'
+  | 'shop_rejected'
+  | 'product_updated'
+  | 'product_on_sale'
+  | 'product_off_sale'
+  | 'product_deleted'
+  | 'low_stock'
+  | 'out_of_stock'
+  // account
+  | 'profile_updated'
+  | 'email_verified'
+  | 'security_alert'
+  // marketplace
+  | 'welcome'
+  | 'new_review'
+  | 'new_follower';
+
+export interface Notification {
+  id: string;
+  type: NotificationType;
+  category: NotificationCategory;
+  title: string;
+  message: string;
+  isRead: boolean;
+  readAt: IsoDate | null;
+  createdAt: IsoDate;
+  order: { id: string; orderNumber: string } | null;
+  productId: string | null;
+  /** The page it is about, e.g. "/my-orders/…". null when there is none. */
+  link: string | null;
+  /** The product or order was deleted since: `link` is null. */
+  gone: boolean;
+}
+
+export type NotificationStatus = 'all' | 'unread' | 'read';
+
+/** Query of GET /notifications. `search` looks in the title, the message and the order's id and number. */
+export interface NotificationQuery extends PageOptions {
+  status?: NotificationStatus;
+  category?: NotificationCategory | 'all';
+  search?: string;
+  sort?: 'newest' | 'oldest';
+}
+
+/** GET /notifications */
+export type NotificationListResponse = PaginatedResponse<'notifications', Notification>;
+
+/** GET /notifications/unread-count. `latest`: the newest one, read or not, to announce what just came in. */
+export type UnreadNotificationsResponse = ApiOk<{ unread: number; latest: Notification | null }>;
+
+export interface NotificationStats {
+  total: number;
+  unread: number;
+  read: number;
+  /** Since midnight in Bangladesh. */
+  today: number;
+  byCategory: Record<NotificationCategory, number>;
+}
+
+/** GET /notifications/stats */
+export type NotificationStatsResponse = ApiOk<{ stats: NotificationStats }>;
+
+/** PATCH /notifications/:id/read and /notifications/:id/unread. `unread`: how many are left, as below. */
+export type UpdateNotificationResponse = ApiOk<{ notification: Notification; unread: number }>;
+
+/** PATCH /notifications/mark-all-read */
+export type MarkAllNotificationsResponse = ApiOk<{ message: string; updated: number; unread: number }>;
+
+/** DELETE /notifications/:id */
+export type DeleteNotificationResponse = ApiOk<{ message: string; unread: number }>;
+
+/** DELETE /notifications/clear */
+export type ClearNotificationsResponse = ApiOk<{ message: string; deleted: number; unread: number }>;
+
+// ---------- Live, over Socket.IO (/socket.io) ----------
+// The browser connects with `auth: { token: <access token> }` and only listens: it sends nothing.
+// A refused connection's error message is the reason: NO_TOKEN, TOKEN_EXPIRED, TOKEN_INVALID (renew the token
+// and connect again), SESSION_REVOKED, ACCOUNT_DISABLED, USER_NOT_FOUND (signed out), SERVER_ERROR.
+
+/** `notification:new`: one was just saved for this account. `unread` already counts it. */
+export interface NotificationNewEvent {
+  notification: Notification;
+  unread: number;
+}
+
+/** `notification:count`: some were read, unread or deleted, maybe in another tab. */
+export interface NotificationCountEvent {
+  unread: number;
+}
+
+/** What the server sends, by event name. */
+export interface NotificationServerEvents {
+  'notification:new': (event: NotificationNewEvent) => void;
+  'notification:count': (event: NotificationCountEvent) => void;
+}

@@ -10,6 +10,7 @@ import { couponSnapshot, redeemCoupon, releaseCoupon } from '../services/coupons
 import { changeFulfillments, newFulfillments, shopNamesOf } from '../services/fulfillments.ts';
 import { recordSale, releaseStock } from '../services/inventory.ts';
 import { queueOrderEmails } from '../services/orderNotifications.ts';
+import { reportLowStock } from '../services/stockAlerts.ts';
 import { orderTotals, sumOf, valuesOf } from '../services/orderTotals.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
 import { orderJson } from '../utils/modelJson.ts';
@@ -203,6 +204,7 @@ export const placeOrder = async (req: Request, res: Reply<SaveOrderResponse>) =>
     // In the background: the customer doesn't wait for the list of stock movements or the confirmation email.
     void recordSale({ _id: order._id, orderNumber: order.orderNumber, items: reserved });
     void queueOrderEmails(order._id);
+    void reportLowStock(order._id, reserved);
     res.status(201).json({ success: true, message: 'Order placed', order: orderJson(order) });
   } catch (err) {
     await releaseStock(reserved);

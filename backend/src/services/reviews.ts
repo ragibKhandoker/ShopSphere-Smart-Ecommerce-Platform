@@ -3,8 +3,11 @@ import mongoose from 'mongoose';
 import Order from '../models/Order.ts';
 import Product, { LIVE } from '../models/Product.js';
 import Review from '../models/Review.ts';
+import User from '../models/User.js';
 import type { BeforeJson } from '../utils/apiResponse.ts';
 import { skipFor } from '../validators/commonValidator.ts';
+import { reviewNotice } from '../views/notifications/index.ts';
+import { notify } from './notifications.ts';
 
 // Reviews of sellers' products, by customers whose order of it was delivered and paid for.
 // ShopSphere's own products have no seller: they can't be reviewed, and keep the rating they were added with.
@@ -98,6 +101,12 @@ const updateProductRating = async (product: Id) => {
 
 type SaveResult = { review: BeforeJson<MyReview>; created: boolean } | { problem: 'not_purchased' | 'own_product' };
 
+/** Tells the seller. Once per customer and product: changing a review, or writing it again, is no news. */
+const reportReview = async (seller: Id, user: Id, product: Id, review: { title: string; rating: number; comment: string }) => {
+  const shop = (await User.findById(seller).select('seller.slug').lean()) as { seller?: { slug: string } } | null;
+  if (shop?.seller) await notify(seller, `review:${user}:${product}`, reviewNotice({ slug: shop.seller.slug, ...review }));
+};
+
 /** `userId` comes from the access token. */
 export const saveReview = async (userId: string, { productId, rating, comment = '' }: SaveReviewRequest): Promise<SaveResult> => {
   const user = new mongoose.Types.ObjectId(userId);
@@ -137,7 +146,9 @@ export const saveReview = async (userId: string, { productId, rating, comment = 
     return write();
   });
   await updateProductRating(product);
-  return { review: myReview(result.value as unknown as ReviewDoc), created: !result.lastErrorObject?.updatedExisting };
+  const created = !result.lastErrorObject?.updatedExisting;
+  if (created) await reportReview(seller, user, product, { title: item.title, rating, comment });
+  return { review: myReview(result.value as unknown as ReviewDoc), created };
 };
 
 /** False when there was none. */

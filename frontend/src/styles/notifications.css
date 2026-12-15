@@ -1,0 +1,602 @@
+/* Notifications: the bell in the header, and the page. */
+
+.ntf-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.ntf-icon--success {
+  background: rgba(22, 163, 74, 0.13);
+  color: var(--success);
+}
+
+.ntf-icon--info {
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+.ntf-icon--warning {
+  background: rgba(234, 179, 8, 0.18);
+  color: #ca8a04;
+}
+
+.ntf-icon--danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.ntf-dot {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+/* ---------- Bell ---------- */
+.ntf-bell {
+  position: relative;
+}
+
+.ntf-bell [aria-expanded='true'] {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+/* Unread count on the bell: red, as notification badges are everywhere. */
+.ntf-bell .badge {
+  background: var(--danger);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+/* A new one arrived live: the badge pops and the bell rings, once. */
+.ntf-pop {
+  animation: ntf-pop 0.6s var(--ease);
+}
+
+.ntf-ring {
+  transform-origin: 50% 4px;
+  animation: ntf-ring 0.9s ease-in-out;
+}
+
+@keyframes ntf-pop {
+  0% {
+    transform: scale(0.4);
+  }
+  45% {
+    transform: scale(1.35);
+  }
+  70% {
+    transform: scale(0.9);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes ntf-ring {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  15% {
+    transform: rotate(16deg);
+  }
+  30% {
+    transform: rotate(-14deg);
+  }
+  45% {
+    transform: rotate(10deg);
+  }
+  60% {
+    transform: rotate(-6deg);
+  }
+  75% {
+    transform: rotate(2deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ntf-pop,
+  .ntf-ring {
+    animation: none;
+  }
+}
+
+.ntf-panel {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  width: 380px;
+  max-height: min(560px, calc(100vh - 110px));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  animation: fade-in 0.2s var(--ease);
+}
+
+.ntf-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 50px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ntf-panel header strong {
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.ntf-panel header button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.ntf-panel header button:hover {
+  text-decoration: underline;
+}
+
+.ntf-panel ul {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.ntf-panel li + li {
+  border-top: 1px solid var(--border);
+}
+
+.ntf-panel li button {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  text-align: left;
+  transition: background 0.2s;
+}
+
+.ntf-panel li button:hover {
+  background: var(--surface-2);
+}
+
+.ntf-panel li button:focus-visible {
+  outline-offset: -3px;
+}
+
+.ntf-panel li .is-unread {
+  background: var(--primary-soft);
+}
+
+.ntf-panel li .ntf-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
+.ntf-panel li .is-unread .ntf-icon {
+  background: var(--surface);
+}
+
+.ntf-panel li .ntf-dot {
+  margin-top: 6px;
+}
+
+.ntf-panel__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.ntf-panel__text strong {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.ntf-panel .is-unread .ntf-panel__text strong {
+  font-weight: 700;
+}
+
+.ntf-panel__text > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.ntf-panel__text time {
+  font-size: 12px;
+}
+
+.ntf-panel__note {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 34px 20px;
+  font-size: 14px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.ntf-panel__loading {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+}
+
+.ntf-panel__loading .skeleton {
+  height: 56px;
+  border-radius: 10px;
+}
+
+.ntf-panel__all {
+  flex: 0 0 auto;
+  padding: 13px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--primary);
+}
+
+.ntf-panel__all:hover {
+  background: var(--primary-soft);
+}
+
+/* ---------- Page ---------- */
+.ntf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ntf-actions__clear:not(:disabled) {
+  color: var(--danger);
+}
+
+.ntf-actions__clear:not(:disabled):hover {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.ntf-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 20px;
+}
+
+.ntf-stats > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.ntf-stats .so-card__icon {
+  grid-row: span 2;
+  width: 40px;
+  height: 40px;
+}
+
+.ntf-stats dt {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.ntf-stats dd {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.ntf-stats dd .skeleton {
+  display: block;
+  width: 40px;
+  height: 24px;
+  border-radius: 6px;
+}
+
+.ntf-toolbar .seller-search {
+  flex: 1 1 220px;
+  margin-left: auto;
+}
+
+.ntf-sort {
+  height: 40px;
+  padding: 0 10px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.ntf-sort:focus {
+  border-color: var(--primary);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.ntf-categories {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: none;
+}
+
+.ntf-categories button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 12px;
+  border-bottom: 2px solid transparent;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.ntf-categories button:hover {
+  color: var(--ink);
+}
+
+.ntf-categories button:focus-visible {
+  outline-offset: -3px;
+}
+
+.ntf-categories button.is-active {
+  border-color: var(--primary);
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.ntf-categories span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--light);
+}
+
+.ntf-list {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 20px;
+  transition: opacity 0.2s;
+}
+
+.ntf-list.is-loading {
+  opacity: 0.6;
+}
+
+.ntf-item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.ntf-item:hover {
+  border-color: var(--primary);
+}
+
+/* Unread: tinted, with a bar on the side and a bold title. */
+.ntf-item.is-unread {
+  border-color: transparent;
+  background: var(--primary-soft);
+  box-shadow: inset 4px 0 0 var(--primary);
+}
+
+.ntf-item.is-unread .ntf-icon {
+  background: var(--surface);
+}
+
+.ntf-item__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.ntf-item__open {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: left;
+  color: var(--ink);
+}
+
+.ntf-item.is-unread .ntf-item__open {
+  font-weight: 700;
+}
+
+/* The whole card is the link; the buttons lie above it. */
+.ntf-item__open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius);
+}
+
+.ntf-item__open:focus-visible {
+  outline: none;
+}
+
+.ntf-item__open:focus-visible::after {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.ntf-item__text p {
+  margin-top: 3px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.ntf-item__text small {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ntf-item__text em {
+  font-style: normal;
+  color: var(--danger);
+}
+
+.ntf-item__category {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-weight: 600;
+}
+
+.ntf-item.is-unread .ntf-item__category {
+  background: var(--surface);
+}
+
+.ntf-item__actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+}
+
+.ntf-item__actions button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--muted);
+  transition: background 0.2s, color 0.2s;
+}
+
+.ntf-item__actions button:hover {
+  background: var(--surface-2);
+  color: var(--primary);
+}
+
+.ntf-item.is-unread .ntf-item__actions button:hover {
+  background: var(--surface);
+}
+
+.ntf-item__actions .is-danger:hover {
+  color: var(--danger);
+}
+
+.ntf-item__go {
+  flex: 0 0 auto;
+  align-self: center;
+  color: var(--light);
+}
+
+.ntf-skeleton {
+  display: grid;
+  gap: 10px;
+}
+
+.ntf-skeleton .skeleton {
+  height: 100px;
+  border-radius: var(--radius);
+}
+
+@media (max-width: 640px) {
+  /* As wide as the screen, under the header. */
+  .ntf-bell {
+    position: static;
+  }
+
+  .header__inner {
+    position: relative;
+  }
+
+  .ntf-panel {
+    top: 64px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-height: calc(100dvh - 130px);
+  }
+
+  .ntf-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .ntf-stats > div {
+    padding: 12px;
+  }
+
+  .ntf-toolbar .admin-filters {
+    flex: 1 1 100%;
+  }
+
+  .ntf-toolbar .seller-search {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .ntf-item {
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    padding: 14px;
+  }
+
+  .ntf-item__text {
+    flex-basis: calc(100% - 54px);
+  }
+
+  .ntf-item__actions {
+    margin: -4px -6px -6px auto;
+  }
+
+  .ntf-item__go {
+    display: none;
+  }
+}

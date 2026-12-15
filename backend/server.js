@@ -1,8 +1,10 @@
 import 'dotenv/config';
+import http from 'node:http';
 import app from './src/app.js';
 import connectDB from './src/config/db.js';
 import { isCloudinaryConfigured } from './src/config/cloudinary.ts';
 import { verifyMailer } from './src/config/mailer.ts';
+import { attachRealtime } from './src/config/socket.ts';
 import { uploadConfig } from './src/config/uploadConfig.ts';
 import seedIfEmpty from './src/seed/seedIfEmpty.js';
 import { linkProductsToCategories } from './src/services/categoryTree.ts';
@@ -64,11 +66,16 @@ const start = async () => {
       console.warn(` ⚠️  ADMIN_EMAIL belongs to a customer or seller account. To promote it: npm run make-admin -- ${admin.email}`);
     }
 
-    app.listen(PORT, () => {
+    // Express and Socket.IO (live notifications) on one port.
+    const server = http.createServer(app);
+    attachRealtime(server);
+
+    server.listen(PORT, () => {
       console.log('\n======================================================');
       console.log(' 🛒 ShopSphere Backend is running!');
       console.log(` ➜  Local URL:   http://localhost:${PORT}`);
       console.log(` ➜  API:         http://localhost:${PORT}/api`);
+      console.log(` ➜  Live:        ws://localhost:${PORT}/socket.io`);
       console.log(` ➜  Database:    ✅ MongoDB Atlas (${conn.connection.name})`);
       console.log('======================================================\n');
       // Sign-up codes go out by email: say right away if SMTP isn't usable.

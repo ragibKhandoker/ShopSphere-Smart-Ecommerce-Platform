@@ -1,0 +1,113 @@
+# Notifications
+
+Every signed-in account has one inbox: the bell in the header shows how many are unread and the latest six, and the
+page shows the whole history.
+
+| Who | Page |
+| --- | --- |
+| Customers, admins | `/account/notifications` |
+| Sellers (what they sell and what they buy, together) | `/seller/notifications` |
+
+## What creates one
+
+Nothing is made up: each comes from something that was saved. Order events use the same list of waiting events
+(`Order.pendingEmails`) as the emails, so a restart of the server loses none ([EMAIL.md](EMAIL.md)).
+
+| Category | When | Who gets it | Where in the code |
+| --- | --- | --- | --- |
+| Orders | Order placed | Customer; each seller, about their own items | `services/orderNotifications.ts` |
+| Orders | Confirmed, processing, packed, shipped, out for delivery, delivery failed, delivered | Customer | same |
+| Orders | Cancelled (all or part) | Customer, and the sellers who didn't do it themselves | same |
+| Orders | Cancellation asked / declined | Seller / customer | same |
+| Payments | Payment recorded; refund sent | Customer; for a payment also the sellers | same |
+| Products | An order brings the stock to the low stock limit, or to 0 | Seller | `services/stockAlerts.ts` |
+| Products | An admin changes, takes off sale, puts on sale or deletes the product | Seller | `productController.ts` |
+| Products | An admin approves or rejects the shop | Seller | `adminSellerController.ts` |
+| Account | Profile changed, email verified, security changes, sign-in from a new device | The owner | `services/accountNotifications.ts`, `userController.ts`, `emailVerificationController.ts` |
+| Marketplace | Welcome, with the coupon | New member | `services/accountNotifications.ts` |
+| Marketplace | New review, new follower | Seller | `services/reviews.ts`, `services/stores.ts` |
+
+The texts and links are in `backend/src/views/notifications/index.ts`.
+
+**Adding one:** add the type to `shared/src/notification.ts` and `NOTIFICATION_TYPES` in `models/Notification.ts`,
+write its text in `views/notifications`, give it an icon in `NotificationIcon.tsx`, and call
+`notify(userId, key, notice)` after the change was saved.
+
+## Rules
+
+- **Never twice.** `key` names the event and is unique per account. `notify` never throws: the order or the password
+  has already been saved.
+- **Only one's own.** The account comes from the access token. Somebody else's notification answers 404.
+- **Deleting** hides it (`deletedAt`), so a late second report can't bring it back. The database removes it after 90 days.
+- If the product or order was deleted, `gone` is true and `link` is null; the page says so.
+- Links are pages of this site, written by the server. Messages hold no address, phone number, IP address or customer name.
+
+## API
+
+All need an access token. Errors look as everywhere ([API_CONTRACTS.md](API_CONTRACTS.md)).
+
+| Method | URL | |
+| --- | --- | --- |
+| GET | `/api/notifications` | `status` (all, unread, read), `category` (all, orders, payments, products, account, marketplace), `search` (title, message, order number or id), `sort` (newest, oldest), `page`, `limit` (10, at most 50) |
+| GET | `/api/notifications/unread-count` | `unread`, and `latest`: the newest one |
+| GET | `/api/notifications/stats` | `total`, `unread`, `read`, `today` (Bangladesh time), `byCategory` |
+| PATCH | `/api/notifications/:id/read`, `/:id/unread` | The notification and the new `unread` count |
+| PATCH | `/api/notifications/mark-all-read` | `updated`, `unread` |
+| DELETE | `/api/notifications/:id` | `unread` |
+| DELETE | `/api/notifications/clear` | `deleted`, `unread` |
+
+## How new ones appear (live, Socket.IO)
+
+The API server also runs Socket.IO, on the same port, at `/socket.io` (`config/socket.ts`). A signed-in tab
+keeps one connection open (`frontend/src/api/socket.ts`, `context/NotificationContext.tsx`).
+
+```
+something is saved (order shipped...) ──► notify(userId, key, notice)
+                                            1. saved in MongoDB (a key it already has: stop, nothing is sent)
+                                            2. io.to(`user:<id>`).emit('notification:new', { notification, unread })
+browser tab(s) of that account ◄────────────┘   bell count, badge animation, list, page, toast; no reload
+```
+
+| Event (server → browser) | Payload | When |
+| --- | --- | --- |
+| `notification:new` | `{ notification, unread }`: the same fields as `GET /api/notifications` | A new one was saved for this account |
+| `notification:count` | `{ unread }` | One was read, unread or deleted, or all of them (keeps the other tabs right) |
+
+The browser sends no events. Types: `NotificationServerEvents` in `shared/src/notification.ts`.
+
+**Signing in to the socket.** The browser sends its in-memory access token as `auth: { token }`. The handshake
+is checked exactly like an API request (`authenticateAccessToken` in `authMiddleware.ts`): signature, expiry,
+account still there and active, session not signed out. A refused connection's error message is the reason
+(`NO_TOKEN`, `TOKEN_EXPIRED`, `TOKEN_INVALID`, `SESSION_REVOKED`, `ACCOUNT_DISABLED`, `USER_NOT_FOUND`).
+
+**Rooms.** The server puts each connection in `user:<id>` and `session:<id>`, from the verified token. There is
+no event to join or leave a room, so nobody can listen to somebody else's. Nothing about the account (email,
+phone, IP) is in any event.
+
+**Token renewal and sign-out.** The server closes a connection when its access token expires (15 minutes); the
+browser renews the token with the refresh cookie and connects again. Signing out (this device, all devices, a
+device or a session from the security page, a password change) closes that session's connections at once. If
+the session is over, the browser signs out as it does for an API call.
+
+**Offline, reconnecting, several tabs.** Notifications are saved before they are sent, so nothing is lost while
+a tab is closed. On every (re)connect the tab asks for the unread count again and shows one message for what it
+missed; a reconnect never creates a notification. Each tab remembers the ids it announced, so the same one is
+never shown twice in a tab. Every open tab gets the event (each has its own bell).
+
+**Fallback.** While the live connection is down (e.g. a proxy without WebSocket support) the tab asks for the
+unread count every 30 seconds, when it is opened again and when another page is opened, as before.
+
+**Production.** Several API instances need the Socket.IO Redis adapter (`@socket.io/redis-adapter`), or an
+event reaches only the browsers connected to the instance that saved it. The host must allow WebSocket
+upgrades (Render does). The frontend connects to `VITE_API_URL` when that is set, otherwise to its own origin;
+in development Vite forwards `/socket.io` to the API. Allowed origins are those in `CLIENT_URL`.
+
+## Not there
+
+- Payments are cash on delivery only, so there are no "payment failed" or "payment pending" events. A payment gateway
+  would push its event to `pendingEmails`.
+- Products are not approved one by one: the shop is. There are no announcements for everyone.
+- What happened before this was added has no notifications.
+
+Optional setting: `NOTIFICATION_WRITE_RATE_LIMIT` (600 changes per account per 15 minutes).
+Tests: `backend/test/notifications.test.ts`, `backend/test/realtime.test.ts` (live).

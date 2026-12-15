@@ -102,6 +102,12 @@ Customers, sellers and admins can cancel orders or single items, each within the
 exactly once, refunds are tracked separately, and everything stays in a history:
 [docs/CANCELLATIONS.md](docs/CANCELLATIONS.md).
 
+## Notifications
+
+Orders, payments, stock, reviews, followers and account changes notify the right customer or seller: a bell in the
+header and a history with filters, search and read/unread. They arrive live over Socket.IO (same port as the API,
+signed in with the access token): no reload needed. Events, rules, API and socket events: [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md).
+
 ## Wishlist
 
 Saved per account in MongoDB: hearts on every product, `/wishlist` with sorting and pages, add to cart.
@@ -206,6 +212,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | GET    | `/api/wishlist`          | 🔒 Own saved products: `sortBy`, `sortOrder`, `page`, `limit`         |
 | POST   | `/api/wishlist/add`      | 🔒 Body: `productId`                                                  |
 | DELETE | `/api/wishlist/remove/:productId`, `/api/wishlist/clear` | 🔒 Remove one / all                   |
+| GET    | `/api/notifications`     | 🔒 Own notifications; also `/unread-count`, `/stats`, `PATCH /:id/read`, `/:id/unread`, `/mark-all-read`, `DELETE /:id`, `/clear`: see [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md) |
 | GET    | `/api/coupons/my-coupons` | 🔒 Own coupons; `POST /api/coupons/validate` checks a code for a cart |
 | GET    | `/api/admin/coupons`     | 🔒 Admin: every coupon; `GET`, `PUT` `/settings` for the welcome coupon rules |
 | GET, POST | `/api/admin/promo-codes`  | 🔒 Admin: promo codes; `/:id` to change or delete one, `/:id/analytics` for its use |

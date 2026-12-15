@@ -5,10 +5,12 @@ import { isMailConfigured, sendMail } from '../config/mailer.ts';
 import { validated } from '../middleware/validateMiddleware.ts';
 import EmailVerification from '../models/EmailVerification.ts';
 import User from '../models/User.js';
+import { notify } from '../services/notifications.ts';
 import { fail, type Reply } from '../utils/apiResponse.ts';
 import { generateOtp, hashOtp, otpConfig, safeEqualHex, sendAllowance, waitMessage, type SendBlock } from '../utils/otp.ts';
 import { verifyEmailCodeRequest } from '../validators/accountValidator.ts';
 import { confirmEmailCodeEmail } from '../views/emails/authEmails.ts';
+import { emailVerifiedNotice } from '../views/notifications/index.ts';
 import { userResponse } from './authController.ts';
 
 // Confirming the email address of the signed-in user:
@@ -160,6 +162,7 @@ export const verifyEmailCode = async (req: Request, res: Reply<UserResponse>) =>
   // Single use. The row stays until it expires, so the hourly limit still holds.
   await EmailVerification.updateOne({ _id: doc._id }, { $unset: { otpHash: 1 } });
   if (!updated) return fail(res, 400, 'OTP_EXPIRED', 'Your email address was changed. Request a new code.');
+  await notify(user._id, `email_verified:${now.getTime()}`, emailVerifiedNotice());
 
   res.json({ success: true, message: 'Email verified', user: userResponse(updated) });
 };
