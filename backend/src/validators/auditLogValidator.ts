@@ -44,6 +44,7 @@ const ACTIONS: Record<AuditAction, true> = {
   'seller.applied': true,
   'seller.reviewed': true,
   'seller.shop_updated': true,
+  'question.moderated': true,
   'security.token_invalid': true,
   'security.unauthorized': true,
   'security.permission_denied': true,

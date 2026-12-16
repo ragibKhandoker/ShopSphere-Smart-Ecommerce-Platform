@@ -32,7 +32,7 @@ export const ratingSummary = async (seller: Id) => {
 };
 
 /** "Rahim Ahmed Khan" -> "Rahim K.": reviews are public, full names needn't be. */
-const publicName = (name = '') => {
+export const publicName = (name = '') => {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length < 2) return parts[0] ?? 'ShopSphere customer';
   return `${parts[0]} ${[...parts[parts.length - 1]][0].toUpperCase()}.`;

@@ -48,6 +48,7 @@ export type AuditAction =
   | 'seller.applied'
   | 'seller.reviewed'
   | 'seller.shop_updated'
+  | 'question.moderated'
   // Security
   | 'security.token_invalid'
   | 'security.unauthorized'

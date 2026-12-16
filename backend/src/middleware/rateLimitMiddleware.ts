@@ -364,3 +364,17 @@ export const restoreLimiter = limiter('ACCOUNT_RESTORE_RATE_LIMIT', 10, 'Too man
 
 /** POST /api/admin/account-deletions/:id/retry: 30 per admin per 15 minutes. */
 export const deletionRetryLimiter = limiter('DELETION_RETRY_RATE_LIMIT', 30, 'Too many retries in a short time. Please wait a few minutes.', byAccount);
+
+// ---------- Product questions and answers (docs/PRODUCT_QA.md) ----------
+
+/** POST /api/products/:productId/questions: 10 questions per account per 15 minutes. */
+export const questionAskLimiter = limiter('QUESTION_RATE_LIMIT', 10, 'Too many questions in a short time. Please wait a few minutes and try again.', byAccount);
+
+/** POST /api/questions/:questionId/helpful: 120 votes per account per 15 minutes. */
+export const questionVoteLimiter = limiter('QUESTION_VOTE_RATE_LIMIT', 120, 'Too many votes in a short time. Please wait a few minutes.', byAccount);
+
+/** POST /api/questions/:questionId/report: 20 reports per account per 15 minutes. */
+export const questionReportLimiter = limiter('QUESTION_REPORT_RATE_LIMIT', 20, 'Too many reports in a short time. Please wait a few minutes.', byAccount);
+
+/** Answering and editing answers (sellers and admins): 120 per account per 15 minutes. */
+export const answerLimiter = limiter('ANSWER_RATE_LIMIT', 120, 'Too many answers in a short time. Please wait a few minutes.', byAccount);

@@ -37,6 +37,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'seller.applied': 'Seller application',
   'seller.reviewed': 'Seller reviewed',
   'seller.shop_updated': 'Shop updated',
+  'question.moderated': 'Product question moderated',
   'security.token_invalid': 'Invalid token',
   'security.unauthorized': 'Unauthorized request',
   'security.permission_denied': 'Permission denied',

@@ -26,3 +26,4 @@ export type * from './auditLog.ts';
 export type * from './security.ts';
 export type * from './homepage.ts';
 export type * from './recommendation.ts';
+export type * from './question.ts';

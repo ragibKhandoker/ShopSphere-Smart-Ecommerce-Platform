@@ -22,6 +22,7 @@ const ProductPage = lazy(() => import('./pages/ProductPage.jsx'));
 const AccountLayout = lazy(() => import('./pages/account/AccountLayout.tsx'));
 const AccountOverview = lazy(() => import('./pages/account/AccountOverview.tsx'));
 const MyCouponsPage = lazy(() => import('./pages/account/MyCouponsPage.tsx'));
+const MyQuestionsPage = lazy(() => import('./pages/account/MyQuestionsPage.tsx'));
 const NotificationHistoryPage = lazy(() => import('./pages/NotificationHistoryPage.tsx'));
 const MessagesPage = lazy(() => import('./pages/MessagesPage.tsx'));
 const WishlistPage = lazy(() => import('./pages/WishlistPage.tsx'));
@@ -55,6 +56,7 @@ const SellerProductForm = lazy(() => import('./pages/seller/SellerProductForm.ts
 const SellerOrders = lazy(() => import('./pages/seller/SellerOrders.tsx'));
 const SellerOrderDetails = lazy(() => import('./pages/seller/SellerOrderDetails.tsx'));
 const SellerNotes = lazy(() => import('./pages/seller/SellerNotes.tsx'));
+const SellerQuestions = lazy(() => import('./pages/seller/SellerQuestions.tsx'));
 const SellerInventory = lazy(() => import('./pages/seller/SellerInventory.tsx'));
 const SellerShop = lazy(() => import('./pages/seller/SellerShop.tsx'));
 const CookiePolicyPage = lazy(() => import('./pages/CookiePolicyPage.tsx'));
@@ -62,6 +64,7 @@ const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage.tsx'));
 const AdminConsentPage = lazy(() => import('./pages/admin/AdminConsentPage.tsx'));
 const AdminAccountDeletionsPage = lazy(() => import('./pages/admin/AdminAccountDeletionsPage.tsx'));
 const AdminAuditLogsPage = lazy(() => import('./pages/admin/AdminAuditLogsPage.tsx'));
+const AdminQuestionsPage = lazy(() => import('./pages/admin/AdminQuestionsPage.tsx'));
 const AdminSecurityHeadersPage = lazy(() => import('./pages/admin/AdminSecurityHeadersPage.tsx'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'));
 
@@ -107,6 +110,7 @@ export default function App() {
                   <Route index element={<AccountOverview />} />
                   <Route path="profile" element={<ProfileForm />} />
                   <Route path="coupons" element={<MyCouponsPage />} />
+                  <Route path="questions" element={<MyQuestionsPage />} />
                   <Route path="messages/:conversationId?" element={<MessagesPage />} />
                 </Route>
                 <Route path="orders" element={<Navigate to="/my-orders" replace />} />
@@ -129,6 +133,7 @@ export default function App() {
                 <Route path="admin/users" element={<AdminUsersPage />} />
                 <Route path="admin/users/:id" element={<AdminUserDetailsPage />} />
                 <Route path="admin/sellers" element={<AdminSellersPage />} />
+                <Route path="admin/questions" element={<AdminQuestionsPage />} />
                 <Route path="admin/products" element={<AdminProductsPage />} />
                 <Route path="admin/products/new" element={<AdminProductFormPage />} />
                 <Route path="admin/products/:id/edit" element={<AdminProductFormPage />} />
@@ -155,6 +160,7 @@ export default function App() {
                 <Route path="orders" element={<SellerOrders />} />
                 <Route path="orders/:id" element={<SellerOrderDetails />} />
                 <Route path="notes" element={<SellerNotes />} />
+                <Route path="questions" element={<SellerQuestions />} />
                 <Route path="notifications" element={<NotificationHistoryPage />} />
                 <Route path="messages/:conversationId?" element={<MessagesPage />} />
                 <Route path="inventory" element={<SellerInventory />} />

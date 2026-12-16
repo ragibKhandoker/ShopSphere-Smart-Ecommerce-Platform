@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../api/client.ts';
 import { homepageApi } from '../api/homepageApi.ts';
 import ProductGallery from '../components/product/ProductGallery.jsx';
+import ProductQuestions from '../components/questions/ProductQuestions.tsx';
 import ProductRecommendations from '../components/recommendations/ProductRecommendations.tsx';
 import Rating from '../components/product/Rating.jsx';
 import WishlistButton from '../components/wishlist/WishlistButton.tsx';
@@ -251,6 +252,9 @@ export default function ProductPage() {
           </dl>
         </div>
       </section>
+
+      {/* Questions & Answers: customers ask, the seller answers in public (docs/PRODUCT_QA.md). */}
+      <ProductQuestions productId={product.id} productTitle={product.title} />
 
       {/* Frequently Bought Together, Similar Products, Customers Also Bought (docs/RECOMMENDATIONS.md). */}
       <ProductRecommendations product={product} category={category} />

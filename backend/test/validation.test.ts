@@ -192,6 +192,10 @@ const ROUTERS: Record<string, string> = {
   '/api/security': 'securityRoutes.ts',
   '/api/homepage': 'homepageRoutes.ts',
   '/api/recommendations': 'recommendationRoutes.ts',
+  '/api/products/:productId/questions': 'productQuestionRoutes.ts',
+  '/api/questions': 'questionRoutes.ts',
+  '/api/seller/questions': 'sellerQuestionRoutes.ts',
+  '/api/admin/questions': 'adminQuestionRoutes.ts',
   // Serves files; it only accepts the file names this app makes (see the file itself).
   '/api/uploads/products': 'uploadRoutes.ts',
 };
@@ -276,6 +280,8 @@ const NO_BODY = [
   'PATCH /api/admin/users/:id/unblock',
   // A photo: checked by services/imageStorage.ts.
   'PUT /api/seller/shop/photos/:photo',
+  // Turns the signed-in account's vote on the question in the URL on or off.
+  'POST /api/questions/:questionId/helpful',
 ];
 
 describe('every route', () => {

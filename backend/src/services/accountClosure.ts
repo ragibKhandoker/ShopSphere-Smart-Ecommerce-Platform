@@ -42,6 +42,7 @@ import { deleteExportsOf } from './dataExports.ts';
 import { maskEmail, queueEmail } from './emailService.ts';
 import { cleanupUploadedImages, type StoredImage } from './imageStorage.ts';
 import { escapeRegex } from './productListing.ts';
+import { forgetQuestionsOf } from './productQuestions.ts';
 import { deleteReview } from './reviews.ts';
 import { revokeAllSessions } from './sessionService.ts';
 
@@ -180,7 +181,7 @@ const DELETED = [
   'Saved addresses',
   'Password, two-step sign-in, devices and every session',
   'Wishlist, recent searches and followed shops',
-  'Your reviews (product ratings are recalculated)',
+  'Your reviews (product ratings are recalculated), unanswered product questions and helpful votes',
   'Notifications, unused personal coupons and the newsletter subscription',
   'Data downloads and email history',
 ];
@@ -447,7 +448,8 @@ const STEPS: Record<DeletionStep, (ctx: StepContext) => Promise<number>> = {
     const reviews = (await Review.find({ user: userId }).select('product').lean()) as unknown as { product: mongoose.Types.ObjectId }[];
     let n = 0;
     for (const r of reviews) if (await deleteReview(String(userId), String(r.product))) n += 1;
-    return n;
+    // Product questions: unanswered ones and helpful votes go; answered ones stay without a name.
+    return n + (await forgetQuestionsOf(userId));
   },
 
   // The messages stay with the other side, from "Deleted user"; the conversations end.

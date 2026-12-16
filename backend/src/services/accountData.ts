@@ -10,6 +10,7 @@ import Order from '../models/Order.ts';
 import Product from '../models/Product.js';
 import ProductInteraction from '../models/ProductInteraction.ts';
 import RecentSearch from '../models/RecentSearch.ts';
+import ProductQuestion from '../models/ProductQuestion.ts';
 import Review from '../models/Review.ts';
 import StoreFollow from '../models/StoreFollow.ts';
 import Subscriber from '../models/Subscriber.js';
@@ -73,6 +74,8 @@ export interface AccountData {
     browsingHistory: Record<string, unknown>[];
   };
   reviews: Record<string, unknown>[];
+  /** Product questions the person asked, with the answers. */
+  productQuestions: Record<string, unknown>[];
   notifications: Record<string, unknown>[];
   messages: Record<string, unknown>[];
   coupons: Record<string, unknown>[];
@@ -95,7 +98,7 @@ export const collectAccountData = async (userId: string | Id, format: DataExport
     return rows;
   };
 
-  const [orders, wishlist, searches, follows, reviews, notifications, coupons, usages, devices, subscriber, closures, interactions] = await Promise.all([
+  const [orders, wishlist, searches, follows, reviews, notifications, coupons, usages, devices, subscriber, closures, interactions, questions] = await Promise.all([
     Order.find({ user: id }).sort({ createdAt: -1 }).limit(MAX_ROWS + 1).lean() as unknown as Promise<Doc[]>,
     Wishlist.findOne({ userId: id }).lean() as unknown as Promise<{ items: { productId: Id; addedAt: Date }[] } | null>,
     RecentSearch.find({ userId: id }).sort({ searchedAt: -1 }).lean() as unknown as Promise<Doc[]>,
@@ -108,6 +111,7 @@ export const collectAccountData = async (userId: string | Id, format: DataExport
     Subscriber.findOne({ email: user.email } as Record<string, unknown>).lean() as unknown as Promise<Doc | null>,
     AccountDeletion.find({ user: id }).sort({ requestedAt: -1 }).lean() as unknown as Promise<Doc[]>,
     ProductInteraction.find({ user: id }).sort({ at: -1 }).limit(MAX_ROWS + 1).lean() as unknown as Promise<Doc[]>,
+    ProductQuestion.find({ customer: id }).sort({ createdAt: -1 }).limit(MAX_ROWS + 1).lean() as unknown as Promise<Doc[]>,
   ]);
 
   // Names of the products and shops mentioned, read once.
@@ -186,6 +190,16 @@ export const collectAccountData = async (userId: string | Id, format: DataExport
       comment: str(r.comment),
       writtenAt: iso(r.createdAt),
       updatedAt: iso(r.updatedAt),
+    })),
+    productQuestions: capped('productQuestions', questions).map((q) => ({
+      productId: String(q.product),
+      product: str(q.productTitle),
+      question: str(q.question),
+      askedAt: iso(q.createdAt),
+      status: str(q.status),
+      answer: q.answerHidden ? '' : str(q.answer),
+      answeredAt: q.answerHidden ? null : iso(q.answeredAt),
+      hiddenByModerator: Boolean(q.hidden),
     })),
     notifications: capped('notifications', notifications).map((n) => ({
       type: str(n.type),
@@ -429,6 +443,7 @@ export const csvFiles = (data: AccountData): ZipEntry[] => {
     { name: 'browsing_history.csv', data: csvOf(data.shoppingActivity.browsingHistory, ['productId', 'product', 'action', 'at']) },
     { name: 'followed_stores.csv', data: csvOf(data.shoppingActivity.followedStores, ['shopName', 'storeAddress', 'followedAt']) },
     { name: 'reviews.csv', data: csvOf(data.reviews, ['productId', 'product', 'rating', 'comment', 'writtenAt', 'updatedAt']) },
+    { name: 'product_questions.csv', data: csvOf(data.productQuestions, ['productId', 'product', 'question', 'askedAt', 'status', 'answer', 'answeredAt', 'hiddenByModerator']) },
     { name: 'notifications.csv', data: csvOf(data.notifications, ['type', 'category', 'title', 'message', 'orderNumber', 'receivedAt', 'readAt']) },
     { name: 'messages.csv', data: csvOf(data.messages, ['conversationWith', 'from', 'message', 'type', 'attachments', 'sentAt', 'readAt']) },
     { name: 'coupons.csv', data: csvOf(data.coupons, ['code', 'kind', 'discount', 'expiresAt', 'usedAt']) },

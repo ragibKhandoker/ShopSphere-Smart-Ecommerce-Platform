@@ -362,3 +362,22 @@ export const announcementNotice = (a: { category: AnnouncementCategory; title: s
   message: a.message,
   ...(a.link && { link: a.link }),
 });
+
+// ---------- Product Q&A (docs/PRODUCT_QA.md) ----------
+
+/** To the seller (or the admins, for ShopSphere's own products): a customer asked about a product. */
+export const questionNotice = ({ title, question, link }: { title: string; question: string; link: string }): Notice => ({
+  type: 'new_question',
+  title: `New question about “${short(title, 50)}”`,
+  message: short(question.replace(/\s+/g, ' '), 160),
+  link,
+});
+
+/** To the customer who asked: their question was answered. */
+export const answerNotice = ({ productId, title, by, answer }: { productId: string; title: string; by: string; answer: string }): Notice => ({
+  type: 'question_answered',
+  title: `${short(by, 40)} answered your question`,
+  message: `“${short(title, 50)}”: ${short(answer.replace(/\s+/g, ' '), 140)}`,
+  link: `/product/${productId}#questions`,
+  product: productId,
+});

@@ -23,6 +23,8 @@ import {
   ScrollText,
   Megaphone,
   MessageSquareText,
+  MessagesSquare,
+  MessageCircleQuestion,
   NotebookPen,
   Package,
   ShieldCheck,
@@ -60,6 +62,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { to: '/my-cancellations', label: 'My cancellations', icon: ClipboardX },
       { to: '/wishlist', label: 'Wishlist', icon: Heart },
       { to: '/account/coupons', label: 'My coupons', icon: TicketPercent },
+      { to: '/account/questions', label: 'My questions', icon: MessageCircleQuestion },
     ],
   },
   {
@@ -83,6 +86,7 @@ const ADMIN_GROUP: { title: string; items: NavItem[] } = {
     { to: '/admin/cancellations', label: 'Cancellations', icon: ClipboardX },
     { to: '/admin/users', label: 'Users', icon: Users },
     { to: '/admin/sellers', label: 'Sellers', icon: UserCheck },
+    { to: '/admin/questions', label: 'Product Q&A', icon: MessagesSquare },
     { to: '/admin/coupons', label: 'Coupons', icon: TicketPercent },
     { to: '/admin/announcements', label: 'Announcements', icon: Megaphone },
     { to: '/admin/emails', label: 'Email delivery', icon: MailCheck },
@@ -111,6 +115,7 @@ const SELLER_GROUP: { title: string; items: NavItem[] } = {
     { to: '/seller/products', label: 'My products', icon: Boxes },
     { to: '/seller/orders', label: 'Shop orders', icon: ClipboardCheck },
     { to: '/seller/messages', label: 'Customer messages', icon: MessageSquareText },
+    { to: '/seller/questions', label: 'Product questions', icon: MessageCircleQuestion },
     { to: '/seller/notifications', label: 'Notifications', icon: Bell },
     { to: '/seller/notes', label: 'Customer notes', icon: NotebookPen },
     { to: '/seller/inventory', label: 'Stock history', icon: History },
@@ -120,7 +125,9 @@ const SELLER_GROUP: { title: string; items: NavItem[] } = {
 
 /** Sellers have one list for what they sell and what they buy, in their Seller Center. */
 // Only customer accounts message shops: a seller's messages are the shop's.
-const SELLER_SHOPPING = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.to !== '/account/notifications' && i.to !== '/account/messages') }));
+// Questions are asked by customers; sellers answer them in Seller Center.
+const SELLER_ONLY_ELSEWHERE = ['/account/notifications', '/account/messages', '/account/questions'];
+const SELLER_SHOPPING = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !SELLER_ONLY_ELSEWHERE.includes(i.to)) }));
 
 const ALL_ITEMS = [...NAV_GROUPS, ADMIN_GROUP, ADMIN_ACCOUNT_GROUP, SELLER_GROUP].flatMap((g) => g.items);
 

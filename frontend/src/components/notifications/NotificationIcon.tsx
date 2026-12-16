@@ -1,6 +1,8 @@
 import {
   DatabaseBackup,
   MessageSquareText,
+  MessageCircleQuestion,
+  MessageSquareReply,
   Ban,
   BadgeCheck,
   Banknote,
@@ -66,6 +68,8 @@ const LOOKS: Record<NotificationType, [LucideIcon, Tone]> = {
   new_review: [Star, 'warning'],
   new_follower: [UserPlus, 'primary'],
   new_message: [MessageSquareText, 'primary'],
+  new_question: [MessageCircleQuestion, 'primary'],
+  question_answered: [MessageSquareReply, 'success'],
   promotion: [Megaphone, 'primary'],
   system_update: [Info, 'info'],
 };

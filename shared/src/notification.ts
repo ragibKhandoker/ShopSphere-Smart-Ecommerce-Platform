@@ -40,6 +40,9 @@ export type NotificationType =
   | 'welcome'
   | 'new_review'
   | 'new_follower'
+  // product Q&A: a question for the seller (or ShopSphere), an answer for the customer
+  | 'new_question'
+  | 'question_answered'
   // chat: the first unread message of a conversation
   | 'new_message'
   // announcements from the ShopSphere team (POST /admin/announcements)
