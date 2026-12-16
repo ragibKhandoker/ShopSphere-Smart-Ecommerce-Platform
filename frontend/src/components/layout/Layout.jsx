@@ -11,7 +11,7 @@ import NavBar from './NavBar.jsx';
 import TopBar from './TopBar.jsx';
 
 // Sign-in / register pages show no store header or footer: the card carries the logo and a way back.
-const AUTH_PATHS = ['/login', '/register', '/forgot-password'];
+const AUTH_PATHS = ['/login', '/register', '/forgot-password', '/restore-account'];
 
 export default function Layout() {
   const [menuOpen, setMenuOpen] = useState(false);

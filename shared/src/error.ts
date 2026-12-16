@@ -1,3 +1,4 @@
+import type { ClosureDependency, PendingDeletionInfo } from './accountData.ts';
 import type { PendingVerification } from './auth.ts';
 import type { IsoDate } from './common.ts';
 import type { CurrentPrice } from './order.ts';
@@ -26,6 +27,7 @@ type SessionCode =
   | 'USER_NOT_FOUND'
   | 'ACCOUNT_DISABLED'
   | 'SESSION_REVOKED'
+  | 'ACCOUNT_PENDING_DELETION' // 401 here; 403 with `pendingDeletion` when signing in
   | 'REFRESH_TOKEN_MISSING'
   | 'REFRESH_TOKEN_INVALID'
   | 'REFRESH_TOKEN_EXPIRED'
@@ -111,8 +113,19 @@ type CouponCode =
   | 'COUPON_NOT_ELIGIBLE'
   | 'COUPON_NOT_APPLICABLE';
 
+/** Account data download and account closing (docs/ACCOUNT_DATA.md). */
+type AccountDataCode =
+  | 'EXPORT_IN_PROGRESS' // 409: one export at a time
+  | 'EXPORT_LIMIT' // 429, with `retryAfter`
+  | 'EXPORT_NOT_READY' // 409
+  | 'EXPORT_EXPIRED' // 410
+  | 'CLOSURE_BLOCKED' // 409, with `dependencies`
+  | 'CLOSURE_PENDING' // 409: already waiting to be deleted
+  | 'RESTORE_TOKEN_INVALID' // 400: sign in again to get a new one
+  | 'DELETION_NOT_RETRYABLE'; // 409
+
 /** Every reason the API can give for refusing a request. */
-export type ApiErrorCode = GeneralCode | SessionCode | SignInCode | EmailCodeCode | CatalogCode | UploadCode | CouponCode;
+export type ApiErrorCode = GeneralCode | SessionCode | SignInCode | EmailCodeCode | CatalogCode | UploadCode | CouponCode | AccountDataCode;
 
 /** Facts that come with certain codes. */
 export interface ApiErrorDetails {
@@ -132,6 +145,10 @@ export interface ApiErrorDetails {
   sellerStatus?: SellerStatus;
   childCount?: number;
   productCount?: number;
+  /** ACCOUNT_PENDING_DELETION when signing in: how to cancel the deletion. */
+  pendingDeletion?: PendingDeletionInfo;
+  /** CLOSURE_BLOCKED: what has to be settled first. */
+  dependencies?: ClosureDependency[];
 }
 
 /** The body of every failed request (status 400 and up). */

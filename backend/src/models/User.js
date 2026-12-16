@@ -233,6 +233,18 @@ const userSchema = new mongoose.Schema(
       type: Date,
       select: false,
     },
+    // Closing the account (services/accountClosure.ts): set while it waits to be deleted. Nobody can sign
+    // in meanwhile; a sign-in with the right password offers to cancel instead.
+    deletionScheduledAt: {
+      type: Date,
+      default: null,
+    },
+    // Set when the account was deleted. What is left is an anonymized record that keeps the orders it
+    // placed meaningful: no name, email, phone, password or addresses.
+    deletedAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,
@@ -273,6 +285,8 @@ userSchema.index({ role: 1, createdAt: -1 });
 userSchema.index({ isActive: 1, createdAt: -1 });
 userSchema.index({ lastLoginAt: -1 });
 userSchema.index({ name: 1 });
+// Accounts waiting to be deleted (services/accountClosure.ts).
+userSchema.index({ deletionScheduledAt: 1 }, { sparse: true });
 // One shop per name; admin list of seller applications by status.
 userSchema.index({ 'seller.slug': 1 }, { unique: true, sparse: true });
 userSchema.index({ 'seller.nameKey': 1 }, { unique: true, sparse: true });

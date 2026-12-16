@@ -70,9 +70,9 @@ export const COOKIE_CATEGORIES: CookieCategory[] = [
         party: 'First-party',
       },
       {
-        name: 'ss_pending_signup, ss_pending_reset, ss_pending_two_factor, ss_signin_pause, ss_wishlist_wanted',
+        name: 'ss_pending_signup, ss_pending_reset, ss_pending_two_factor, ss_pending_restore, ss_account_closed, ss_signin_pause, ss_wishlist_wanted',
         kind: 'Session storage',
-        purpose: 'Where you are in signing up, resetting a password or a two-step sign-in, and the item to save after you sign in.',
+        purpose: 'Where you are in signing up, resetting a password, a two-step sign-in or keeping a closed account, and the item to save after you sign in.',
         duration: 'Until you close the tab',
         party: 'First-party',
       },

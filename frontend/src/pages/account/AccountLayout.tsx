@@ -18,6 +18,8 @@ import {
   MapPin,
   MailCheck,
   Cookie,
+  DatabaseBackup,
+  UserX,
   Megaphone,
   MessageSquareText,
   NotebookPen,
@@ -64,6 +66,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { to: '/account/profile', label: 'Profile information', icon: UserRound },
       { to: '/account/addresses', label: 'Saved addresses', icon: MapPin },
       { to: '/account/security', label: 'Password & security', icon: ShieldCheck },
+      { to: '/account/privacy', label: 'Privacy & data', icon: DatabaseBackup },
     ],
   },
 ];
@@ -82,6 +85,7 @@ const ADMIN_GROUP: { title: string; items: NavItem[] } = {
     { to: '/admin/announcements', label: 'Announcements', icon: Megaphone },
     { to: '/admin/emails', label: 'Email delivery', icon: MailCheck },
     { to: '/admin/consent', label: 'Cookie consent', icon: Cookie },
+    { to: '/admin/account-deletions', label: 'Account deletions', icon: UserX },
   ],
 };
 
@@ -92,6 +96,7 @@ const ADMIN_ACCOUNT_GROUP: { title: string; items: NavItem[] } = {
     { to: '/admin/profile', label: 'Admin profile', icon: UserCog },
     { to: '/account/notifications', label: 'Notifications', icon: Bell },
     { to: '/account/security', label: 'Password & security', icon: ShieldCheck },
+    { to: '/account/privacy', label: 'Privacy & data', icon: DatabaseBackup },
   ],
 };
 

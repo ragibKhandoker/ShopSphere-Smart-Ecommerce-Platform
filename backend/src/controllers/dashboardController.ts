@@ -198,7 +198,7 @@ const customerStats = async (w: Window, now: Date) => {
   });
 
   const [facets] = (await User.aggregate([
-    { $match: { role: 'customer' } },
+    { $match: { role: 'customer', deletedAt: null } },
     {
       $facet: {
         total: [{ $count: 'n' }],

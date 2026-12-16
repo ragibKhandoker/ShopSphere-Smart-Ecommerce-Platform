@@ -1,6 +1,15 @@
 import type { EmailType } from '@shopsphere/shared';
 import { securityAlertEmail, welcomeEmail } from './accountEmails.ts';
 import { cancellationEmail } from './cancellationEmails.ts';
+import {
+  closureCancelledEmail,
+  closureCompletedEmail,
+  closureReminderEmail,
+  closureRequestedEmail,
+  dataExportFailedEmail,
+  dataExportReadyEmail,
+  dataExportRequestedEmail,
+} from './privacyEmails.ts';
 import { newOrderEmail, orderConfirmationEmail, orderShippedEmail, orderStatusEmail, packageUpdateEmail, paymentConfirmationEmail } from './orderEmails.ts';
 
 // Every email the queue can send, by the name stored with the job. Each takes plain data and returns
@@ -15,6 +24,13 @@ export const EMAIL_TEMPLATES = {
   orderStatus: orderStatusEmail,
   packageUpdate: packageUpdateEmail,
   cancellation: cancellationEmail,
+  dataExportRequested: dataExportRequestedEmail,
+  dataExportReady: dataExportReadyEmail,
+  dataExportFailed: dataExportFailedEmail,
+  closureRequested: closureRequestedEmail,
+  closureReminder: closureReminderEmail,
+  closureCompleted: closureCompletedEmail,
+  closureCancelled: closureCancelledEmail,
 };
 
 export type EmailTemplate = keyof typeof EMAIL_TEMPLATES;
@@ -40,6 +56,13 @@ const TEMPLATE_TYPES: Record<EmailTemplate, EmailType> = {
   orderStatus: 'order_update',
   packageUpdate: 'order_update',
   cancellation: 'order_cancelled',
+  dataExportRequested: 'account_data',
+  dataExportReady: 'account_data',
+  dataExportFailed: 'account_data',
+  closureRequested: 'account_closure',
+  closureReminder: 'account_closure',
+  closureCompleted: 'account_closure',
+  closureCancelled: 'account_closure',
 };
 
 const STEP_TYPES: Partial<Record<string, EmailType>> = {

@@ -118,9 +118,9 @@ export const refresh = async (req: Request, res: Reply<RefreshResponse>) => {
     return sessionEnded(res, REFRESH_FAILURES[result.reason]);
   }
 
-  const user = await User.findById(result.userId).select('_id role isActive').lean();
-  if (!user || user.isActive === false) {
-    await revokeFamily(result.sessionId, 'account_disabled');
+  const user = await User.findById(result.userId).select('_id role isActive deletionScheduledAt deletedAt').lean();
+  if (!user || user.isActive === false || user.deletionScheduledAt || user.deletedAt) {
+    await revokeFamily(result.sessionId, user?.deletionScheduledAt || user?.deletedAt ? 'account_closed' : 'account_disabled');
     return sessionEnded(res, 'ACCOUNT_DISABLED', 'This account is no longer active.');
   }
 

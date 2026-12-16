@@ -17,7 +17,14 @@ type AuthedRequest = Request & { user?: AuthUser };
 // Every 401 carries a machine-readable `code`. The frontend renews the access token on
 // TOKEN_EXPIRED / TOKEN_INVALID / NO_TOKEN and signs out on the others.
 
-export type AuthFailureCode = 'NO_TOKEN' | 'TOKEN_EXPIRED' | 'TOKEN_INVALID' | 'USER_NOT_FOUND' | 'ACCOUNT_DISABLED' | 'SESSION_REVOKED';
+export type AuthFailureCode =
+  | 'NO_TOKEN'
+  | 'TOKEN_EXPIRED'
+  | 'TOKEN_INVALID'
+  | 'USER_NOT_FOUND'
+  | 'ACCOUNT_DISABLED'
+  | 'SESSION_REVOKED'
+  | 'ACCOUNT_PENDING_DELETION';
 
 export type AuthResult =
   | { ok: true; user: AuthUser; expiresAt: number }
@@ -42,11 +49,13 @@ export const authenticateAccessToken = async (token: string | undefined): Promis
   // The account may have been deleted or deactivated, or the session signed out, after the
   // token was issued.
   const [user, sessionActive] = await Promise.all([
-    User.findById(payload.sub).select('_id role isActive').lean(),
+    User.findById(payload.sub).select('_id role isActive deletionScheduledAt deletedAt').lean(),
     isSessionActive(payload.sid),
   ]);
-  if (!user) return { ok: false, code: 'USER_NOT_FOUND', message: 'Not authorized: user no longer exists' };
+  if (!user || user.deletedAt) return { ok: false, code: 'USER_NOT_FOUND', message: 'Not authorized: user no longer exists' };
   if (user.isActive === false) return { ok: false, code: 'ACCOUNT_DISABLED', message: 'This account has been blocked' };
+  // Closed, waiting for deletion (services/accountClosure.ts): its sessions were ended, this is in case one slipped through.
+  if (user.deletionScheduledAt) return { ok: false, code: 'ACCOUNT_PENDING_DELETION', message: 'This account is scheduled for deletion' };
   if (!sessionActive) return { ok: false, code: 'SESSION_REVOKED', message: 'You have been signed out. Please sign in again' };
 
   return {

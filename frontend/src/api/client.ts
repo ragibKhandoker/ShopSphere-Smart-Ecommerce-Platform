@@ -59,7 +59,7 @@ export class ApiError extends Error {
 const NO_RETRY = new Set(['/auth/login', '/auth/register', '/auth/verify-otp', '/auth/resend-otp', '/auth/google', '/auth/refresh', '/auth/logout']);
 // 401 codes a new access token can fix, and codes meaning the session is gone for good.
 const RENEWABLE: ApiErrorCode[] = ['TOKEN_EXPIRED', 'TOKEN_INVALID', 'NO_TOKEN'];
-const SESSION_GONE: ApiErrorCode[] = ['SESSION_REVOKED', 'ACCOUNT_DISABLED', 'USER_NOT_FOUND'];
+const SESSION_GONE: ApiErrorCode[] = ['SESSION_REVOKED', 'ACCOUNT_DISABLED', 'USER_NOT_FOUND', 'ACCOUNT_PENDING_DELETION'];
 
 export const isRenewable = (code?: ApiErrorCode) => code !== undefined && RENEWABLE.includes(code);
 export const isSessionGone = (code?: ApiErrorCode) => code !== undefined && SESSION_GONE.includes(code);
@@ -86,8 +86,8 @@ export const unreachable = () => new ApiError('Can’t reach the server. Check y
 
 const errorBody = (res: Response): Promise<Partial<ApiErrorBody>> => res.json().catch(() => ({}));
 
-/** Calls the API and resolves with its answer: T is the endpoint's response type in the contract. */
-export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+/** One call, renewed once with the refresh cookie when the access token has expired. */
+async function fetchSignedIn(path: string, options: RequestInit): Promise<Response> {
   let res = await fetchOnce(path, options);
 
   if (res.status === 401 && !NO_RETRY.has(path) && (accessToken.get() || sessionHint.has())) {
@@ -105,6 +105,12 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
       endSession(sessionEndReason(code));
     }
   }
+  return res;
+}
+
+/** Calls the API and resolves with its answer: T is the endpoint's response type in the contract. */
+export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const res = await fetchSignedIn(path, options);
 
   // Anything but JSON (e.g. a host's HTML page when the API isn't reachable at this URL)
   // is a failed call, never data: callers would otherwise get {} where they expect a list.
@@ -119,6 +125,23 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
     throw new ApiError(data.message || `Request failed (${res.status})`, res.status, data);
   }
   return res.json().catch(() => ({}));
+}
+
+/** A file from the API (e.g. a data download): its bytes and the name the server gave it. */
+export async function requestFile(path: string): Promise<{ blob: Blob; fileName: string }> {
+  let res;
+  try {
+    res = await fetchSignedIn(path, { headers: { Accept: '*/*' } });
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    throw unreachable();
+  }
+  if (!res.ok) {
+    const data = (res.headers.get('content-type') || '').includes('application/json') ? await errorBody(res) : {};
+    throw new ApiError(data.message || `Download failed (${res.status})`, res.status, data);
+  }
+  const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') || '')?.[1] ?? 'download';
+  return { blob: await res.blob(), fileName: name };
 }
 
 /** A call with a JSON body. Type the body with its request type where the function takes it. */

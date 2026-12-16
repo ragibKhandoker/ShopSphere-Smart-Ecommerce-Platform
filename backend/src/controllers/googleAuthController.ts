@@ -11,6 +11,7 @@ import { fail, type Reply } from '../utils/apiResponse.ts';
 import { googleLoginRequest } from '../validators/authValidator.ts';
 import { openSession, signedInBody } from './sessionController.ts';
 import { askForCode } from './twoFactorController.ts';
+import { refusePendingDeletion } from './accountClosureController.ts';
 
 let client: OAuth2Client | undefined;
 const getClient = () => (client ??= new OAuth2Client());
@@ -93,6 +94,8 @@ export const googleAuth = async (req: Request, res: Reply<GoogleLoginResponse>) 
   }
 
   if (user.twoFactorEnabled) return askForCode(res, user);
+
+  if (user.deletionScheduledAt) return refusePendingDeletion(res, user);
 
   const accessToken = await openSession(req, res, user, { newAccount: isNewUser });
   res

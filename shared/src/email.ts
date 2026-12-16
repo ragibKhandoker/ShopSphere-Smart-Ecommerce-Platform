@@ -16,7 +16,9 @@ export type EmailType =
   | 'cancellation_request'
   | 'seller_new_order'
   | 'welcome'
-  | 'security';
+  | 'security'
+  | 'account_data'
+  | 'account_closure';
 
 /**
  * pending: waiting to be sent (also between tries). sending: being sent right now. sent: the mail server

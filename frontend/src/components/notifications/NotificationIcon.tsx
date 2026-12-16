@@ -1,4 +1,5 @@
 import {
+  DatabaseBackup,
   MessageSquareText,
   Ban,
   BadgeCheck,
@@ -60,6 +61,7 @@ const LOOKS: Record<NotificationType, [LucideIcon, Tone]> = {
   profile_updated: [UserRound, 'info'],
   email_verified: [MailCheck, 'success'],
   security_alert: [ShieldAlert, 'warning'],
+  data_export: [DatabaseBackup, 'info'],
   welcome: [Gift, 'primary'],
   new_review: [Star, 'warning'],
   new_follower: [UserPlus, 'primary'],

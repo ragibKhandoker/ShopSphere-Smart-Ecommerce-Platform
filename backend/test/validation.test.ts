@@ -187,6 +187,7 @@ const ROUTERS: Record<string, string> = {
   '/api/testimonials': 'testimonialRoutes.js',
   '/api/newsletter': 'newsletterRoutes.js',
   '/api/consent': 'consentRoutes.ts',
+  '/api/account': 'accountRoutes.ts',
   // Serves files; it only accepts the file names this app makes (see the file itself).
   '/api/uploads/products': 'uploadRoutes.ts',
 };
@@ -246,6 +247,13 @@ const NO_INPUT = [
   'GET /api/categories',
   'GET /api/categories/tree',
   'GET /api/testimonials',
+  'GET /api/account/data-export/status',
+  'GET /api/account/data-export/history',
+  'GET /api/account/closure/dependencies',
+  // The code goes to the account's own address.
+  'POST /api/account/closure/code',
+  'GET /api/account/closure/status',
+  'GET /api/admin/account-deletions/stats',
 ];
 // They change something, but everything they need is in the URL.
 const NO_BODY = [
@@ -258,6 +266,8 @@ const NO_BODY = [
   'PATCH /api/chat/conversations/:id/',
   // Sends a failed email again: which one is in the URL.
   'POST /api/admin/email-logs/:id/retry',
+  // Starts a failed deletion again: which one is in the URL.
+  'POST /api/admin/account-deletions/:id/retry',
   // Unblocks the account in the URL.
   'PATCH /api/admin/users/:id/unblock',
   // A photo: checked by services/imageStorage.ts.

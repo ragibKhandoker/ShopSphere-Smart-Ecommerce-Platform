@@ -35,6 +35,8 @@ export const findStore = async (slug: string) =>
     role: 'seller',
     isActive: { $ne: false },
     'seller.status': 'approved',
+    // Closed, waiting to be deleted: the shop is hidden too.
+    deletionScheduledAt: null,
     $or: [{ 'seller.slug': slug }, { 'seller.previousSlugs': slug }],
   })
     .select('createdAt seller')

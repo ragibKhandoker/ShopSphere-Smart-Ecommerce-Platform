@@ -9,6 +9,7 @@ import { attachRealtime } from './src/config/socket.ts';
 import { uploadConfig } from './src/config/uploadConfig.ts';
 import seedIfEmpty from './src/seed/seedIfEmpty.js';
 import { linkProductsToCategories } from './src/services/categoryTree.ts';
+import { startAccountJobs } from './src/services/accountJobs.ts';
 import { sendsHere, startEmailWorker } from './src/services/emailService.ts';
 import { addMissingFulfillments } from './src/services/fulfillments.ts';
 import { finishRestocks } from './src/services/inventory.ts';
@@ -93,7 +94,12 @@ const start = async () => {
         send: sendsHere(),
       });
       console.log(` ➜  Emails:      ${sendsHere() ? 'sent by this server, in the background' : 'queued here, sent by the email worker'}`);
-      stopGracefully(server, stopEmails);
+      // Data downloads, their expiry, and the deletion of closed accounts after the grace period.
+      const stopAccountJobs = startAccountJobs();
+      stopGracefully(server, async () => {
+        await stopAccountJobs();
+        await stopEmails();
+      });
     });
   } catch (err) {
     console.error('\n======================================================');

@@ -13,6 +13,8 @@ const LoginPage = lazy(() => import('./pages/LoginPage.jsx'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage.tsx'));
 const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage.tsx'));
 const TwoFactorPage = lazy(() => import('./pages/TwoFactorPage.tsx'));
+const RestoreAccountPage = lazy(() => import('./pages/RestoreAccountPage.tsx'));
+const AccountClosedPage = lazy(() => import('./pages/AccountClosedPage.tsx'));
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage.tsx'));
 const StorePage = lazy(() => import('./pages/StorePage.tsx'));
 const ProductPage = lazy(() => import('./pages/ProductPage.jsx'));
@@ -23,6 +25,7 @@ const NotificationHistoryPage = lazy(() => import('./pages/NotificationHistoryPa
 const MessagesPage = lazy(() => import('./pages/MessagesPage.tsx'));
 const WishlistPage = lazy(() => import('./pages/WishlistPage.tsx'));
 const AccountSecurity = lazy(() => import('./pages/account/AccountSecurity.tsx'));
+const PrivacyDataPage = lazy(() => import('./pages/account/PrivacyDataPage.tsx'));
 const ProfileForm = lazy(() => import('./components/account/ProfileForm.tsx'));
 const AddressBook = lazy(() => import('./components/account/AddressBook.tsx'));
 const MyCancellationsPage = lazy(() => import('./pages/orders/MyCancellationsPage.tsx'));
@@ -56,6 +59,7 @@ const SellerShop = lazy(() => import('./pages/seller/SellerShop.tsx'));
 const CookiePolicyPage = lazy(() => import('./pages/CookiePolicyPage.tsx'));
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage.tsx'));
 const AdminConsentPage = lazy(() => import('./pages/admin/AdminConsentPage.tsx'));
+const AdminAccountDeletionsPage = lazy(() => import('./pages/admin/AdminAccountDeletionsPage.tsx'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'));
 
 function ScrollToTop() {
@@ -81,11 +85,13 @@ export default function App() {
           <Route path="product/:id" element={<ProductPage />} />
           <Route path="cookie-policy" element={<CookiePolicyPage />} />
           <Route path="privacy-policy" element={<PrivacyPolicyPage />} />
+          <Route path="account-closed" element={<AccountClosedPage />} />
           <Route element={<GuestRoute />}>
             <Route path="login" element={<LoginPage />} />
             <Route path="register" element={<RegisterPage />} />
             <Route path="verify-email" element={<VerifyEmailPage />} />
             <Route path="verify-identity" element={<TwoFactorPage />} />
+            <Route path="restore-account" element={<RestoreAccountPage />} />
             <Route path="forgot-password" element={<ForgotPasswordPage />} />
           </Route>
           <Route element={<ProtectedRoute />}>
@@ -104,6 +110,7 @@ export default function App() {
                 <Route path="notifications" element={<NotificationHistoryPage />} />
                 <Route path="addresses" element={<AddressBook />} />
                 <Route path="security" element={<AccountSecurity />} />
+                <Route path="privacy" element={<PrivacyDataPage />} />
               </Route>
               <Route path="wishlist" element={<WishlistPage />} />
               <Route path="my-orders" element={<MyOrdersPage />} />
@@ -128,6 +135,7 @@ export default function App() {
                 <Route path="admin/announcements" element={<AdminAnnouncementsPage />} />
                 <Route path="admin/emails" element={<AdminEmailsPage />} />
                 <Route path="admin/consent" element={<AdminConsentPage />} />
+                <Route path="admin/account-deletions" element={<AdminAccountDeletionsPage />} />
                 <Route path="admin/categories" element={<AdminCategoriesPage />} />
                 <Route path="admin/categories/new" element={<AdminCategoryFormPage />} />
                 <Route path="admin/categories/:id/edit" element={<AdminCategoryFormPage />} />

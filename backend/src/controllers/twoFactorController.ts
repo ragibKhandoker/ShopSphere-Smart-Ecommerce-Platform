@@ -10,6 +10,7 @@ import { waitMessage } from '../utils/otp.ts';
 import { resendTwoFactorRequest, twoFactorPasswordRequest, verifyTwoFactorRequest } from '../validators/twoFactorValidator.ts';
 import { userResponse } from './authController.ts';
 import { openSession, signedInBody } from './sessionController.ts';
+import { refusePendingDeletion } from './accountClosureController.ts';
 
 // Optional two-step sign-in by email code (docs/TWO_FACTOR.md):
 //
@@ -29,7 +30,7 @@ const currentUserId = (req: Request) => (req as Request & { user: AuthUser }).us
 const userNotFound = (res: Response) => fail(res, 404, 'USER_NOT_FOUND', 'User not found');
 
 /** Every way a code was not sent. */
-const notSent = (res: Response, result: Exclude<SendResult, { status: 'sent' }>) => {
+export const notSent = (res: Response, result: Exclude<SendResult, { status: 'sent' }>) => {
   if (result.status === 'blocked') {
     const retryAfter = Math.max(1, Math.ceil(result.block.wait / 1000));
     res.set('Retry-After', String(retryAfter));
@@ -43,7 +44,7 @@ const challengeGone = (res: Response) =>
   fail(res, 400, 'SESSION_INVALID', 'This verification has expired. Please enter your password again.');
 
 /** Every way a code was not accepted. */
-const notAccepted = (res: Response, result: Exclude<AnswerResult, { status: 'correct' }>) => {
+export const notAccepted = (res: Response, result: Exclude<AnswerResult, { status: 'correct' }>) => {
   switch (result.status) {
     case 'wrong': {
       const { attemptsLeft } = result;
@@ -93,6 +94,7 @@ export const verifyTwoFactor = async (req: Request, res: Reply<SignedInResponse>
   if (user.isActive === false) {
     return fail(res, 403, 'ACCOUNT_DISABLED', 'This account has been blocked. Please contact support.');
   }
+  if (user.deletionScheduledAt) return refusePendingDeletion(res, user);
 
   const accessToken = await openSession(req, res, user, { persistent: result.persistent });
   res.json(signedInBody('Login successful', accessToken, user));

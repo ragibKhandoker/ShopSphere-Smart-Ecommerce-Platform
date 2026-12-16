@@ -35,6 +35,7 @@ export const NOTIFICATION_TYPES: Record<NotificationType, NotificationCategory> 
   profile_updated: 'account',
   email_verified: 'account',
   security_alert: 'account',
+  data_export: 'account',
   welcome: 'marketplace',
   new_review: 'marketplace',
   new_follower: 'marketplace',

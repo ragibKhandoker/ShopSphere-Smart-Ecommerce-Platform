@@ -35,6 +35,7 @@ export type NotificationType =
   | 'profile_updated'
   | 'email_verified'
   | 'security_alert'
+  | 'data_export'
   // marketplace
   | 'welcome'
   | 'new_review'

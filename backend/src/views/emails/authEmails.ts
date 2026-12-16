@@ -190,19 +190,24 @@ export const confirmEmailCodeEmail = ({ name, otp, expiresInMinutes }: Omit<OtpE
 };
 
 interface TwoStepEmailInput extends Omit<OtpEmailInput, 'role'> {
-  purpose: 'login' | 'enable';
+  purpose: 'login' | 'enable' | 'close';
 }
 
 /** The 6-digit code of two-step sign-in: to sign in, or to turn it on. */
 export const twoStepCodeEmail = ({ name, otp, expiresInMinutes, purpose }: TwoStepEmailInput) => {
   const signingIn = purpose === 'login';
-  const title = signingIn ? 'Finish signing in' : 'Turn on two-step sign-in';
+  const closing = purpose === 'close';
+  const title = signingIn ? 'Finish signing in' : closing ? 'Confirm closing your account' : 'Turn on two-step sign-in';
   const intro = signingIn
     ? `Enter this code to finish signing in to your ${BRAND} account:`
-    : `Enter this code on your ${BRAND} account page to turn on two-step sign-in. After that, every sign-in takes a code like this one:`;
+    : closing
+      ? `Enter this code on your ${BRAND} account page to confirm that you want to close your account. Nothing is closed until you enter it:`
+      : `Enter this code on your ${BRAND} account page to turn on two-step sign-in. After that, every sign-in takes a code like this one:`;
   const warning = signingIn
     ? 'Someone else may know your password. Do not share this code, and reset your password right away. They can’t get in without the code.'
-    : 'Someone is signed in to your account and knows your password. Do not share this code, and reset your password right away.';
+    : closing
+      ? 'Someone is signed in to your account and is trying to close it. Do not share this code, and reset your password right away.'
+      : 'Someone is signed in to your account and knows your password. Do not share this code, and reset your password right away.';
 
   const body = `
     <h1 style="margin:0 0 12px;font-size:22px;line-height:30px;color:#0F172A;">${title}</h1>
@@ -217,11 +222,15 @@ export const twoStepCodeEmail = ({ name, otp, expiresInMinutes, purpose }: TwoSt
     <p style="margin:0;font-size:15px;line-height:23px;">Thank you,<br>The ${BRAND} team</p>`;
 
   return {
-    subject: signingIn ? 'Your Two-Step Login Verification Code' : 'Your Two-Step Sign-In Setup Code',
+    subject: signingIn ? 'Your Two-Step Login Verification Code' : closing ? 'Your Account Closing Verification Code' : 'Your Two-Step Sign-In Setup Code',
     html: layout({
       preheader: `Your code is ${otp}. It expires in ${minutes(expiresInMinutes)}.`,
       body,
-      reason: signingIn ? `a sign-in to your ${BRAND} account is waiting for this code` : `two-step sign-in is being set up on your ${BRAND} account`,
+      reason: signingIn
+        ? `a sign-in to your ${BRAND} account is waiting for this code`
+        : closing
+          ? `a request to close your ${BRAND} account is waiting for this code`
+          : `two-step sign-in is being set up on your ${BRAND} account`,
     }),
     text: [
       `Hello ${firstName(name)},`,

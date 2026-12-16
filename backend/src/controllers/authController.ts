@@ -11,6 +11,7 @@ import { loginRequest } from '../validators/authValidator.ts';
 import { pendingSignInReply } from './registrationController.ts';
 import { openSession, signedInBody } from './sessionController.ts';
 import { askForCode } from './twoFactorController.ts';
+import { refusePendingDeletion } from './accountClosureController.ts';
 
 // Compared against when the email doesn't exist, so a failed login takes the same time
 // whether or not the account exists (prevents discovering registered emails by timing).
@@ -169,6 +170,8 @@ export const login = async (req: Request, res: Reply<LoginResponse>) => {
   }
 
   if (user.twoFactorEnabled) return askForCode(res, user, { persistent: data.remember });
+
+  if (user.deletionScheduledAt) return refusePendingDeletion(res, user);
 
   const accessToken = await openSession(req, res, user, { persistent: data.remember });
   res.json(signedInBody('Login successful', accessToken, user));

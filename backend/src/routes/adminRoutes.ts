@@ -17,6 +17,12 @@ import { getCouponSettings, listCoupons, updateCouponSettings } from '../control
 import { getDashboardStats } from '../controllers/dashboardController.ts';
 import { getEmailLogById, getEmailLogs, getEmailLogStats, retryEmail } from '../controllers/emailLogController.ts';
 import {
+  getAccountDeletion,
+  getAccountDeletions,
+  getAccountDeletionStats,
+  retryAccountDeletion,
+} from '../controllers/adminAccountDeletionController.ts';
+import {
   createPromoCode,
   deletePromoCode,
   getPromoCode,
@@ -27,7 +33,7 @@ import {
   updatePromoCode,
 } from '../controllers/promoCodeController.ts';
 import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
-import { announcementLimiter, emailRetryLimiter, orderCancelLimiter, userStatusLimiter } from '../middleware/rateLimitMiddleware.ts';
+import { announcementLimiter, deletionRetryLimiter, emailRetryLimiter, orderCancelLimiter, userStatusLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
 import { blockUserRequest, listUsersRequest, userRequest } from '../validators/adminUserValidator.ts';
 import { listConsentRequest } from '../validators/consentValidator.ts';
@@ -44,6 +50,7 @@ import { categoryRequest } from '../validators/categoryValidator.ts';
 import { couponSettingsRequest, listCouponsRequest } from '../validators/couponValidator.ts';
 import { dashboardStatsRequest } from '../validators/dashboardValidator.ts';
 import { emailLogRequest, listEmailLogsRequest } from '../validators/emailLogValidator.ts';
+import { deletionRequest, listDeletionsRequest } from '../validators/accountDataValidator.ts';
 import { listAdminProductsRequest, productRequest } from '../validators/productValidator.ts';
 import {
   createPromoCodeRequest,
@@ -107,6 +114,13 @@ router.get('/email-logs', validateRequest(listEmailLogsRequest), getEmailLogs);
 router.get('/email-logs/statistics', getEmailLogStats);
 router.get('/email-logs/:id', validateRequest(emailLogRequest), getEmailLogById);
 router.post('/email-logs/:id/retry', emailRetryLimiter, validateRequest(emailLogRequest), retryEmail);
+
+// Closed accounts and their deletion (docs/ACCOUNT_DATA.md). Nothing deleted can be restored from here.
+router.get('/account-deletions', validateRequest(listDeletionsRequest), getAccountDeletions);
+// Before '/account-deletions/:id', so "stats" isn't read as an id.
+router.get('/account-deletions/stats', getAccountDeletionStats);
+router.get('/account-deletions/:id', validateRequest(deletionRequest), getAccountDeletion);
+router.post('/account-deletions/:id/retry', deletionRetryLimiter, validateRequest(deletionRequest), retryAccountDeletion);
 
 // Cancelling orders, refunds and stock movements (docs/CANCELLATIONS.md). The orders themselves: /api/orders.
 router.post('/orders/:id/cancel', orderCancelLimiter, validateRequest(adminCancelOrderRequest), adminCancelOrder);

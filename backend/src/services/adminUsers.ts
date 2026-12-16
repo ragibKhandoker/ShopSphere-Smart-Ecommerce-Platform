@@ -65,7 +65,8 @@ const active = { isActive: { $ne: false } };
 
 /** The database condition for the filters. Every value has been checked by the validator. */
 const filterFor = ({ search, status, role, registered, from, to, lastLogin }: UserFilters, now = Date.now()) => {
-  const and: Record<string, unknown>[] = [];
+  // Deleted accounts (services/accountClosure.ts) are anonymous records, not users any more.
+  const and: Record<string, unknown>[] = [{ deletedAt: null }];
   if (status !== 'all') and.push(status === 'blocked' ? blocked : active);
   if (role !== 'all') and.push({ role });
 
@@ -97,7 +98,7 @@ const filterFor = ({ search, status, role, registered, from, to, lastLogin }: Us
     else if (/^[0-9a-f]{6,23}$/.test(hex)) any.push({ $expr: { $regexMatch: { input: { $toString: '$_id' }, regex: `${hex}$` } } });
     and.push({ $or: any });
   }
-  return and.length ? { $and: and } : {};
+  return { $and: and };
 };
 
 const SORTS = {
@@ -130,6 +131,7 @@ export const listUsers = async (filters: UserFilters) => {
 export const userStats = async (): Promise<AdminUserStats> => {
   const since = new Date(today() - 29 * DAY_MS);
   const [row] = (await User.aggregate([
+    { $match: { deletedAt: null } },
     {
       $group: {
         _id: null,

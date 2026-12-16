@@ -22,6 +22,7 @@ export const REVOKE_REASONS = [
   'reuse_detected',
   'account_disabled',
   'device_revoked',
+  'account_closed',
 ] as const;
 export type RevokeReason = (typeof REVOKE_REASONS)[number];
 

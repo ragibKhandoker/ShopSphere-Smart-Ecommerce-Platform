@@ -631,7 +631,7 @@ const announcement = obj<Announcement>({
   sentBy: str,
   createdAt: iso,
 });
-const EMAIL_TYPES = ['order_received', 'order_confirmed', 'order_shipped', 'order_delivered', 'order_cancelled', 'order_update', 'payment_received', 'refund', 'cancellation_request', 'seller_new_order', 'welcome', 'security'] as const;
+const EMAIL_TYPES = ['order_received', 'order_confirmed', 'order_shipped', 'order_delivered', 'order_cancelled', 'order_update', 'payment_received', 'refund', 'cancellation_request', 'seller_new_order', 'welcome', 'security', 'account_data', 'account_closure'] as const;
 const emailLogFields = {
   id: str,
   type: oneOf(...EMAIL_TYPES),

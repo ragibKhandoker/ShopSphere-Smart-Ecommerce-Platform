@@ -6,6 +6,7 @@ import TwoFactorCodeForm from '../components/auth/TwoFactorCodeForm.tsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useShop } from '../context/ShopContext.tsx';
 import type { PendingTwoFactor } from '../types/account.ts';
+import { closedAccountRefusal } from '../utils/pendingRestore.ts';
 import { pendingTwoFactor } from '../utils/pendingTwoFactor.ts';
 import { signInGreeting } from '../utils/signInGreeting.ts';
 
@@ -30,7 +31,16 @@ export default function TwoFactorPage() {
   };
 
   const submit = async (code: string) => {
-    const user = await verifyTwoFactor({ challengeToken: pending.challengeToken, code });
+    let user;
+    try {
+      user = await verifyTwoFactor({ challengeToken: pending.challengeToken, code });
+    } catch (err) {
+      // The account is closed and waiting for deletion: the code proved who they are, offer to keep it.
+      if (!closedAccountRefusal(err)) throw err;
+      pendingTwoFactor.clear();
+      navigate('/restore-account', { replace: true, state: location.state });
+      return;
+    }
     pendingTwoFactor.clear();
     notify(...signInGreeting(user, signInType));
   };

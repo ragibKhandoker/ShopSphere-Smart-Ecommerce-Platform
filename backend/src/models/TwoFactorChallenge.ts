@@ -10,7 +10,7 @@ import mongoose from 'mongoose';
 // as a SHA-256 hash. A used row keeps only its counters, for the daily limit, and then deletes itself
 // via the TTL index on expiresAt.
 
-export const CHALLENGE_PURPOSES = ['login', 'enable'] as const;
+export const CHALLENGE_PURPOSES = ['login', 'enable', 'close'] as const;
 
 const twoFactorChallengeSchema = new mongoose.Schema(
   {

@@ -18,7 +18,7 @@ export const CSRF_HEADER = { 'X-Requested-With': 'XMLHttpRequest' } as const;
 /** expired: the session timed out or was never valid; revoked: signed out elsewhere / for safety. */
 export type SessionEndReason = 'expired' | 'revoked';
 
-const REVOKED_CODES: ApiErrorCode[] = ['SESSION_REVOKED', 'REFRESH_TOKEN_REUSED', 'ACCOUNT_DISABLED', 'USER_NOT_FOUND'];
+const REVOKED_CODES: ApiErrorCode[] = ['SESSION_REVOKED', 'REFRESH_TOKEN_REUSED', 'ACCOUNT_DISABLED', 'USER_NOT_FOUND', 'ACCOUNT_PENDING_DELETION'];
 
 type Listener = (reason: SessionEndReason) => void;
 const listeners = new Set<Listener>();

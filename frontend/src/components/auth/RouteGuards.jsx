@@ -1,6 +1,7 @@
 import { Loader2 } from 'lucide-react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { closedAccount } from '../../utils/pendingRestore.ts';
 
 const Checking = () => (
   <div className="container empty-state">
@@ -16,7 +17,11 @@ export function ProtectedRoute() {
   if (initializing) return <Checking />;
   // Admin pages open the form on its Admin option.
   const login = /^\/admin(\/|$)/.test(location.pathname) ? '/login?type=admin' : '/login';
-  if (!isAuthenticated) return <Navigate to={login} replace state={{ from: location }} />;
+  if (!isAuthenticated) {
+    // Just closed the account: its sessions ended, which is expected. Show the result, not the sign-in form.
+    if (closedAccount.get()) return <Navigate to="/account-closed" replace />;
+    return <Navigate to={login} replace state={{ from: location }} />;
+  }
   return <Outlet />;
 }
 

@@ -63,6 +63,10 @@ message limits (docs/CHAT.md, docs/NOTIFICATIONS.md).
 | `POST /api/coupons/validate` | 120 / 15 min | IP | `COUPON_CHECK_RATE_LIMIT` |
 | `POST /api/newsletter` | 10 / 15 min | IP | `NEWSLETTER_RATE_LIMIT` |
 | `POST /api/consent` (cookie choices, docs/COOKIE_CONSENT.md) | 60 / 15 min | IP | `CONSENT_RATE_LIMIT` |
+| Data downloads: requesting and fetching files (docs/ACCOUNT_DATA.md) | 30 / hour | account | `DATA_EXPORT_RATE_LIMIT` |
+| `POST /api/account/closure/code`, `/closure/request` | 10 / 15 min | account | `ACCOUNT_CLOSURE_RATE_LIMIT` |
+| `POST /api/account/closure/cancel` (not signed in) | 10 / 15 min | IP | `ACCOUNT_RESTORE_RATE_LIMIT` |
+| `POST /api/admin/account-deletions/:id/retry` | 30 / 15 min | account | `DELETION_RETRY_RATE_LIMIT` |
 | Products / categories (write) | 120 / 15 min | IP | `PRODUCT_WRITE_RATE_LIMIT`, `CATEGORY_WRITE_RATE_LIMIT` |
 | Wishlist (write) | 300 / 15 min | IP | `WISHLIST_WRITE_RATE_LIMIT` |
 | Reviews, shop settings, seller orders, notifications, chat, admin actions | see `.env.example` | account | `*_RATE_LIMIT` |

@@ -342,6 +342,17 @@ export const securityNotice = (event: SecurityEvent, device?: { userAgent: strin
   };
 };
 
+// ---------- Account data (services/dataExports.ts) ----------
+
+export const dataExportNotice = (ready: boolean, expiresAt?: Date): Notice => ({
+  type: 'data_export',
+  title: ready ? 'Your data is ready to download' : 'Your data export failed',
+  message: ready
+    ? `The copy of your account data is ready${expiresAt ? `. Download it before ${expiresAt.toLocaleDateString('en-GB', { dateStyle: 'medium', timeZone: 'Asia/Dhaka' })}` : ''}.`
+    : 'We couldn’t prepare the copy of your account data. Please request a new one.',
+  link: '/account/privacy',
+});
+
 // ---------- From the ShopSphere team ----------
 
 /** An offer or a notice about the site, written by an admin (services/announcements.ts). */

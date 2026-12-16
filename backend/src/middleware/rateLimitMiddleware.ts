@@ -333,3 +333,24 @@ export const newsletterLimiter = limiter(
 
 /** /api/consent: 60 per IP per 15 minutes. A visitor saves a decision now and then, not every second. */
 export const consentLimiter = limiter('CONSENT_RATE_LIMIT', 60, 'Too many requests. Please try again later.');
+
+// ---------- Account data and closing (docs/ACCOUNT_DATA.md) ----------
+
+/**
+ * POST /api/account/data-export and the downloads: 30 per account per hour. How many files can be made a
+ * day is DATA_EXPORT_DAILY_LIMIT (services/dataExports.ts); this one stops a script fetching the file over
+ * and over.
+ */
+export const dataExportLimiter = limiter('DATA_EXPORT_RATE_LIMIT', 30, 'Too many data download requests. Please wait a while and try again.', {
+  ...byAccount,
+  windowMs: 60 * 60_000,
+});
+
+/** Asking for a closing code and closing: 10 per account per 15 minutes, so the password can't be guessed. */
+export const closureLimiter = limiter('ACCOUNT_CLOSURE_RATE_LIMIT', 10, 'Too many attempts. Please wait 15 minutes and try again.', byAccount);
+
+/** POST /api/account/closure/cancel (not signed in): 10 per IP per 15 minutes. */
+export const restoreLimiter = limiter('ACCOUNT_RESTORE_RATE_LIMIT', 10, 'Too many attempts from this network. Please wait 15 minutes and try again.');
+
+/** POST /api/admin/account-deletions/:id/retry: 30 per admin per 15 minutes. */
+export const deletionRetryLimiter = limiter('DELETION_RETRY_RATE_LIMIT', 30, 'Too many retries in a short time. Please wait a few minutes.', byAccount);

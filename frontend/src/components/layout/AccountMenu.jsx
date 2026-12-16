@@ -156,6 +156,9 @@ export default function AccountMenu() {
               <Link to="/admin/consent" role="menuitem">
                 Cookie consent
               </Link>
+              <Link to="/admin/account-deletions" role="menuitem">
+                Account deletions
+              </Link>
             </>
           )}
           {user.role === 'seller' && (

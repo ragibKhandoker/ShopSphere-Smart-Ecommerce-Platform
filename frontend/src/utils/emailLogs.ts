@@ -15,6 +15,8 @@ export const EMAIL_TYPE_LABELS: Record<EmailType, string> = {
   seller_new_order: 'New order (seller)',
   welcome: 'Welcome',
   security: 'Security alert',
+  account_data: 'Account data',
+  account_closure: 'Account closure',
 };
 
 /** The four the customer gets about an order come first. */

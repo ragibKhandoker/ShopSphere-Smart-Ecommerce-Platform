@@ -14,6 +14,7 @@ import { pendingSignup } from '../utils/pendingSignup.ts';
 import { pendingTwoFactor, twoFactorCode } from '../utils/pendingTwoFactor.ts';
 import { signInGreeting } from '../utils/signInGreeting.ts';
 import { signInPause } from '../utils/signInPause.ts';
+import { closedAccountRefusal } from '../utils/pendingRestore.ts';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const IMAGE = 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1000&h=1400&fit=crop&auto=format&q=80';
@@ -130,6 +131,11 @@ export default function LoginPage() {
       // GuestRoute redirects as soon as they're signed in: sellers to the Seller Center,
       // everyone else back to where they came from.
     } catch (err) {
+      // A closed account waiting for deletion: offer to keep it.
+      if (closedAccountRefusal(err)) {
+        navigate('/restore-account', { state: location.state });
+        return;
+      }
       // Signed up but never entered the email code: finish that first.
       if (err.code === 'EMAIL_NOT_VERIFIED' && err.data?.verification) {
         const v = err.data.verification;
@@ -172,6 +178,10 @@ export default function LoginPage() {
         { title: isNewUser ? 'Signed up with Google' : 'Signed in with Google' },
       );
     } catch (err) {
+      if (closedAccountRefusal(err)) {
+        navigate('/restore-account', { state: location.state });
+        return;
+      }
       setFormError(err.status ? err.message : 'Can’t reach the server. Check your connection and try again.');
       setGoogleBusy(false);
     }

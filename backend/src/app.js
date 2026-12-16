@@ -16,6 +16,7 @@ import newsletterRoutes from './routes/newsletterRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.ts';
 import chatRoutes from './routes/chatRoutes.ts';
 import consentRoutes from './routes/consentRoutes.ts';
+import accountRoutes from './routes/accountRoutes.ts';
 import orderRoutes from './routes/orderRoutes.ts';
 import adminRoutes from './routes/adminRoutes.ts';
 import reviewRoutes from './routes/reviewRoutes.ts';
@@ -81,6 +82,7 @@ app.use('/api/banners', bannerRoutes);
 app.use('/api/testimonials', testimonialRoutes);
 app.use('/api/newsletter', newsletterRoutes);
 app.use('/api/consent', consentRoutes);
+app.use('/api/account', accountRoutes);
 // Product photos saved on this server (local storage / fallback); see config/uploadConfig.ts.
 app.use('/api/uploads/products', uploadRoutes);
 
