@@ -23,3 +23,4 @@ export type * from './content.ts';
 export type * from './consent.ts';
 export type * from './accountData.ts';
 export type * from './auditLog.ts';
+export type * from './security.ts';

@@ -1,0 +1,15 @@
+/* The Google sign-in frame (google-signin.html): just the button, on a transparent page. */
+html,
+body {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+#button {
+  display: flex;
+  justify-content: center;
+  /* Room for the button's focus ring. */
+  padding: 2px 0;
+}

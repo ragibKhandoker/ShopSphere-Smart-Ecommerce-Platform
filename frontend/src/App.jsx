@@ -61,6 +61,7 @@ const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage.tsx'));
 const AdminConsentPage = lazy(() => import('./pages/admin/AdminConsentPage.tsx'));
 const AdminAccountDeletionsPage = lazy(() => import('./pages/admin/AdminAccountDeletionsPage.tsx'));
 const AdminAuditLogsPage = lazy(() => import('./pages/admin/AdminAuditLogsPage.tsx'));
+const AdminSecurityHeadersPage = lazy(() => import('./pages/admin/AdminSecurityHeadersPage.tsx'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'));
 
 function ScrollToTop() {
@@ -138,6 +139,7 @@ export default function App() {
                 <Route path="admin/consent" element={<AdminConsentPage />} />
                 <Route path="admin/account-deletions" element={<AdminAccountDeletionsPage />} />
                 <Route path="admin/audit-logs" element={<AdminAuditLogsPage />} />
+                <Route path="admin/security" element={<AdminSecurityHeadersPage />} />
                 <Route path="admin/categories" element={<AdminCategoriesPage />} />
                 <Route path="admin/categories/new" element={<AdminCategoryFormPage />} />
                 <Route path="admin/categories/:id/edit" element={<AdminCategoryFormPage />} />

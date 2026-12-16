@@ -1,0 +1,330 @@
+/* ---------- Security headers & CSP reports (/admin/security) ---------- */
+
+.sec-card {
+  margin-bottom: 18px;
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.sec-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 14px;
+}
+
+.sec-card__head h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.sec-card__origin {
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* Which policy is in force, in one line and a sentence. */
+.sec-mode {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.sec-mode > svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.sec-mode strong {
+  display: block;
+  margin-bottom: 2px;
+}
+
+.sec-mode p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.sec-mode--enforced {
+  border-color: rgba(22, 163, 74, 0.35);
+  background: rgba(22, 163, 74, 0.08);
+}
+
+.sec-mode--enforced > svg {
+  color: #16a34a;
+}
+
+.sec-mode--report-only {
+  border-color: rgba(245, 158, 11, 0.4);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.sec-mode--report-only > svg {
+  color: #d97706;
+}
+
+.sec-mode--none {
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+}
+
+.sec-mode--none > svg {
+  color: var(--danger);
+}
+
+.sec-checks {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sec-check {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid var(--border);
+}
+
+.sec-check:first-child {
+  border-top: 0;
+  padding-top: 2px;
+}
+
+.sec-check__body strong {
+  font-size: 14px;
+}
+
+.sec-check__body p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.sec-check__body code {
+  display: block;
+  margin-top: 6px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sec-check__body code.is-open {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.sec-link {
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sec-link:hover {
+  text-decoration: underline;
+}
+
+/* Result pills: colour, icon and word. */
+.sec-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.sec-pill--pass {
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+}
+
+.sec-pill--warn {
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+}
+
+.sec-pill--fail {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+}
+
+.sec-pill--info {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.sec-config {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.sec-config > div {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.sec-config dt {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.sec-config dd {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.sec-config code,
+.sec-uri code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 12.5px;
+}
+
+.sec-stats {
+  margin-bottom: 18px;
+}
+
+.sec-views {
+  margin-bottom: 12px;
+}
+
+/* ---------- Table ---------- */
+
+.sec-directive {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sec-directive:hover {
+  text-decoration: underline;
+}
+
+.sec-uri {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  max-width: 340px;
+}
+
+.sec-uri code,
+.sec-uri small,
+.sec-page-uri {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sec-uri small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sec-page-uri {
+  display: block;
+  max-width: 240px;
+  font-size: 13px;
+}
+
+.sec-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+@media (max-width: 1024px) {
+  .sec-uri {
+    justify-items: end;
+    max-width: 60vw;
+    text-align: right;
+  }
+
+  .sec-page-uri {
+    max-width: 60vw;
+    text-align: right;
+  }
+}
+
+@media (max-width: 560px) {
+  .sec-card {
+    padding: 14px;
+  }
+
+  .sec-check {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .sec-check .sec-pill {
+    justify-self: start;
+  }
+
+  .sec-config > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+/* Dark mode: brighter text on the tinted pills. */
+:root[data-theme='dark'] .sec-pill--pass {
+  color: #4ade80;
+}
+
+:root[data-theme='dark'] .sec-pill--warn {
+  color: #fbbf24;
+}
+
+:root[data-theme='dark'] .sec-mode--enforced > svg {
+  color: #4ade80;
+}
+
+:root[data-theme='dark'] .sec-mode--report-only > svg {
+  color: #fbbf24;
+}

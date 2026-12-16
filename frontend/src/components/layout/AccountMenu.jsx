@@ -162,6 +162,9 @@ export default function AccountMenu() {
               <Link to="/admin/audit-logs" role="menuitem">
                 Audit logs
               </Link>
+              <Link to="/admin/security" role="menuitem">
+                Security headers
+              </Link>
             </>
           )}
           {user.role === 'seller' && (

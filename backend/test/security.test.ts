@@ -10,7 +10,6 @@ import crypto from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
-import helmet from 'helmet';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import request from 'supertest';
@@ -23,7 +22,7 @@ for (const name of ['EMAIL_HOST', 'EMAIL_USER', 'EMAIL_PASS', 'CLIENT_URL', 'JWT
 const { default: app } = await import('../src/app.js');
 const { default: User } = await import('../src/models/User.js');
 const { default: RateLimitHit } = await import('../src/models/RateLimitHit.ts');
-const { helmetOptions } = await import('../src/config/security.ts');
+const { securityHeaders } = await import('../src/middleware/securityHeaders.ts');
 const { MongoRateLimitStore } = await import('../src/services/rateLimitStore.ts');
 const { findUnsafe } = await import('../src/middleware/sanitizeMiddleware.ts');
 const { validateRequest } = await import('../src/middleware/validateMiddleware.ts');
@@ -83,23 +82,25 @@ describe('security headers', () => {
       assert.equal(res.headers['referrer-policy'], 'no-referrer');
       assert.match(res.headers['content-security-policy'], /default-src 'none'/);
       assert.match(res.headers['content-security-policy'], /frame-ancestors 'none'/);
-      assert.equal(res.headers['cross-origin-resource-policy'], 'cross-origin', 'photos stay usable by the frontend on another site');
+      assert.equal(res.headers['cross-origin-resource-policy'], 'same-origin', 'only the photo routes allow other sites');
+      assert.match(res.headers['permissions-policy'], /camera=\(\)/);
       assert.equal(res.headers['x-powered-by'], undefined);
     }
   });
 
-  it('leave out HSTS outside production, and send it in production or when asked', async () => {
+  it('leave out HSTS outside production, and send it on HTTPS in production or when asked', async () => {
     assert.equal((await request(app).get('/api')).headers['strict-transport-security'], undefined);
+    // Behind a proxy that says the request came over HTTPS, as on Render.
     const mini = (env: Record<string, string | undefined>) => {
       const old = { NODE_ENV: process.env.NODE_ENV, ENABLE_HSTS: process.env.ENABLE_HSTS };
       Object.assign(process.env, env);
       for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k];
-      const a = express().use(helmet(helmetOptions())).get('/', (_req, res) => res.json({}));
+      const a = express().set('trust proxy', 1).use(securityHeaders()).get('/', (_req, res) => res.json({}));
       Object.assign(process.env, old);
       if (old.ENABLE_HSTS === undefined) delete process.env.ENABLE_HSTS;
-      return request(a).get('/');
+      return request(a).get('/').set('X-Forwarded-Proto', 'https');
     };
-    assert.match((await mini({ NODE_ENV: 'production', ENABLE_HSTS: undefined })).headers['strict-transport-security'], /max-age=15552000; includeSubDomains/);
+    assert.equal((await mini({ NODE_ENV: 'production', ENABLE_HSTS: undefined })).headers['strict-transport-security'], 'max-age=31536000; includeSubDomains');
     assert.equal((await mini({ NODE_ENV: 'production', ENABLE_HSTS: 'false' })).headers['strict-transport-security'], undefined);
     assert.match((await mini({ NODE_ENV: 'development', ENABLE_HSTS: 'true' })).headers['strict-transport-security'], /max-age=/);
   });

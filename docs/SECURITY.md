@@ -10,7 +10,7 @@ middleware does not make the application "fully secure".
 ```
 request
   → trust proxy (TRUST_PROXY hops)          req.ip = the real visitor behind Render's proxy
-  → helmet(helmetOptions())                 security headers on every response, errors and 429s included
+  → securityHeaders()                      Helmet, Permissions-Policy, HSTS (HTTPS only): every response, errors and 429s included
   → cors(corsOptions)                       credentials only for CLIENT_URL (config/cors.ts)
   → /api generalApiLimiter                  before any body is read: a flood costs little
   → express.json({ limit: JSON_BODY_LIMIT }) 100 KB, strict JSON; bad JSON → 400, too big → 413
@@ -91,63 +91,23 @@ With more than one instance, set `RATE_LIMIT_STORE=mongo`: counts go to the `rat
 No new service is needed. If the database fails, requests are let through and the error is logged (`passOnStoreError`),
 so an outage doesn't lock every user out. (Redis via `rate-limit-redis` is a drop-in alternative at high traffic.)
 
-## 2. Security headers (Helmet)
+## 2. Security headers & Content-Security-Policy
 
-### API (`backend/src/config/security.ts`)
+Full details, the policy directive by directive, the Report-Only roll-out and deployment: **docs/SECURITY_HEADERS.md**.
+In short:
 
-The API returns JSON and photos only, so its policy forbids everything a page could do:
-
-| Header | Value | Protects against |
-|---|---|---|
-| `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` | a response opened as a page running scripts or being framed |
-| `X-Content-Type-Options` | `nosniff` | browsers guessing a file is a script |
-| `X-Frame-Options` | `DENY` | clickjacking (older browsers) |
-| `Referrer-Policy` | `no-referrer` | URLs leaking to other sites |
-| `Strict-Transport-Security` | `max-age=15552000; includeSubDomains` (production only) | downgrade to HTTP |
-| `Cross-Origin-Resource-Policy` | `cross-origin` | kept open on purpose: the frontend on Vercel shows photos from `/api/uploads` |
-| `Cross-Origin-Opener-Policy` | `same-origin` | cross-window attacks |
-| `X-DNS-Prefetch-Control`, `X-Download-Options`, `X-Permitted-Cross-Domain-Policies`, `Origin-Agent-Cluster` | Helmet defaults | |
-| `X-Powered-By` | removed | advertising Express |
-
-HSTS: on when `NODE_ENV=production` (Render serves HTTPS), off in development so `http://localhost` keeps working.
-`ENABLE_HSTS=false` turns it off (e.g. a production build tested over plain HTTP), `ENABLE_HSTS=true` forces it on.
-Don't add `preload` unless every subdomain is HTTPS for good.
-
-### Frontend (`frontend/vercel.json`)
-
-The pages come from Vercel, so their headers are set there:
-
-```
-default-src 'self';
-script-src  'self' https://accounts.google.com/gsi/client;
-style-src   'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style;
-font-src    'self' https://fonts.gstatic.com data:;
-img-src     'self' data: blob: https:;
-connect-src 'self' https://*.onrender.com wss://*.onrender.com https://accounts.google.com/gsi/;
-frame-src   https://accounts.google.com/gsi/;
-frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
-```
-
-plus `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`,
-`Cross-Origin-Opener-Policy: same-origin-allow-popups` (Google's sign-in popup) and a `Permissions-Policy` that turns off
-camera, microphone, location, payment and USB. Vercel adds HSTS itself. No inline script is allowed: the theme script
-that runs before the first paint is now `frontend/public/theme-init.js`. `'unsafe-inline'` stays for styles only
-(Google's button injects them); styles can't run code.
-
-**Adding a third-party service** (payment gateway, analytics, maps, chat widget): add its origins to the directive it
-needs, and nothing broader:
-
-| The service… | Add to |
-|---|---|
-| loads a script (e.g. a payment SDK) | `script-src` |
-| calls its API from the browser | `connect-src` |
-| shows an iframe (card form, map, video) | `frame-src` |
-| redirects back with a form post | `form-action` |
-| shows images from its domain | already allowed (`img-src https:`) |
-
-If the API gets its own domain instead of `*.onrender.com`, replace it in `connect-src` (`https://` and `wss://`).
-Check the browser console after a change: a blocked resource says *"Refused to … because it violates the following
-Content Security Policy directive"*. `CSP_REPORT_URI` makes the API's policy report such blocks.
+- **API** (`backend/src/config/security.ts`, `middleware/securityHeaders.ts`): `default-src 'none'` policy (always
+  enforced), `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`,
+  `Cross-Origin-Resource-Policy: same-origin` (the photo routes say `cross-origin` themselves), COOP `same-origin`, and
+  HSTS `max-age=31536000; includeSubDomains` in production on HTTPS requests only.
+- **Frontend** (`frontend/security-headers.mjs` → `frontend/vercel.json`): a strict policy with no `'unsafe-inline'`,
+  `'unsafe-eval'`, nonce or wildcard origin (the API's exact origin in `connect-src`), rolled out with
+  `CSP_REPORT_ONLY=true` first, plus `nosniff`, `DENY`, `strict-origin-when-cross-origin`, `Permissions-Policy`,
+  COOP `same-origin-allow-popups` (Google sign-in) and CORP `same-origin`.
+- **Google sign-in** runs on its own frame page (`public/google-signin.html`), the only page whose policy allows
+  inline styles (Google's button needs them); the shop's pages never load Google's script.
+- **Violation reports**: `POST /api/security/csp-report` (validated, 16 KB, rate limited, cleaned, de-duplicated,
+  capped); admins read them on **Admin → Security headers**.
 
 ## 3. Request checks
 
@@ -241,7 +201,8 @@ Automated: `backend/test/security.test.ts` (part of `npm test`).
 - `CLIENT_URL` = the exact frontend origin(s): credentialed CORS is allowed for these only.
 - One instance: `RATE_LIMIT_STORE=memory` is fine. Several: `RATE_LIMIT_STORE=mongo`.
 - Strong `JWT_ACCESS_SECRET` (Render generates it), MongoDB user with access to its own database only, Atlas IP list.
-- Update `connect-src` in `frontend/vercel.json` if the API isn't on `*.onrender.com`.
+- Write `frontend/vercel.json` with the live API's address (`VITE_API_URL=… npm run headers:write`), roll the strict
+  CSP out in Report-Only, then enforce it (docs/SECURITY_HEADERS.md §6). Check **Admin → Security headers**.
 - Run `npm audit` regularly and update dependencies.
 - Decide on `AUDIT_LOG_RETENTION_DAYS` (docs/AUDIT_LOG.md): unset keeps audit records forever.
 - Check **Admin → Audit logs → Security events** regularly: failed sign-ins, paused sign-ins, forged tokens,
@@ -255,6 +216,8 @@ Automated: `backend/test/security.test.ts` (part of `npm test`).
   protection); application rate limits don't stop them.
 - Tag removal is not an HTML sanitiser. It is right for plain-text fields, which is all ShopSphere has. A rich-text
   field would need an allow-list sanitiser such as DOMPurify / sanitize-html instead.
-- `style-src 'unsafe-inline'` on the frontend is needed by Google's button.
-- The frontend headers only apply on Vercel (`vercel.json`); the Vite dev server doesn't send them.
+- Until `CSP_REPORT_ONLY=false`, the frontend's enforced policy is the earlier one (with `style-src 'unsafe-inline'`);
+  the strict one is only reported.
+- The frontend headers only apply on Vercel (`vercel.json`) and `vite preview`; the Vite dev server sends them
+  without the CSP (its hot reload uses an inline script).
 - Chat's per-minute message limit (services/chat.ts) is in memory, per server.

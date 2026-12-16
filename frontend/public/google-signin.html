@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="robots" content="noindex" />
+    <title>Sign in with Google</title>
+    <!--
+      Google's "Sign in with Google" button, on its own page, shown in a frame by
+      src/components/auth/GoogleButton.tsx. Google's script styles its button with inline styles,
+      which the shop's strict Content-Security-Policy refuses; this page has its own, narrower policy
+      that allows them (docs/SECURITY_HEADERS.md). The page holds nothing but the button.
+    -->
+    <link rel="stylesheet" href="/google-signin.css" />
+    <script src="/google-signin.js" defer></script>
+  </head>
+  <body>
+    <div id="button"></div>
+  </body>
+</html>

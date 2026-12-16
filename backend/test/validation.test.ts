@@ -189,6 +189,7 @@ const ROUTERS: Record<string, string> = {
   '/api/consent': 'consentRoutes.ts',
   '/api/account': 'accountRoutes.ts',
   '/api/audit-logs': 'auditLogRoutes.ts',
+  '/api/security': 'securityRoutes.ts',
   // Serves files; it only accepts the file names this app makes (see the file itself).
   '/api/uploads/products': 'uploadRoutes.ts',
 };

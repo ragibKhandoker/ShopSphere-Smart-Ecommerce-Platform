@@ -6,9 +6,11 @@
   "scripts": {
     "dev": "vite",
     "start": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && node scripts/security-headers.mjs check && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "headers:write": "node scripts/security-headers.mjs write",
+    "headers:check": "node scripts/security-headers.mjs check"
   },
   "dependencies": {
     "lucide-react": "^1.88.0",

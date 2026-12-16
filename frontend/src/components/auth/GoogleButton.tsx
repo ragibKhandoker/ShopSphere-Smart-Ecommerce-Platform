@@ -3,42 +3,24 @@ import { useTheme } from '../../context/ThemeContext.jsx';
 
 // "Continue with Google" button, drawn by Google Identity Services (GIS).
 // GIS hands back an ID token ("credential"), which the backend verifies at POST /api/auth/google.
+//
+// GIS styles its button with inline styles, which the shop's strict Content-Security-Policy refuses. So the
+// button lives on its own small page, public/google-signin.html (with public/google-signin.js), shown here in a
+// same-origin frame: that page alone has a policy that allows them (docs/SECURITY_HEADERS.md), and the shop's
+// pages never load Google's script. The frame posts the credential back; only messages from this site's own
+// origin and from this frame are accepted.
 
 const CLIENT_ID: string = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
-const GIS_SRC = 'https://accounts.google.com/gsi/client';
+const FRAME = '/google-signin.html';
+const SOURCE = 'shopsphere-google';
 
-type GoogleIdApi = {
-  initialize: (config: {
-    client_id: string;
-    callback: (res: { credential?: string }) => void;
-    ux_mode?: 'popup' | 'redirect';
-    cancel_on_tap_outside?: boolean;
-  }) => void;
-  renderButton: (parent: HTMLElement, options: Record<string, string | number>) => void;
-};
+type FrameMessage =
+  | { source: typeof SOURCE; type: 'ready' | 'failed' | 'cancelled' }
+  | { source: typeof SOURCE; type: 'size'; height: number }
+  | { source: typeof SOURCE; type: 'credential'; credential: string };
 
-declare global {
-  interface Window {
-    google?: { accounts: { id: GoogleIdApi } };
-  }
-}
-
-// The GIS script is loaded once, the first time a Google button is shown.
-let gisPromise: Promise<GoogleIdApi> | undefined;
-const loadGis = () =>
-  (gisPromise ??= new Promise<GoogleIdApi>((resolve, reject) => {
-    if (window.google?.accounts?.id) return resolve(window.google.accounts.id);
-    const script = document.createElement('script');
-    script.src = GIS_SRC;
-    script.async = true;
-    script.onload = () =>
-      window.google?.accounts?.id ? resolve(window.google.accounts.id) : reject(new Error('GIS unavailable'));
-    script.onerror = () => {
-      gisPromise = undefined; // allow a retry on the next mount
-      reject(new Error('GIS failed to load'));
-    };
-    document.head.appendChild(script);
-  }));
+const isFrameMessage = (data: unknown): data is FrameMessage =>
+  typeof data === 'object' && data !== null && (data as { source?: unknown }).source === SOURCE;
 
 type Props = {
   onCredential: (credential: string) => void;
@@ -59,11 +41,13 @@ const GoogleLogo = () => (
 export default function GoogleButton({ onCredential, onError, disabled = false, text = 'continue_with' }: Props) {
   const { isDark } = useTheme() as unknown as { isDark: boolean };
   const wrapRef = useRef<HTMLDivElement>(null);
-  const slotRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLIFrameElement>(null);
   const [width, setWidth] = useState(0);
+  const [height, setHeight] = useState(48);
+  const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  // Latest callbacks, so GIS (initialised once per render pass) always calls the current ones.
+  // Latest callbacks, so the message listener always calls the current ones.
   const handlers = useRef({ onCredential, onError });
   handlers.current = { onCredential, onError };
 
@@ -79,37 +63,32 @@ export default function GoogleButton({ onCredential, onError, disabled = false, 
   }, []);
 
   useEffect(() => {
-    if (!CLIENT_ID || !width) return;
-    let cancelled = false;
-    loadGis()
-      .then((gis) => {
-        if (cancelled || !slotRef.current) return;
-        gis.initialize({
-          client_id: CLIENT_ID,
-          ux_mode: 'popup',
-          callback: (res) => {
-            if (res.credential) handlers.current.onCredential(res.credential);
-            else handlers.current.onError('Google sign-in was cancelled. Please try again.');
-          },
-        });
-        slotRef.current.innerHTML = '';
-        gis.renderButton(slotRef.current, {
-          type: 'standard',
-          theme: isDark ? 'filled_black' : 'outline',
-          size: 'large',
-          text,
-          shape: 'pill',
-          // The site is in English: don't let GIS follow the browser's language.
-          locale: 'en',
-          logo_alignment: 'center',
-          width,
-        });
-      })
-      .catch(() => !cancelled && setFailed(true));
-    return () => {
-      cancelled = true;
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.source !== frameRef.current?.contentWindow) return;
+      const data: unknown = event.data;
+      if (!isFrameMessage(data)) return;
+      if (data.type === 'ready') setReady(true);
+      else if (data.type === 'failed') setFailed(true);
+      else if (data.type === 'size' && Number.isFinite(data.height)) setHeight(Math.min(120, Math.max(40, data.height)));
+      else if (data.type === 'credential' && typeof data.credential === 'string') handlers.current.onCredential(data.credential);
+      else if (data.type === 'cancelled') handlers.current.onError('Google sign-in was cancelled. Please try again.');
     };
-  }, [width, isDark, text]);
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
+
+  // A new frame (other theme or width) starts again from "loading".
+  const src = width
+    ? `${FRAME}?${new URLSearchParams({ client_id: CLIENT_ID, theme: isDark ? 'dark' : 'light', text, width: String(width) })}`
+    : '';
+  useEffect(() => setReady(false), [src]);
+
+  // Google's script not answering at all (blocked, offline) counts as failed.
+  useEffect(() => {
+    if (!src || ready || failed) return;
+    const timer = window.setTimeout(() => setFailed(true), 15_000);
+    return () => window.clearTimeout(timer);
+  }, [src, ready, failed]);
 
   // Not configured, or Google's script couldn't load (offline, blocked): show a look-alike
   // button that explains why instead of an empty gap.
@@ -133,7 +112,19 @@ export default function GoogleButton({ onCredential, onError, disabled = false, 
           <GoogleLogo /> Continue with Google
         </button>
       ) : (
-        <div ref={slotRef} className="google-btn__slot" />
+        <div className={`google-btn__slot ${ready ? 'is-ready' : ''}`}>
+          {!ready && <span className="google-btn__placeholder skeleton" aria-hidden="true" />}
+          {src && (
+            <iframe
+              ref={frameRef}
+              src={src}
+              title="Sign in with Google"
+              className="google-btn__frame"
+              height={height}
+              tabIndex={disabled ? -1 : undefined}
+            />
+          )}
+        </div>
       )}
     </div>
   );

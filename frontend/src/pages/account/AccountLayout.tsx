@@ -26,6 +26,7 @@ import {
   NotebookPen,
   Package,
   ShieldCheck,
+  ShieldHalf,
   TicketPercent,
   UserCog,
   UserRound,
@@ -88,6 +89,7 @@ const ADMIN_GROUP: { title: string; items: NavItem[] } = {
     { to: '/admin/consent', label: 'Cookie consent', icon: Cookie },
     { to: '/admin/account-deletions', label: 'Account deletions', icon: UserX },
     { to: '/admin/audit-logs', label: 'Audit logs', icon: ScrollText },
+    { to: '/admin/security', label: 'Security headers', icon: ShieldHalf },
   ],
 };
 

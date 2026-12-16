@@ -332,6 +332,12 @@ export const newsletterLimiter = limiter(
 );
 
 /** /api/consent: 60 per IP per 15 minutes. A visitor saves a decision now and then, not every second. */
+/**
+ * POST /api/security/csp-report: browsers send one report per blocked resource, so a broken page can send
+ * many; more than this per IP address in 15 minutes is a script, not a page.
+ */
+export const cspReportLimiter = limiter('CSP_REPORT_RATE_LIMIT', 100, 'Too many reports.');
+
 export const consentLimiter = limiter('CONSENT_RATE_LIMIT', 60, 'Too many requests. Please try again later.');
 
 // ---------- Account data and closing (docs/ACCOUNT_DATA.md) ----------
