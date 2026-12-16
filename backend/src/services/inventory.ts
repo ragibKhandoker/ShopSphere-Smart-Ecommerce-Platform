@@ -4,6 +4,7 @@ import InventoryTransaction from '../models/InventoryTransaction.ts';
 import Order from '../models/Order.ts';
 import Product from '../models/Product.js';
 import type { BeforeJson } from '../utils/apiResponse.ts';
+import { releaseCampaignUnits } from './campaignPricing.ts';
 import { skipFor } from '../validators/commonValidator.ts';
 
 // Stock that orders take and cancellations give back, and the list of those movements.
@@ -60,7 +61,7 @@ const REFS_KEPT = 100;
  */
 export const restock = async (orderId: Id, cancellationId: Id, session?: mongoose.ClientSession) => {
   const order = await Order.findOne({ _id: orderId, 'cancellations._id': cancellationId })
-    .select('orderNumber cancellations +pendingRestocks')
+    .select('orderNumber user items.product items.campaign cancellations +pendingRestocks')
     .session(session ?? null)
     .lean();
   const cancellation = order?.cancellations.find((c) => c._id.equals(cancellationId));
@@ -75,6 +76,9 @@ export const restock = async (orderId: Id, cancellationId: Id, session?: mongoos
       { $inc: { stock: quantity, sold: -quantity }, $push: { restockRefs: { $each: [referenceId], $slice: -REFS_KEPT } } },
       { returnDocument: 'before', session },
     ).lean()) as { stock: number } | null;
+    // Units bought at a campaign price go back to the campaign as well, the first time only (docs/CAMPAIGNS.md).
+    const bought = order.items.find((i) => i.product.equals(product))?.campaign;
+    if (before && bought) await releaseCampaignUnits(order.user, [{ campaignProduct: bought.campaignProduct, quantity }], session);
     // Nothing found: done in an earlier try, or the product was deleted. Then there is no stock to write down.
     if (!before && !(await Product.exists({ _id: product }).session(session ?? null))) continue;
     await InventoryTransaction.updateOne(

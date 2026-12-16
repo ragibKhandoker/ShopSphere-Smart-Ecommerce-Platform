@@ -35,7 +35,7 @@ export default function NavBar({ menuOpen, onCloseMenu }) {
           </ul>
 
           <div className="navbar__extras">
-            <Link to="/shop?deal=flash" className="navbar__deal">
+            <Link to="/campaigns" className="navbar__deal">
               Up to 50% off today
             </Link>
           </div>

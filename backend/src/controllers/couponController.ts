@@ -25,6 +25,7 @@ import {
   type CouponDoc,
   type CouponProblem,
 } from '../services/coupons.ts';
+import { currentPrices } from '../services/campaignPricing.ts';
 import { orderTotals, sumOf, valuesOf } from '../services/orderTotals.ts';
 import { fail, type Reply } from '../utils/apiResponse.ts';
 import { skipFor } from '../validators/commonValidator.ts';
@@ -71,8 +72,11 @@ export const validateCoupon = async (req: Request, res: Reply<ValidateCouponResp
   const { items, code } = validated(req, validateCouponRequest).body;
 
   const products = (await Product.find({ _id: { $in: items.map((i) => i.productId) }, ...ORDERABLE })
-    .select('price categoryId seller')
-    .lean()) as unknown as { _id: mongoose.Types.ObjectId; price: number; categoryId?: unknown; seller?: unknown }[];
+    .select('price stock categoryId seller')
+    .lean()) as unknown as { _id: mongoose.Types.ObjectId; price: number; stock: number; categoryId?: unknown; seller?: unknown }[];
+  // Campaign prices count as the products' prices (docs/CAMPAIGNS.md: coupons apply on top of them).
+  const now = await currentPrices(products, currentUserId(req));
+  for (const p of products) p.price = now.get(String(p._id))!.price;
   const found = new Map(products.map((p) => [String(p._id), p]));
   if (items.some((i) => !found.has(i.productId))) {
     return fail(res, 409, 'PRODUCT_UNAVAILABLE', 'A product in your cart is no longer available. Please remove it and try again.');

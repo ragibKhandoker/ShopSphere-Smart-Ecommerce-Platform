@@ -124,8 +124,27 @@ type AccountDataCode =
   | 'RESTORE_TOKEN_INVALID' // 400: sign in again to get a new one
   | 'DELETION_NOT_RETRYABLE'; // 409
 
+/** Flash sales and campaigns (docs/CAMPAIGNS.md). */
+type CampaignCode =
+  | 'CAMPAIGN_NOT_FOUND' // 404
+  | 'CAMPAIGN_LOCKED' // 409: finished, cancelled or already started, so this can't change
+  | 'CAMPAIGN_OVERLAP' // 409: a product is in another campaign at the same time, with `productId`
+  | 'CAMPAIGN_HAS_ORDERS' // 409: only campaigns without orders can be deleted
+  | 'INVALID_TRANSITION' // 409: e.g. resuming a campaign that isn't paused
+  | 'CAMPAIGN_STOCK' // 409 at checkout: fewer left at the campaign price than asked, with `productId`
+  | 'CAMPAIGN_LIMIT'; // 409 at checkout: more than this account may buy at the campaign price, with `productId`
+
 /** Every reason the API can give for refusing a request. */
-export type ApiErrorCode = GeneralCode | SessionCode | SignInCode | EmailCodeCode | CatalogCode | UploadCode | CouponCode | AccountDataCode;
+export type ApiErrorCode =
+  | GeneralCode
+  | SessionCode
+  | SignInCode
+  | EmailCodeCode
+  | CatalogCode
+  | UploadCode
+  | CouponCode
+  | AccountDataCode
+  | CampaignCode;
 
 /** Facts that come with certain codes. */
 export interface ApiErrorDetails {

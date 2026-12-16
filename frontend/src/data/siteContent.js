@@ -14,7 +14,7 @@ export const announcements = [
 export const navLinks = [
   { label: 'Home', to: '/' },
   { label: 'Shop', to: '/shop' },
-  { label: 'Flash Deals', to: '/shop?deal=flash', badge: { text: 'HOT', tone: 'hot' } },
+  { label: 'Flash Sales', to: '/campaigns', badge: { text: 'HOT', tone: 'hot' } },
   { label: 'New Arrivals', to: '/shop?sort=newest', badge: { text: 'NEW', tone: 'new' } },
   { label: 'Best Sellers', to: '/collections/best-sellers' },
   { label: 'Trending', to: '/collections/trending' },

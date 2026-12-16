@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowLeft, CheckCircle2, MapPin, PackageSearch, RefreshCw, Wallet } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, MapPin, PackageSearch, RefreshCw, Wallet, Zap } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { ordersApi } from '../../api/ordersApi.ts';
@@ -269,6 +269,11 @@ export default function OrderDetailsPage() {
                   <span>
                     {formatPrice(item.price)} × {unitsOf(item)}
                   </span>
+                  {item.campaign && (
+                    <small className="order-item__campaign">
+                      <Zap size={12} aria-hidden="true" /> {item.campaign.name} · sale price (regular {formatPrice(item.campaign.regularPrice)})
+                    </small>
+                  )}
                   {item.cancelledQuantity > 0 && (
                     <em className="cancelled-note">{item.cancelledQuantity === item.quantity ? 'Cancelled' : `${item.cancelledQuantity} of ${item.quantity} cancelled`}</em>
                   )}

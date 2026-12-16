@@ -378,3 +378,11 @@ export const questionReportLimiter = limiter('QUESTION_REPORT_RATE_LIMIT', 20, '
 
 /** Answering and editing answers (sellers and admins): 120 per account per 15 minutes. */
 export const answerLimiter = limiter('ANSWER_RATE_LIMIT', 120, 'Too many answers in a short time. Please wait a few minutes.', byAccount);
+
+// ---------- Flash sales and campaigns (docs/CAMPAIGNS.md) ----------
+
+/** Creating, changing, pausing, cancelling and deleting campaigns: 120 per admin per 15 minutes. */
+export const campaignWriteLimiter = limiter('CAMPAIGN_WRITE_RATE_LIMIT', 120, 'Too many campaign changes in a short time. Please wait a few minutes.', byAccount);
+
+/** POST /api/cart/prices: 240 per IP per 15 minutes (the cart and checkout ask again when the cart changes). */
+export const cartPricesLimiter = limiter('CART_PRICES_RATE_LIMIT', 240, 'Too many price checks from this network. Please wait a few minutes.');

@@ -20,6 +20,10 @@ import auditLogRoutes from './routes/auditLogRoutes.ts';
 import securityRoutes from './routes/securityRoutes.ts';
 import homepageRoutes from './routes/homepageRoutes.ts';
 import recommendationRoutes from './routes/recommendationRoutes.ts';
+import campaignRoutes from './routes/campaignRoutes.ts';
+import adminCampaignRoutes from './routes/adminCampaignRoutes.ts';
+import cartRoutes from './routes/cartRoutes.ts';
+import { campaignPricesMiddleware } from './services/campaignPricing.ts';
 import productQuestionRoutes from './routes/productQuestionRoutes.ts';
 import questionRoutes from './routes/questionRoutes.ts';
 import sellerQuestionRoutes from './routes/sellerQuestionRoutes.ts';
@@ -71,6 +75,11 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// Product replies for customers show campaign prices from a price list kept for a few seconds (docs/CAMPAIGNS.md).
+app.use(
+  ['/api/products', '/api/search', '/api/categories', '/api/stores', '/api/homepage', '/api/recommendations', '/api/wishlist', '/api/campaigns', '/api/cart'],
+  campaignPricesMiddleware,
+);
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/orders', orderRoutes);
@@ -83,6 +92,9 @@ app.use('/api/products/:productId/questions', productQuestionRoutes);
 app.use('/api/questions', questionRoutes);
 app.use('/api/seller/questions', sellerQuestionRoutes);
 app.use('/api/admin/questions', adminQuestionRoutes);
+app.use('/api/admin/campaigns', adminCampaignRoutes);
+app.use('/api/campaigns', campaignRoutes);
+app.use('/api/cart', cartRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/seller', sellerRoutes);
 app.use('/api/stores', storeRoutes);

@@ -1,4 +1,5 @@
 // /api/products, and the admin's lists under /api/admin/products
+import type { ProductCampaign } from './campaign.ts';
 import type { Breadcrumb } from './category.ts';
 import type { ApiOk, ApiResponse, FilterOptions, IsoDate, PageOptions, PaginatedResponse, PaginationMeta, SortOptions } from './common.ts';
 
@@ -61,6 +62,8 @@ export interface Product {
   createdAt?: IsoDate;
   /** Product page: the shop selling it (null = ShopSphere's own). Lists send just the seller's id. */
   seller?: { shopName: string; slug: string } | string | null;
+  /** Customer-facing lists and pages: the campaign that sets its price right now (docs/CAMPAIGNS.md). */
+  campaign?: ProductCampaign | null;
 }
 
 /** relevance: best match for a search, else the list's usual order. popular: most sold. discount: highest % off. */

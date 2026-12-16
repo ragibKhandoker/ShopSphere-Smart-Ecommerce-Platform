@@ -49,6 +49,14 @@ export interface OrderItem {
   cancelledQuantity: number;
   /** The seller's user id; missing on ShopSphere's own products. */
   seller?: string;
+  /** Bought at a campaign price: which campaign, and the regular price at that moment. */
+  campaign?: OrderItemCampaign;
+}
+
+export interface OrderItemCampaign {
+  id: string;
+  name: string;
+  regularPrice: number;
 }
 
 export interface StatusEvent {

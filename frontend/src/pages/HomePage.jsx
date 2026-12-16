@@ -8,6 +8,7 @@ import ServiceStrip from '../components/home/ServiceStrip.jsx';
 import Testimonials from '../components/home/Testimonials.jsx';
 import WideBanner from '../components/home/WideBanner.jsx';
 import HomepageShelves from '../components/shelves/HomepageShelves.tsx';
+import HomeCampaignSection from '../components/campaigns/HomeCampaignSection.tsx';
 import { useCategories } from '../context/CategoryContext.tsx';
 import useApi from '../hooks/useApi.js';
 import useHomepageShelves from '../hooks/useHomepageShelves.ts';
@@ -59,6 +60,8 @@ export default function HomePage() {
       <HeroSection slides={byPlacement('hero')} sideBanners={byPlacement('side')} loading={banners.loading} />
       <ServiceStrip />
       {tiles.length > 0 && <CategorySection categories={tiles} />}
+      {/* Scheduled flash sales (docs/CAMPAIGNS.md): the live one, or else the next, with its countdown. */}
+      <HomeCampaignSection />
       <HomepageShelves state={shelves} keys={['flashDeals', 'newArrivals']} showsError />
       <PromoBanners banners={byPlacement('promo')} />
       <HomepageShelves state={shelves} keys={['trending', 'bestSellers']} />

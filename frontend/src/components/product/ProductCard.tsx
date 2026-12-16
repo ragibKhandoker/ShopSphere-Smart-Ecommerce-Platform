@@ -1,4 +1,4 @@
-import { Check, ShoppingBag, Star } from 'lucide-react';
+import { Check, ShoppingBag, Star, Zap } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useShop } from '../../context/ShopContext.tsx';
@@ -46,8 +46,10 @@ export default function ProductCard({ product, showStock = false, showAvailabili
   const onSale = Boolean(product.oldPrice && product.oldPrice > product.price);
   const soldPct = Math.min(100, Math.round((product.sold / (product.sold + product.stock || 1)) * 100));
   // One label at most, so the photo stays clean.
-  const label = badge !== undefined ? (badge?.label ?? null) : product.isNewArrival ? 'New' : product.isBestSeller ? 'Best seller' : null;
-  const labelClass = badge ? `is-${badge.tone}` : label === 'New' ? 'is-new' : '';
+  // A running flash sale wins over every other label: its price is on the card.
+  const flash = product.campaign && !product.campaign.soldOut ? product.campaign : null;
+  const label = flash ? 'Flash Sale' : badge !== undefined ? (badge?.label ?? null) : product.isNewArrival ? 'New' : product.isBestSeller ? 'Best seller' : null;
+  const labelClass = flash ? 'is-flash' : badge ? `is-${badge.tone}` : label === 'New' ? 'is-new' : '';
 
   return (
     <article className="product-card">
@@ -101,6 +103,13 @@ export default function ProductCard({ product, showStock = false, showAvailabili
           <strong>{formatPrice(product.price)}</strong>
           {onSale && <del>{formatPrice(product.oldPrice)}</del>}
         </div>
+
+        {product.campaign && (
+          <p className={`product-card__campaign ${product.campaign.soldOut ? 'is-out' : ''}`}>
+            <Zap size={12} fill="currentColor" aria-hidden="true" />
+            <span>{product.campaign.soldOut ? 'Sale stock sold out' : product.campaign.remaining !== null ? `${product.campaign.remaining} left at this price` : product.campaign.name}</span>
+          </p>
+        )}
 
         {extra}
 

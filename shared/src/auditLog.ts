@@ -49,6 +49,12 @@ export type AuditAction =
   | 'seller.reviewed'
   | 'seller.shop_updated'
   | 'question.moderated'
+  | 'campaign.created'
+  | 'campaign.updated'
+  | 'campaign.paused'
+  | 'campaign.resumed'
+  | 'campaign.cancelled'
+  | 'campaign.deleted'
   // Security
   | 'security.token_invalid'
   | 'security.unauthorized'

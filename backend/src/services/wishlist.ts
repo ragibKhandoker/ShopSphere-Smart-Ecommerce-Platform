@@ -5,7 +5,8 @@ import mongoose, { type PipelineStage } from 'mongoose';
 import Product, { LIVE } from '../models/Product.js';
 import Wishlist, { MAX_WISHLIST_ITEMS } from '../models/Wishlist.ts';
 import type { BeforeJson } from '../utils/apiResponse.ts';
-import { productJson } from '../utils/modelJson.ts';
+// Customer-facing: with the campaign price while a campaign runs (docs/CAMPAIGNS.md).
+import { shopProductJson as productJson } from './campaignPricing.ts';
 import type { WISHLIST_SORT_NAMES } from '../validators/wishlistValidator.ts';
 
 const oid = (id: string) => new mongoose.Types.ObjectId(id);

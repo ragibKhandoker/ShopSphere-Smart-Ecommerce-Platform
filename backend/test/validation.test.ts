@@ -196,6 +196,9 @@ const ROUTERS: Record<string, string> = {
   '/api/questions': 'questionRoutes.ts',
   '/api/seller/questions': 'sellerQuestionRoutes.ts',
   '/api/admin/questions': 'adminQuestionRoutes.ts',
+  '/api/admin/campaigns': 'adminCampaignRoutes.ts',
+  '/api/campaigns': 'campaignRoutes.ts',
+  '/api/cart': 'cartRoutes.ts',
   // Serves files; it only accepts the file names this app makes (see the file itself).
   '/api/uploads/products': 'uploadRoutes.ts',
 };
@@ -262,6 +265,11 @@ const NO_INPUT = [
   'POST /api/account/closure/code',
   'GET /api/account/closure/status',
   'GET /api/admin/account-deletions/stats',
+  'GET /api/campaigns',
+  'GET /api/campaigns/active',
+  'GET /api/campaigns/upcoming',
+  // Only a bearer secret, compared in the controller.
+  'POST /api/campaigns/schedule/run',
 ];
 // They change something, but everything they need is in the URL.
 const NO_BODY = [
@@ -282,6 +290,8 @@ const NO_BODY = [
   'PUT /api/seller/shop/photos/:photo',
   // Turns the signed-in account's vote on the question in the URL on or off.
   'POST /api/questions/:questionId/helpful',
+  // A picture: checked by services/imageStorage.ts.
+  'PUT /api/admin/campaigns/:id/banner',
 ];
 
 describe('every route', () => {

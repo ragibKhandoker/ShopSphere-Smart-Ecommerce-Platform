@@ -77,6 +77,8 @@ import type {
   EmailLogDetail,
   EmailLogStats,
   Fulfillment,
+  OrderItemCampaign,
+  ProductCampaign,
 } from '@shopsphere/shared';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -228,6 +230,20 @@ const sellerOfProduct: Check<Product['seller']> = (value, path) => {
   if (value && typeof value === 'object') obj({ shopName: str, slug: str })(value, path);
   else if (value !== null && value !== undefined) str(value, path);
 };
+const productCampaign = obj<ProductCampaign>({
+  id: str,
+  slug: str,
+  name: str,
+  type: oneOf('flash_sale', 'seasonal', 'festival', 'special', 'clearance', 'custom'),
+  price: num,
+  regularPrice: num,
+  discount: num,
+  endsAt: iso,
+  allocated: orNull(num),
+  remaining: orNull(num),
+  soldOut: bool,
+  maxPerCustomer: orNull(num),
+});
 const product = obj<Product>({
   id: str,
   title: str,
@@ -256,6 +272,7 @@ const product = obj<Product>({
   isFeatured: opt(bool),
   createdAt: opt(iso),
   seller: sellerOfProduct,
+  campaign: opt(orNull(productCampaign)),
 });
 const adminProductFields: Shape<Omit<AdminProduct, 'seller'>> = {
   id: str,
@@ -419,7 +436,7 @@ const order = (customer: Check<Order['user']>) =>
     id: str,
     orderNumber: str,
     user: customer,
-    items: list(obj<OrderItem>({ product: str, title: str, brand: str, image: str, price: num, quantity: num, cancelledQuantity: num, seller: opt(str) })),
+    items: list(obj<OrderItem>({ product: str, title: str, brand: str, image: str, price: num, quantity: num, cancelledQuantity: num, seller: opt(str), campaign: opt(obj<OrderItemCampaign>({ id: str, name: str, regularPrice: num })) })),
     shippingAddress: obj(shippingAddress),
     paymentMethod: oneOf('cod'),
     paymentStatus,

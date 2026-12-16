@@ -5,6 +5,7 @@ import { api } from '../api/client.ts';
 import { homepageApi } from '../api/homepageApi.ts';
 import ProductGallery from '../components/product/ProductGallery.jsx';
 import ProductQuestions from '../components/questions/ProductQuestions.tsx';
+import ProductCampaignBox from '../components/campaigns/ProductCampaignBox.tsx';
 import ProductRecommendations from '../components/recommendations/ProductRecommendations.tsx';
 import Rating from '../components/product/Rating.jsx';
 import WishlistButton from '../components/wishlist/WishlistButton.tsx';
@@ -27,7 +28,9 @@ export default function ProductPage() {
   const { initializing } = useAuth();
   const [qty, setQty] = useState(1);
 
-  const { data: product, loading, error } = useApi(() => api.getProduct(id), [id]);
+  // Goes up when a flash sale on this product ends while the page is open: the product is loaded again.
+  const [version, setVersion] = useState(0);
+  const { data: product, loading, error } = useApi(() => api.getProduct(id), [id, version]);
 
   useEffect(() => {
     setQty(1);
@@ -98,6 +101,7 @@ export default function ProductPage() {
       <div className="pdp__main">
         <ProductGallery image={product.image} images={product.images} title={product.title}>
           <div className="product-card__badges">
+            {product.campaign && !product.campaign.soldOut && <span className="tag tag--flash">Flash Sale</span>}
             {product.discount > 0 && <span className="tag tag--sale">-{product.discount}%</span>}
             {product.isNewArrival && <span className="tag tag--new">New</span>}
             {product.isBestSeller && <span className="tag tag--hot">Best Seller</span>}
@@ -128,6 +132,8 @@ export default function ProductPage() {
               </>
             )}
           </div>
+
+          {product.campaign && <ProductCampaignBox campaign={product.campaign} onEnd={() => setVersion((v) => v + 1)} />}
 
           <p className={`pdp__stock ${inStock ? (lowStock ? 'is-low' : 'is-in') : 'is-out'}`}>
             {inStock ? (lowStock ? `Only ${product.stock} left in stock` : 'In stock') : (blocked ?? 'Out of stock')}

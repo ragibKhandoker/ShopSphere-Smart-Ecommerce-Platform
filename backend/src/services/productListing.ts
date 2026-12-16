@@ -1,7 +1,8 @@
 import type { ProductDeal, ProductFacets, ProductSort, SearchSuggestion, StockStatus } from '@shopsphere/shared';
 import type { PipelineStage } from 'mongoose';
 import Product, { DEFAULT_LOW_STOCK, LISTED } from '../models/Product.js';
-import { productJson } from '../utils/modelJson.ts';
+// Customer-facing: with the campaign price while a campaign runs (docs/CAMPAIGNS.md).
+import { shopProductJson as productJson } from './campaignPricing.ts';
 import { skipFor } from '../validators/commonValidator.ts';
 import type { ProductFilterQuery } from '../validators/productValidator.ts';
 import { sumCounts, visibleSubtree, type CategoryNode, type CategoryTree } from './categoryTree.ts';

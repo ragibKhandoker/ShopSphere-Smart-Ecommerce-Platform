@@ -1,0 +1,20 @@
+// Flash sales and campaigns: from the API contract (shared/src/campaign.ts).
+export type {
+  AdminCampaign,
+  AdminCampaignDetails,
+  AdminCampaignProduct,
+  CampaignDiscountType,
+  CampaignPerformance,
+  CampaignProductInput,
+  CampaignProductOption,
+  CampaignProductSort,
+  CampaignProductView,
+  CampaignStatus,
+  CampaignStatusFilter,
+  CampaignSummary,
+  CampaignType,
+  CartLinePrice,
+  ProductCampaign,
+  PublicCampaign,
+  SaveCampaignRequest,
+} from '@shopsphere/shared';

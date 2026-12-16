@@ -3,7 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { accountApi } from '../api/accountApi.ts';
 import { ApiError } from '../api/client.ts';
+import { campaignApi } from '../api/campaignApi.ts';
 import { couponApi } from '../api/couponApi.ts';
+import type { CartLinePrice } from '../types/campaign.ts';
 import { ordersApi } from '../api/ordersApi.ts';
 import AddressForm, { emptyAddress } from '../components/account/AddressForm.tsx';
 import SellerNoteField from '../components/checkout/SellerNoteField.tsx';
@@ -128,6 +130,39 @@ export default function CheckoutPage() {
     quotedFor.current = itemsKey;
     if (quote && itemsKey !== '[]') applyCoupon(quote.coupon.code);
   }, [itemsKey, quote, applyCoupon]);
+
+  // ---------- Prices now: campaign prices start and end, so the server says what each line costs ----------
+  const [linePrices, setLinePrices] = useState<Map<string, CartLinePrice>>(new Map());
+  const [priceNotes, setPriceNotes] = useState<string[]>([]);
+  const cartRef = useRef(cart);
+  cartRef.current = cart;
+  useEffect(() => {
+    if (itemsKey === '[]') return;
+    let gone = false;
+    campaignApi
+      .cartPrices(JSON.parse(itemsKey))
+      .then((res) => {
+        if (gone) return;
+        const byId = new Map(res.prices.map((p) => [p.productId, p]));
+        // Tell the customer what changed since the products went in the cart (a sale started, ended or sold out).
+        const notes = cartRef.current.flatMap((item) => {
+          const now = byId.get(item.id);
+          if (!now || Math.abs(now.price - item.price) < 0.01) return [];
+          if (now.price > item.price) {
+            const why = now.campaign?.soldOut ? 'the sale stock is gone' : now.campaign && now.campaignAllowance === 0 ? 'you’ve reached the sale limit' : 'the sale price no longer applies';
+            return [`“${item.title}” is now ${formatPrice(now.price)}: ${why}.`];
+          }
+          return [`“${item.title}” is now ${formatPrice(now.price)}${now.campaign ? ` in ${now.campaign.name}` : ''}.`];
+        });
+        setPriceNotes(notes);
+        setLinePrices(byId);
+        updatePrices(res.prices.map(({ productId, price }) => ({ productId, price })));
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, [itemsKey, updatePrices]);
 
   const freeByCoupon = Boolean(quote?.shippingDiscount) && subtotal < FREE_SHIPPING_MIN;
   const shipping = subtotal >= FREE_SHIPPING_MIN || freeByCoupon ? 0 : SHIPPING_FEE;
@@ -344,6 +379,14 @@ export default function CheckoutPage() {
             </div>
           </header>
           <div className="acc-panel__body">
+            {priceNotes.length > 0 && (
+              <div className="form-alert form-alert--tight checkout-price-notes" role="status">
+                <AlertCircle size={16} aria-hidden="true" />
+                <span>
+                  Prices updated: {priceNotes.join(' ')}
+                </span>
+              </div>
+            )}
             <ul className="checkout-items">
               {cart.map((i) => (
                 <li key={i.id}>
@@ -351,7 +394,21 @@ export default function CheckoutPage() {
                     <img {...fixedImg(i.image, 56)} alt="" />
                     <em>{i.qty}</em>
                   </span>
-                  <span className="checkout-items__title">{i.title}</span>
+                  <span className="checkout-items__title">
+                    {i.title}
+                    {(() => {
+                      const line = linePrices.get(i.id);
+                      const sale = line?.campaign && line.price < line.regularPrice ? line.campaign : null;
+                      if (!sale) return null;
+                      const tooMany = (sale.remaining !== null && i.qty > sale.remaining) || (line!.campaignAllowance !== null && i.qty > line!.campaignAllowance);
+                      return (
+                        <small className={`checkout-items__sale ${tooMany ? 'is-warn' : ''}`}>
+                          ⚡ {sale.name}: <del>{formatPrice(line!.regularPrice)}</del>
+                          {tooMany && ` · only ${Math.min(sale.remaining ?? Infinity, line!.campaignAllowance ?? Infinity)} at this price`}
+                        </small>
+                      );
+                    })()}
+                  </span>
                   <strong>{formatPrice(i.price * i.qty)}</strong>
                 </li>
               ))}

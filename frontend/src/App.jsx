@@ -65,6 +65,11 @@ const AdminConsentPage = lazy(() => import('./pages/admin/AdminConsentPage.tsx')
 const AdminAccountDeletionsPage = lazy(() => import('./pages/admin/AdminAccountDeletionsPage.tsx'));
 const AdminAuditLogsPage = lazy(() => import('./pages/admin/AdminAuditLogsPage.tsx'));
 const AdminQuestionsPage = lazy(() => import('./pages/admin/AdminQuestionsPage.tsx'));
+const AdminCampaignsPage = lazy(() => import('./pages/admin/AdminCampaignsPage.tsx'));
+const AdminCampaignFormPage = lazy(() => import('./pages/admin/AdminCampaignFormPage.tsx'));
+const AdminCampaignDetailsPage = lazy(() => import('./pages/admin/AdminCampaignDetailsPage.tsx'));
+const CampaignsPage = lazy(() => import('./pages/CampaignsPage.tsx'));
+const CampaignPage = lazy(() => import('./pages/CampaignPage.tsx'));
 const AdminSecurityHeadersPage = lazy(() => import('./pages/admin/AdminSecurityHeadersPage.tsx'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'));
 
@@ -90,6 +95,8 @@ export default function App() {
           <Route path="collections/:slug" element={<CollectionPage />} />
           <Route path="store/:slug" element={<StorePage />} />
           <Route path="product/:id" element={<ProductPage />} />
+          <Route path="campaigns" element={<CampaignsPage />} />
+          <Route path="campaigns/:slug" element={<CampaignPage />} />
           <Route path="cookie-policy" element={<CookiePolicyPage />} />
           <Route path="privacy-policy" element={<PrivacyPolicyPage />} />
           <Route path="account-closed" element={<AccountClosedPage />} />
@@ -134,6 +141,10 @@ export default function App() {
                 <Route path="admin/users/:id" element={<AdminUserDetailsPage />} />
                 <Route path="admin/sellers" element={<AdminSellersPage />} />
                 <Route path="admin/questions" element={<AdminQuestionsPage />} />
+                <Route path="admin/campaigns" element={<AdminCampaignsPage />} />
+                <Route path="admin/campaigns/new" element={<AdminCampaignFormPage />} />
+                <Route path="admin/campaigns/:id" element={<AdminCampaignDetailsPage />} />
+                <Route path="admin/campaigns/:id/edit" element={<AdminCampaignFormPage />} />
                 <Route path="admin/products" element={<AdminProductsPage />} />
                 <Route path="admin/products/new" element={<AdminProductFormPage />} />
                 <Route path="admin/products/:id/edit" element={<AdminProductFormPage />} />

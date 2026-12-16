@@ -10,7 +10,8 @@ import { clearRecommendationCache } from '../services/recommendations.ts';
 import { audit } from '../services/auditLog.ts';
 import { couponSnapshot, redeemCoupon, releaseCoupon } from '../services/coupons.ts';
 import { changeFulfillments, newFulfillments, shopNamesOf } from '../services/fulfillments.ts';
-import { recordSale, releaseStock } from '../services/inventory.ts';
+import { recordSale, releaseStock as releaseProductStock } from '../services/inventory.ts';
+import { campaignPriceOf, clearCampaignPrices, holdCampaignUnits, liveCampaignLines, releaseCampaignUnits } from '../services/campaignPricing.ts';
 import { queueOrderEmails } from '../services/orderNotifications.ts';
 import { reportLowStock } from '../services/stockAlerts.ts';
 import { orderTotals, sumOf, valuesOf } from '../services/orderTotals.ts';
@@ -58,6 +59,8 @@ interface ReservedItem {
   stockAfter: number;
   /** For the coupon. Not saved either. */
   categoryId: string | null;
+  /** Bought at a campaign price (docs/CAMPAIGNS.md). */
+  campaign?: { campaignId: mongoose.Types.ObjectId; campaignProduct: mongoose.Types.ObjectId; name: string; regularPrice: number };
 }
 
 // POST /api/orders   body: { items: [{ productId, quantity }], addressId, paymentMethod, couponCode?,
@@ -83,7 +86,18 @@ export const placeOrder = async (req: Request, res: Reply<SaveOrderResponse>) =>
 
   // Take each item out of stock atomically (only if enough is left). If any item fails,
   // put back what was already taken, so stock never goes wrong or negative.
+  // A running campaign sets the price: read from the database now, never from the request. Its campaign stock
+  // and the account's limit are taken the same way (services/campaignPricing.ts).
+  const campaignLines = await liveCampaignLines(data.items.map((i) => i.productId));
   const reserved: ReservedItem[] = [];
+  const releaseStock = (items: ReservedItem[]) =>
+    Promise.all([
+      releaseProductStock(items),
+      releaseCampaignUnits(
+        userId,
+        items.flatMap((i) => (i.campaign ? [{ campaignProduct: i.campaign.campaignProduct, quantity: i.quantity }] : [])),
+      ),
+    ]);
   for (const { productId, quantity } of data.items) {
     const product = await Product.findOneAndUpdate(
       { _id: productId, stock: { $gte: quantity }, ...ORDERABLE },
@@ -103,13 +117,37 @@ export const placeOrder = async (req: Request, res: Reply<SaveOrderResponse>) =>
           : `“${current.title}” is out of stock. Please remove it from your cart.`;
       return fail(res, 409, 'PRODUCT_UNAVAILABLE', message, { productId });
     }
+    // The campaign price, if its campaign still runs and has units for this order.
+    let price = product.price;
+    let campaign: ReservedItem['campaign'];
+    const line = campaignLines.get(String(product._id));
+    const campaignPrice = line ? campaignPriceOf(product.price, line.discountType, line.discountValue) : product.price;
+    if (line && campaignPrice < product.price) {
+      const problem = await holdCampaignUnits(line, userId, quantity);
+      // Some left, or some allowed, but fewer than asked: the customer decides. None at all: the regular price
+      // (the total changes, so the checkout page shows it before the order goes through).
+      const left = problem ? (problem.kind === 'stock' ? problem.remaining : problem.allowance) : 0;
+      if (problem && left > 0) {
+        await releaseProductStock([{ product: product._id, quantity }]);
+        await releaseStock(reserved);
+        const offer = `the ${line.name} price`;
+        return problem.kind === 'stock'
+          ? fail(res, 409, 'CAMPAIGN_STOCK', `Only ${left} of “${product.title}” left at ${offer}. Please lower the quantity.`, { productId })
+          : fail(res, 409, 'CAMPAIGN_LIMIT', `You can buy ${left} more of “${product.title}” at ${offer}. Please lower the quantity.`, { productId });
+      }
+      if (!problem) {
+        price = campaignPrice;
+        campaign = { campaignId: line.campaignDbId, campaignProduct: line.campaignProductDbId, name: line.name, regularPrice: product.price };
+      }
+    }
     reserved.push({
       product: product._id,
       title: product.title,
       brand: product.brand,
       image: product.image ?? '',
-      price: product.price,
+      price,
       quantity,
+      ...(campaign && { campaign }),
       categoryId: product.categoryId ? String(product.categoryId) : null,
       stockAfter: product.stock,
       ...(product.seller ? { seller: product.seller } : {}),
@@ -216,6 +254,7 @@ export const placeOrder = async (req: Request, res: Reply<SaveOrderResponse>) =>
     void recordSale({ _id: order._id, orderNumber: order.orderNumber, items: reserved });
     void queueOrderEmails(order._id);
     void reportLowStock(order._id, reserved);
+    if (reserved.some((i) => i.campaign)) clearCampaignPrices();
     // New co-purchases: recommendations are worked out again.
     clearRecommendationCache();
     res.status(201).json({ success: true, message: 'Order placed', order: orderJson(order) });

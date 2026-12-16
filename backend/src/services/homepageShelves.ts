@@ -7,6 +7,7 @@ import ProductInteraction from '../models/ProductInteraction.ts';
 import Wishlist from '../models/Wishlist.ts';
 import { DAY_MS, dayOf } from '../utils/days.ts';
 import { productJson } from '../utils/modelJson.ts';
+import { withCampaign } from './campaignPricing.ts';
 import { intFromEnv } from '../utils/otp.ts';
 import { loadCategoryTree, visibleSubtree, type CategoryTree } from './categoryTree.ts';
 import { activeFlashDeal, PURCHASABLE } from './productListing.ts';
@@ -419,8 +420,11 @@ const forYouPage = async (userId: string | null, page: Page) => {
 export const SHELF_KEYS: readonly ShelfKey[] = ['flashDeals', 'newArrivals', 'trending', 'bestSellers', 'under500', 'forYou'];
 
 /** One page of one shelf. `userId`: For You only, from the verified access token. */
-export const shelfPage = async (key: ShelfKey, page: Page, userId: string | null) =>
-  key === 'forYou' ? forYouPage(userId, page) : sharedShelf(key, page);
+export const shelfPage = async (key: ShelfKey, page: Page, userId: string | null) => {
+  const result = await (key === 'forYou' ? forYouPage(userId, page) : sharedShelf(key, page));
+  // Campaign prices by the clock of this request, not of the moment the shelf was cached (docs/CAMPAIGNS.md).
+  return { ...result, products: result.products.map(withCampaign) };
+};
 
 /** The first products of every shelf. One that fails is marked failed; the others still come. */
 export const allShelves = async (limit: number, userId: string | null): Promise<Record<ShelfKey, Shelf>> => {

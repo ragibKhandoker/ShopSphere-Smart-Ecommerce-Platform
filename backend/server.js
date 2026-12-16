@@ -10,6 +10,7 @@ import { uploadConfig } from './src/config/uploadConfig.ts';
 import seedIfEmpty from './src/seed/seedIfEmpty.js';
 import { linkProductsToCategories } from './src/services/categoryTree.ts';
 import { startAccountJobs } from './src/services/accountJobs.ts';
+import { startCampaignScheduler } from './src/services/campaignScheduler.ts';
 import { sendsHere, startEmailWorker } from './src/services/emailService.ts';
 import { addMissingFulfillments } from './src/services/fulfillments.ts';
 import { finishRestocks } from './src/services/inventory.ts';
@@ -96,7 +97,10 @@ const start = async () => {
       console.log(` ➜  Emails:      ${sendsHere() ? 'sent by this server, in the background' : 'queued here, sent by the email worker'}`);
       // Data downloads, their expiry, and the deletion of closed accounts after the grace period.
       const stopAccountJobs = startAccountJobs();
+      // Flash sales and campaigns: starts and ends them on schedule (prices never wait for it: docs/CAMPAIGNS.md).
+      const stopCampaigns = process.env.CAMPAIGN_SCHEDULER === 'off' ? async () => {} : startCampaignScheduler();
       stopGracefully(server, async () => {
+        await stopCampaigns();
         await stopAccountJobs();
         await stopEmails();
       });

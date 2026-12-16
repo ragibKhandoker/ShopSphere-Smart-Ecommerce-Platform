@@ -28,6 +28,7 @@ import { notify } from '../services/notifications.ts';
 import { forgetProduct } from '../services/wishlist.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
 import { productJson } from '../utils/modelJson.ts';
+import { shopProductJson } from '../services/campaignPricing.ts';
 import { productNotice, type ProductChange } from '../views/notifications/index.ts';
 import {
   createProductRequest,
@@ -129,7 +130,7 @@ export const getProductById = async (req: Request, res: Reply<ProductResponse>) 
   // Main category first. Hidden categories are left out: their pages don't open.
   const node = product.categoryId ? tree.byId.get(String(product.categoryId)) : undefined;
   res.json({
-    ...productJson(product),
+    ...shopProductJson(product),
     seller: shop ? { shopName: shop.shopName, slug: shop.slug } : null,
     categoryPath: node
       ? [...node.ancestors, node].filter((c) => c.visible).map((c) => ({ id: c.id, name: c.name, slug: c.slug, path: c.path }))

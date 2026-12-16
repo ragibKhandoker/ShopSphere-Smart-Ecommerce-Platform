@@ -2,7 +2,8 @@ import type { CartCheckItem, FrequentlyBoughtTogether, RecommendedProduct } from
 import mongoose, { type PipelineStage } from 'mongoose';
 import Order, { unitsLeft } from '../models/Order.ts';
 import Product, { LISTED, LIVE } from '../models/Product.js';
-import { productJson } from '../utils/modelJson.ts';
+// Customer-facing: with the campaign price while a campaign runs (docs/CAMPAIGNS.md).
+import { shopProductJson as productJson } from './campaignPricing.ts';
 import { intFromEnv } from '../utils/otp.ts';
 import { loadCategoryTree, visibleSubtree, type CategoryNode, type CategoryTree } from './categoryTree.ts';
 import { PURCHASABLE } from './productListing.ts';

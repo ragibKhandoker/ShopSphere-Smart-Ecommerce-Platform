@@ -145,6 +145,17 @@ export const MAX_ORDER_ITEMS = 20;
 export const MAX_ITEM_QTY = 10;
 export const MAX_NOTE_LENGTH = 500;
 
+// The campaign a line was bought in. campaignProduct says whose campaign stock a cancellation gives back.
+const orderItemCampaignSchema = new mongoose.Schema(
+  {
+    campaignId: { type: mongoose.Schema.Types.ObjectId, ref: 'Campaign', required: true },
+    campaignProduct: { type: mongoose.Schema.Types.ObjectId, ref: 'CampaignProduct', required: true },
+    name: { type: String, required: true },
+    regularPrice: { type: Number, required: true, min: 0 },
+  },
+  { _id: false },
+);
+
 // One line of an order. Title, image and price are copied from the product when the order
 // is placed, so the order stays correct even if the product changes or is deleted later.
 const orderItemSchema = new mongoose.Schema(
@@ -161,6 +172,8 @@ const orderItemSchema = new mongoose.Schema(
     fullPrice: { type: Boolean },
     // Who sells it (empty for ShopSphere's own products), so sellers can see their orders.
     seller: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    // Bought at a campaign price (docs/CAMPAIGNS.md): which campaign, and what it would have cost without.
+    campaign: { type: orderItemCampaignSchema, default: undefined },
   },
   { _id: false },
 );
@@ -449,8 +462,9 @@ const orderSchema = new mongoose.Schema(
         const parts = (ret.fulfillments as { seller?: unknown; status: FulfillmentStatus }[]) ?? [];
         const key = (seller: unknown) => (seller ? String(seller) : '');
         const gone = new Set(parts.filter((p) => p.status === 'cancelled').map((p) => key(p.seller)));
-        const items = ((ret.items as { quantity: number; cancelledQuantity?: number; seller?: unknown; fullPrice?: boolean }[]) ?? []).map(({ fullPrice: _, ...i }) => ({
+        const items = ((ret.items as { quantity: number; cancelledQuantity?: number; seller?: unknown; fullPrice?: boolean; campaign?: { campaignId: unknown; name: string; regularPrice: number } }[]) ?? []).map(({ fullPrice: _, campaign, ...i }) => ({
           ...i,
+          ...(campaign && { campaign: { id: String(campaign.campaignId), name: campaign.name, regularPrice: campaign.regularPrice } }),
           cancelledQuantity: gone.has(key(i.seller)) ? i.quantity : (i.cancelledQuantity ?? 0),
         }));
         ret.items = items;
@@ -474,6 +488,8 @@ orderSchema.index({ 'items.product': 1 });
 orderSchema.index({ 'statusHistory.at': -1 });
 // Seller Center: orders that include a seller's products, newest first.
 orderSchema.index({ 'items.seller': 1, createdAt: -1 });
+// Campaign reports: the orders with a line bought in a campaign.
+orderSchema.index({ 'items.campaign.campaignId': 1 }, { sparse: true });
 // The same with one status.
 orderSchema.index({ 'fulfillments.seller': 1, 'fulfillments.status': 1, createdAt: -1 });
 
