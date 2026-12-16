@@ -77,6 +77,9 @@ const productSchema = new mongoose.Schema(
       },
     },
     isFlashSale: { type: Boolean, default: false },
+    // When the flash deal ends. Missing / null: it runs until an admin ends it. After this moment the product
+    // leaves Flash Deals (services/homepageShelves.ts, the shop's "flash" filter); its prices don't change.
+    flashSaleEndsAt: { type: Date, default: null },
     isBestSeller: { type: Boolean, default: false },
     isNewArrival: { type: Boolean, default: false },
     isFeatured: { type: Boolean, default: false },
@@ -189,6 +192,8 @@ productSchema.index({ slug: 1 }, { unique: true, sparse: true });
 productSchema.index({ sku: 1 }, { unique: true, sparse: true });
 productSchema.index({ tags: 1 });
 productSchema.index({ status: 1, createdAt: -1 });
+// Flash Deals: the products marked as a deal, by when their deal ends.
+productSchema.index({ isFlashSale: 1, flashSaleEndsAt: 1 });
 // Finding the products that use a photo, before deleting it.
 productSchema.index({ 'images.public_id': 1 });
 

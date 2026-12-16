@@ -52,9 +52,13 @@ export interface Product {
   image: string;
   images?: ProductImage[];
   isFlashSale?: boolean;
+  /** When its flash deal ends; null / missing: no end set. */
+  flashSaleEndsAt?: IsoDate | null;
   isBestSeller?: boolean;
   isNewArrival?: boolean;
   isFeatured?: boolean;
+  /** When it was added to the shop. */
+  createdAt?: IsoDate;
   /** Product page: the shop selling it (null = ShopSphere's own). Lists send just the seller's id. */
   seller?: { shopName: string; slug: string } | string | null;
 }
@@ -182,6 +186,8 @@ export interface CreateProductRequest {
   highlights: string[];
   isFeatured: boolean;
   isFlashSale: boolean;
+  /** ISO time the flash deal ends; null: no end. */
+  flashSaleEndsAt: string | null;
   isBestSeller: boolean;
   isNewArrival: boolean;
   status: ProductStatus;
@@ -226,6 +232,7 @@ export interface AdminProduct {
   images: ProductImage[];
   isFeatured: boolean;
   isFlashSale: boolean;
+  flashSaleEndsAt?: IsoDate | null;
   isBestSeller: boolean;
   isNewArrival: boolean;
   status: ProductStatus;

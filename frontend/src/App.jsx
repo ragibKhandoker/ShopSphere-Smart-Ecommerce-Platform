@@ -9,6 +9,7 @@ import HomePage from './pages/HomePage.jsx';
 // The home page ships in the main bundle; other pages download only when visited.
 const ShopPage = lazy(() => import('./pages/ShopPage.tsx'));
 const CategoryPage = lazy(() => import('./pages/CategoryPage.tsx'));
+const CollectionPage = lazy(() => import('./pages/CollectionPage.tsx'));
 const LoginPage = lazy(() => import('./pages/LoginPage.jsx'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage.tsx'));
 const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage.tsx'));
@@ -83,6 +84,7 @@ export default function App() {
           <Route index element={<HomePage />} />
           <Route path="shop" element={<ShopPage />} />
           <Route path="category/*" element={<CategoryPage />} />
+          <Route path="collections/:slug" element={<CollectionPage />} />
           <Route path="store/:slug" element={<StorePage />} />
           <Route path="product/:id" element={<ProductPage />} />
           <Route path="cookie-policy" element={<CookiePolicyPage />} />

@@ -19,7 +19,21 @@ export const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&
 
 // ---------- Filters ----------
 
-const PURCHASABLE = { stock: { $gt: 0 }, availability: { $nin: ['coming_soon', 'discontinued'] } };
+/** In stock and on sale now. */
+export const PURCHASABLE = { stock: { $gt: 0 }, availability: { $nin: ['coming_soon', 'discontinued'] } };
+
+/** Below its regular price. A product without a regular price compares as lower, so it doesn't match. */
+const ON_SALE = { $expr: { $gt: ['$oldPrice', '$price'] } };
+
+/**
+ * A flash deal running at `now`: marked as one by an admin, really below its regular price, and not past
+ * its end (if it has one). Flash Deals on the homepage and the shop's "Flash" filter both use this.
+ */
+export const activeFlashDeal = (now = new Date()): Filter => ({
+  isFlashSale: true,
+  ...ON_SALE,
+  $or: [{ flashSaleEndsAt: null }, { flashSaleEndsAt: { $gt: now } }],
+});
 
 /** in_stock: can be ordered now, the low ones too. A product that isn't on sale yet is in neither. */
 const STOCK: Record<StockStatus, Filter> = {
@@ -28,14 +42,14 @@ const STOCK: Record<StockStatus, Filter> = {
   out_of_stock: { stock: { $not: { $gt: 0 } } },
 };
 
-const DEALS: Record<ProductDeal, Filter> = {
-  // A product without a regular price compares as lower, so it doesn't match.
-  sale: { $expr: { $gt: ['$oldPrice', '$price'] } },
-  flash: { isFlashSale: true },
+/** Made per request: whether a flash deal still runs depends on the time. */
+const dealFilters = (): Record<ProductDeal, Filter> => ({
+  sale: ON_SALE,
+  flash: activeFlashDeal(),
   featured: { isFeatured: true },
   best: { isBestSeller: true },
   new: { isNewArrival: true },
-};
+});
 
 /** The thresholds the filter panel offers. The API takes any number from 0 to 5. */
 const RATINGS = [4, 3, 2, 1];
@@ -63,7 +77,10 @@ const filterGroups = (q: ProductFilterQuery, tree: CategoryTree | null) => {
   const stock = new Set<StockStatus>(q.stock);
   if (q.inStock) stock.add('in_stock');
   if (stock.size) groups.stock = anyOf([...stock].map((s) => STOCK[s]));
-  if (q.deal.length) groups.deal = anyOf(q.deal.map((d) => DEALS[d]));
+  if (q.deal.length) {
+    const deals = dealFilters();
+    groups.deal = anyOf(q.deal.map((d) => deals[d]));
+  }
   return groups;
 };
 
@@ -258,7 +275,7 @@ export const productFacets = async (base: Filter, q: ProductFilterQuery, tree: C
         price: [others('price'), { $group: { _id: null, min: { $min: '$price' }, max: { $max: '$price' } } }],
         ...counted('rating', RATINGS.map((r) => [r, { rating: { $gte: r } }])),
         ...counted('stock', Object.entries(STOCK)),
-        ...counted('deal', Object.entries(DEALS)),
+        ...counted('deal', Object.entries(dealFilters())),
       },
     },
   ] as PipelineStage[]);

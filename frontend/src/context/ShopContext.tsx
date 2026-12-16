@@ -1,6 +1,7 @@
 import type { CurrentPrice } from '@shopsphere/shared';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
+import { homepageApi } from '../api/homepageApi.ts';
 import type { CartItem, Product } from '../types/catalog.ts';
 
 type CartProduct = Pick<Product, 'id' | 'title' | 'brand' | 'price' | 'image'>;
@@ -90,6 +91,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         const { id, title, brand, price, image } = product;
         return [...items, { id, title, brand, price, image, qty }];
       });
+      // For Trending and For You, with analytics consent only. The price in the cart is only a snapshot:
+      // checkout prices every line from the server.
+      homepageApi.track(product.id, 'cart');
       notify(`Added to cart: ${product.title}`);
     },
     [notify],

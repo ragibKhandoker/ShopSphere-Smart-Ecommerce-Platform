@@ -15,8 +15,9 @@ export const navLinks = [
   { label: 'Home', to: '/' },
   { label: 'Shop', to: '/shop' },
   { label: 'Flash Deals', to: '/shop?deal=flash', badge: { text: 'HOT', tone: 'hot' } },
-  { label: 'New Arrivals', to: '/shop?deal=new', badge: { text: 'NEW', tone: 'new' } },
-  { label: 'Best Sellers', to: '/shop?deal=best' },
+  { label: 'New Arrivals', to: '/shop?sort=newest', badge: { text: 'NEW', tone: 'new' } },
+  { label: 'Best Sellers', to: '/collections/best-sellers' },
+  { label: 'Trending', to: '/collections/trending' },
   { label: 'Top Rated', to: '/shop?sort=rating' },
 ];
 
@@ -33,8 +34,9 @@ export const footerColumns = [
     links: [
       { label: 'All Products', to: '/shop' },
       { label: 'Flash Deals', to: '/shop?deal=flash' },
-      { label: 'New Arrivals', to: '/shop?deal=new' },
-      { label: 'Best Sellers', to: '/shop?deal=best' },
+      { label: 'New Arrivals', to: '/shop?sort=newest' },
+      { label: 'Best Sellers', to: '/collections/best-sellers' },
+      { label: 'Under ৳500', to: '/shop?max=500&stock=in_stock&sort=price_asc' },
     ],
   },
   {

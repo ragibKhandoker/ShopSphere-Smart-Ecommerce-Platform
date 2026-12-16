@@ -546,6 +546,65 @@ const baseProducts = [
     sold: 1205,
     image: productImg('1485955900006-10f4d324d411'),
   },
+  // ---------- Everyday essentials under ৳500 ----------
+  {
+    title: 'Classic White Ceramic Mug 350ml',
+    brand: 'HomeCraft',
+    category: 'home',
+    price: 350,
+    oldPrice: 450,
+    rating: 4.5,
+    reviews: 612,
+    stock: 240,
+    sold: 980,
+    image: productImg('1514228742587-6b1558fcca3d'),
+  },
+  {
+    title: 'Insulated Steel Water Bottle 500ml',
+    brand: 'HydroMate',
+    category: 'home',
+    price: 500,
+    oldPrice: 650,
+    rating: 4.6,
+    reviews: 438,
+    stock: 160,
+    sold: 702,
+    image: productImg('1602143407151-7111542de6e8'),
+  },
+  {
+    title: 'Reusable Kraft Paper Tote Bag',
+    brand: 'GreenNest',
+    category: 'bags',
+    price: 250,
+    rating: 4.2,
+    reviews: 205,
+    stock: 400,
+    sold: 1320,
+    image: productImg('1544816155-12df9643f363'),
+  },
+  {
+    title: 'Handmade Natural Soap Bar (Pack of 3)',
+    brand: 'PureLeaf',
+    category: 'beauty',
+    price: 420,
+    oldPrice: 520,
+    rating: 4.7,
+    reviews: 351,
+    stock: 120,
+    sold: 640,
+    image: productImg('1600857544200-b2f666a9a2ec'),
+  },
+  {
+    title: 'Volume & Length Mascara',
+    brand: 'GlowUp',
+    category: 'beauty',
+    price: 450,
+    rating: 4.3,
+    reviews: 274,
+    stock: 90,
+    sold: 388,
+    image: productImg('1631214540553-ff044a3ff1d4'),
+  },
   // ---------- Electronics ----------
   {
     title: 'PlayStation 5 Console',
@@ -601,7 +660,16 @@ const baseProducts = [
 ];
 
 // Each product gets its description and highlights from productDetails.js.
-export const products = baseProducts.map((p) => ({ ...p, ...productDetails[p.title] }));
+// The demo's flash deals end one to four days after the store is seeded (a real end time, so the homepage's
+// countdowns have something true to count down to). Admins can change or remove it on the product form.
+let flashIndex = 0;
+const dealEnd = () => new Date(Date.now() + (1 + (flashIndex++ % 4)) * 86_400_000 + 3 * 3_600_000);
+
+export const products = baseProducts.map((p) => ({
+  ...p,
+  ...productDetails[p.title],
+  ...(p.isFlashSale && { flashSaleEndsAt: dealEnd() }),
+}));
 
 export const testimonials = [
   {

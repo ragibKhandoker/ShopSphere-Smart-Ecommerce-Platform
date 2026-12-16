@@ -3,7 +3,8 @@ import type { Request } from 'express';
 import { validated } from '../middleware/validateMiddleware.ts';
 import { consentStats, getConsent, listConsent, saveConsent } from '../services/consent.ts';
 import { fail, type Reply } from '../utils/apiResponse.ts';
-import { forgetGuest } from '../utils/visitor.ts';
+import { forgetBrowsing } from '../services/productEngagement.ts';
+import { forgetGuest, signedInId } from '../utils/visitor.ts';
 import { consentRequest, listConsentRequest, saveConsentRequest } from '../validators/consentValidator.ts';
 
 // Cookie consent (docs/COOKIE_CONSENT.md). The visitor's browser saves its decision; admins see totals and
@@ -13,8 +14,13 @@ import { consentRequest, listConsentRequest, saveConsentRequest } from '../valid
 export const putConsent = async (req: Request, res: Reply<ConsentResponse>) => {
   const { body } = validated(req, saveConsentRequest);
   const { record, created } = await saveConsent(body);
-  // Analytics withdrawn (or never given): the counting cookie goes too.
-  if (!body.analytics) forgetGuest(req, res);
+  // Analytics withdrawn (or never given): the counting cookie goes too, and so does a signed-in account's
+  // browsing history kept for its For You shelf.
+  if (!body.analytics) {
+    forgetGuest(req, res);
+    const userId = signedInId(req);
+    if (userId) await forgetBrowsing(userId);
+  }
   res.status(created ? 201 : 200).json({ success: true, consent: record });
 };
 

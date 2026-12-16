@@ -12,3 +12,6 @@ export const today = () => Math.floor((Date.now() + DHAKA_MS) / DAY_MS) * DAY_MS
 /** A condition for a date: from the first day to the last one, both included. null without either. */
 export const betweenDays = (from?: string, to?: string) =>
   from || to ? { ...(from && { $gte: startOf(from) }), ...(to && { $lt: new Date(startOf(to).getTime() + DAY_MS) }) } : null;
+
+/** The day in Bangladesh at a moment, "2026-12-31". */
+export const dayOf = (time: number) => new Date(time + DHAKA_MS).toISOString().slice(0, 10);

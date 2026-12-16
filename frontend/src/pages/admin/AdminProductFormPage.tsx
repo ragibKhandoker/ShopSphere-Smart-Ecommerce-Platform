@@ -54,6 +54,8 @@ interface FormState {
   highlights: string[];
   isFeatured: boolean;
   isFlashSale: boolean;
+  /** datetime-local value in this device's time zone; '' = no end. */
+  flashSaleEndsAt: string;
   isBestSeller: boolean;
   isNewArrival: boolean;
   status: ProductStatus;
@@ -77,10 +79,25 @@ const EMPTY: FormState = {
   highlights: [''],
   isFeatured: false,
   isFlashSale: false,
+  flashSaleEndsAt: '',
   isBestSeller: false,
   isNewArrival: false,
   status: 'active',
   visibility: 'public',
+};
+
+/** An ISO time as a datetime-local value ("2026-12-20T18:30") in this device's time zone. */
+const toLocalInput = (iso?: string | null) => {
+  const time = iso ? Date.parse(iso) : NaN;
+  if (Number.isNaN(time)) return '';
+  const local = new Date(time - new Date(time).getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 16);
+};
+
+/** A datetime-local value as an ISO time, or null for none. */
+const fromLocalInput = (value: string) => {
+  const time = value ? new Date(value).getTime() : NaN;
+  return Number.isNaN(time) ? null : new Date(time).toISOString();
 };
 
 const fromProduct = (p: AdminProduct): FormState => ({
@@ -100,6 +117,7 @@ const fromProduct = (p: AdminProduct): FormState => ({
   highlights: p.highlights?.length ? p.highlights : [''],
   isFeatured: Boolean(p.isFeatured),
   isFlashSale: Boolean(p.isFlashSale),
+  flashSaleEndsAt: toLocalInput(p.flashSaleEndsAt),
   isBestSeller: Boolean(p.isBestSeller),
   isNewArrival: Boolean(p.isNewArrival),
   status: p.status ?? 'active',
@@ -169,6 +187,8 @@ const toPayload = (f: FormState, status: ProductStatus, layout: AdminProductPayl
   highlights: f.highlights.map((h) => h.trim()).filter(Boolean),
   isFeatured: f.isFeatured,
   isFlashSale: f.isFlashSale,
+  // Only means something for a flash deal.
+  flashSaleEndsAt: f.isFlashSale ? fromLocalInput(f.flashSaleEndsAt) : null,
   isBestSeller: f.isBestSeller,
   isNewArrival: f.isNewArrival,
   status,
@@ -177,7 +197,7 @@ const toPayload = (f: FormState, status: ProductStatus, layout: AdminProductPayl
 });
 
 // The order fields appear in, to scroll to the first problem.
-const FIELD_ORDER = ['title', 'shortDescription', 'description', 'sku', 'brand', 'category', 'regularPrice', 'discountPrice', 'costPrice', 'stock', 'lowStockThreshold', 'images', 'tags', 'highlights'];
+const FIELD_ORDER = ['title', 'shortDescription', 'description', 'sku', 'brand', 'category', 'regularPrice', 'discountPrice', 'costPrice', 'stock', 'lowStockThreshold', 'images', 'tags', 'highlights', 'flashSaleEndsAt'];
 
 // /admin/products/new and /admin/products/:id/edit
 export default function AdminProductFormPage() {
@@ -264,6 +284,8 @@ export default function AdminProductFormPage() {
     setDirty(true);
     clearError('images');
   };
+
+  const dealEnded = form.isFlashSale && form.flashSaleEndsAt !== '' && new Date(form.flashSaleEndsAt).getTime() <= Date.now();
 
   // ---- Discount % <-> discount price ----
   const regular = num(form.regularPrice);
@@ -644,21 +666,47 @@ export default function AdminProductFormPage() {
                   <input type="checkbox" checked={form.isFlashSale} onChange={toggle('isFlashSale')} />
                   <span>
                     <b>Flash sale</b>
-                    <small>Shown in the flash deals strip</small>
+                    <small>Shown in the homepage’s Flash Deals while it has a discount price, is in stock and hasn’t ended</small>
                   </span>
                 </label>
+                {form.isFlashSale && (
+                  <div className={`pf-field pf-deal-end ${errors.flashSaleEndsAt ? 'pf-field--error' : ''}`} data-field="flashSaleEndsAt">
+                    <label className="pf-field__label" htmlFor="pf-deal-end">
+                      Flash deal ends <small>(optional)</small>
+                    </label>
+                    <input
+                      id="pf-deal-end"
+                      type="datetime-local"
+                      value={form.flashSaleEndsAt}
+                      onChange={update('flashSaleEndsAt')}
+                      aria-describedby="pf-deal-end-hint"
+                      aria-invalid={Boolean(errors.flashSaleEndsAt)}
+                    />
+                    {errors.flashSaleEndsAt ? (
+                      <span className="field__error">{errors.flashSaleEndsAt}</span>
+                    ) : (
+                      <small id="pf-deal-end-hint" className={`pf-hint ${dealEnded ? 'is-warning' : ''}`}>
+                        {dealEnded
+                          ? 'This time has passed: the product no longer shows in Flash Deals. Its price doesn’t change by itself.'
+                          : !form.discountPrice.trim()
+                            ? 'Add a discount price too: a flash deal without a discount isn’t shown.'
+                            : 'Shoppers see a countdown to this time. Leave empty for a deal without an end.'}
+                      </small>
+                    )}
+                  </div>
+                )}
                 <label className="pf-toggle">
                   <input type="checkbox" checked={form.isBestSeller} onChange={toggle('isBestSeller')} />
                   <span>
                     <b>Best seller</b>
-                    <small>Shown in the best sellers tab</small>
+                    <small>A “Best seller” label in the shop. The homepage’s Best Sellers come from delivered orders</small>
                   </span>
                 </label>
                 <label className="pf-toggle">
                   <input type="checkbox" checked={form.isNewArrival} onChange={toggle('isNewArrival')} />
                   <span>
                     <b>New arrival</b>
-                    <small>Shown in the new arrivals tab</small>
+                    <small>A “New” label and the shop’s New arrivals filter. The homepage lists the newest products itself</small>
                   </span>
                 </label>
               </fieldset>

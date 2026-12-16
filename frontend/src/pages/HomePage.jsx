@@ -1,23 +1,24 @@
 import { api } from '../api/client.ts';
 import BrandStrip from '../components/home/BrandStrip.jsx';
 import CategorySection from '../components/home/CategorySection.tsx';
-import FlashDeals from '../components/home/FlashDeals.jsx';
 import HeroSection from '../components/home/HeroSection.jsx';
 import Newsletter from '../components/home/Newsletter.jsx';
-import ProductTabs from '../components/home/ProductTabs.jsx';
 import PromoBanners from '../components/home/PromoBanners.jsx';
 import ServiceStrip from '../components/home/ServiceStrip.jsx';
 import Testimonials from '../components/home/Testimonials.jsx';
 import WideBanner from '../components/home/WideBanner.jsx';
+import HomepageShelves from '../components/shelves/HomepageShelves.tsx';
 import { useCategories } from '../context/CategoryContext.tsx';
 import useApi from '../hooks/useApi.js';
+import useHomepageShelves from '../hooks/useHomepageShelves.ts';
 
 export default function HomePage() {
   const { tree, categories } = useCategories();
   // Two rows of tiles: main categories first, then sub-categories to fill the rows.
   const tiles = [...tree, ...categories.filter((c) => c.level > 1)].slice(0, 10);
   const banners = useApi(() => api.getBanners(), []);
-  const flash = useApi(() => api.getProducts({ flashSale: true, limit: 5, sort: 'popular' }), []);
+  // Flash Deals, New Arrivals, Trending, Best Sellers, Under 500 Tk and For You: one request, real data only.
+  const shelves = useHomepageShelves();
   const brands = useApi(() => api.getBrands(), []);
   const testimonials = useApi(() => api.getTestimonials(), []);
 
@@ -58,10 +59,11 @@ export default function HomePage() {
       <HeroSection slides={byPlacement('hero')} sideBanners={byPlacement('side')} loading={banners.loading} />
       <ServiceStrip />
       {tiles.length > 0 && <CategorySection categories={tiles} />}
-      <FlashDeals products={flash.data?.products} loading={flash.loading} />
+      <HomepageShelves state={shelves} keys={['flashDeals', 'newArrivals']} showsError />
       <PromoBanners banners={byPlacement('promo')} />
-      <ProductTabs />
+      <HomepageShelves state={shelves} keys={['trending', 'bestSellers']} />
       <WideBanner banner={byPlacement('wide')[0]} />
+      <HomepageShelves state={shelves} keys={['under500', 'forYou']} />
       <BrandStrip brands={brands.data || []} />
       <Testimonials items={testimonials.data || []} />
       <Newsletter />

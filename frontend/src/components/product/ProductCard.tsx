@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useShop } from '../../context/ShopContext.tsx';
 import type { Product } from '../../types/catalog.ts';
 import { notOrderable } from '../../utils/availability.ts';
+import type { CardBadge } from '../../utils/homepage.ts';
 import { formatPrice } from '../../utils/format.js';
 import { fluidImg } from '../../utils/image.js';
 import WishlistButton from '../wishlist/WishlistButton.tsx';
@@ -20,9 +21,13 @@ interface ProductCardProps {
   showAvailability?: boolean;
   /** Wishlist: replaces "View details" and the add-to-cart bar on the photo. */
   footer?: ReactNode;
+  /** Homepage shelves: the label on the photo instead of New / Best seller. */
+  badge?: CardBadge | null;
+  /** Homepage shelves: shown under the price, e.g. a flash deal's countdown. */
+  extra?: ReactNode;
 }
 
-export default function ProductCard({ product, showStock = false, showAvailability = false, footer }: ProductCardProps) {
+export default function ProductCard({ product, showStock = false, showAvailability = false, footer, badge, extra }: ProductCardProps) {
   const { addToCart } = useShop();
   const [added, setAdded] = useState(false);
   const addedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -41,7 +46,8 @@ export default function ProductCard({ product, showStock = false, showAvailabili
   const onSale = Boolean(product.oldPrice && product.oldPrice > product.price);
   const soldPct = Math.min(100, Math.round((product.sold / (product.sold + product.stock || 1)) * 100));
   // One label at most, so the photo stays clean.
-  const label = product.isNewArrival ? 'New' : product.isBestSeller ? 'Best seller' : null;
+  const label = badge !== undefined ? (badge?.label ?? null) : product.isNewArrival ? 'New' : product.isBestSeller ? 'Best seller' : null;
+  const labelClass = badge ? `is-${badge.tone}` : label === 'New' ? 'is-new' : '';
 
   return (
     <article className="product-card">
@@ -54,7 +60,7 @@ export default function ProductCard({ product, showStock = false, showAvailabili
         {(onSale || label) && (
           <div className="product-card__tags">
             {onSale && <span className="product-card__off">-{product.discount}%</span>}
-            {label && <span className={`product-card__label ${label === 'New' ? 'is-new' : ''}`}>{label}</span>}
+            {label && <span className={`product-card__label ${labelClass}`}>{label}</span>}
           </div>
         )}
 
@@ -95,6 +101,8 @@ export default function ProductCard({ product, showStock = false, showAvailabili
           <strong>{formatPrice(product.price)}</strong>
           {onSale && <del>{formatPrice(product.oldPrice)}</del>}
         </div>
+
+        {extra}
 
         {showAvailability && (
           <p className={`product-card__avail ${soldOut || blocked ? 'is-out' : product.stock <= LOW_STOCK ? 'is-low' : ''}`}>

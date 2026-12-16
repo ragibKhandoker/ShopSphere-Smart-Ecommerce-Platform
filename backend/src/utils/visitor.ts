@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { Request, Response } from 'express';
 import { ipKeyGenerator } from 'express-rate-limit';
 import { accessTokenSecret, authConfig } from '../config/authConfig.ts';
+import { verifyAccessToken } from './accessToken.ts';
 
 // Who a search or a visit to a store is counted for, so that one person repeating it isn't many people.
 // Never an account id or an IP address: only keyed hashes, different for searches and stores.
@@ -13,7 +14,7 @@ const GUEST_COOKIE = 'ss_guest';
 const COOKIE_PATH = '/api';
 const COOKIE_MAX_AGE = 30 * 86_400_000;
 
-type Counted = 'search' | 'store';
+type Counted = 'search' | 'store' | 'product';
 
 export interface Visitor {
   visitor: string;
@@ -60,4 +61,18 @@ export const analyticsAllowed = (req: Request) => req.get(ANALYTICS_CONSENT_HEAD
 /** Consent withdrawn: the guest cookie goes. It is httpOnly, so only the server can remove it. */
 export const forgetGuest = (req: Request, res: Response) => {
   if ((req.headers.cookie ?? '').includes(`${GUEST_COOKIE}=`)) res.clearCookie(GUEST_COOKIE, { ...authConfig().cookie, path: COOKIE_PATH });
+};
+
+/**
+ * The account a request's access token names, if it has a valid one. Its signature is checked, not whether the
+ * session is still open: enough for counting and for forgetting the account's own history, nothing more.
+ */
+export const signedInId = (req: Request) => {
+  const [scheme, token] = (req.headers.authorization ?? '').split(' ');
+  if (scheme !== 'Bearer' || !token) return null;
+  try {
+    return verifyAccessToken(token).sub;
+  } catch {
+    return null;
+  }
 };

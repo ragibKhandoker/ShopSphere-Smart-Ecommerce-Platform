@@ -112,6 +112,21 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
   next();
 };
 
+/**
+ * For pages anyone can open that are different for a signed-in account (the homepage's For You shelf): a
+ * valid token sets req.user as authMiddleware does; no token, or one that is not valid, leaves the request a
+ * guest's. An expired one is refused with 401 TOKEN_EXPIRED, so the app renews it and asks again instead of
+ * silently showing a guest's page.
+ */
+export const optionalAuth = async (req: Request, res: Response, next: NextFunction) => {
+  const [scheme, token] = (req.headers.authorization || '').split(' ');
+  if (scheme !== 'Bearer' || !token) return next();
+  const result = await authenticateAccessToken(token);
+  if (result.ok) (req as AuthedRequest).user = result.user;
+  else if (result.code === 'TOKEN_EXPIRED') return fail(res, 401, result.code, result.message);
+  next();
+};
+
 // Use after authMiddleware to restrict a route to certain roles, e.g. authorize('admin').
 export const authorize =
   (...roles: UserRole[]) =>

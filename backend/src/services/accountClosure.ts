@@ -24,6 +24,7 @@ import PasswordReset from '../models/PasswordReset.ts';
 import PendingRegistration from '../models/PendingRegistration.ts';
 import Product from '../models/Product.js';
 import ProfilePhoto from '../models/ProfilePhoto.ts';
+import ProductInteraction from '../models/ProductInteraction.ts';
 import RecentSearch from '../models/RecentSearch.ts';
 import RefreshToken from '../models/RefreshToken.ts';
 import Review from '../models/Review.ts';
@@ -432,6 +433,7 @@ const STEPS: Record<DeletionStep, (ctx: StepContext) => Promise<number>> = {
     const results = await Promise.all([
       Wishlist.deleteMany({ userId }),
       RecentSearch.deleteMany({ userId }),
+      ProductInteraction.deleteMany({ user: userId }),
       StoreFollow.deleteMany({ user: userId }),
       // Used coupons stay: their orders point to them.
       Coupon.deleteMany({ user: userId, usedCount: 0 }),

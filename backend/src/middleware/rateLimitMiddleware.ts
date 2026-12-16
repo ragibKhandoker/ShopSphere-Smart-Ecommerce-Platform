@@ -336,6 +336,10 @@ export const newsletterLimiter = limiter(
  * POST /api/security/csp-report: browsers send one report per blocked resource, so a broken page can send
  * many; more than this per IP address in 15 minutes is a script, not a page.
  */
+// Product views and add-to-carts (POST /api/homepage/events): a shopper sends one per product page or cart
+// addition; repeats are counted once anyway.
+export const productEventLimiter = limiter('PRODUCT_EVENT_RATE_LIMIT', 300, 'Too many requests.');
+
 export const cspReportLimiter = limiter('CSP_REPORT_RATE_LIMIT', 100, 'Too many reports.');
 
 export const consentLimiter = limiter('CONSENT_RATE_LIMIT', 60, 'Too many requests. Please try again later.');

@@ -250,9 +250,11 @@ const product = obj<Product>({
   image: str,
   images: opt(list(image)),
   isFlashSale: opt(bool),
+  flashSaleEndsAt: opt(orNull(iso)),
   isBestSeller: opt(bool),
   isNewArrival: opt(bool),
   isFeatured: opt(bool),
+  createdAt: opt(iso),
   seller: sellerOfProduct,
 });
 const adminProductFields: Shape<Omit<AdminProduct, 'seller'>> = {
@@ -282,6 +284,7 @@ const adminProductFields: Shape<Omit<AdminProduct, 'seller'>> = {
   images: list(image),
   isFeatured: bool,
   isFlashSale: bool,
+  flashSaleEndsAt: opt(orNull(iso)),
   isBestSeller: bool,
   isNewArrival: bool,
   status: oneOf('active', 'draft', 'archived'),

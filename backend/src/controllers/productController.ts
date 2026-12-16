@@ -22,7 +22,7 @@ import {
 } from '../utils/productImages.ts';
 import { audit } from '../services/auditLog.ts';
 import { loadCategoryTree } from '../services/categoryTree.ts';
-import { listProductPage, productFacets, productFilter, productOrder, productSearch, suggestProducts } from '../services/productListing.ts';
+import { activeFlashDeal, listProductPage, productFacets, productFilter, productOrder, productSearch, suggestProducts } from '../services/productListing.ts';
 import { notify } from '../services/notifications.ts';
 import { forgetProduct } from '../services/wishlist.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
@@ -81,14 +81,15 @@ export const getProducts = async (req: Request, res: Reply<ProductListResponse>)
   const tree = q.search || q.facets || q.category.length ? await loadCategoryTree() : null;
   const search = q.search && tree ? productSearch(q.search, tree) : undefined;
   Object.assign(base, search?.filter);
-  if (q.flashSale) base.isFlashSale = true;
   if (q.bestSeller) base.isBestSeller = true;
   if (q.newArrival) base.isNewArrival = true;
   if (q.featured) base.isFeatured = true;
+  // Deals that are running now: next to the search's own conditions, not in place of them.
+  const scope = q.flashSale ? { $and: [base, activeFlashDeal()] } : base;
 
   const [list, facets] = await Promise.all([
-    listProductPage(productFilter(base, q, tree), productOrder(q, { reviews: -1 }, search?.score), q),
-    q.facets && tree ? productFacets(base, q, tree) : undefined,
+    listProductPage(productFilter(scope, q, tree), productOrder(q, { reviews: -1 }, search?.score), q),
+    q.facets && tree ? productFacets(scope, q, tree) : undefined,
   ]);
   res.json({ ...list, ...(facets && { facets }) });
 };

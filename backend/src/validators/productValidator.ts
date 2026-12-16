@@ -114,6 +114,21 @@ const sellerFields = { ...shared, image: photoLink } satisfies Record<keyof Sell
 
 const promotion = flag('Choose yes or no').optional();
 
+/** Five years: far enough for any deal, near enough to catch a mistyped year. */
+const DEAL_MAX_MS = 5 * 365 * 86_400_000;
+const DEAL_END = 'Enter when the flash deal ends as a date and time';
+
+// When the flash deal ends: an ISO time (the form sends the admin's local time with its offset). It may be in
+// the past: an ended deal simply stops being shown, and saving the product again mustn't fail because of it.
+const dealEnd = noneOr(
+  z
+    .string(DEAL_END)
+    .trim()
+    .pipe(z.iso.datetime({ offset: true, message: DEAL_END }))
+    .transform((v) => new Date(v))
+    .refine((d) => Math.abs(d.getTime() - Date.now()) <= DEAL_MAX_MS, 'The flash deal must end within the next five years'),
+);
+
 const adminFields = {
   ...shared,
   // The admin form uploads files instead of sending a link.
@@ -125,6 +140,7 @@ const adminFields = {
   costPrice: noneOr(money('Enter a valid cost price').refine((v) => v >= 0, 'Enter a valid cost price')),
   isFeatured: promotion,
   isFlashSale: promotion,
+  flashSaleEndsAt: dealEnd,
   isBestSeller: promotion,
   isNewArrival: promotion,
   status: oneOf<ProductStatus>(PRODUCT_STATUSES, 'Status must be active, draft or archived').optional(),

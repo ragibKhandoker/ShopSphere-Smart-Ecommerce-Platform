@@ -2,10 +2,12 @@ import { BadgeCheck, Minus, Plus, Store } from 'lucide-react';
 import { Fragment, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api/client.ts';
+import { homepageApi } from '../api/homepageApi.ts';
 import ProductCard from '../components/product/ProductCard.tsx';
 import ProductGallery from '../components/product/ProductGallery.jsx';
 import Rating from '../components/product/Rating.jsx';
 import WishlistButton from '../components/wishlist/WishlistButton.tsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import { useShop } from '../context/ShopContext.tsx';
 import useApi from '../hooks/useApi.js';
 import { notOrderable } from '../utils/availability.ts';
@@ -21,6 +23,7 @@ const MAX_QTY = 10;
 export default function ProductPage() {
   const { id } = useParams();
   const { addToCart, setCartOpen } = useShop();
+  const { initializing } = useAuth();
   const [qty, setQty] = useState(1);
 
   const { data: product, loading, error } = useApi(() => api.getProduct(id), [id]);
@@ -32,6 +35,13 @@ export default function ProductPage() {
   useEffect(() => {
     setQty(1);
   }, [id]);
+
+  // A view, for Trending and For You (only with analytics consent; repeats within half an hour aren't
+  // counted). After the sign-in is restored, so an account's view isn't counted as a guest's.
+  const viewed = product?.id;
+  useEffect(() => {
+    if (viewed && !initializing) homepageApi.track(viewed, 'view');
+  }, [viewed, initializing]);
 
   useEffect(() => {
     if (product) document.title = `${product.title} | ShopSphere`;

@@ -1,0 +1,355 @@
+/* ---------- Homepage product shelves (components/shelves, docs/HOMEPAGE_SHELVES.md) ---------- */
+
+.shelf__panel {
+  min-width: 0;
+}
+
+/* Flash Deals sits on the warm panel the old flash strip used. */
+.shelf--flash-deals .shelf__panel {
+  padding: 28px;
+  border: 1px solid var(--promo-border);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, var(--promo-a) 0%, var(--promo-b) 100%);
+}
+
+.shelf__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.shelf__titles {
+  min-width: 0;
+}
+
+.shelf__titles .section-title__eyebrow svg {
+  margin-right: 2px;
+}
+
+.shelf__subtitle {
+  margin-top: 4px;
+  font-size: 14.5px;
+  color: var(--muted);
+}
+
+.shelf__all {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.shelf__timer {
+  margin: -4px 0 18px;
+}
+
+/* ---------- Carousel ---------- */
+.carousel {
+  position: relative;
+}
+
+.carousel__track {
+  --cards: 5;
+  --gap: 20px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - (var(--cards) - 1) * var(--gap)) / var(--cards));
+  gap: var(--gap);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 2px;
+  /* Room for the cards' shadows, which the scroll box would otherwise cut off. */
+  padding: 4px 2px 12px;
+  margin: -4px -2px -12px;
+  scrollbar-width: none;
+}
+
+.carousel__track::-webkit-scrollbar {
+  display: none;
+}
+
+.carousel__track:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+  border-radius: var(--radius);
+}
+
+.carousel__track > * {
+  scroll-snap-align: start;
+}
+
+.carousel__arrow {
+  position: absolute;
+  top: calc(50% - 28px);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition: opacity 0.2s, transform 0.2s var(--ease), background 0.2s, color 0.2s;
+}
+
+.carousel__arrow:hover:not(:disabled) {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.carousel__arrow:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.carousel__arrow:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.carousel__arrow--prev {
+  left: -18px;
+}
+
+.carousel__arrow--next {
+  right: -18px;
+}
+
+/* ---------- Card badges and deal timer ---------- */
+.product-card__label.is-deal {
+  background: #dc2626;
+  color: #fff;
+}
+
+.product-card__label.is-hot {
+  background: linear-gradient(135deg, #f97316, #ef4444);
+  color: #fff;
+}
+
+.product-card__label.is-best {
+  background: #f59e0b;
+  color: #1f1300;
+}
+
+.product-card__label.is-value {
+  background: #16a34a;
+  color: #fff;
+}
+
+.deal-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent-dark);
+}
+
+.deal-timer time {
+  font-variant-numeric: tabular-nums;
+}
+
+.deal-timer.is-urgent {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+}
+
+/* ---------- Empty and error states ---------- */
+.shelf-empty {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 22px 24px;
+  border: 1.5px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.shelf-empty > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.shelf-empty strong {
+  display: block;
+  font-size: 15.5px;
+  color: var(--ink);
+}
+
+.shelf-empty p {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.shelf-empty__icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.shelf-empty.is-error .shelf-empty__icon {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.shelf-empty .btn {
+  flex: 0 0 auto;
+}
+
+/* ---------- Collection page (/collections/:slug) ---------- */
+.collection {
+  padding-bottom: 56px;
+}
+
+.collection__head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.collection__head > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.collection__head .shop__title {
+  margin-bottom: 0;
+}
+
+.collection__icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.collection__count {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.collection .pagination {
+  margin-top: 32px;
+}
+
+/* ---------- Night mode ---------- */
+:root[data-theme='dark'] .carousel__arrow {
+  border-color: #2e3b5a;
+  background: #1c2742;
+}
+
+:root[data-theme='dark'] .product-card__label.is-best {
+  background: #fbbf24;
+}
+
+:root[data-theme='dark'] .deal-timer {
+  color: #ffb38f;
+}
+
+:root[data-theme='dark'] .shelf-empty {
+  background: rgba(18, 27, 45, 0.6);
+}
+
+/* ---------- Smaller screens ---------- */
+@media (max-width: 1200px) {
+  .carousel__track {
+    --cards: 4;
+  }
+}
+
+@media (max-width: 1024px) {
+  .carousel__track {
+    --cards: 3;
+    --gap: 16px;
+  }
+
+  .carousel__arrow--prev {
+    left: -10px;
+  }
+
+  .carousel__arrow--next {
+    right: -10px;
+  }
+}
+
+/* Touch screens: swipe, no arrows; the next card peeks in to show there is more. */
+@media (hover: none), (max-width: 860px) {
+  .carousel__arrow {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .carousel__track {
+    --cards: 2.6;
+    --gap: 14px;
+    scroll-snap-type: x proximity;
+  }
+}
+
+@media (max-width: 640px) {
+  .shelf--flash-deals .shelf__panel {
+    padding: 18px 14px;
+  }
+
+  .carousel__track {
+    --cards: 1.75;
+    --gap: 12px;
+    /* Full-bleed: cards run to the screen's edges. */
+    margin-inline: -14px;
+    padding-inline: 14px;
+    scroll-padding-inline: 14px;
+  }
+
+  .shelf__head {
+    align-items: flex-start;
+  }
+
+  .shelf__subtitle {
+    font-size: 13.5px;
+  }
+
+  .shelf-empty {
+    flex-wrap: wrap;
+    padding: 18px;
+  }
+
+  .collection__head {
+    flex-wrap: wrap;
+  }
+
+  .collection__icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .countdown__box {
+    min-width: 44px;
+  }
+}

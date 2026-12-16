@@ -242,6 +242,31 @@ export const productDetails = {
   },
 
   // ---------- Home & Living ----------
+  'Classic White Ceramic Mug 350ml': {
+    description:
+      'A plain white mug with a comfortable handle and thick walls that keep tea and coffee warm a little longer. Glazed inside and out, so it doesn’t stain and is easy to clean.',
+    highlights: ['350ml capacity', 'Glazed stoneware', 'Microwave and dishwasher safe', 'Comfortable wide handle'],
+  },
+  'Insulated Steel Water Bottle 500ml': {
+    description:
+      'A double-walled stainless steel bottle that keeps drinks cold for up to 24 hours and hot for up to 12. The leak-proof lid makes it safe to carry in a bag.',
+    highlights: ['500ml capacity', 'Double-wall vacuum insulation', 'Leak-proof screw lid', 'BPA-free, no metallic taste'],
+  },
+  'Reusable Kraft Paper Tote Bag': {
+    description:
+      'A sturdy, washable kraft paper tote with cotton handles: light enough to fold into a pocket, strong enough for the weekly shop.',
+    highlights: ['Holds up to 8 kg', 'Washable kraft paper', 'Cotton rope handles', '38 × 42 cm'],
+  },
+  'Handmade Natural Soap Bar (Pack of 3)': {
+    description:
+      'Three cold-processed soap bars made in small batches with coconut and olive oils. Gentle enough for daily use on face and body.',
+    highlights: ['3 bars, about 100 g each', 'Coconut and olive oil base', 'No synthetic colours', 'Suitable for sensitive skin'],
+  },
+  'Volume & Length Mascara': {
+    description:
+      'A buildable mascara that lifts and separates lashes without clumping. The curved brush reaches the corners, and the formula stays put all day.',
+    highlights: ['Curved fibre brush', 'Smudge-resistant formula', 'Deep black', 'Removes easily with warm water'],
+  },
   'Succulent in Ceramic Pot': {
     description:
       'A small, easy-going succulent in a matte ceramic pot. It needs very little water and brightens up a desk, shelf or windowsill.',

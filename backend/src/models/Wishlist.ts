@@ -25,5 +25,7 @@ const wishlistSchema = new mongoose.Schema(
 
 // Finding the wishlists a deleted product has to leave.
 wishlistSchema.index({ 'items.productId': 1 });
+// Trending products: what was saved lately (services/homepageShelves.ts).
+wishlistSchema.index({ 'items.addedAt': 1 });
 
 export default mongoose.model('Wishlist', wishlistSchema);
