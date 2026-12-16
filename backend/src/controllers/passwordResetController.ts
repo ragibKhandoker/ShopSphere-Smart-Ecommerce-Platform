@@ -8,6 +8,7 @@ import { validated } from '../middleware/validateMiddleware.ts';
 import PasswordReset from '../models/PasswordReset.ts';
 import User from '../models/User.js';
 import { sendSecurityAlert } from '../services/accountNotifications.ts';
+import { audit, recordAudit } from '../services/auditLog.ts';
 import { revokeAllSessions } from '../services/sessionService.ts';
 import { clearAttempts } from '../services/signInLock.ts';
 import { cancelChallenges } from '../services/twoFactor.ts';
@@ -143,6 +144,11 @@ export const forgotPassword = async (req: Request, res: Reply<ForgotPasswordResp
     throw err;
   }
 
+  // Only for a real account, and without saying anything in the reply: the log is for admins and the owner.
+  if (account) {
+    audit(req, { action: 'auth.password_reset_requested', category: 'authentication', description: 'Password reset code requested', actor: { _id: account._id, name: account.name as string, email: data.email }, resourceType: 'user', resourceId: account._id });
+  }
+
   if (account) {
     sendInBackground(
       { to: data.email, ...passwordResetCodeEmail({ name: account.name as string, otp, expiresInMinutes: Math.round(cfg.expiryMs / 60_000) }) },
@@ -242,8 +248,9 @@ export const resetPassword = async (req: Request, res: Reply<ApiMessage>) => {
     return fail(res, 400, 'RESET_TOKEN_EXPIRED', 'Your reset session has expired. Please request a new code.');
   }
 
-  const user = await User.findById(claimed.user).select('+password');
+  const user = await User.findById(claimed.user).select('+password +lockedUntil');
   if (!user || user.isActive === false) return invalidToken();
+  const wasLocked = Boolean(user.lockedUntil && (user.lockedUntil as Date).getTime() > now.getTime());
 
   // The User model's pre-save hook hashes it with bcrypt.
   user.password = data.newPassword;
@@ -267,6 +274,14 @@ export const resetPassword = async (req: Request, res: Reply<ApiMessage>) => {
     forgetGuesses(req, claimed.email),
   ]);
 
+  await recordAudit(
+    req,
+    { action: 'auth.password_reset_completed', category: 'authentication', description: 'Password reset with an emailed code; every device was signed out', actor: user, resourceType: 'user', resourceId: user._id },
+    { critical: true },
+  );
+  if (wasLocked) {
+    audit(req, { action: 'auth.account_unlocked', category: 'authentication', description: 'Paused sign-in ended by a password reset', actor: user, resourceType: 'user', resourceId: user._id, metadata: { by: 'password_reset' } });
+  }
   await sendSecurityAlert(user, 'password_reset', { at: now });
 
   res.json({ success: true, message: 'Password has been reset successfully.' });

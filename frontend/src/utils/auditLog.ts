@@ -1,0 +1,107 @@
+// Words for the audit log and security events (pages/admin/AdminAuditLogsPage.tsx, the security page).
+import type { AuditAction, AuditCategory, AuditSeverity, AuditStatus } from '../types/auditLog.ts';
+
+export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
+  'auth.login': 'Signed in',
+  'auth.login_failed': 'Sign-in failed',
+  'auth.logout': 'Signed out',
+  'auth.logout_all': 'Signed out everywhere',
+  'auth.session_revoked': 'Device signed out',
+  'auth.multiple_failed_logins': 'Repeated wrong passwords',
+  'auth.account_locked': 'Sign-in paused',
+  'auth.account_unlocked': 'Sign-in unpaused',
+  'auth.two_factor_failed': 'Wrong sign-in code',
+  'auth.two_factor_enabled': 'Two-step sign-in on',
+  'auth.two_factor_disabled': 'Two-step sign-in off',
+  'auth.password_changed': 'Password changed',
+  'auth.password_reset_requested': 'Password reset requested',
+  'auth.password_reset_completed': 'Password reset',
+  'auth.google_linked': 'Google linked',
+  'user.registered': 'Account created',
+  'user.profile_updated': 'Profile updated',
+  'user.email_changed': 'Email changed',
+  'user.phone_changed': 'Phone changed',
+  'user.activated': 'Account unblocked',
+  'user.deactivated': 'Account blocked',
+  'user.closure_requested': 'Account closing',
+  'user.closure_cancelled': 'Account restored',
+  'user.deleted': 'Account deleted',
+  'user.data_export_requested': 'Data download requested',
+  'product.created': 'Product created',
+  'product.updated': 'Product updated',
+  'product.deleted': 'Product deleted',
+  'order.placed': 'Order placed',
+  'order.status_updated': 'Order status changed',
+  'order.cancelled': 'Order cancelled',
+  'order.payment_updated': 'Payment updated',
+  'seller.applied': 'Seller application',
+  'seller.reviewed': 'Seller reviewed',
+  'seller.shop_updated': 'Shop updated',
+  'security.token_invalid': 'Invalid token',
+  'security.unauthorized': 'Unauthorized request',
+  'security.permission_denied': 'Permission denied',
+  'security.new_device_login': 'New device sign-in',
+  'security.unusual_ip_logins': 'Unusual sign-in locations',
+  'security.refresh_token_reused': 'Session token reused',
+  'security.rate_limited': 'Too many requests',
+};
+
+export const AUDIT_ACTIONS = Object.keys(AUDIT_ACTION_LABELS) as AuditAction[];
+
+export const AUDIT_CATEGORY_LABELS: Record<AuditCategory, string> = {
+  authentication: 'Authentication',
+  user: 'User account',
+  business: 'Business',
+  security: 'Security',
+};
+export const AUDIT_CATEGORIES = Object.keys(AUDIT_CATEGORY_LABELS) as AuditCategory[];
+
+export const AUDIT_STATUS_LABELS: Record<AuditStatus, string> = {
+  SUCCESS: 'Success',
+  FAILED: 'Failed',
+  WARNING: 'Warning',
+};
+export const AUDIT_STATUSES = Object.keys(AUDIT_STATUS_LABELS) as AuditStatus[];
+
+export const AUDIT_SEVERITY_LABELS: Record<AuditSeverity, string> = {
+  info: 'Info',
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+};
+export const AUDIT_SEVERITIES = Object.keys(AUDIT_SEVERITY_LABELS) as AuditSeverity[];
+
+/** Actions grouped by category, for the action filter. */
+export const ACTIONS_BY_CATEGORY: Record<AuditCategory, AuditAction[]> = {
+  authentication: AUDIT_ACTIONS.filter((a) => a.startsWith('auth.')),
+  user: AUDIT_ACTIONS.filter((a) => a.startsWith('user.')),
+  business: AUDIT_ACTIONS.filter((a) => /^(product|order|seller)\./.test(a)),
+  security: AUDIT_ACTIONS.filter((a) => a.startsWith('security.')),
+};
+
+const RESOURCE_LABELS: Record<string, string> = {
+  api: 'API request',
+  user: 'User',
+  session: 'Session',
+  device: 'Device',
+  order: 'Order',
+  product: 'Product',
+  seller: 'Seller shop',
+  data_export: 'Data download',
+};
+
+/** "data_export" -> "Data download". */
+export const resourceLabel = (type: string) => RESOURCE_LABELS[type] ?? type.replace(/_/g, ' ');
+
+/** Metadata keys as words: "attemptsLeft" -> "Attempts left". */
+export const metadataLabel = (key: string) => {
+  const words = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+export const metadataValue = (value: string | number | boolean | null) => {
+  if (value === null || value === '') return '—';
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value)) return new Date(value).toLocaleString();
+  return String(value).replace(/_/g, ' ');
+};

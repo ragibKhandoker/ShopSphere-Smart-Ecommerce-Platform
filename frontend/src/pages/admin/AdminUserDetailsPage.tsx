@@ -8,6 +8,7 @@ import {
   MailWarning,
   MonitorSmartphone,
   Package,
+  ScrollText,
   ShieldCheck,
   ShoppingBag,
   Star,
@@ -133,6 +134,9 @@ export default function AdminUserDetailsPage() {
           </div>
         </div>
         <div className="usr-hero__actions">
+          <Link to={`/admin/audit-logs?user=${user.id}`} className="btn btn--ghost">
+            <ScrollText size={16} aria-hidden="true" /> Audit log
+          </Link>
           {user.canChangeStatus ? (
             blocked ? (
               <button type="button" className="btn btn--primary" onClick={() => setChange({ user, action: 'unblock' })}>

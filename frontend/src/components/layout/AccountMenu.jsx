@@ -159,6 +159,9 @@ export default function AccountMenu() {
               <Link to="/admin/account-deletions" role="menuitem">
                 Account deletions
               </Link>
+              <Link to="/admin/audit-logs" role="menuitem">
+                Audit logs
+              </Link>
             </>
           )}
           {user.role === 'seller' && (

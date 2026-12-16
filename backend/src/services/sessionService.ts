@@ -146,9 +146,12 @@ export const revokeAllSessions = async (userId: UserId, reason: RevokeReason, ex
 };
 
 /** Sign-out with the cookie's token: ends that token's whole session. */
+/** Whose session it was and which, when the token named one that was still live; otherwise null. */
 export const revokeSessionByToken = async (raw: string, reason: RevokeReason) => {
-  const doc = (await RefreshToken.findOne({ tokenHash: hashToken(raw) }).select('family').lean()) as Pick<TokenDoc, 'family'> | null;
-  if (doc) await revokeFamily(doc.family, reason);
+  const doc = (await RefreshToken.findOne({ tokenHash: hashToken(raw) }).select('family user').lean()) as Pick<TokenDoc, 'family' | 'user'> | null;
+  if (!doc) return null;
+  const ended = await revokeFamily(doc.family, reason);
+  return ended ? { userId: String(doc.user), sessionId: doc.family } : null;
 };
 
 /** Used by authMiddleware: an access token stops working as soon as its session is revoked. */

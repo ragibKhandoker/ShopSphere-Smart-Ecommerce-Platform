@@ -13,6 +13,8 @@ import { validated } from '../middleware/validateMiddleware.ts';
 import ProfilePhoto from '../models/ProfilePhoto.ts';
 import User, { MAX_ADDRESSES } from '../models/User.js';
 import { sendSecurityAlert } from '../services/accountNotifications.ts';
+import { audit, recordAudit } from '../services/auditLog.ts';
+import { maskEmail } from '../services/emailService.ts';
 import { notify } from '../services/notifications.ts';
 import { profileCompletion, type CompletionUser } from '../services/profileCompletion.ts';
 import { revokeAllSessions } from '../services/sessionService.ts';
@@ -132,7 +134,23 @@ export const updateProfile = async (req: Request, res: Reply<UserResponse>) => {
   user.set(emailChanged ? { ...data, isEmailVerified: false, emailVerifiedAt: undefined } : data);
   // A new email address has its own notification.
   const changed = ['name', 'phone', 'dateOfBirth'].some((field) => user.isModified(field));
+  // Which fields, never their values: the log is no copy of the profile.
+  const changedFields = ['name', 'phone', 'dateOfBirth'].filter((field) => user.isModified(field));
+  const phoneChanged = user.isModified('phone');
   await user.save();
+  if (changedFields.length) {
+    audit(req, { action: 'user.profile_updated', category: 'user', description: `Profile updated: ${changedFields.join(', ')}`, resourceType: 'user', resourceId: user._id, metadata: { fields: changedFields } });
+  }
+  if (phoneChanged) {
+    audit(req, { action: 'user.phone_changed', category: 'user', description: 'Phone number changed', resourceType: 'user', resourceId: user._id });
+  }
+  if (emailChanged) {
+    await recordAudit(
+      req,
+      { action: 'user.email_changed', category: 'user', status: 'WARNING', description: 'Email address changed; the new one is not verified yet', resourceType: 'user', resourceId: user._id, metadata: { from: maskEmail(oldEmail), to: maskEmail(data.email) } },
+      { critical: true },
+    );
+  }
   if (changed) await notify(user._id, `profile:${Date.now()}`, profileNotice());
   // To the old address: if this wasn't the owner, that is the inbox they still read.
   if (emailChanged) await sendSecurityAlert(user, 'email_changed', { to: oldEmail });
@@ -159,6 +177,7 @@ export const uploadProfilePhoto = async (req: Request, res: Reply<UserResponse>)
   );
   user.set({ avatar: photoUrl(user._id.toString()) });
   await user.save();
+  audit(req, { action: 'user.profile_updated', category: 'user', description: 'Profile picture changed', resourceType: 'user', resourceId: user._id, metadata: { fields: ['avatar'] } });
 
   res.json({ success: true, message: 'Profile picture updated', user: userResponse(user) });
 };
@@ -171,6 +190,7 @@ export const removeProfilePhoto = async (req: Request, res: Reply<UserResponse>)
   await ProfilePhoto.deleteOne({ user: user._id });
   user.set({ avatar: '' });
   await user.save();
+  audit(req, { action: 'user.profile_updated', category: 'user', description: 'Profile picture removed', resourceType: 'user', resourceId: user._id, metadata: { fields: ['avatar'] } });
 
   res.json({ success: true, message: 'Profile picture removed', user: userResponse(user) });
 };
@@ -294,6 +314,7 @@ export const changePassword = async (req: Request, res: Reply<ChangePasswordResp
     return validationError(res, { newPassword: 'New password must be different from your current password' });
   }
   if (hasPassword && !(await user.comparePassword(data.currentPassword))) {
+    audit(req, { action: 'auth.password_changed', category: 'authentication', status: 'FAILED', description: 'Password change refused: the current password was wrong', resourceType: 'user', resourceId: user._id, metadata: { reason: 'wrong_current_password' } });
     return validationError(res, { currentPassword: 'Current password is incorrect' });
   }
 
@@ -307,6 +328,18 @@ export const changePassword = async (req: Request, res: Reply<ChangePasswordResp
   // A sign-in with the old password that is still waiting for its code.
   await cancelChallenges(user._id);
   await clearAttempts({ userId: user._id });
+  await recordAudit(
+    req,
+    {
+      action: 'auth.password_changed',
+      category: 'authentication',
+      description: hasPassword ? `Password changed; signed out on ${signedOut} other ${signedOut === 1 ? 'device' : 'devices'}` : 'Password set for the first time',
+      resourceType: 'user',
+      resourceId: user._id,
+      metadata: { firstPassword: !hasPassword, sessionsEnded: signedOut },
+    },
+    { critical: true },
+  );
   await sendSecurityAlert(user, hasPassword ? 'password_changed' : 'password_set', { at: user.passwordChangedAt });
   const others = signedOut ? ` You’ve been signed out on ${signedOut === 1 ? '1 other device' : `${signedOut} other devices`}.` : '';
 

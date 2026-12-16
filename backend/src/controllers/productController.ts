@@ -20,6 +20,7 @@ import {
   reorderProductImages,
   type ExistingImage,
 } from '../utils/productImages.ts';
+import { audit } from '../services/auditLog.ts';
 import { loadCategoryTree } from '../services/categoryTree.ts';
 import { listProductPage, productFacets, productFilter, productOrder, productSearch, suggestProducts } from '../services/productListing.ts';
 import { notify } from '../services/notifications.ts';
@@ -261,6 +262,7 @@ export const createProduct = async (req: Request, res: Reply<SaveProductResponse
     throw err;
   }
 
+  audit(req, { action: 'product.created', category: 'business', description: `Product created: ${String(product.title)}`, resourceType: 'product', resourceId: product._id, metadata: { title: String(product.title), status: String(product.status), byRole: role } });
   const json = saved(product, admin);
   res.status(201).json({
     success: true,
@@ -358,6 +360,8 @@ export const updateProduct = async (req: Request, res: Reply<SaveProductResponse
   }
   // The form always sends the photos: only other ones are a change.
   const changed = Boolean(upload.images.length || removed.length) || product.directModifiedPaths().some((path) => !path.startsWith('images'));
+  // Which fields, not their values (prices and stock are in the product's own history).
+  const changedFields = [...new Set(product.directModifiedPaths().map((path) => path.split('.')[0]))].slice(0, 15);
 
   try {
     await product.save();
@@ -370,6 +374,16 @@ export const updateProduct = async (req: Request, res: Reply<SaveProductResponse
     throw err;
   }
   const isOffSale = offSale(product.status);
+  if (changed) {
+    audit(req, {
+      action: 'product.updated',
+      category: 'business',
+      description: `Product updated: ${String(product.title)}`,
+      resourceType: 'product',
+      resourceId: product._id,
+      metadata: { title: String(product.title), fields: changedFields, status: String(product.status), byRole: role },
+    });
+  }
   if (changed) await reportToSeller(req, product, isOffSale === wasOffSale ? 'updated' : isOffSale ? 'off_sale' : 'on_sale');
 
   // 4. Saved: now remove the photos the product no longer uses (unless something else shows them).
@@ -392,6 +406,7 @@ export const deleteProduct = async (req: Request, res: Reply<ApiMessage>) => {
   if (!product) return notFound(res);
   const images = existingImages(product);
   await product.deleteOne();
+  audit(req, { action: 'product.deleted', category: 'business', status: 'WARNING', severity: 'low', description: `Product deleted: ${String(product.title)}`, resourceType: 'product', resourceId: product._id, metadata: { title: String(product.title), byRole: authUser(req).role } });
   await forgetProduct(product._id);
   await reportToSeller(req, product, 'deleted');
   // Photos an order still shows are kept, so order history keeps its pictures.

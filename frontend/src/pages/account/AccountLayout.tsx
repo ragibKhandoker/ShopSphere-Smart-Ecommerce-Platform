@@ -20,6 +20,7 @@ import {
   Cookie,
   DatabaseBackup,
   UserX,
+  ScrollText,
   Megaphone,
   MessageSquareText,
   NotebookPen,
@@ -86,6 +87,7 @@ const ADMIN_GROUP: { title: string; items: NavItem[] } = {
     { to: '/admin/emails', label: 'Email delivery', icon: MailCheck },
     { to: '/admin/consent', label: 'Cookie consent', icon: Cookie },
     { to: '/admin/account-deletions', label: 'Account deletions', icon: UserX },
+    { to: '/admin/audit-logs', label: 'Audit logs', icon: ScrollText },
   ],
 };
 

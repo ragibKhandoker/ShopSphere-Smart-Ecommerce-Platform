@@ -1,6 +1,7 @@
 import type { AdminUserListResponse, AdminUserResponse, AdminUserStatsResponse, UserStatusResponse } from '@shopsphere/shared';
 import type { Request, Response } from 'express';
 import { validated } from '../middleware/validateMiddleware.ts';
+import { recordAudit } from '../services/auditLog.ts';
 import { blockUser, getUser, listUsers, unblockUser, userStats, type StatusChange } from '../services/adminUsers.ts';
 import { fail, type Reply } from '../utils/apiResponse.ts';
 import { blockUserRequest, listUsersRequest, userRequest } from '../validators/adminUserValidator.ts';
@@ -42,10 +43,35 @@ const answer = async (res: Reply<UserStatusResponse>, result: StatusChange, done
 // PATCH /api/admin/users/:id/block   { reason? }
 export const block = async (req: Request, res: Reply<UserStatusResponse>) => {
   const { params, body } = validated(req, blockUserRequest);
-  await answer(res, await blockUser(me(req), params.id, body.reason), (name) => `${name} is blocked and signed out everywhere.`);
+  const result = await blockUser(me(req), params.id, body.reason);
+  if (result.ok) {
+    await recordAudit(
+      req,
+      {
+        action: 'user.deactivated',
+        category: 'user',
+        status: 'WARNING',
+        description: `Blocked ${result.user.name} and signed them out everywhere`,
+        resourceType: 'user',
+        resourceId: params.id,
+        metadata: { targetName: result.user.name, reason: body.reason, sessionsEnded: result.sessionsEnded },
+      },
+      { critical: true },
+    );
+  }
+  await answer(res, result, (name) => `${name} is blocked and signed out everywhere.`);
 };
 
 // PATCH /api/admin/users/:id/unblock
 export const unblock = async (req: Request, res: Reply<UserStatusResponse>) => {
-  await answer(res, await unblockUser(me(req), validated(req, userRequest).params.id), (name) => `${name} can sign in again.`);
+  const { id } = validated(req, userRequest).params;
+  const result = await unblockUser(me(req), id);
+  if (result.ok) {
+    await recordAudit(
+      req,
+      { action: 'user.activated', category: 'user', description: `Unblocked ${result.user.name}`, resourceType: 'user', resourceId: id, metadata: { targetName: result.user.name } },
+      { critical: true },
+    );
+  }
+  await answer(res, result, (name) => `${name} can sign in again.`);
 };

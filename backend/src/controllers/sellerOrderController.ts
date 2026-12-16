@@ -18,6 +18,7 @@ import {
   sellerOrderHistory,
   sellerOrderStats,
 } from '../services/sellerOrders.ts';
+import { audit } from '../services/auditLog.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
 import {
   listSellerNotesRequest,
@@ -74,5 +75,13 @@ export const updateSellerOrder = async (req: Request, res: Reply<SaveSellerOrder
   const { params, body } = validated(req, updateSellerOrderRequest);
   const result = await moveSellerOrder(sellerId(req), params.id, body);
   if ('problem' in result) return notSaved(res, result);
+  audit(req, {
+    action: 'order.status_updated',
+    category: 'business',
+    description: `Seller marked their part of order ${result.order.orderNumber} as ${body.status.replaceAll('_', ' ')}`,
+    resourceType: 'order',
+    resourceId: params.id,
+    metadata: { orderNumber: result.order.orderNumber, status: body.status, byRole: 'seller' },
+  });
   res.json({ success: true, message: `Order marked as ${body.status.replaceAll('_', ' ')}`, order: result.order });
 };

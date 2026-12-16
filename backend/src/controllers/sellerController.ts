@@ -12,6 +12,7 @@ import { uploadedImages } from '../middleware/uploadMiddleware.ts';
 import { validated } from '../middleware/validateMiddleware.ts';
 import Product from '../models/Product.js';
 import User from '../models/User.js';
+import { audit } from '../services/auditLog.ts';
 import { cleanupUploadedImages, ImageError, uploadImage, validateImageFiles, type StoredImage } from '../services/imageStorage.ts';
 import { latestSellerOrders, OPEN_STATUSES, sellerOrderStats } from '../services/sellerOrders.ts';
 import { nameTaken, slugTaken } from '../services/stores.ts';
@@ -178,6 +179,14 @@ export const updateShop = async (req: Request, res: Reply<SellerInfoResponse>) =
       .select('seller')
       .lean()) as SellerDoc | null;
     if (!user?.seller) return sellerNotFound(res);
+    audit(req, {
+      action: 'seller.shop_updated',
+      category: 'business',
+      description: reapply ? `Shop details changed and sent for review again: ${user.seller.shopName}` : `Shop details changed: ${user.seller.shopName}`,
+      resourceType: 'seller',
+      resourceId: me,
+      metadata: { shopName: user.seller.shopName, fields: Object.keys(fields).slice(0, 15), storeUrlChanged: moves, reapplied: reapply },
+    });
     res.json({
       success: true,
       message: reapply ? 'Shop details saved and sent for review again' : 'Shop details saved',
@@ -213,6 +222,7 @@ const replacePhoto = async (req: Request, res: Reply<SellerInfoResponse>, image:
   const user = await loadSeller(req);
   if (!user?.seller) return sellerNotFound(res);
   const name = photo === 'logo' ? 'Logo' : 'Banner';
+  audit(req, { action: 'seller.shop_updated', category: 'business', description: `Shop ${photo} ${image ? 'changed' : 'removed'}`, resourceType: 'seller', resourceId: sellerId(req), metadata: { fields: [photo] } });
   res.json({ success: true, message: image ? `${name} saved` : `${name} removed`, seller: sellerResponse(user.seller) });
 };
 

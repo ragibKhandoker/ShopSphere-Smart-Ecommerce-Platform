@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { validated } from '../middleware/validateMiddleware.ts';
 import User from '../models/User.js';
 import type { AccountUser } from '../services/accountNotifications.ts';
+import { audit, checkUnusualIps } from '../services/auditLog.ts';
 import { deviceTtlMs, recognizeDevice, reportNewDevice, touchDevice } from '../services/deviceService.ts';
 import {
   clientInfo,
@@ -57,7 +58,22 @@ const identifyDevice = async (req: Request, res: Response, userId: string, clien
  * code if the account uses two-step sign-in): sets the refresh-token cookie and returns the access token
  * for the JSON body. The owner is told when the device is new, except while the account is being created.
  */
-export const openSession = async (req: Request, res: Response, user: SessionUser, { persistent = true, newAccount = false } = {}) => {
+/** How the person proved who they are, for the audit log. */
+export type SignInMethod = 'password' | 'google' | 'two_factor' | 'sign_up';
+
+const METHOD_TEXT: Record<SignInMethod, string> = {
+  password: 'with a password',
+  google: 'with Google',
+  two_factor: 'with a password and an emailed code',
+  sign_up: 'after verifying a new account',
+};
+
+export const openSession = async (
+  req: Request,
+  res: Response,
+  user: SessionUser,
+  { persistent = true, newAccount = false, method = 'password' as SignInMethod } = {},
+) => {
   const client = clientInfo(req);
   const device = await identifyDevice(req, res, user._id.toString(), client);
   const issued = await startSession(user._id.toString(), persistent, client, device?.deviceId);
@@ -71,6 +87,30 @@ export const openSession = async (req: Request, res: Response, user: SessionUser
   }
   // Not awaited: neither the email nor the location lookup may delay the sign-in. It never throws.
   if (device?.isNew && !newAccount) void reportNewDevice(user, device.deviceId, client);
+  // The audit log: neither may delay the sign-in either. Both never throw.
+  const actor = { _id: user._id, name: user.name as string, email: user.email as string };
+  audit(req, {
+    action: 'auth.login',
+    category: 'authentication',
+    description: `Signed in ${METHOD_TEXT[method]}`,
+    actor,
+    resourceType: 'session',
+    resourceId: issued.sessionId,
+    metadata: { method, persistent, newDevice: Boolean(device?.isNew) },
+  });
+  if (device?.isNew && !newAccount) {
+    audit(req, {
+      action: 'security.new_device_login',
+      category: 'security',
+      status: 'WARNING',
+      description: 'Signed in from a device not seen before on this account',
+      actor,
+      resourceType: 'device',
+      resourceId: device.deviceId,
+      metadata: { method },
+    });
+  }
+  void checkUnusualIps(req, actor);
   return signAccessToken(user, issued.sessionId);
 };
 
@@ -114,6 +154,14 @@ export const refresh = async (req: Request, res: Reply<RefreshResponse>) => {
     if (result.reason === 'reused') {
       // Never log the token itself.
       console.warn(`[auth] Refresh token reuse detected for user ${result.userId}: that session was revoked.`);
+      audit(req, {
+        action: 'security.refresh_token_reused',
+        category: 'security',
+        status: 'WARNING',
+        description: 'A refresh token was used again after it had been replaced: that session was ended',
+        actor: result.userId ? { id: result.userId } : null,
+        resourceType: 'session',
+      });
     }
     return sessionEnded(res, REFRESH_FAILURES[result.reason]);
   }
@@ -140,7 +188,11 @@ export const refresh = async (req: Request, res: Reply<RefreshResponse>) => {
 // POST /api/auth/logout   (cookie; works with an expired access token, or none)
 export const logout = async (req: Request, res: Reply<ApiMessage>) => {
   const raw = readRefreshCookie(req);
-  if (raw) await revokeSessionByToken(raw, 'logout');
+  const ended = raw ? await revokeSessionByToken(raw, 'logout') : null;
+  // Only when there was a session to end: whose it was comes from the stored token, not from the request.
+  if (ended) {
+    audit(req, { action: 'auth.logout', category: 'authentication', description: 'Signed out', actor: { id: ended.userId }, resourceType: 'session', resourceId: ended.sessionId });
+  }
   clearRefreshCookie(res);
   res.json({ success: true, message: 'Signed out' });
 };
@@ -148,6 +200,7 @@ export const logout = async (req: Request, res: Reply<ApiMessage>) => {
 // POST /api/auth/logout-all   (protected)
 export const logoutAll = async (req: Request, res: Reply<LogoutAllResponse>) => {
   const count = await revokeAllSessions((req as AuthedRequest).user.id, 'logout_all');
+  audit(req, { action: 'auth.logout_all', category: 'authentication', description: `Signed out on all devices (${count} ${count === 1 ? 'session' : 'sessions'})`, resourceType: 'user', resourceId: (req as AuthedRequest).user.id, metadata: { sessionsEnded: count } });
   clearRefreshCookie(res);
   res.json({ success: true, message: 'Signed out on all devices', data: { sessionsRevoked: count } });
 };
@@ -163,6 +216,7 @@ export const getSessions = async (req: Request, res: Reply<SessionsResponse>) =>
 export const revokeOtherSessions = async (req: Request, res: Reply<RevokeOtherSessionsResponse>) => {
   const { id, sessionId } = (req as AuthedRequest).user;
   const count = await revokeAllSessions(id, 'session_revoked', sessionId);
+  if (count) audit(req, { action: 'auth.session_revoked', category: 'authentication', description: `Signed out on ${count} other ${count === 1 ? 'device' : 'devices'}`, resourceType: 'user', resourceId: id, metadata: { sessionsEnded: count } });
   const message = count ? `Signed out on ${count} other ${count === 1 ? 'device' : 'devices'}` : 'You’re not signed in anywhere else';
   res.json({ success: true, message, data: { sessionsRevoked: count } });
 };
@@ -173,6 +227,7 @@ export const revokeSession = async (req: Request, res: Reply<RevokeSessionRespon
   const { id } = validated(req, sessionRequest).params;
   if (!(await revokeFamily(id, 'session_revoked', userId))) return fail(res, 404, 'NOT_FOUND', 'Session not found');
   const current = id === sessionId;
+  audit(req, { action: current ? 'auth.logout' : 'auth.session_revoked', category: 'authentication', description: current ? 'Signed out' : 'Signed out another device', resourceType: 'session', resourceId: id });
   if (current) clearRefreshCookie(res);
   res.json({ success: true, message: current ? 'Signed out' : 'Device signed out', data: { current } });
 };

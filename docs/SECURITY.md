@@ -243,6 +243,9 @@ Automated: `backend/test/security.test.ts` (part of `npm test`).
 - Strong `JWT_ACCESS_SECRET` (Render generates it), MongoDB user with access to its own database only, Atlas IP list.
 - Update `connect-src` in `frontend/vercel.json` if the API isn't on `*.onrender.com`.
 - Run `npm audit` regularly and update dependencies.
+- Decide on `AUDIT_LOG_RETENTION_DAYS` (docs/AUDIT_LOG.md): unset keeps audit records forever.
+- Check **Admin → Audit logs → Security events** regularly: failed sign-ins, paused sign-ins, forged tokens,
+  refused admin pages and unusual sign-in locations are recorded there.
 
 ## 6. Limitations
 

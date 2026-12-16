@@ -12,6 +12,7 @@ import mongoose from 'mongoose';
 import type { AuthUser } from '../middleware/authMiddleware.ts';
 import { validated } from '../middleware/validateMiddleware.ts';
 import Order from '../models/Order.ts';
+import { audit } from '../services/auditLog.ts';
 import { listCancellations, listCancelRequests, listMyCancellations } from '../services/cancellationLists.ts';
 import {
   answerCancelRequest,
@@ -47,6 +48,12 @@ import { orderRequest } from '../validators/orderValidator.ts';
 
 const userOf = (req: Request) => (req as Request & { user: AuthUser }).user;
 
+/** A cancellation or refund that went through, in the audit log. The reason text stays with the order. */
+const auditCancel = (req: Request, result: CancelResult, action: 'order.cancelled' | 'order.payment_updated', description: string, metadata: Record<string, unknown> = {}) => {
+  if ('problem' in result) return;
+  audit(req, { action, category: 'business', description, resourceType: 'order', resourceId: String(result.orderId), metadata: { byRole: userOf(req).role, ...metadata } });
+};
+
 const orderNotFound = (res: Response) => fail(res, 404, 'NOT_FOUND', 'Order not found');
 
 type Problem = Extract<CancelResult, { problem: string }>;
@@ -69,7 +76,9 @@ const replyWithOrder = async (req: Request, res: Reply<SaveOrderResponse>, resul
 // POST /api/orders/:id/cancel   body: { reason, description?, items?, requestId? }
 export const cancelOrder = async (req: Request, res: Reply<SaveOrderResponse>) => {
   const { params, body } = validated(req, cancelOrderRequest);
-  await replyWithOrder(req, res, await cancelOwnOrder(userOf(req).id, params.id, body));
+  const result = await cancelOwnOrder(userOf(req).id, params.id, body);
+  auditCancel(req, result, 'order.cancelled', 'Order cancelled by the customer', { partial: Boolean(body.items?.length) });
+  await replyWithOrder(req, res, result);
 };
 
 // POST /api/orders/:id/cancellation-requests   body: { fulfillmentId, reason, description? }
@@ -106,7 +115,9 @@ const replyWithSellerOrder = async (req: Request, res: Reply<SaveSellerOrderResp
 // POST /api/seller/orders/:id/cancel   body: { reason, description?, items?, requestId? }
 export const cancelMyPart = async (req: Request, res: Reply<SaveSellerOrderResponse>) => {
   const { params, body } = validated(req, cancelSellerOrderRequest);
-  await replyWithSellerOrder(req, res, await cancelSellerOrder(sellerId(req), params.id, body));
+  const result = await cancelSellerOrder(sellerId(req), params.id, body);
+  auditCancel(req, result, 'order.cancelled', 'Order items cancelled by the seller', { partial: Boolean(body.items?.length) });
+  await replyWithSellerOrder(req, res, result);
 };
 
 const answered = (decision: 'accept' | 'decline') => (decision === 'accept' ? 'Request accepted. The items are cancelled.' : 'Request declined');
@@ -129,7 +140,9 @@ export const getMyInventoryTransactions = async (req: Request, res: Reply<Invent
 // POST /api/admin/orders/:id/cancel   body: { reason, description?, items?, override?, requestId? }
 export const adminCancelOrder = async (req: Request, res: Reply<SaveOrderResponse>) => {
   const { params, body } = validated(req, adminCancelOrderRequest);
-  await replyWithOrder(req, res, await cancelAsAdmin(userOf(req).id, params.id, body));
+  const result = await cancelAsAdmin(userOf(req).id, params.id, body);
+  auditCancel(req, result, 'order.cancelled', 'Order cancelled by an admin', { partial: Boolean(body.items?.length), override: Boolean(body.override) });
+  await replyWithOrder(req, res, result);
 };
 
 // POST /api/admin/orders/:id/cancellation-request   body: { fulfillmentId, decision, answer? }
@@ -144,6 +157,8 @@ export const adminAnswerCancelRequest = async (req: Request, res: Reply<SaveOrde
 export const adminUpdateRefund = async (req: Request, res: Reply<SaveOrderResponse>) => {
   const { params, body } = validated(req, updateRefundRequest);
   const result = await updateRefund(userOf(req).id, params.id, params.cancellationId, body);
+  // Not the reference: it can be a payment transaction number.
+  auditCancel(req, result, 'order.payment_updated', `Refund marked as ${body.status}`, { refundStatus: body.status, cancellationId: params.cancellationId });
   await replyWithOrder(req, res, result, `Refund marked as ${body.status}`);
 };
 

@@ -7,6 +7,7 @@ import { sendMail } from '../config/mailer.ts';
 import { validated } from '../middleware/validateMiddleware.ts';
 import PendingRegistration from '../models/PendingRegistration.ts';
 import User from '../models/User.js';
+import { audit } from '../services/auditLog.ts';
 import { couponView } from '../services/coupons.ts';
 import { shopTaken } from '../services/stores.ts';
 import { welcomeNewMember } from '../services/welcome.ts';
@@ -293,8 +294,12 @@ export const verifyOtp = async (req: Request, res: Reply<VerifyEmailResponse>) =
     throw err;
   }
 
+  audit(req, { action: 'user.registered', category: 'user', description: claimed.role === 'seller' ? 'Seller account created: email verified, waiting for approval' : 'Account created: email verified', actor: user, resourceType: 'user', resourceId: user._id, metadata: { method: 'email', role: claimed.role } });
+  if (claimed.role === 'seller') {
+    audit(req, { action: 'seller.applied', category: 'business', description: 'Applied to sell on ShopSphere', actor: user, resourceType: 'seller', resourceId: user._id, metadata: { shopName: String(claimed.seller?.shopName ?? '') } });
+  }
   const coupon = await welcomeNewMember(user);
-  const accessToken = await openSession(req, res, user, { newAccount: true });
+  const accessToken = await openSession(req, res, user, { newAccount: true, method: 'sign_up' });
   res
     .status(201)
     .json(

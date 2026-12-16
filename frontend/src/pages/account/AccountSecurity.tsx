@@ -1,6 +1,7 @@
 import { Check } from 'lucide-react';
 import { useState } from 'react';
 import AccountPanel from '../../components/account/AccountPanel.tsx';
+import ActivityHistory from '../../components/account/ActivityHistory.tsx';
 import ChangePasswordForm from '../../components/account/ChangePasswordForm.tsx';
 import DeviceList from '../../components/account/DeviceList.tsx';
 import SessionList from '../../components/account/SessionList.tsx';
@@ -13,7 +14,8 @@ const TIPS = [
   'Never share your password, including with our support team',
 ];
 
-// Password & security: change password, two-step sign-in, where the account is signed in, and the devices it knows.
+// Password & security: change password, two-step sign-in, where the account is signed in, the devices it knows,
+// and the account's recent activity (from the audit log).
 export default function AccountSecurity() {
   // A password change signs the other devices out, and a first password makes two-step sign-in possible:
   // reload both after one.
@@ -45,6 +47,8 @@ export default function AccountSecurity() {
       <SessionList reloadKey={passwordKey + sessionsKey} onChanged={() => setDevicesKey((k) => k + 1)} />
 
       <DeviceList reloadKey={passwordKey + devicesKey} onChanged={() => setSessionsKey((k) => k + 1)} />
+
+      <ActivityHistory reloadKey={passwordKey + sessionsKey + devicesKey} />
     </div>
   );
 }

@@ -4,6 +4,7 @@ import type { AuthUser } from '../middleware/authMiddleware.ts';
 import { validated } from '../middleware/validateMiddleware.ts';
 import User from '../models/User.js';
 import { sendSecurityAlert } from '../services/accountNotifications.ts';
+import { audit, recordAudit } from '../services/auditLog.ts';
 import { answerChallenge, cancelChallenges, resendChallenge, startChallenge, type AnswerResult, type SendResult } from '../services/twoFactor.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
 import { waitMessage } from '../utils/otp.ts';
@@ -86,7 +87,19 @@ export const verifyTwoFactor = async (req: Request, res: Reply<SignedInResponse>
 
   // The user comes from the challenge row, never from the request.
   const result = await answerChallenge(challengeToken, code, 'login');
-  if (result.status !== 'correct') return notAccepted(res, result);
+  if (result.status !== 'correct') {
+    if (result.status === 'wrong' || result.status === 'locked') {
+      audit(req, {
+        action: 'auth.two_factor_failed',
+        category: 'authentication',
+        status: 'FAILED',
+        description: result.status === 'locked' ? 'Sign-in code refused: too many wrong codes' : 'Sign-in code refused: wrong code',
+        resourceType: 'session',
+        metadata: { reason: result.status, ...(result.status === 'wrong' && { attemptsLeft: result.attemptsLeft }) },
+      });
+    }
+    return notAccepted(res, result);
+  }
 
   // What may have changed since the password was entered.
   const user = await User.findById(result.userId);
@@ -96,7 +109,7 @@ export const verifyTwoFactor = async (req: Request, res: Reply<SignedInResponse>
   }
   if (user.deletionScheduledAt) return refusePendingDeletion(res, user);
 
-  const accessToken = await openSession(req, res, user, { persistent: result.persistent });
+  const accessToken = await openSession(req, res, user, { persistent: result.persistent, method: 'two_factor' });
   res.json(signedInBody('Login successful', accessToken, user));
 };
 
@@ -175,6 +188,7 @@ export const confirmTwoFactor = async (req: Request, res: Reply<TwoFactorChanged
   );
   if (!user) return challengeGone(res);
 
+  await recordAudit(req, { action: 'auth.two_factor_enabled', category: 'security', description: 'Two-step sign-in turned on', actor: user, resourceType: 'user', resourceId: user._id }, { critical: true });
   await sendSecurityAlert(user, 'two_factor_enabled', { at: now });
   res.json({ success: true, message: 'Two-step sign-in is on', user: userResponse(user) });
 };
@@ -192,6 +206,7 @@ export const disableTwoFactor = async (req: Request, res: Reply<TwoFactorChanged
   if (!user) return fail(res, 409, 'TWO_FACTOR_NOT_ENABLED', 'Two-step sign-in is already off.');
 
   await cancelChallenges(user._id);
+  await recordAudit(req, { action: 'auth.two_factor_disabled', category: 'security', status: 'WARNING', description: 'Two-step sign-in turned off', actor: user, resourceType: 'user', resourceId: user._id }, { critical: true });
   await sendSecurityAlert(user, 'two_factor_disabled');
   res.json({ success: true, message: 'Two-step sign-in is off', user: userResponse(user) });
 };

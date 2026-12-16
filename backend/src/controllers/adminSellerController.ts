@@ -4,6 +4,7 @@ import type mongoose from 'mongoose';
 import { validated } from '../middleware/validateMiddleware.ts';
 import Product from '../models/Product.js';
 import User from '../models/User.js';
+import { recordAudit } from '../services/auditLog.ts';
 import { notify } from '../services/notifications.ts';
 import { fail, type Reply } from '../utils/apiResponse.ts';
 import { shopNotice } from '../views/notifications/index.ts';
@@ -90,6 +91,20 @@ export const reviewSeller = async (req: Request, res: Reply<SellerInfoResponse>)
 
   // Approved: the shop's products are on sale. Rejected: they are hidden from the shop.
   await Product.updateMany({ seller: user._id }, { $set: { isActive: data.status === 'approved' } });
+  await recordAudit(
+    req,
+    {
+      action: 'seller.reviewed',
+      category: 'business',
+      status: data.status === 'approved' ? 'SUCCESS' : 'WARNING',
+      severity: 'low',
+      description: `Seller account ${data.status}: ${user.seller.shopName}`,
+      resourceType: 'seller',
+      resourceId: params.id,
+      metadata: { shopName: user.seller.shopName, from: before?.seller?.status ?? null, to: data.status, reason: data.reason },
+    },
+    { critical: true },
+  );
   // Saving the same decision again is no news.
   if (before?.seller?.status !== data.status) {
     await notify(user._id, `shop:${data.status}:${reviewedAt.getTime()}`, shopNotice(user.seller.shopName, data.status, data.reason));

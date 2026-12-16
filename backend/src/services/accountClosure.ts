@@ -36,6 +36,7 @@ import UserDevice from '../models/UserDevice.ts';
 import Wishlist from '../models/Wishlist.ts';
 import type { BeforeJson } from '../utils/apiResponse.ts';
 import { generateTicket, hashTicket } from '../utils/otp.ts';
+import { recordAudit, redactAuditUser } from './auditLog.ts';
 import { deleteExportsOf } from './dataExports.ts';
 import { maskEmail, queueEmail } from './emailService.ts';
 import { cleanupUploadedImages, type StoredImage } from './imageStorage.ts';
@@ -359,7 +360,7 @@ export const cancelClosure = async (restoreToken: string) => {
     data: emailData(doc, user.name),
     user: doc.user,
   });
-  return { email: maskEmail(user.email) };
+  return { email: maskEmail(user.email), userId: String(doc.user) };
 };
 
 // ---------- Reminders ----------
@@ -484,6 +485,8 @@ const STEPS: Record<DeletionStep, (ctx: StepContext) => Promise<number>> = {
   emails: async ({ userId, email }) => deleted(await EmailJob.deleteMany({ $or: [{ user: userId }, { to: email }] })),
 
   profile: async ({ userId, now }) => {
+    // The audit records stay (the history of what happened) but no longer name the person.
+    await redactAuditUser(userId);
     const photo = deleted(await ProfilePhoto.deleteMany({ user: userId }));
     const result = await User.collection.updateOne(
       { _id: userId },
@@ -578,6 +581,13 @@ const run = async (d: DeletionDoc) => {
       $push: { events: { type: 'completed', at, actor: 'system' } },
     },
   );
+  if (finished.modifiedCount) {
+    await recordAudit(
+      null,
+      { action: 'user.deleted', category: 'user', description: 'Account deleted after its closing period', actor: { id: String(d.user), name: 'Deleted user', email: '' }, resourceType: 'user', resourceId: String(d.user), metadata: { deletionId: String(d._id) } },
+      { critical: true },
+    );
+  }
   // Last of all, to the address the account had, and not linked to the account any more.
   if (finished.modifiedCount && d.notifyEmail) {
     await queueEmail({ key: `closure:${d._id}:completed`, to: d.notifyEmail, template: 'closureCompleted', data: emailData(d, d.notifyName ?? '') });

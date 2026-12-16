@@ -1,6 +1,7 @@
 import type { UserRole } from '@shopsphere/shared';
 import type { NextFunction, Request, Response } from 'express';
 import User from '../models/User.js';
+import { audit } from '../services/auditLog.ts';
 import { isSessionActive } from '../services/sessionService.ts';
 import { verifyAccessToken } from '../utils/accessToken.ts';
 import { fail } from '../utils/apiResponse.ts';
@@ -65,6 +66,36 @@ export const authenticateAccessToken = async (token: string | undefined): Promis
   };
 };
 
+/** The path without its query string or ids: "/api/orders/:id". Enough to see what was tried. */
+const routeOf = (req: Request) =>
+  (req.originalUrl || req.url).split('?')[0].replace(/[0-9a-f]{24}/gi, ':id').slice(0, 120);
+
+/**
+ * Refused tokens go in the audit log as security events. Expired tokens don't: every tab renews one
+ * after 15 minutes. Several of the same kind from one IP address within a minute count as one record,
+ * so a script can't fill the log.
+ */
+const noteRefusal = (req: Request, code: AuthFailureCode) => {
+  if (code === 'TOKEN_EXPIRED') return;
+  const path = routeOf(req);
+  const invalid = code === 'TOKEN_INVALID';
+  // No token on a signed-in page is the usual "signed out in another tab", worth one low record.
+  audit(
+    req,
+    {
+      action: invalid ? 'security.token_invalid' : 'security.unauthorized',
+      category: 'security',
+      status: invalid ? 'WARNING' : 'FAILED',
+      severity: invalid ? 'medium' : 'low',
+      description: invalid ? 'Request refused: the access token was forged or damaged' : `Request refused: ${code.toLowerCase().replace(/_/g, ' ')}`,
+      resourceType: 'api',
+      resourceId: null,
+      metadata: { reason: code, method: req.method, path },
+    },
+    { throttleKey: `${req.ip}|${code}|${path}`, throttleMs: 60_000 },
+  );
+};
+
 // Requires a valid "Authorization: Bearer <access token>" header whose session is still live.
 // On success sets req.user = { id, role, sessionId }.
 export const authMiddleware = async (req: Request, res: Response, next: NextFunction) => {
@@ -72,7 +103,10 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
   const [scheme, token] = header.split(' ');
 
   const result = await authenticateAccessToken(scheme === 'Bearer' ? token : undefined);
-  if (!result.ok) return fail(res, 401, result.code, result.message);
+  if (!result.ok) {
+    noteRefusal(req, result.code);
+    return fail(res, 401, result.code, result.message);
+  }
 
   (req as AuthedRequest).user = result.user;
   next();
@@ -84,6 +118,20 @@ export const authorize =
   (req: Request, res: Response, next: NextFunction) => {
     const { user } = req as AuthedRequest;
     if (!user || !roles.includes(user.role)) {
+      // Who it was comes from the access token (authMiddleware), never from the request.
+      const path = routeOf(req);
+      audit(
+        req,
+        {
+          action: 'security.permission_denied',
+          category: 'security',
+          status: 'FAILED',
+          description: `Tried to open a page for ${roles.join(' or ')} accounts only`,
+          resourceType: 'api',
+          metadata: { method: req.method, path, role: user?.role ?? 'none', required: roles.join(',') },
+        },
+        { throttleKey: `${user?.id ?? req.ip}|${path}`, throttleMs: 60_000 },
+      );
       return fail(res, 403, 'FORBIDDEN', 'Forbidden: you do not have access to this resource');
     }
     next();

@@ -1,5 +1,6 @@
 import { accountPrivacyConfig } from '../config/accountPrivacy.ts';
 import { processDeletions, sendDeletionReminders } from './accountClosure.ts';
+import { pruneAuditLogs } from './auditLog.ts';
 import { expireExports, processExports } from './dataExports.ts';
 
 // The background work of data downloads and account closing (docs/ACCOUNT_DATA.md), started by server.js.
@@ -9,8 +10,20 @@ import { expireExports, processExports } from './dataExports.ts';
 //   2. makes the downloads that are waiting (also those a restart interrupted)
 //   3. emails the reminder before a deletion
 //   4. deletes the accounts whose grace period is over, and tries failed deletions again
+//   5. once an hour, only when AUDIT_LOG_RETENTION_DAYS is set: removes audit records older than that
+//      (docs/AUDIT_LOG.md). Without it no audit record is ever deleted.
 //
 // Each part claims its work in MongoDB, so several servers can run this side by side.
+
+const PRUNE_EVERY_MS = 60 * 60_000;
+let lastPrune = 0;
+
+const pruneAuditLogsHourly = async () => {
+  if (Date.now() - lastPrune < PRUNE_EVERY_MS) return;
+  lastPrune = Date.now();
+  const removed = await pruneAuditLogs();
+  if (removed) console.log(`[account-jobs] ${removed} audit records past their retention period removed`);
+};
 
 /** One round of every job. Never throws. */
 export const runAccountJobs = async () => {
@@ -19,6 +32,7 @@ export const runAccountJobs = async () => {
     ['exports', () => processExports()],
     ['deletion reminders', () => sendDeletionReminders()],
     ['deletions', () => processDeletions()],
+    ['audit log retention', () => pruneAuditLogsHourly()],
   ];
   for (const [name, job] of jobs) {
     try {

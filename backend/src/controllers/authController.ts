@@ -5,6 +5,8 @@ import type { AuthUser } from '../middleware/authMiddleware.ts';
 import { validated } from '../middleware/validateMiddleware.ts';
 import User from '../models/User.js';
 import { sendSecurityAlert } from '../services/accountNotifications.ts';
+import { audit } from '../services/auditLog.ts';
+import { maskEmail } from '../services/emailService.ts';
 import { clearAttempts, signInLockConfig, takeAttempt, type SignInTarget } from '../services/signInLock.ts';
 import { fail, type BeforeJson, type Reply } from '../utils/apiResponse.ts';
 import { loginRequest } from '../validators/authValidator.ts';
@@ -126,11 +128,56 @@ export const login = async (req: Request, res: Reply<LoginResponse>) => {
   // Counted before any password is compared, so parallel guesses can't get past the limit.
   const target: SignInTarget = user ? { userId: user._id } : { email: data.email };
   const attempt = await takeAttempt(target);
-  if (!attempt.allowed) return signInPaused(res, attempt.lockedUntil);
+  // The account's own name and email only when it exists; an unknown address is kept masked.
+  const actor = user ? user : null;
+  const tried = user ? {} : { attemptedEmail: maskEmail(data.email) };
+  if (!attempt.allowed) {
+    audit(
+      req,
+      { action: 'auth.login_failed', category: 'authentication', status: 'FAILED', description: 'Sign-in refused: sign-in is paused after too many wrong passwords', actor, resourceType: 'user', resourceId: user?._id, metadata: { reason: 'sign_in_paused', ...tried } },
+      // A script retrying during the pause would otherwise write one record per try.
+      { throttleKey: `${user?._id ?? data.email}|${req.ip}`, throttleMs: 60_000 },
+    );
+    return signInPaused(res, attempt.lockedUntil);
+  }
 
   // Same message for unknown email and wrong password, so accounts can't be discovered.
   const wrongPassword = () => {
     res.locals.wrongPassword = true; // counted by accountGuessLimiter
+    const { maxAttempts } = signInLockConfig();
+    audit(req, {
+      action: 'auth.login_failed',
+      category: 'authentication',
+      status: 'FAILED',
+      description: user ? 'Sign-in failed: wrong password' : 'Sign-in failed: no account with this email',
+      actor,
+      resourceType: 'user',
+      resourceId: user?._id,
+      metadata: { reason: user ? 'wrong_password' : 'unknown_email', attemptsLeft: attempt.attemptsLeft, ...tried },
+    });
+    if (attempt.lockedUntil) {
+      audit(req, {
+        action: 'auth.account_locked',
+        category: 'security',
+        status: 'WARNING',
+        description: `Sign-in paused after ${maxAttempts} wrong passwords in a row`,
+        actor,
+        resourceType: 'user',
+        resourceId: user?._id,
+        metadata: { lockedUntil: attempt.lockedUntil, failedAttempts: maxAttempts, ...tried },
+      });
+    } else if (maxAttempts - attempt.attemptsLeft === 3) {
+      audit(req, {
+        action: 'auth.multiple_failed_logins',
+        category: 'security',
+        status: 'WARNING',
+        description: '3 wrong passwords in a row',
+        actor,
+        resourceType: 'user',
+        resourceId: user?._id,
+        metadata: { failedAttempts: 3, attemptsLeft: attempt.attemptsLeft, ...tried },
+      });
+    }
     return attempt.lockedUntil
       ? signInPaused(res, attempt.lockedUntil)
       : fail(res, 401, 'INVALID_CREDENTIALS', 'Invalid email or password', { attemptsLeft: attempt.attemptsLeft });
@@ -161,11 +208,13 @@ export const login = async (req: Request, res: Reply<LoginResponse>) => {
   await clearAttempts(target);
 
   if (user.isActive === false) {
+    audit(req, { action: 'auth.login_failed', category: 'authentication', status: 'FAILED', description: 'Sign-in refused: the account is blocked', actor: user, resourceType: 'user', resourceId: user._id, metadata: { reason: 'account_disabled' } });
     return fail(res, 403, 'ACCOUNT_DISABLED', 'This account has been blocked. Please contact support.');
   }
 
   // The password was right, so saying what kind of account this is reveals nothing new.
   if (data.loginAs === 'admin' && user.role !== 'admin') {
+    audit(req, { action: 'security.permission_denied', category: 'security', status: 'FAILED', description: 'Tried to sign in as an admin without admin access', actor: user, resourceType: 'user', resourceId: user._id, metadata: { reason: 'not_admin', role: user.role as string } });
     return fail(res, 403, 'NOT_ADMIN', 'This account doesn’t have admin access. Choose Buyer or Seller to sign in.');
   }
 

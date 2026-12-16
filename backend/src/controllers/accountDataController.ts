@@ -2,6 +2,7 @@ import type { DataExportHistoryResponse, DataExportResponse, DataExportStatusRes
 import type { Request, Response } from 'express';
 import type { AuthUser } from '../middleware/authMiddleware.ts';
 import { validated } from '../middleware/validateMiddleware.ts';
+import { audit } from '../services/auditLog.ts';
 import { exportFile, exportHistory, exportLimits, exportView, latestExport, requestExport } from '../services/dataExports.ts';
 import { fail, type Reply } from '../utils/apiResponse.ts';
 import { dataExportFileRequest, dataExportRequest } from '../validators/accountDataValidator.ts';
@@ -30,6 +31,7 @@ export const createDataExport = async (req: Request, res: Reply<DataExportRespon
     res.set('Retry-After', String(result.retryAfter));
     return fail(res, 429, 'EXPORT_LIMIT', 'You’ve reached today’s limit of data downloads. Please try again later.', { retryAfter: result.retryAfter });
   }
+  audit(req, { action: 'user.data_export_requested', category: 'user', description: `Copy of account data requested (${FORMAT_NAMES[format]})`, resourceType: 'data_export', resourceId: String(result.export._id), metadata: { format } });
   res.status(202).json({
     success: true,
     message: `We’re preparing your ${FORMAT_NAMES[format]} file. We’ll notify you and send an email when it’s ready.`,

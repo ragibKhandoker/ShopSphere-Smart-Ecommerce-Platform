@@ -6,6 +6,7 @@ import { validated } from '../middleware/validateMiddleware.ts';
 import Order, { ADMIN_NEXT, NEXT_STATUSES } from '../models/Order.ts';
 import Product, { ORDERABLE } from '../models/Product.js';
 import User from '../models/User.js';
+import { audit } from '../services/auditLog.ts';
 import { couponSnapshot, redeemCoupon, releaseCoupon } from '../services/coupons.ts';
 import { changeFulfillments, newFulfillments, shopNamesOf } from '../services/fulfillments.ts';
 import { recordSale, releaseStock } from '../services/inventory.ts';
@@ -201,6 +202,15 @@ export const placeOrder = async (req: Request, res: Reply<SaveOrderResponse>) =>
     }
 
     const { order } = saved;
+    // Amounts and the order number only: no address, phone or payment details.
+    audit(req, {
+      action: 'order.placed',
+      category: 'business',
+      description: `Order ${order.orderNumber} placed`,
+      resourceType: 'order',
+      resourceId: order._id,
+      metadata: { orderNumber: order.orderNumber, items: reserved.length, total: order.total, paymentMethod: order.paymentMethod },
+    });
     // In the background: the customer doesn't wait for the list of stock movements or the confirmation email.
     void recordSale({ _id: order._id, orderNumber: order.orderNumber, items: reserved });
     void queueOrderEmails(order._id);
@@ -299,6 +309,14 @@ export const updateOrderStatus = async (req: Request, res: Reply<SaveOrderRespon
 
   const order = await Order.findById(result.orderId).populate('user', 'name email');
   if (!order) return orderNotFound(res);
+  audit(req, {
+    action: 'order.status_updated',
+    category: 'business',
+    description: `${fulfillmentId ? 'Package of order' : 'Order'} ${order.orderNumber} marked as ${to.replaceAll('_', ' ')}`,
+    resourceType: 'order',
+    resourceId: order._id,
+    metadata: { orderNumber: order.orderNumber, status: to, wholeOrder: !fulfillmentId, byRole: 'admin' },
+  });
   res.json({ success: true, message: `${fulfillmentId ? 'Package' : 'Order'} marked as ${to.replaceAll('_', ' ')}`, order: orderJson(order) });
 };
 
@@ -321,6 +339,14 @@ export const confirmPayment = async (req: Request, res: Reply<SaveOrderResponse>
         : `This order is already ${current.paymentStatus}`;
     return validationError(res, { status: message }, 409);
   }
+  audit(req, {
+    action: 'order.payment_updated',
+    category: 'business',
+    description: `Cash payment for order ${order.orderNumber} confirmed`,
+    resourceType: 'order',
+    resourceId: order._id,
+    metadata: { orderNumber: order.orderNumber, paymentStatus: 'paid', paymentMethod: 'cod', total: order.total },
+  });
   void queueOrderEmails(order._id);
   res.json({ success: true, message: 'Payment confirmed', order: orderJson(order) });
 };

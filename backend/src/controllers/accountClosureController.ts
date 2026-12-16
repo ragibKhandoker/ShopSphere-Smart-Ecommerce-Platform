@@ -15,6 +15,7 @@ import {
   verificationFor,
   type AccountLike,
 } from '../services/accountClosure.ts';
+import { audit, recordAudit } from '../services/auditLog.ts';
 import { answerChallenge, startChallenge } from '../services/twoFactor.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
 import { cancelClosureRequest, closureRequest } from '../validators/accountDataValidator.ts';
@@ -85,7 +86,10 @@ export const createClosureRequest = async (req: Request, res: Reply<ClosureReque
   const needs = verificationFor(user);
   if (needs.password) {
     if (!body.password) return validationError(res, { password: 'Enter your password' });
-    if (!(await user.comparePassword(body.password))) return validationError(res, { password: 'Password is incorrect' });
+    if (!(await user.comparePassword(body.password))) {
+      audit(req, { action: 'user.closure_requested', category: 'user', status: 'FAILED', description: 'Account closing refused: wrong password', resourceType: 'user', resourceId: user._id, metadata: { reason: 'wrong_password' } });
+      return validationError(res, { password: 'Password is incorrect' });
+    }
   }
   if (needs.emailCode) {
     if (!body.challengeToken || !body.code) return validationError(res, { code: 'Enter the 6-digit code from the email' });
@@ -98,6 +102,11 @@ export const createClosureRequest = async (req: Request, res: Reply<ClosureReque
   if (!result.ok) return fail(res, 409, 'CLOSURE_PENDING', 'Your account is already scheduled for deletion.');
 
   const { graceDays } = accountPrivacyConfig();
+  await recordAudit(
+    req,
+    { action: 'user.closure_requested', category: 'user', status: 'WARNING', description: `Account closed; it will be deleted in ${graceDays} ${graceDays === 1 ? 'day' : 'days'}`, actor: user, resourceType: 'user', resourceId: user._id, metadata: { reason: body.reason, graceDays } },
+    { critical: true },
+  );
   res.status(201).json({
     success: true,
     message: graceDays
@@ -118,6 +127,8 @@ export const cancelClosureByToken = async (req: Request, res: Reply<CancelClosur
   const { restoreToken } = validated(req, cancelClosureRequest).body;
   const result = await cancelClosure(restoreToken);
   if (!result) return fail(res, 400, 'RESTORE_TOKEN_INVALID', 'This link has expired. Sign in again to cancel the deletion.');
+  // Whose account it was comes from the stored ticket, not from the request.
+  audit(req, { action: 'user.closure_cancelled', category: 'user', description: 'Account closing cancelled: the account is restored', actor: { id: result.userId }, resourceType: 'user', resourceId: result.userId });
   res.json({ success: true, message: 'Your account is restored. Please sign in again.', email: result.email });
 };
 

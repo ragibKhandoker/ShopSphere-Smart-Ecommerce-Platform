@@ -5,6 +5,7 @@ import { validated } from '../middleware/validateMiddleware.ts';
 import PendingRegistration from '../models/PendingRegistration.ts';
 import User from '../models/User.js';
 import { sendSecurityAlert } from '../services/accountNotifications.ts';
+import { audit } from '../services/auditLog.ts';
 import { couponView, type CouponDoc } from '../services/coupons.ts';
 import { welcomeNewMember } from '../services/welcome.ts';
 import { fail, type Reply } from '../utils/apiResponse.ts';
@@ -41,6 +42,7 @@ export const googleAuth = async (req: Request, res: Reply<GoogleLoginResponse>) 
     const ticket = await getClient().verifyIdToken({ idToken: credential, audience: clientId });
     payload = ticket.getPayload();
   } catch {
+    audit(req, { action: 'auth.login_failed', category: 'authentication', status: 'FAILED', description: 'Google sign-in failed: the Google token was not accepted', metadata: { reason: 'google_token_invalid', method: 'google' } }, { throttleKey: String(req.ip), throttleMs: 60_000 });
     return fail(res, 401, 'GOOGLE_SIGN_IN_FAILED', 'Google sign-in failed. Please try again.');
   }
 
@@ -69,6 +71,7 @@ export const googleAuth = async (req: Request, res: Reply<GoogleLoginResponse>) 
       }
       if (!user.avatar && payload.picture) user.avatar = payload.picture;
       await user.save();
+      audit(req, { action: 'auth.google_linked', category: 'security', description: 'Google sign-in linked to the account', actor: user, resourceType: 'user', resourceId: user._id });
       await sendSecurityAlert(user, 'google_linked');
     } else {
       // Role is never taken from the request: every public sign-up is a customer.
@@ -83,6 +86,7 @@ export const googleAuth = async (req: Request, res: Reply<GoogleLoginResponse>) 
         welcomePending: true,
       });
       isNewUser = true;
+      audit(req, { action: 'user.registered', category: 'user', description: 'Account created with Google', actor: user, resourceType: 'user', resourceId: user._id, metadata: { method: 'google', role: 'customer' } });
       // An unfinished email sign-up for this address is no longer needed.
       await PendingRegistration.deleteOne({ email });
       coupon = await welcomeNewMember(user);
@@ -90,6 +94,7 @@ export const googleAuth = async (req: Request, res: Reply<GoogleLoginResponse>) 
   }
 
   if (user.isActive === false) {
+    audit(req, { action: 'auth.login_failed', category: 'authentication', status: 'FAILED', description: 'Google sign-in refused: the account is blocked', actor: user, resourceType: 'user', resourceId: user._id, metadata: { reason: 'account_disabled', method: 'google' } });
     return fail(res, 403, 'ACCOUNT_DISABLED', 'This account has been blocked. Please contact support.');
   }
 
@@ -97,7 +102,7 @@ export const googleAuth = async (req: Request, res: Reply<GoogleLoginResponse>) 
 
   if (user.deletionScheduledAt) return refusePendingDeletion(res, user);
 
-  const accessToken = await openSession(req, res, user, { newAccount: isNewUser });
+  const accessToken = await openSession(req, res, user, { newAccount: isNewUser, method: 'google' });
   res
     .status(isNewUser ? 201 : 200)
     .json(signedInBody(isNewUser ? 'Registration successful' : 'Login successful', accessToken, user, { isNewUser, welcomeCoupon: coupon && couponView(coupon) }));
