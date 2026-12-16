@@ -15,6 +15,7 @@ import { finishRestocks } from './src/services/inventory.ts';
 import { queueMissedOrderEmails } from './src/services/orderNotifications.ts';
 import { resumeWelcomes } from './src/services/welcome.ts';
 import { ensureAdminAccount } from './src/services/adminAccount.ts';
+import { backfillLastLogins } from './src/services/adminUsers.ts';
 
 const PORT = process.env.PORT || 3000;
 
@@ -58,6 +59,10 @@ const start = async () => {
     // Orders from before each seller had their own part: add the parts. Nothing else about them changes.
     const prepared = await addMissingFulfillments();
     if (prepared) console.log(`🔗 Added seller packages to ${prepared} older orders`);
+
+    // Accounts from before sign-ins were recorded: their last sign-in from the sessions still stored.
+    const backfilled = await backfillLastLogins();
+    if (backfilled) console.log(`🔗 Found the last sign-in of ${backfilled} older accounts`);
 
     // The admin account from ADMIN_EMAIL / ADMIN_PASSWORD, created on the first start.
     const admin = await ensureAdminAccount();

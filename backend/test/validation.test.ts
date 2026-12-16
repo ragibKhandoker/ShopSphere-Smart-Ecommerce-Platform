@@ -234,6 +234,7 @@ const NO_INPUT = [
   'GET /api/admin/product-settings',
   'GET /api/admin/promo-codes/analytics',
   'GET /api/admin/email-logs/statistics',
+  'GET /api/admin/users/stats',
   'GET /api/admin/categories',
   'GET /api/admin/coupons/settings',
   'GET /api/seller/overview',
@@ -255,6 +256,8 @@ const NO_BODY = [
   'PATCH /api/chat/conversations/:id/',
   // Sends a failed email again: which one is in the URL.
   'POST /api/admin/email-logs/:id/retry',
+  // Unblocks the account in the URL.
+  'PATCH /api/admin/users/:id/unblock',
   // A photo: checked by services/imageStorage.ts.
   'PUT /api/seller/shop/photos/:photo',
 ];

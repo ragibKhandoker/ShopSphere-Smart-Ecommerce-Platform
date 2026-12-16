@@ -138,6 +138,9 @@ export default function AccountMenu() {
               <Link to="/admin/orders" role="menuitem">
                 Manage orders
               </Link>
+              <Link to="/admin/users" role="menuitem">
+                Users
+              </Link>
               <Link to="/admin/sellers" role="menuitem">
                 Sellers
               </Link>

@@ -89,7 +89,7 @@ export const googleAuth = async (req: Request, res: Reply<GoogleLoginResponse>) 
   }
 
   if (user.isActive === false) {
-    return fail(res, 403, 'ACCOUNT_DISABLED', 'This account has been deactivated. Please contact support.');
+    return fail(res, 403, 'ACCOUNT_DISABLED', 'This account has been blocked. Please contact support.');
   }
 
   if (user.twoFactorEnabled) return askForCode(res, user);

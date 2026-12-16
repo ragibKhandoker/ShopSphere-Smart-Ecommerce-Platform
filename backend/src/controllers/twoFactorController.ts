@@ -91,7 +91,7 @@ export const verifyTwoFactor = async (req: Request, res: Reply<SignedInResponse>
   const user = await User.findById(result.userId);
   if (!user || user.email !== result.email) return challengeGone(res);
   if (user.isActive === false) {
-    return fail(res, 403, 'ACCOUNT_DISABLED', 'This account has been deactivated. Please contact support.');
+    return fail(res, 403, 'ACCOUNT_DISABLED', 'This account has been blocked. Please contact support.');
   }
 
   const accessToken = await openSession(req, res, user, { persistent: result.persistent });

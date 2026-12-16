@@ -180,6 +180,29 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    // The last successful sign-in (controllers/sessionController.ts). null: none recorded. Admins see it.
+    lastLoginAt: {
+      type: Date,
+      default: null,
+    },
+    // Set while an admin has blocked the account (isActive false): when, by whom and why. Admins only.
+    blockedAt: {
+      type: Date,
+      default: null,
+      select: false,
+    },
+    blockedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+      select: false,
+    },
+    blockReason: {
+      type: String,
+      maxlength: 300,
+      default: '',
+      select: false,
+    },
     // When the account last closed its last tab of the site (chat presence, services/chat.ts). Only the people
     // it chats with see it.
     lastSeenAt: {
@@ -225,6 +248,9 @@ const userSchema = new mongoose.Schema(
         delete ret.welcomePending;
         delete ret.failedLoginAttempts;
         delete ret.lockedUntil;
+        delete ret.blockedAt;
+        delete ret.blockedBy;
+        delete ret.blockReason;
         delete ret.lastFailedLoginAt;
         delete ret.devicesRevokedAt;
         return ret;
@@ -243,6 +269,10 @@ userSchema.pre('save', async function () {
 
 // Admin dashboard: customer counts and sign-ups over time.
 userSchema.index({ role: 1, createdAt: -1 });
+// Admin user management (services/adminUsers.ts): by status, by last sign-in, by name.
+userSchema.index({ isActive: 1, createdAt: -1 });
+userSchema.index({ lastLoginAt: -1 });
+userSchema.index({ name: 1 });
 // One shop per name; admin list of seller applications by status.
 userSchema.index({ 'seller.slug': 1 }, { unique: true, sparse: true });
 userSchema.index({ 'seller.nameKey': 1 }, { unique: true, sparse: true });

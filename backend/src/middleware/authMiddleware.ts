@@ -46,7 +46,7 @@ export const authenticateAccessToken = async (token: string | undefined): Promis
     isSessionActive(payload.sid),
   ]);
   if (!user) return { ok: false, code: 'USER_NOT_FOUND', message: 'Not authorized: user no longer exists' };
-  if (user.isActive === false) return { ok: false, code: 'ACCOUNT_DISABLED', message: 'This account has been deactivated' };
+  if (user.isActive === false) return { ok: false, code: 'ACCOUNT_DISABLED', message: 'This account has been blocked' };
   if (!sessionActive) return { ok: false, code: 'SESSION_REVOKED', message: 'You have been signed out. Please sign in again' };
 
   return {

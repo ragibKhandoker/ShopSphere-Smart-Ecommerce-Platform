@@ -61,6 +61,8 @@ export const openSession = async (req: Request, res: Response, user: SessionUser
   const client = clientInfo(req);
   const device = await identifyDevice(req, res, user._id.toString(), client);
   const issued = await startSession(user._id.toString(), persistent, client, device?.deviceId);
+  // For admins' user list. Not awaited: a failure here must not fail the sign-in.
+  User.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } }).catch((err: Error) => console.error('[auth] Last sign-in not saved:', err.message));
   setRefreshCookie(res, issued.token, issued);
   if (device && !device.isNew) {
     await endReplacedSessions(user._id.toString(), device.deviceId, issued.sessionId).catch((err: Error) =>

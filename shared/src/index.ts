@@ -4,6 +4,7 @@ export type * from './common.ts';
 export type * from './error.ts';
 export type * from './auth.ts';
 export type * from './user.ts';
+export type * from './adminUser.ts';
 export type * from './category.ts';
 export type * from './product.ts';
 export type * from './order.ts';

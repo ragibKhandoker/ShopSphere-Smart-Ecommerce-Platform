@@ -8,6 +8,9 @@
 
 import type {
   Address,
+  AdminUser,
+  AdminUserDetail,
+  AdminUserStats,
   ChatCustomerInfo,
   ChatMessage,
   ChatPerson,
@@ -703,6 +706,41 @@ const chatMessage = obj<ChatMessage>({
   createdAt: iso,
 });
 const chatUnread = obj<ChatUnreadCount>({ messages: num, conversations: num });
+const adminUserFields = {
+  id: str,
+  name: str,
+  email: str,
+  phone: str,
+  avatar: str,
+  role: oneOf('customer', 'seller', 'admin'),
+  status: oneOf('active', 'blocked'),
+  isEmailVerified: bool,
+  createdAt: iso,
+  lastLoginAt: orNull(iso),
+  shopName: orNull(str),
+};
+const adminUser = obj<AdminUser>(adminUserFields);
+const adminUserStats = obj<AdminUserStats>({
+  total: num,
+  active: num,
+  blocked: num,
+  newLast30Days: num,
+  byRole: obj({ customer: num, seller: num, admin: num }),
+});
+const adminUserDetail = obj<AdminUserDetail>({
+  ...adminUserFields,
+  block: orNull(obj({ at: orNull(iso), reason: str, by: orNull(obj({ id: str, name: str })) })),
+  seller: orNull(obj({ shopName: str, slug: str, status: oneOf('pending', 'approved', 'rejected') })),
+  activity: obj({
+    orders: num,
+    spent: num,
+    reviews: num,
+    activeSessions: num,
+    recentOrders: list(obj({ id: str, orderNumber: str, status: str, total: num, createdAt: iso })),
+  }),
+  history: list(obj({ id: str, action: oneOf('block', 'unblock'), reason: str, admin: orNull(obj({ id: str, name: str, email: str })), createdAt: iso })),
+  canChangeStatus: bool,
+});
 const paging = obj<PaginationMeta>({ total: num, page: num, pages: num });
 
 /** Never in any reply, at any depth. */
@@ -1036,6 +1074,23 @@ describe('replies match the contract', () => {
     emailLogStats((await ok('get', '/admin/email-logs/statistics', 'admin')).stats, 'stats');
     await refused(403, 'FORBIDDEN', 'get', '/admin/email-logs', 'customer');
     await refused(404, 'NOT_FOUND', 'get', '/admin/email-logs/0123456789abcdef01234567', 'admin');
+  });
+
+  it('admin user management', async () => {
+    const page = await ok('get', '/admin/users?sortBy=name&sortOrder=asc&limit=10', 'admin');
+    paging({ total: page.total, page: page.page, pages: page.pages }, 'page');
+    list(adminUser)(page.users, 'users');
+    adminUserStats((await ok('get', '/admin/users/stats', 'admin')).stats, 'stats');
+    adminUserDetail((await ok('get', `/admin/users/${customerId}`, 'admin')).user, 'user');
+    const blocked = await ok('patch', `/admin/users/${customerId}/block`, 'admin', { reason: 'Checking the contract' });
+    adminUserDetail(blocked.user, 'user');
+    adminUserStats(blocked.stats, 'stats');
+    str(blocked.message, 'message');
+    adminUserDetail((await ok('patch', `/admin/users/${customerId}/unblock`, 'admin')).user, 'user');
+    // Blocking signed the customer out: the next tests need them signed in.
+    tokens.customer = (await ok('post', '/auth/login', undefined, { email: 'customer@example.com', password: PASSWORD })).data.accessToken;
+    await refused(403, 'FORBIDDEN', 'get', '/admin/users', 'customer');
+    await refused(404, 'NOT_FOUND', 'get', '/admin/users/0123456789abcdef01234567', 'admin');
   });
 
   it('chat', async () => {

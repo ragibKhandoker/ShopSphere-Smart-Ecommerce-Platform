@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { getProduct, getProductSettings, listProducts } from '../controllers/adminProductController.ts';
+import { block, getUserById, getUsers, getUserStats, unblock } from '../controllers/adminUserController.ts';
 import { listSellers, reviewSeller } from '../controllers/adminSellerController.ts';
 import {
   adminAnswerCancelRequest,
@@ -25,8 +26,9 @@ import {
   updatePromoCode,
 } from '../controllers/promoCodeController.ts';
 import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
-import { announcementLimiter, emailRetryLimiter, orderCancelLimiter } from '../middleware/rateLimitMiddleware.ts';
+import { announcementLimiter, emailRetryLimiter, orderCancelLimiter, userStatusLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
+import { blockUserRequest, listUsersRequest, userRequest } from '../validators/adminUserValidator.ts';
 import { createAnnouncementRequest, listAnnouncementsRequest } from '../validators/announcementValidator.ts';
 import {
   adminAnswerCancelRequestRequest,
@@ -58,6 +60,12 @@ const router = Router();
 router.use(authMiddleware, authorize('admin'));
 
 router.get('/dashboard/stats', validateRequest(dashboardStatsRequest), getDashboardStats);
+// Accounts: list, statistics (before '/:id'), one account, block and unblock.
+router.get('/users', validateRequest(listUsersRequest), getUsers);
+router.get('/users/stats', getUserStats);
+router.get('/users/:id', validateRequest(userRequest), getUserById);
+router.patch('/users/:id/block', userStatusLimiter, validateRequest(blockUserRequest), block);
+router.patch('/users/:id/unblock', userStatusLimiter, validateRequest(userRequest), unblock);
 router.get('/sellers', validateRequest(listSellersRequest), listSellers);
 router.patch('/sellers/:id/status', validateRequest(reviewSellerRequest), reviewSeller);
 router.get('/product-settings', getProductSettings);

@@ -43,6 +43,8 @@ const AdminPromoCodeFormPage = lazy(() => import('./pages/admin/AdminPromoCodeFo
 const AdminPromoCodePage = lazy(() => import('./pages/admin/AdminPromoCodePage.tsx'));
 const AdminAnnouncementsPage = lazy(() => import('./pages/admin/AdminAnnouncementsPage.tsx'));
 const AdminEmailsPage = lazy(() => import('./pages/admin/AdminEmailsPage.tsx'));
+const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage.tsx'));
+const AdminUserDetailsPage = lazy(() => import('./pages/admin/AdminUserDetailsPage.tsx'));
 const SellerOverview = lazy(() => import('./pages/seller/SellerOverview.tsx'));
 const SellerProducts = lazy(() => import('./pages/seller/SellerProducts.tsx'));
 const SellerProductForm = lazy(() => import('./pages/seller/SellerProductForm.tsx'));
@@ -108,6 +110,8 @@ export default function App() {
                 <Route path="admin/dashboard" element={<AdminDashboardPage />} />
                 <Route path="admin/orders" element={<AdminOrdersPage />} />
                 <Route path="admin/cancellations" element={<AdminCancellationsPage />} />
+                <Route path="admin/users" element={<AdminUsersPage />} />
+                <Route path="admin/users/:id" element={<AdminUserDetailsPage />} />
                 <Route path="admin/sellers" element={<AdminSellersPage />} />
                 <Route path="admin/products" element={<AdminProductsPage />} />
                 <Route path="admin/products/new" element={<AdminProductFormPage />} />

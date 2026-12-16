@@ -25,6 +25,7 @@ import {
   TicketPercent,
   UserCog,
   UserRound,
+  Users,
   type LucideIcon,
 } from 'lucide-react';
 import { Suspense, useEffect, useRef } from 'react';
@@ -74,6 +75,7 @@ const ADMIN_GROUP: { title: string; items: NavItem[] } = {
     { to: '/admin/categories', label: 'Categories', icon: FolderTree },
     { to: '/admin/orders', label: 'Manage orders', icon: ClipboardList },
     { to: '/admin/cancellations', label: 'Cancellations', icon: ClipboardX },
+    { to: '/admin/users', label: 'Users', icon: Users },
     { to: '/admin/sellers', label: 'Sellers', icon: UserCheck },
     { to: '/admin/coupons', label: 'Coupons', icon: TicketPercent },
     { to: '/admin/announcements', label: 'Announcements', icon: Megaphone },
@@ -145,7 +147,9 @@ export default function AccountLayout() {
           ? 'Add category'
           : /^\/admin\/categories\/[^/]+\/edit$/.test(pathname)
             ? 'Edit category'
-            : '';
+            : /^\/admin\/users\/[^/]+$/.test(pathname)
+              ? 'User details'
+              : '';
   const isAdmin = user.role === 'admin';
   const root = isAdmin ? { to: '/admin/dashboard', label: 'Store admin' } : { to: '/account', label: 'My account' };
   // Sellers see their Seller Center first; they can still shop with the same account.
