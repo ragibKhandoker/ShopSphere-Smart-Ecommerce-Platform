@@ -1,14 +1,27 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { hasConsent, subscribeConsent } from '../utils/consent.ts';
 
 const STORAGE_KEY = 'shopsphere-theme';
 const ThemeContext = createContext(null);
 
+// Remembering the theme is optional ("functional" storage, docs/COOKIE_CONSENT.md): without that consent the
+// choice applies to this visit only, and utils/consent.ts removes the key when the consent is withdrawn.
 const readSaved = () => {
+  if (!hasConsent('functional')) return null;
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     return saved === 'dark' || saved === 'light' ? saved : null;
   } catch {
     return null; // storage can be blocked (private mode, iframes)
+  }
+};
+
+const save = (theme) => {
+  if (!hasConsent('functional')) return;
+  try {
+    localStorage.setItem(STORAGE_KEY, theme);
+  } catch {
+    // ignore: the choice still applies for this visit
   }
 };
 
@@ -38,6 +51,15 @@ export function ThemeProvider({ children }) {
     };
   }, [followSystem]);
 
+  // A theme picked before functional consent is remembered from the moment the visitor allows it.
+  useEffect(
+    () =>
+      subscribeConsent((next, previous) => {
+        if (next?.functional && !previous?.functional && !followSystem) save(theme);
+      }),
+    [theme, followSystem],
+  );
+
   const toggleTheme = useCallback(() => {
     const root = document.documentElement;
     // Animate colours only during the switch, not on every hover.
@@ -49,11 +71,7 @@ export function ThemeProvider({ children }) {
     setFollowSystem(false);
     setTheme((current) => {
       const next = current === 'dark' ? 'light' : 'dark';
-      try {
-        localStorage.setItem(STORAGE_KEY, next);
-      } catch {
-        // ignore: the choice still applies for this visit
-      }
+      save(next);
       return next;
     });
   }, []);

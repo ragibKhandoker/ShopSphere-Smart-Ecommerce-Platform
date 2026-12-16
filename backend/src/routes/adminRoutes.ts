@@ -11,6 +11,7 @@ import {
   getInventoryTransactions,
 } from '../controllers/cancellationController.ts';
 import { createAnnouncement, getAnnouncements } from '../controllers/announcementController.ts';
+import { getConsentRecords, getConsentStats } from '../controllers/consentController.ts';
 import { getAdminCategory, listAdminCategories } from '../controllers/categoryController.ts';
 import { getCouponSettings, listCoupons, updateCouponSettings } from '../controllers/couponController.ts';
 import { getDashboardStats } from '../controllers/dashboardController.ts';
@@ -29,6 +30,7 @@ import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
 import { announcementLimiter, emailRetryLimiter, orderCancelLimiter, userStatusLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
 import { blockUserRequest, listUsersRequest, userRequest } from '../validators/adminUserValidator.ts';
+import { listConsentRequest } from '../validators/consentValidator.ts';
 import { createAnnouncementRequest, listAnnouncementsRequest } from '../validators/announcementValidator.ts';
 import {
   adminAnswerCancelRequestRequest,
@@ -61,6 +63,9 @@ router.use(authMiddleware, authorize('admin'));
 
 router.get('/dashboard/stats', validateRequest(dashboardStatsRequest), getDashboardStats);
 // Accounts: list, statistics (before '/:id'), one account, block and unblock.
+// Cookie consent: totals and anonymous records (docs/COOKIE_CONSENT.md).
+router.get('/consent', validateRequest(listConsentRequest), getConsentRecords);
+router.get('/consent/stats', getConsentStats);
 router.get('/users', validateRequest(listUsersRequest), getUsers);
 router.get('/users/stats', getUserStats);
 router.get('/users/:id', validateRequest(userRequest), getUserById);

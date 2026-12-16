@@ -16,7 +16,7 @@ import { findStore, follow, isFollowing, publicStore, unfollow } from '../servic
 import { followerCount, recordVisit, storeStats } from '../services/storeStats.ts';
 import { verifyAccessToken } from '../utils/accessToken.ts';
 import { fail, type Reply } from '../utils/apiResponse.ts';
-import { accountVisitor, guestVisitor } from '../utils/visitor.ts';
+import { accountVisitor, analyticsAllowed, guestVisitor } from '../utils/visitor.ts';
 import { storeProductsRequest, storeRequest, storeReviewsRequest } from '../validators/storeValidator.ts';
 
 // A seller's public store: /store/<slug> on the website. Addresses it had before work too. A shop that
@@ -105,12 +105,13 @@ const signedInId = (req: Request) => {
   }
 };
 
-// POST /api/stores/:slug/view   Sent once when a store is opened. A seller's visits to their own don't count.
+// POST /api/stores/:slug/view   Sent once when a store is opened. A seller's visits to their own don't count,
+// and nobody's without analytics consent (docs/COOKIE_CONSENT.md).
 export const viewStore = async (req: Request, res: Reply<ApiOk>) => {
   const store = await storeOf(req);
   if (!store) return storeNotFound(res);
   const viewer = signedInId(req);
-  if (viewer !== String(store._id)) {
+  if (viewer !== String(store._id) && analyticsAllowed(req)) {
     await recordVisit(store._id, viewer ? accountVisitor('store', viewer) : guestVisitor('store', req, res));
   }
   res.status(202).json({ success: true });

@@ -17,6 +17,7 @@ import {
   LogOut,
   MapPin,
   MailCheck,
+  Cookie,
   Megaphone,
   MessageSquareText,
   NotebookPen,
@@ -80,6 +81,7 @@ const ADMIN_GROUP: { title: string; items: NavItem[] } = {
     { to: '/admin/coupons', label: 'Coupons', icon: TicketPercent },
     { to: '/admin/announcements', label: 'Announcements', icon: Megaphone },
     { to: '/admin/emails', label: 'Email delivery', icon: MailCheck },
+    { to: '/admin/consent', label: 'Cookie consent', icon: Cookie },
   ],
 };
 

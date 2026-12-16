@@ -53,6 +53,9 @@ const SellerOrderDetails = lazy(() => import('./pages/seller/SellerOrderDetails.
 const SellerNotes = lazy(() => import('./pages/seller/SellerNotes.tsx'));
 const SellerInventory = lazy(() => import('./pages/seller/SellerInventory.tsx'));
 const SellerShop = lazy(() => import('./pages/seller/SellerShop.tsx'));
+const CookiePolicyPage = lazy(() => import('./pages/CookiePolicyPage.tsx'));
+const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage.tsx'));
+const AdminConsentPage = lazy(() => import('./pages/admin/AdminConsentPage.tsx'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'));
 
 function ScrollToTop() {
@@ -76,6 +79,8 @@ export default function App() {
           <Route path="category/*" element={<CategoryPage />} />
           <Route path="store/:slug" element={<StorePage />} />
           <Route path="product/:id" element={<ProductPage />} />
+          <Route path="cookie-policy" element={<CookiePolicyPage />} />
+          <Route path="privacy-policy" element={<PrivacyPolicyPage />} />
           <Route element={<GuestRoute />}>
             <Route path="login" element={<LoginPage />} />
             <Route path="register" element={<RegisterPage />} />
@@ -122,6 +127,7 @@ export default function App() {
                 <Route path="admin/coupons/:id/edit" element={<AdminPromoCodeFormPage />} />
                 <Route path="admin/announcements" element={<AdminAnnouncementsPage />} />
                 <Route path="admin/emails" element={<AdminEmailsPage />} />
+                <Route path="admin/consent" element={<AdminConsentPage />} />
                 <Route path="admin/categories" element={<AdminCategoriesPage />} />
                 <Route path="admin/categories/new" element={<AdminCategoryFormPage />} />
                 <Route path="admin/categories/:id/edit" element={<AdminCategoryFormPage />} />

@@ -67,6 +67,9 @@ Up to 10 terms, from real searches of accounts and guests. Nothing is made up: a
 - **One person counts once per term per 24 hours.** Accounts are known by their access token, guests by a random id in
   a signed, httpOnly cookie (`ss_guest`). Ids made up by the client are ignored, and at most 10 guests of one network
   count for one term per day.
+- **Only with analytics consent** (docs/COOKIE_CONSENT.md): a search counts only when the request carries
+  `X-Analytics-Consent: granted`, which the frontend adds once the visitor allowed analytics. Without it the history
+  is still saved, but nothing is counted and no `ss_guest` cookie is set.
 - **Only searches that find products count**, so typing mistakes, phone numbers and abuse never become public.
 - **Recent searches weigh more**: one from today counts twice as much as one from 14 days ago. Terms searched in the
   same days rank by how often. `trendScore` stores this so that it never has to be worked out again: see

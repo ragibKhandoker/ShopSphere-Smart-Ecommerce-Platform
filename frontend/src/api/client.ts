@@ -33,6 +33,7 @@ import type {
   VerifyEmailResponse,
 } from '@shopsphere/shared';
 import { accessToken, sessionHint } from '../utils/accessToken.ts';
+import { hasConsent } from '../utils/consent.ts';
 import { API_BASE_URL, CSRF_HEADER, endSession, refreshAccessToken, sessionEndReason } from './session.ts';
 
 /** What a failed call throws. `status` is 0 when the server couldn't be reached. */
@@ -73,6 +74,9 @@ const fetchOnce = (path: string, options: RequestInit) => {
       'Content-Type': 'application/json',
       ...CSRF_HEADER,
       ...(token && { Authorization: `Bearer ${token}` }),
+      // The API counts searches and store visits only when the visitor allowed analytics (docs/COOKIE_CONSENT.md).
+      // A header, not the consent cookie: the frontend and the API may be on different sites.
+      ...(hasConsent('analytics') && { 'X-Analytics-Consent': 'granted' }),
       ...(options.headers as Record<string, string> | undefined),
     },
   });

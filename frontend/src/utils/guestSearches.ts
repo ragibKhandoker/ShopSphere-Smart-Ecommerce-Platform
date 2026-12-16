@@ -1,5 +1,9 @@
 // The searches of a visitor who isn't signed in, kept in this browser, newest first. Signing in moves
 // them into the account (hooks/useRecentSearches.ts).
+//
+// Remembering them is optional ("functional" storage, docs/COOKIE_CONSENT.md): without that consent nothing is
+// read or written here, and utils/consent.ts removes the key when the consent is refused or withdrawn.
+import { hasConsent } from './consent.ts';
 
 const KEY = 'ss_recent_searches';
 
@@ -18,6 +22,7 @@ export const putFirst = <T extends { keyword: string }>(list: T[], item: T): T[]
   [item, ...list.filter((s) => searchKey(s.keyword) !== searchKey(item.keyword))].slice(0, MAX_RECENT);
 
 const save = (keywords: string[]) => {
+  if (!hasConsent('functional')) return;
   try {
     if (keywords.length) localStorage.setItem(KEY, JSON.stringify(keywords));
     else localStorage.removeItem(KEY);
@@ -28,6 +33,7 @@ const save = (keywords: string[]) => {
 
 export const guestSearches = {
   list(): string[] {
+    if (!hasConsent('functional')) return [];
     try {
       const value: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]');
       return Array.isArray(value) ? value.filter((k): k is string => typeof k === 'string' && k.trim() !== '').slice(0, MAX_RECENT) : [];

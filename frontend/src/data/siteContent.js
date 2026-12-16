@@ -51,7 +51,10 @@ export const footerColumns = [
     links: [
       { label: 'About Us', to: '#' },
       { label: 'Careers', to: '#' },
-      { label: 'Privacy Policy', to: '#' },
+      { label: 'Privacy Policy', to: '/privacy-policy' },
+      { label: 'Cookie Policy', to: '/cookie-policy' },
+      // Opens the cookie preferences panel instead of a page (components/layout/Footer.jsx).
+      { label: 'Cookie Preferences', action: 'cookie-preferences' },
       { label: 'Terms & Conditions', to: '#' },
     ],
   },

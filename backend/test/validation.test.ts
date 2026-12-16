@@ -186,6 +186,7 @@ const ROUTERS: Record<string, string> = {
   '/api/banners': 'bannerRoutes.js',
   '/api/testimonials': 'testimonialRoutes.js',
   '/api/newsletter': 'newsletterRoutes.js',
+  '/api/consent': 'consentRoutes.ts',
   // Serves files; it only accepts the file names this app makes (see the file itself).
   '/api/uploads/products': 'uploadRoutes.ts',
 };
@@ -235,6 +236,7 @@ const NO_INPUT = [
   'GET /api/admin/promo-codes/analytics',
   'GET /api/admin/email-logs/statistics',
   'GET /api/admin/users/stats',
+  'GET /api/admin/consent/stats',
   'GET /api/admin/categories',
   'GET /api/admin/coupons/settings',
   'GET /api/seller/overview',

@@ -4,6 +4,7 @@ import { storeApi } from '../api/storeApi.ts';
 import { useAuth } from '../context/AuthContext.jsx';
 import type { PublicStore } from '../types/store.ts';
 import { readApiError } from '../utils/accountValidation.ts';
+import { hasConsent } from '../utils/consent.ts';
 
 interface Loaded {
   /** The address that was asked for. */
@@ -44,7 +45,8 @@ export default function useStore(slug: string) {
   // After the sign-in is restored, so that an account isn't counted as a guest as well.
   const visited = store?.slug;
   useEffect(() => {
-    if (visited && !initializing) storeApi.countView(visited).catch(() => {}); // nothing the visitor needs to know
+    // Only a statistic, so only with analytics consent (docs/COOKIE_CONSENT.md); nothing the visitor needs to know.
+    if (visited && !initializing && hasConsent('analytics')) storeApi.countView(visited).catch(() => {});
   }, [visited, initializing]);
 
   const retry = useCallback(() => {

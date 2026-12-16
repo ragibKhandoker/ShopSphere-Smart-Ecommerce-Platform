@@ -4,7 +4,7 @@ import { validated } from '../middleware/validateMiddleware.ts';
 import { countSearch, popularSearches } from '../services/popularSearches.ts';
 import { clearRecent, listRecent, removeRecent, saveRecent } from '../services/recentSearches.ts';
 import type { Reply } from '../utils/apiResponse.ts';
-import { accountVisitor, guestVisitor } from '../utils/visitor.ts';
+import { accountVisitor, analyticsAllowed, guestVisitor } from '../utils/visitor.ts';
 import { mergeSearchesRequest, popularSearchesRequest, recentSearchRequest, searchedRequest } from '../validators/searchValidator.ts';
 
 // Recent searches of the signed-in user, and the searches that are popular with everyone.
@@ -25,7 +25,8 @@ export const addRecentSearch = async (req: Request, res: Reply<RecentSearchesRes
   const { keyword } = validated(req, searchedRequest).body;
   await saveRecent(userId(req), [keyword]);
   await sendRecent(req, res);
-  // After the answer: the visitor doesn't wait for it, and it can't make saving fail.
+  // After the answer: the visitor doesn't wait for it, and it can't make saving fail. Analytics: only with consent.
+  if (!analyticsAllowed(req)) return;
   await countSearch(accountVisitor('search', userId(req)), keyword).catch((err) => console.error('[search] not counted:', err));
 };
 
@@ -48,8 +49,9 @@ export const clearRecentSearches = async (req: Request, res: Reply<RecentSearche
 };
 
 // POST /api/search/events   { keyword }   A guest's search: only counted, their history stays in their browser.
+// Without analytics consent nothing is counted and no guest cookie is set; the answer is the same.
 export const countGuestSearch = async (req: Request, res: Reply<ApiOk>) => {
-  await countSearch(guestVisitor('search', req, res), validated(req, searchedRequest).body.keyword);
+  if (analyticsAllowed(req)) await countSearch(guestVisitor('search', req, res), validated(req, searchedRequest).body.keyword);
   res.status(202).json({ success: true });
 };
 

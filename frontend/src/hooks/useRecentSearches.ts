@@ -4,6 +4,7 @@ import { searchApi } from '../api/searchApi.ts';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useShop } from '../context/ShopContext.tsx';
 import { readApiError } from '../utils/accountValidation.ts';
+import { hasConsent } from '../utils/consent.ts';
 import { MIN_KEYWORD, cleanKeyword, guestSearches, putFirst, searchKey } from '../utils/guestSearches.ts';
 
 /** Opening the box again reloads an older list: it may have changed on another device. */
@@ -98,7 +99,8 @@ export default function useRecentSearches(active: boolean) {
       setItems((list) => putFirst(list, { keyword }));
       if (owner.current) return ask(() => searchApi.add(keyword));
       guestSearches.add(keyword);
-      searchApi.countGuest(keyword).catch(() => {}); // only a statistic
+      // Only a statistic, so only with analytics consent (docs/COOKIE_CONSENT.md).
+      if (hasConsent('analytics')) searchApi.countGuest(keyword).catch(() => {});
     },
     [ask],
   );

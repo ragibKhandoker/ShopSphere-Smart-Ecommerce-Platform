@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom';
+import { useConsent } from '../../context/ConsentContext.tsx';
 import { footerColumns, paymentMethods, store } from '../../data/siteContent.js';
 import Logo from '../common/Logo.jsx';
 import SocialIcons from '../common/SocialIcons.jsx';
 
 export default function Footer() {
+  const { openPreferences } = useConsent();
   return (
     <footer className="footer">
       <div className="container footer__grid">
@@ -31,7 +33,13 @@ export default function Footer() {
             <ul>
               {col.links.map((l) => (
                 <li key={l.label}>
-                  <Link to={l.to}>{l.label}</Link>
+                  {l.action === 'cookie-preferences' ? (
+                    <button type="button" className="footer-cookie-btn" onClick={openPreferences} aria-haspopup="dialog">
+                      {l.label}
+                    </button>
+                  ) : (
+                    <Link to={l.to}>{l.label}</Link>
+                  )}
                 </li>
               ))}
             </ul>

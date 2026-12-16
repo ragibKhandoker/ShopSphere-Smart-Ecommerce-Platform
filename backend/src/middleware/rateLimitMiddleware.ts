@@ -330,3 +330,6 @@ export const newsletterLimiter = limiter(
   10,
   'Too many newsletter sign-ups from this network. Please wait 15 minutes and try again.',
 );
+
+/** /api/consent: 60 per IP per 15 minutes. A visitor saves a decision now and then, not every second. */
+export const consentLimiter = limiter('CONSENT_RATE_LIMIT', 60, 'Too many requests. Please try again later.');

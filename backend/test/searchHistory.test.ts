@@ -37,8 +37,9 @@ const DAY = 86_400_000;
 const tokens = { a: '', b: '' };
 type Who = keyof typeof tokens;
 
+// These visitors allowed analytics, so their searches are counted (docs/COOKIE_CONSENT.md; without: test/consent.test.ts).
 const call = (method: 'get' | 'post' | 'delete', url: string, who?: Who) => {
-  const req = request(app)[method](`/api/search${url}`);
+  const req = request(app)[method](`/api/search${url}`).set('X-Analytics-Consent', 'granted');
   return who ? req.set('Authorization', `Bearer ${tokens[who]}`) : req;
 };
 const recent = async (who: Who): Promise<RecentSearch[]> => {

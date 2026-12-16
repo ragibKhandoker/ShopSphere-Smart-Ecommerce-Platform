@@ -153,6 +153,9 @@ export default function AccountMenu() {
               <Link to="/admin/emails" role="menuitem">
                 Email delivery
               </Link>
+              <Link to="/admin/consent" role="menuitem">
+                Cookie consent
+              </Link>
             </>
           )}
           {user.role === 'seller' && (

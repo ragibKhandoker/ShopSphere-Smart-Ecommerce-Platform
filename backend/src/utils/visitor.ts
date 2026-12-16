@@ -47,3 +47,17 @@ export const guestVisitor = (what: Counted, req: Request, res: Response): Visito
   }
   return { visitor: hmac(`guest:${id}`, what), network: hmac(`ip:${ipKeyGenerator(req.ip ?? '')}`, what) };
 };
+
+// ---------- Consent (docs/COOKIE_CONSENT.md) ----------
+// Counting searches and store visits is analytics: only with the visitor's consent. The frontend sends
+// "X-Analytics-Consent: granted" when its consent cookie allows analytics; without it nothing is counted
+// and no guest cookie is given.
+
+export const ANALYTICS_CONSENT_HEADER = 'x-analytics-consent';
+
+export const analyticsAllowed = (req: Request) => req.get(ANALYTICS_CONSENT_HEADER) === 'granted';
+
+/** Consent withdrawn: the guest cookie goes. It is httpOnly, so only the server can remove it. */
+export const forgetGuest = (req: Request, res: Response) => {
+  if ((req.headers.cookie ?? '').includes(`${GUEST_COOKIE}=`)) res.clearCookie(GUEST_COOKIE, { ...authConfig().cookie, path: COOKIE_PATH });
+};

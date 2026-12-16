@@ -62,6 +62,7 @@ message limits (docs/CHAT.md, docs/NOTIFICATIONS.md).
 | Cancelling orders | 60 / 15 min | account | `ORDER_CANCEL_RATE_LIMIT` |
 | `POST /api/coupons/validate` | 120 / 15 min | IP | `COUPON_CHECK_RATE_LIMIT` |
 | `POST /api/newsletter` | 10 / 15 min | IP | `NEWSLETTER_RATE_LIMIT` |
+| `POST /api/consent` (cookie choices, docs/COOKIE_CONSENT.md) | 60 / 15 min | IP | `CONSENT_RATE_LIMIT` |
 | Products / categories (write) | 120 / 15 min | IP | `PRODUCT_WRITE_RATE_LIMIT`, `CATEGORY_WRITE_RATE_LIMIT` |
 | Wishlist (write) | 300 / 15 min | IP | `WISHLIST_WRITE_RATE_LIMIT` |
 | Reviews, shop settings, seller orders, notifications, chat, admin actions | see `.env.example` | account | `*_RATE_LIMIT` |

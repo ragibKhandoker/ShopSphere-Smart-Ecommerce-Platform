@@ -331,8 +331,9 @@ describe('following', () => {
 
 // ---------- Visits ----------
 
+// The visitor allowed analytics (docs/COOKIE_CONSENT.md); without it nothing is counted (test/consent.test.ts).
 const visit = async (who?: Who, cookie = '', slug = 'gadget-house') => {
-  const req = call('post', `/stores/${slug}/view`, who);
+  const req = call('post', `/stores/${slug}/view`, who).set('X-Analytics-Consent', 'granted');
   if (cookie) req.set('Cookie', cookie);
   const res = await req;
   assert.equal(res.status, 202, JSON.stringify(res.body));

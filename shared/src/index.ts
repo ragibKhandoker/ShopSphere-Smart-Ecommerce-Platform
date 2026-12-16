@@ -20,3 +20,4 @@ export type * from './seller.ts';
 export type * from './store.ts';
 export type * from './dashboard.ts';
 export type * from './content.ts';
+export type * from './consent.ts';

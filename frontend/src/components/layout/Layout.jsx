@@ -1,6 +1,8 @@
 import { Suspense, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Toast from '../common/Toast.jsx';
+import CookieBanner from '../consent/CookieBanner.tsx';
+import CookiePreferences from '../consent/CookiePreferences.tsx';
 import WelcomeCouponNotification from '../coupon/WelcomeCouponNotification.tsx';
 import CartDrawer from './CartDrawer.jsx';
 import Footer from './Footer.jsx';
@@ -37,6 +39,9 @@ export default function Layout() {
       <CartDrawer />
       <Toast />
       <WelcomeCouponNotification />
+      {/* On every page, the sign-in pages too: nothing optional runs before the visitor decides. */}
+      <CookieBanner />
+      <CookiePreferences />
     </div>
   );
 }

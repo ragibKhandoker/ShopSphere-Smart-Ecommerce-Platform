@@ -27,6 +27,8 @@ The public numbers are kept in memory for a minute (`STORE_STATS_CACHE_SECONDS`)
 
 The page sends `POST /api/stores/:slug/view` once it is open. One visitor counts once per store in half an hour,
 however often they reload. The seller's own visits don't count.
+Visits count only with analytics consent: the request must carry `X-Analytics-Consent: granted`, which the frontend
+adds once the visitor allowed analytics (docs/COOKIE_CONSENT.md). Without it the endpoint still answers, and counts nothing.
 
 - Signed in: recognised by account. Guests: by a random id in a signed, httpOnly cookie (`ss_guest`).
 - `StoreVisit` keeps only keyed hashes, never an account id or IP address, and MongoDB deletes it after 30 minutes.
