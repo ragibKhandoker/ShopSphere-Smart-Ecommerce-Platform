@@ -16,7 +16,7 @@ import * as z from 'zod';
 import { FULFILLMENT_STATUSES } from '../models/Order.ts';
 import { loadCategoryTree } from '../services/categoryTree.ts';
 import { businessType, shopName, shopSlug } from './authValidator.ts';
-import { ALWAYS, PHONE_MESSAGE, PHONE_RE, choice, dayInUrl, email, idInUrl, lineOfText, oneLine, onlySent, paging, phoneDigits, searchText } from './commonValidator.ts';
+import { ALWAYS, PHONE_MESSAGE, PHONE_RE, choice, dayInUrl, email, idInUrl, lineOfText, oneLine, onlySent, paging, phoneDigits, searchText, withoutTags } from './commonValidator.ts';
 import { FAILED_WHY, filledIn, shipmentDetails } from './orderValidator.ts';
 import { storeSlug } from './storeValidator.ts';
 
@@ -145,7 +145,7 @@ export const reviewSellerRequest = {
   body: z
     .strictObject({
       status: z.enum(['approved', 'rejected'], 'Status must be approved or rejected'),
-      reason: z.string('The reason must be a text').overwrite(oneLine).default(''),
+      reason: z.string('The reason must be a text').overwrite((v) => oneLine(withoutTags(v))).default(''),
     } satisfies Record<keyof ReviewSellerRequest, z.ZodType>)
     // The seller sees this, so a rejection always says why.
     .superRefine(({ status, reason }, ctx) => {

@@ -27,3 +27,7 @@ for (const name of fs.readdirSync(TEMP_DIR).filter((entry) => LEFTOVER.test(entr
     // Still in use: a later run removes it
   }
 }
+
+// Every test request comes from 127.0.0.1, so the general API limit (rateLimitMiddleware.ts) would stop a
+// test file after a few hundred calls. Tests about the limit itself set a low value of their own.
+process.env.RATE_LIMIT_MAX_REQUESTS ??= '1000000';

@@ -23,6 +23,7 @@ import {
   sortOrder,
   webLink,
   wholeNumber,
+  withoutTags,
 } from './commonValidator.ts';
 
 // What the product endpoints (/api/products, /api/admin/products) accept. Rating, reviews, sold,
@@ -66,6 +67,7 @@ const BAD_TAGS = 'Tags must be 1–30 letters or numbers each';
 
 const description = z
   .string('Description must be a text')
+  .overwrite(withoutTags)
   .trim()
   .max(3000, 'Description must be at most 3000 characters');
 
@@ -84,7 +86,7 @@ const shared = {
   shortDescription: lineOfText('Short description', { max: 300 }).optional(),
   description,
   highlights: z
-    .array(z.string('Each highlight must be a text').overwrite(oneLine).max(120, 'Each highlight must be at most 120 characters'), BAD_HIGHLIGHTS)
+    .array(z.string('Each highlight must be a text').overwrite((v) => oneLine(withoutTags(v))).max(120, 'Each highlight must be at most 120 characters'), BAD_HIGHLIGHTS)
     .transform((list) => list.filter(Boolean))
     .refine((list) => list.length <= MAX_HIGHLIGHTS, `Add at most ${MAX_HIGHLIGHTS} highlights`),
   // A list, or text with commas. Lowercase, without repeats.

@@ -18,6 +18,25 @@ export const PHONE_MESSAGE = 'Please enter a valid Bangladeshi mobile number (e.
 /** Trimmed, with single spaces. */
 export const oneLine = (value: string) => value.trim().replace(/\s+/g, ' ');
 
+// HTML in free text (docs/SECURITY.md). The frontend always shows user text as text (React escapes it) and
+// emails escape it too; removing tags here as well keeps stored data clean for any other reader.
+const SCRIPT_LIKE_RE = /<(script|style|iframe|object|embed|svg|math|template|noscript)\b[\s\S]*?(<\/\1\s*>|$)/gi;
+const COMMENT_RE = /<!--[\s\S]*?(-->|$)/g;
+// A tag is "<" + a letter (or "/" + a letter, or "!"), then anything but angle brackets, then ">".
+// So "price < 500", "a<3" and "-->" stay as they are.
+const TAG_RE = /<\/?[a-z][^<>]*>|<![^<>]*>/gi;
+
+/** Removes HTML tags (and the contents of <script>, <style>, <iframe>…) from a text, keeping everything else. */
+export const withoutTags = (value: string) => {
+  let text = value;
+  // Again until nothing changes, so "<scr<script>ipt>" can't put a tag back together.
+  for (let previous = ''; previous !== text; ) {
+    previous = text;
+    text = text.replace(SCRIPT_LIKE_RE, '').replace(COMMENT_RE, '').replace(TAG_RE, '');
+  }
+  return text;
+};
+
 /** In the options of a rule: the reply gets this code and status instead of 400 VALIDATION_ERROR. */
 export const refuseWith = (code: ApiErrorCode, status = 400) => ({ params: { code, status } });
 

@@ -35,6 +35,7 @@ import {
   twoFactorVerifyLimiter,
   verifyOtpLimiter,
   verifyResetCodeLimiter,
+  googleLoginLimiter,
 } from '../middleware/rateLimitMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
 import { googleLoginRequest, loginRequest, registerRequest, sessionRequest } from '../validators/authValidator.ts';
@@ -55,7 +56,7 @@ router.post('/resend-otp', resendOtpLimiter, validateRequest(resendOtpRequest), 
 
 // Sign-in: access token in the body, refresh token in an httpOnly cookie.
 router.post('/login', loginLimiter, validateRequest(loginRequest), accountGuessLimiter, login);
-router.post('/google', validateRequest(googleLoginRequest), googleAuth);
+router.post('/google', googleLoginLimiter, validateRequest(googleLoginRequest), googleAuth);
 
 // Two-step sign-in. An account that uses it gets a code from /login and /google instead of a session;
 // /two-factor/verify is then the only way to one.

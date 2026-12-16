@@ -507,14 +507,16 @@ const suite = (transactions: boolean) => {
   });
 
   describe('the note to the seller', () => {
-    const NOTE = 'Please pack it carefully.\nCall me <b>before</b> delivery & ring twice.';
+    // HTML tags are removed (docs/SECURITY.md); everything else is kept as written.
+    const SENT = 'Please pack it carefully.\nCall me <b>before</b> delivery & ring twice.';
+    const NOTE = 'Please pack it carefully.\nCall me before delivery & ring twice.';
 
     it('is optional', async () => {
       for (const extra of [{}, { sellerNote: '' }, { sellerNote: ' \n ' }]) assert.equal((await order({ mug: 1 }, extra)).sellerNote, null);
     });
 
-    it('is kept as written, for the customer, the sellers of the order and admins', async () => {
-      const o = await order({ phone: 1, novel: 1 }, { sellerNote: `  ${NOTE.replace('\n', '\r\n')}\u0000‮ ` });
+    it('is kept as written without HTML tags, for the customer, the sellers of the order and admins', async () => {
+      const o = await order({ phone: 1, novel: 1 }, { sellerNote: `  ${SENT.replace('\n', '\r\n')}\u0000‮ ` });
       assert.equal(o.sellerNote, NOTE);
       assert.equal((await Order.findById(o.id).lean())!.sellerNote, NOTE);
       for (const who of ['rahim', 'admin'] as const) assert.equal((await ok('get', `/orders/${o.id}`, who)).order.sellerNote, NOTE);
@@ -529,7 +531,7 @@ const suite = (transactions: boolean) => {
     it('is in the list of notes of the sellers in the order, with their own products only', async () => {
       const notesOf = (who: Who, query = '') => ok('get', `/seller/order-notes${query}`, who);
       assert.deepEqual([(await notesOf('gadget')).notes, (await notesOf('gadget')).counts], [[], { all: 0, open: 0 }]);
-      const both = await order({ phone: 1, novel: 1 }, { sellerNote: NOTE });
+      const both = await order({ phone: 1, novel: 1 }, { sellerNote: SENT });
       const second = await order({ case: 2 }, { sellerNote: 'Gift wrap (blue) please' }, 'karim');
       await order({ phone: 1 }); // without a note
 
@@ -556,7 +558,7 @@ const suite = (transactions: boolean) => {
     });
 
     it('is closed to everyone else', async () => {
-      const o = await order({ phone: 1 }, { sellerNote: NOTE });
+      const o = await order({ phone: 1 }, { sellerNote: SENT });
       const strangers: [string, Who | undefined, number][] = [
         [`/orders/${o.id}`, 'karim', 404],
         [`/seller/orders/${o.id}`, 'books', 404],
@@ -578,7 +580,7 @@ const suite = (transactions: boolean) => {
     });
 
     it('can’t be changed by anyone, and stays after a cancellation', async () => {
-      const o = await order({ phone: 1 }, { sellerNote: NOTE });
+      const o = await order({ phone: 1 }, { sellerNote: SENT });
       const forged = await call('patch', `/seller/orders/${o.id}/status`, 'gadget', { status: 'confirmed', sellerNote: 'changed', customerNote: 'changed' });
       assert.equal(forged.status, 400);
       await Order.updateOne({ _id: o.id }, { $set: { sellerNote: 'changed' } });
@@ -596,7 +598,7 @@ const suite = (transactions: boolean) => {
     });
 
     it('is in the confirmation email, as text', async () => {
-      const o = await order({ mug: 1 }, { sellerNote: NOTE });
+      const o = await order({ mug: 1 }, { sellerNote: SENT });
       let job;
       for (let i = 0; i < 200 && !job; i++) {
         job = await EmailJob.findOne({ template: 'orderConfirmation' }).lean();
@@ -604,7 +606,7 @@ const suite = (transactions: boolean) => {
       }
       const mail = renderEmail('orderConfirmation', job!.data as never);
       assert.ok(mail.text.includes(o.orderNumber) && mail.text.includes(NOTE));
-      assert.ok(mail.html.includes('Call me &lt;b&gt;before&lt;/b&gt; delivery') && !mail.html.includes('<b>before'));
+      assert.ok(mail.html.includes('Call me before delivery &amp; ring twice') && !mail.html.includes('<b>before'));
     });
   });
 };

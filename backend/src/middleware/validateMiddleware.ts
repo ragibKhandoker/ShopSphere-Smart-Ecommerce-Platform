@@ -2,6 +2,7 @@ import type { ApiErrorCode, ValidationErrors } from '@shopsphere/shared';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import type * as z from 'zod';
 import { fail } from '../utils/apiResponse.ts';
+import { findOperator, refuseUnsafe } from './sanitizeMiddleware.ts';
 
 // Checks a request against a Zod schema before its controller runs (docs/VALIDATION.md):
 //
@@ -98,6 +99,9 @@ export const validateRequest = (schema: RequestSchema | SchemaPicker): RequestHa
       // Express leaves req.body undefined when nothing was sent.
       const result = await rules.safeParseAsync(req[part] ?? {});
       if (!result.success) return refuse(res, part, result.error);
+      // A MongoDB operator key that the schema let through (a free-form object) never reaches a query.
+      const operator = findOperator(result.data, part);
+      if (operator) return refuseUnsafe(res, operator);
       values[part] = result.data;
     }
     const kept = results.get(req) ?? new Map<object, unknown>();

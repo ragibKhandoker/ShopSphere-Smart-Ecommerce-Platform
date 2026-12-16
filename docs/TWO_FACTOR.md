@@ -64,7 +64,7 @@ seconds. Whether it is on is `user.twoFactorEnabled` in every reply with a user.
 | Checks per IP per 15 minutes | 30 | `TWO_FACTOR_VERIFY_RATE_LIMIT` |
 | Resends per IP per 15 minutes | 10 | `TWO_FACTOR_RESEND_RATE_LIMIT` |
 | Turning on or off, per account per 15 minutes | 10 | `TWO_FACTOR_SETTINGS_RATE_LIMIT` |
-| Failed passwords per IP per 15 minutes | 10 | `LOGIN_RATE_LIMIT` |
+| Failed passwords per IP per 15 minutes | 5 | `LOGIN_RATE_LIMIT` |
 
 Entering the password again within the 60 seconds doesn't send another email: the code that was just sent moves to
 the new attempt, with its wrong tries. Nothing locks an account for good, and a password reset clears the counters.

@@ -15,7 +15,7 @@ import {
   uploadProfilePhoto,
 } from '../controllers/userController.ts';
 import { authMiddleware } from '../middleware/authMiddleware.ts';
-import { resendOtpLimiter, verifyOtpLimiter } from '../middleware/rateLimitMiddleware.ts';
+import { passwordChangeLimiter, profilePhotoLimiter, resendOtpLimiter, verifyOtpLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
 import { MAX_PHOTO_BYTES, PHOTO_TYPES } from '../models/ProfilePhoto.ts';
 import {
@@ -42,11 +42,14 @@ router.use(authMiddleware);
 
 router.route('/profile').get(getProfile).put(validateRequest(updateProfileRequest), updateProfile);
 router.get('/profile/completion', getProfileCompletion);
-router.route('/profile/photo').put(photoBody, validateRequest(uploadPhotoRequest), uploadProfilePhoto).delete(removeProfilePhoto);
-router.patch('/profile/avatar', photoBody, validateRequest(uploadPhotoRequest), uploadProfilePhoto);
+router
+  .route('/profile/photo')
+  .put(profilePhotoLimiter, photoBody, validateRequest(uploadPhotoRequest), uploadProfilePhoto)
+  .delete(profilePhotoLimiter, removeProfilePhoto);
+router.patch('/profile/avatar', profilePhotoLimiter, photoBody, validateRequest(uploadPhotoRequest), uploadProfilePhoto);
 router.post('/profile/email/send-code', resendOtpLimiter, sendEmailCode);
 router.post('/profile/email/verify', verifyOtpLimiter, validateRequest(verifyEmailCodeRequest), verifyEmailCode);
-router.put('/change-password', validateRequest(changePasswordRequest), changePassword);
+router.put('/change-password', passwordChangeLimiter, validateRequest(changePasswordRequest), changePassword);
 
 router.route('/addresses').get(getAddresses).post(validateRequest(addAddressRequest), addAddress);
 router

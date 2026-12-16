@@ -205,7 +205,7 @@ Example login reply:
   preflight. A present `Origin` header must also be trusted or same-origin. `SameSite` is a third layer.
 - **CORS**: credentials are allowed only for the origins in `CLIENT_URL` (in development also any
   `http://localhost:*` / `http://127.0.0.1:*`). Other origins can read only the public API, without cookies.
-- **Rate limits** per IP per 15 minutes: failed logins 10 (`LOGIN_RATE_LIMIT`), refresh 60
+- **Rate limits** per IP per 15 minutes: failed logins 5 (`LOGIN_RATE_LIMIT`), refresh 60
   (`REFRESH_RATE_LIMIT`), plus the existing sign-up limits. Also 15 wrong passwords per IP for one email per day,
   and 100 requests per account to the sessions and devices endpoints (`DEVICE_RATE_LIMIT`).
 - Token responses are sent with `Cache-Control: no-store`.
@@ -264,7 +264,7 @@ Either way: `NODE_ENV=production`, a long random `JWT_ACCESS_SECRET`, and HTTPS.
 | `CLIENT_URL` | unset | frontend origin(s), comma-separated |
 | `COOKIE_SAME_SITE` | `lax` | `strict`, `lax` or `none` |
 | `COOKIE_SECURE` | `true` in production | forced `true` with `SameSite=None` |
-| `LOGIN_RATE_LIMIT` / `REFRESH_RATE_LIMIT` | `10` / `60` | per IP per 15 minutes |
+| `LOGIN_RATE_LIMIT` / `REFRESH_RATE_LIMIT` | `5` / `60` | per IP per 15 minutes |
 | `LOGIN_MAX_ATTEMPTS` / `LOGIN_LOCK_MINUTES` / `LOGIN_GUESS_DAILY_LIMIT` | `5` / `15` / `15` | [ACCOUNT_LOCKOUT.md](ACCOUNT_LOCKOUT.md) |
 | `RESET_OTP_EXPIRY_MINUTES` / `RESET_TOKEN_EXPIRY_MINUTES` | `10` / `10` | forgot password |
 | `FORGOT_PASSWORD_RATE_LIMIT` / `RESET_VERIFY_RATE_LIMIT` / `RESET_PASSWORD_RATE_LIMIT` | `10` / `30` / `10` | per IP per 15 minutes |

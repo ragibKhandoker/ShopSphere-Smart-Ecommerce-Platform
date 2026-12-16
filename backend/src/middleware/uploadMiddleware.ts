@@ -7,6 +7,7 @@ import multer from 'multer';
 import { IMAGE_EXTENSIONS, IMAGE_MIME_TYPES, uploadConfig } from '../config/uploadConfig.ts';
 import { safeFileLabel, type IncomingImage } from '../services/imageStorage.ts';
 import { fail } from '../utils/apiResponse.ts';
+import { rejectUnsafeInput } from './sanitizeMiddleware.ts';
 
 // Receives product photos sent as multipart/form-data (field "images", up to
 // MAX_PRODUCT_IMAGES files of MAX_IMAGE_SIZE_MB each). JSON requests pass straight through.
@@ -105,7 +106,8 @@ const imageUpload = (maxFiles?: number, allowed = 'admin') => (req: Request, res
         })),
       );
       (req as Request & { images?: IncomingImage[] }).images = images;
-      next();
+      // The form's text fields were only read now: the same checks as for JSON bodies.
+      rejectUnsafeInput(req, res, next);
     } catch (readErr) {
       next(readErr);
     } finally {

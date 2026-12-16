@@ -1,9 +1,16 @@
 import type { Request, Response } from 'express';
 import { ipKeyGenerator, rateLimit, type Options } from 'express-rate-limit';
+import { MongoRateLimitStore, useSharedStore } from '../services/rateLimitStore.ts';
 import { fail } from '../utils/apiResponse.ts';
 import { loginRequest } from '../validators/authValidator.ts';
 import { validated } from './validateMiddleware.ts';
 
+// Rate limits (docs/SECURITY.md): one general limit for the whole API (generalApiLimiter, in app.js) and
+// stricter ones per endpoint below. Every limit can be changed with its environment variable.
+// Clients are told apart by IP (IPv6 by /56 network) or, after authMiddleware, by account. Counts live in
+// memory, or in MongoDB with RATE_LIMIT_STORE=mongo when several server instances run (services/rateLimitStore.ts).
+// Over the limit: 429 RATE_LIMITED with Retry-After and the RateLimit headers of the IETF draft.
+//
 // Per-IP limits for the sign-up and sign-in endpoints. They sit in front of the per-email limits in
 // registrationController (60 s cooldown, codes per hour, 5 tries per code), so one address
 // can't flood inboxes with codes or try codes for many sign-ups at once.
@@ -22,13 +29,16 @@ const limiter = (
     skipSuccessfulRequests = false,
     windowMs = 15 * 60_000,
     ...options
-  }: Pick<Partial<Options>, 'skipSuccessfulRequests' | 'keyGenerator' | 'requestWasSuccessful'> & { windowMs?: number } = {},
+  }: Pick<Partial<Options>, 'skipSuccessfulRequests' | 'keyGenerator' | 'requestWasSuccessful' | 'skip'> & { windowMs?: number } = {},
 ) =>
   rateLimit({
     windowMs,
     limit: () => limitFromEnv(envName, fallbackMax),
     skipSuccessfulRequests,
     ...options,
+    ...(useSharedStore() && { store: new MongoRateLimitStore(envName) }),
+    // The database being down mustn't lock everyone out: the request goes through and the error is logged.
+    passOnStoreError: true,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     handler: (req: Request, res: Response, _next, { statusCode }) => {
@@ -59,10 +69,10 @@ export const resendOtpLimiter = limiter(
   'Too many code requests from this network. Please wait a few minutes and try again.',
 );
 
-/** POST /api/auth/login: 10 failed sign-ins per IP per 15 minutes (successful ones don't count). */
+/** POST /api/auth/login: 5 failed sign-ins per IP per 15 minutes (successful ones don't count). */
 export const loginLimiter = limiter(
   'LOGIN_RATE_LIMIT',
-  10,
+  5,
   'Too many failed sign-in attempts from this network. Please wait 15 minutes and try again.',
   { skipSuccessfulRequests: true },
 );
@@ -272,3 +282,51 @@ export const chatWriteLimiter = limiter('CHAT_WRITE_RATE_LIMIT', 600, 'Too many 
 
 /** Blocking and unblocking accounts: 120 per admin per 15 minutes. */
 export const userStatusLimiter = limiter('USER_STATUS_RATE_LIMIT', 120, 'Too many account changes in a short time. Please wait a few minutes.', byAccount);
+
+// ---------- The whole API ----------
+
+/** Pictures, the health check and CORS preflights don't count: a product grid alone loads dozens of photos. */
+const NOT_COUNTED = /^\/(health$|uploads\/|users\/[^/]+\/photo$)/;
+
+/**
+ * Every /api request: RATE_LIMIT_MAX_REQUESTS (default 600) per IP per RATE_LIMIT_WINDOW_MS (default 15 minutes).
+ * A ceiling against scripts and floods, high enough for a family or an office behind one IP: one page of the
+ * shop makes 5–15 API calls. The endpoint limits below are much stricter where it matters.
+ */
+export const generalApiLimiter = limiter('RATE_LIMIT_MAX_REQUESTS', 600, 'Too many requests. Please try again later.', {
+  windowMs: limitFromEnv('RATE_LIMIT_WINDOW_MS', 15 * 60_000),
+  skip: (req) => req.method === 'OPTIONS' || (req.method === 'GET' && NOT_COUNTED.test(req.path)),
+});
+
+// ---------- More sensitive endpoints ----------
+
+/** POST /api/auth/google: 20 failed Google sign-ins per IP per 15 minutes (successful ones don't count). */
+export const googleLoginLimiter = limiter(
+  'GOOGLE_LOGIN_RATE_LIMIT',
+  20,
+  'Too many sign-in attempts from this network. Please wait 15 minutes and try again.',
+  { skipSuccessfulRequests: true },
+);
+
+/** PUT /api/users/change-password: 5 per account per 15 minutes, so a stolen session can't guess the password. */
+export const passwordChangeLimiter = limiter(
+  'PASSWORD_CHANGE_RATE_LIMIT',
+  5,
+  'Too many password change attempts. Please wait 15 minutes and try again.',
+  byAccount,
+);
+
+/** Changing the profile photo: 30 per account per 15 minutes. Goes after authMiddleware. */
+export const profilePhotoLimiter = limiter(
+  'PROFILE_PHOTO_RATE_LIMIT',
+  30,
+  'Too many photo changes in a short time. Please wait a few minutes.',
+  byAccount,
+);
+
+/** POST /api/newsletter: 10 sign-ups per IP per 15 minutes. */
+export const newsletterLimiter = limiter(
+  'NEWSLETTER_RATE_LIMIT',
+  10,
+  'Too many newsletter sign-ups from this network. Please wait 15 minutes and try again.',
+);

@@ -1,7 +1,7 @@
 import type { SendMessageBody, StartConversationBody } from '@shopsphere/shared';
 import * as z from 'zod';
 import { MAX_MESSAGE_LENGTH } from '../models/Message.ts';
-import { choice, idInUrl, objectId, optionalInUrl, paging, searchText } from './commonValidator.ts';
+import { choice, idInUrl, objectId, optionalInUrl, paging, searchText, withoutTags } from './commonValidator.ts';
 
 // Chat (/api/chat, and the same checks for the events of the live connection: sockets/chatSocket.ts).
 // Who is writing, and to whom, always comes from the access token and the conversation, never from here.
@@ -12,7 +12,7 @@ const conversationParams = z.object({ id: idInUrl('Conversation not found', 'NOT
 export const messageText = z
   .string('Write a message')
   .overwrite((v) =>
-    v
+    withoutTags(v)
       .replace(/\r\n?/g, '\n')
       .replace(/[^\P{Cc}\n\t]/gu, ' ')
       .replace(/\n{4,}/g, '\n\n\n')

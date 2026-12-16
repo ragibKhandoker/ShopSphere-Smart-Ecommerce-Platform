@@ -1,6 +1,6 @@
 import type { BlockUserBody } from '@shopsphere/shared';
 import * as z from 'zod';
-import { choice, dayInUrl, idInUrl, optionalInUrl, searchText } from './commonValidator.ts';
+import { choice, dayInUrl, idInUrl, optionalInUrl, searchText, withoutTags } from './commonValidator.ts';
 
 // Admin user management (/api/admin/users). Which admin is asking always comes from the access token.
 
@@ -52,7 +52,7 @@ export const blockUserRequest = {
     // Only admins see it. Control characters become spaces.
     reason: z
       .string('The reason must be a text')
-      .overwrite((v) => v.replace(/[\p{Cc}\s]+/gu, ' ').trim())
+      .overwrite((v) => withoutTags(v).replace(/[\p{Cc}\s]+/gu, ' ').trim())
       .max(300, 'The reason can be at most 300 characters')
       .default(''),
   } satisfies Record<keyof BlockUserBody, z.ZodType>),

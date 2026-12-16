@@ -224,11 +224,11 @@ describe('messages', () => {
     assert.deepEqual((await api('get', '/unread-count', 'rahim')).body.unread, { messages: 0, conversations: 0 });
   });
 
-  it('keeps text as text: line breaks stay, control characters go, nothing empty or too long', async () => {
+  it('keeps text as text: line breaks stay, control characters and HTML tags go, nothing empty or too long', async () => {
     const { id } = await start();
-    const message = await send(id, 'rahim', '  <b>Hello</b>\r\nsecond\u0007line  ');
-    assert.equal(message.content, '<b>Hello</b>\nsecond line');
-    for (const content of ['', '   \n  ', 'x'.repeat(2001)]) {
+    const message = await send(id, 'rahim', '  <b>Hello</b>\r\nsecond\u0007line, price < 500  ');
+    assert.equal(message.content, 'Hello\nsecond line, price < 500');
+    for (const content of ['', '   \n  ', 'x'.repeat(2001), '<script>alert(1)</script>']) {
       const res = await api('post', `/conversations/${id}/messages`, 'rahim').send({ content });
       assert.equal(res.status, 400, content.slice(0, 10));
     }

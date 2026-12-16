@@ -1,9 +1,13 @@
 import cors from 'cors';
 import express from 'express';
+import helmet from 'helmet';
 import mongoose from 'mongoose';
 import morgan from 'morgan';
 import { corsOptions } from './config/cors.ts';
+import { helmetOptions } from './config/security.ts';
 import { errorHandler, notFound } from './middleware/errorMiddleware.ts';
+import { generalApiLimiter } from './middleware/rateLimitMiddleware.ts';
+import { rejectUnsafeInput } from './middleware/sanitizeMiddleware.ts';
 import authRoutes from './routes/authRoutes.js';
 import bannerRoutes from './routes/bannerRoutes.js';
 import categoryRoutes from './routes/categoryRoutes.ts';
@@ -30,12 +34,21 @@ const app = express();
 const trustProxy = process.env.TRUST_PROXY ?? (process.env.NODE_ENV === 'production' ? '1' : '0');
 app.set('trust proxy', Number(trustProxy) || false);
 
-// CORS with credentials (the refresh-token cookie) for the frontend origin(s) in CLIENT_URL
-// only; see config/cors.ts.
+// The order matters (docs/SECURITY.md):
+//   1. security headers on every response, errors and 429s included (config/security.ts);
+//   2. CORS with credentials (the refresh-token cookie) for the frontend origin(s) in CLIENT_URL only (config/cors.ts);
+//   3. the general rate limit, before any body is read, so a flood costs little;
+//   4. JSON bodies up to JSON_BODY_LIMIT (default 100kb); bad JSON and bigger bodies get 400 / 413 (errorMiddleware).
+//      Only JSON is read: form posts from other sites find no body. Files go through multer (uploadMiddleware);
+//   5. no MongoDB operators, prototype keys or NUL characters anywhere in the request (sanitizeMiddleware.ts).
+// Each route then checks its own fields with Zod (validateMiddleware.ts) and its own stricter limit.
 app.disable('x-powered-by');
+app.use(helmet(helmetOptions()));
 app.use(cors(corsOptions));
-app.use(express.json({ limit: '100kb' }));
 if (!['production', 'test'].includes(process.env.NODE_ENV)) app.use(morgan('dev'));
+app.use('/api', generalApiLimiter);
+app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || '100kb', strict: true }));
+app.use(rejectUnsafeInput);
 
 app.get('/api', (req, res) => {
   res.json({ name: 'ShopSphere API', status: 'ok' });

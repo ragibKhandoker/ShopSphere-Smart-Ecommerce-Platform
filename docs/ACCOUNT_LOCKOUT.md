@@ -75,7 +75,7 @@ visitor's clock may be wrong.
 
 | Limit | Default | Setting |
 |---|---|---|
-| Failed sign-ins per IP per 15 minutes, all accounts together | 10 | `LOGIN_RATE_LIMIT` |
+| Failed sign-ins per IP per 15 minutes, all accounts together | 5 | `LOGIN_RATE_LIMIT` |
 | Wrong passwords per IP **for one email** per 24 hours | 15 | `LOGIN_GUESS_DAILY_LIMIT` |
 
 Both answer `429 RATE_LIMITED`. The second one protects the owner: after three pauses an attacker's tries no longer reach

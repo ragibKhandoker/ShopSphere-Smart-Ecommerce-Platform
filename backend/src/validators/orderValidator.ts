@@ -2,7 +2,7 @@ import type { ConfirmPaymentRequest, CreateOrderRequest, Shipment, UpdateOrderSt
 import * as z from 'zod';
 import { MAX_NOTE_LENGTH, ORDER_STATUSES, PAYMENT_METHODS } from '../models/Order.ts';
 import { cartItems } from './cartValidator.ts';
-import { ALWAYS, idInUrl, lineOfText, objectId, oneLine, optionalInUrl, paging } from './commonValidator.ts';
+import { ALWAYS, idInUrl, lineOfText, objectId, oneLine, optionalInUrl, paging, withoutTags } from './commonValidator.ts';
 import { cleanCouponCode } from './couponValidator.ts';
 
 // What the order endpoints (/api/orders) accept.
@@ -18,7 +18,7 @@ const NOTE = `The note to the seller can be up to ${MAX_NOTE_LENGTH} characters`
  */
 const noteToSeller = z
   .string(NOTE)
-  .overwrite((v) => v.replace(/\r\n?/g, '\n').replace(/[^\P{Cc}\n\t]|[\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, '').trim())
+  .overwrite((v) => withoutTags(v).replace(/\r\n?/g, '\n').replace(/[^\P{Cc}\n\t]|[\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, '').trim())
   .max(MAX_NOTE_LENGTH, NOTE)
   .transform((v) => v || undefined)
   .optional();
@@ -73,7 +73,7 @@ const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dha
 const optionalText = (message: string, max: number) =>
   z
     .string(message)
-    .overwrite(oneLine)
+    .overwrite((v) => oneLine(withoutTags(v)))
     .max(max, message)
     .transform((v) => v || undefined)
     .optional();
