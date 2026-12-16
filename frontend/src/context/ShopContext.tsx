@@ -27,6 +27,11 @@ export interface ShopContextValue {
   cartOpen: boolean;
   setCartOpen: Dispatch<SetStateAction<boolean>>;
   addToCart: (product: CartProduct, qty?: number) => void;
+  /**
+   * Several products at once (Frequently Bought Together), one of each. Products already in the cart are
+   * left as they are, not added twice. Says what happened in one notice and returns the counts.
+   */
+  addItemsToCart: (products: CartProduct[]) => { added: number; already: number };
   updateQty: (id: string, qty: number) => void;
   removeFromCart: (id: string) => void;
   /** Empties the cart, e.g. after an order is placed. */
@@ -99,6 +104,29 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     [notify],
   );
 
+  const addItemsToCart = useCallback(
+    (products: CartProduct[]) => {
+      const inCart = new Set(cart.map((i) => i.id));
+      const fresh = products.filter((p, i) => !inCart.has(p.id) && products.findIndex((q) => q.id === p.id) === i);
+      const already = products.length - fresh.length;
+      if (fresh.length) {
+        setCart((items) => [
+          ...items,
+          ...fresh.filter((p) => !items.some((i) => i.id === p.id)).map(({ id, title, brand, price, image }) => ({ id, title, brand, price, image, qty: 1 })),
+        ]);
+        for (const p of fresh) homepageApi.track(p.id, 'cart');
+      }
+      const plural = (n: number) => `${n} item${n === 1 ? '' : 's'}`;
+      notify(
+        fresh.length
+          ? `Added ${plural(fresh.length)} to cart${already ? ` (${plural(already)} already in your cart)` : ''}`
+          : 'These items are already in your cart',
+      );
+      return { added: fresh.length, already };
+    },
+    [cart, notify],
+  );
+
   const updateQty = useCallback((id: string, qty: number) => {
     setCart((items) =>
       qty <= 0 ? items.filter((i) => i.id !== id) : items.map((i) => (i.id === id ? { ...i, qty } : i)),
@@ -124,6 +152,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       cartOpen,
       setCartOpen,
       addToCart,
+      addItemsToCart,
       updateQty,
       removeFromCart,
       clearCart,
@@ -132,7 +161,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       notify,
       dismissToast,
     };
-  }, [cart, cartOpen, toast, addToCart, updateQty, removeFromCart, clearCart, updatePrices, notify, dismissToast]);
+  }, [cart, cartOpen, toast, addToCart, addItemsToCart, updateQty, removeFromCart, clearCart, updatePrices, notify, dismissToast]);
 
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
 }

@@ -19,6 +19,7 @@ import accountRoutes from './routes/accountRoutes.ts';
 import auditLogRoutes from './routes/auditLogRoutes.ts';
 import securityRoutes from './routes/securityRoutes.ts';
 import homepageRoutes from './routes/homepageRoutes.ts';
+import recommendationRoutes from './routes/recommendationRoutes.ts';
 import orderRoutes from './routes/orderRoutes.ts';
 import adminRoutes from './routes/adminRoutes.ts';
 import reviewRoutes from './routes/reviewRoutes.ts';
@@ -88,6 +89,7 @@ app.use('/api/account', accountRoutes);
 app.use('/api/audit-logs', auditLogRoutes);
 app.use('/api/security', securityRoutes);
 app.use('/api/homepage', homepageRoutes);
+app.use('/api/recommendations', recommendationRoutes);
 // Product photos saved on this server (local storage / fallback); see config/uploadConfig.ts.
 app.use('/api/uploads/products', uploadRoutes);
 

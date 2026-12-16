@@ -5,6 +5,7 @@ import { uploadedImages } from '../middleware/uploadMiddleware.ts';
 import { validated } from '../middleware/validateMiddleware.ts';
 import mongoose from 'mongoose';
 import Product, { LISTED, LIVE } from '../models/Product.js';
+import { clearRecommendationCache } from '../services/recommendations.ts';
 import {
   ImageError,
   cleanupUploadedImages,
@@ -390,6 +391,8 @@ export const updateProduct = async (req: Request, res: Reply<SaveProductResponse
   // 4. Saved: now remove the photos the product no longer uses (unless something else shows them).
   const cleanup = removed.length ? await cleanupUploadedImages(removed, { productId: product._id }) : null;
 
+  // Its category, tags or price may have changed: Similar Products and companions are worked out again.
+  clearRecommendationCache();
   const json = saved(product, admin);
   res.json({
     success: true,
@@ -408,6 +411,7 @@ export const deleteProduct = async (req: Request, res: Reply<ApiMessage>) => {
   const images = existingImages(product);
   await product.deleteOne();
   audit(req, { action: 'product.deleted', category: 'business', status: 'WARNING', severity: 'low', description: `Product deleted: ${String(product.title)}`, resourceType: 'product', resourceId: product._id, metadata: { title: String(product.title), byRole: authUser(req).role } });
+  clearRecommendationCache();
   await forgetProduct(product._id);
   await reportToSeller(req, product, 'deleted');
   // Photos an order still shows are kept, so order history keeps its pictures.

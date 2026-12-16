@@ -6,6 +6,7 @@ import { validated } from '../middleware/validateMiddleware.ts';
 import Order, { ADMIN_NEXT, NEXT_STATUSES } from '../models/Order.ts';
 import Product, { ORDERABLE } from '../models/Product.js';
 import User from '../models/User.js';
+import { clearRecommendationCache } from '../services/recommendations.ts';
 import { audit } from '../services/auditLog.ts';
 import { couponSnapshot, redeemCoupon, releaseCoupon } from '../services/coupons.ts';
 import { changeFulfillments, newFulfillments, shopNamesOf } from '../services/fulfillments.ts';
@@ -215,6 +216,8 @@ export const placeOrder = async (req: Request, res: Reply<SaveOrderResponse>) =>
     void recordSale({ _id: order._id, orderNumber: order.orderNumber, items: reserved });
     void queueOrderEmails(order._id);
     void reportLowStock(order._id, reserved);
+    // New co-purchases: recommendations are worked out again.
+    clearRecommendationCache();
     res.status(201).json({ success: true, message: 'Order placed', order: orderJson(order) });
   } catch (err) {
     await releaseStock(reserved);

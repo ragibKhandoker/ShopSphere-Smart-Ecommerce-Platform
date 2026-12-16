@@ -3,8 +3,8 @@ import { Fragment, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api/client.ts';
 import { homepageApi } from '../api/homepageApi.ts';
-import ProductCard from '../components/product/ProductCard.tsx';
 import ProductGallery from '../components/product/ProductGallery.jsx';
+import ProductRecommendations from '../components/recommendations/ProductRecommendations.tsx';
 import Rating from '../components/product/Rating.jsx';
 import WishlistButton from '../components/wishlist/WishlistButton.tsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -27,10 +27,6 @@ export default function ProductPage() {
   const [qty, setQty] = useState(1);
 
   const { data: product, loading, error } = useApi(() => api.getProduct(id), [id]);
-  const { data: related } = useApi(
-    () => (product ? api.getProducts({ category: product.category, limit: 5 }) : Promise.resolve(null)),
-    [product?.category],
-  );
 
   useEffect(() => {
     setQty(1);
@@ -73,7 +69,6 @@ export default function ProductPage() {
   const lowStock = inStock && product.stock <= 10;
   const saving = product.oldPrice > product.price ? product.oldPrice - product.price : 0;
   const maxQty = Math.min(MAX_QTY, product.stock || 1);
-  const others = (related?.products || []).filter((p) => p.id !== product.id).slice(0, 4);
 
   const onAdd = () => {
     addToCart(product, qty);
@@ -257,19 +252,8 @@ export default function ProductPage() {
         </div>
       </section>
 
-      {others.length > 0 && (
-        <section className="pdp__related" aria-labelledby="pdp-related">
-          <div className="pdp__related-head">
-            <h2 id="pdp-related">{category ? `More in ${category.name}` : 'You may also like'}</h2>
-            <Link to={category ? categoryUrl(category) : '/shop'}>See all</Link>
-          </div>
-          <div className="product-grid">
-            {others.map((p) => (
-              <ProductCard key={p.id} product={p} />
-            ))}
-          </div>
-        </section>
-      )}
+      {/* Frequently Bought Together, Similar Products, Customers Also Bought (docs/RECOMMENDATIONS.md). */}
+      <ProductRecommendations product={product} category={category} />
     </div>
   );
 }

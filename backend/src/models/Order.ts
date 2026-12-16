@@ -468,6 +468,8 @@ orderSchema.index({ user: 1, createdAt: -1 });
 orderSchema.index({ status: 1, createdAt: -1 });
 // Trending and best sellers: the orders of the last days (services/homepageShelves.ts).
 orderSchema.index({ createdAt: -1 });
+// Recommendations: the orders a product is in (Frequently Bought Together, Customers Also Bought).
+orderSchema.index({ 'items.product': 1 });
 // Admin dashboard: orders created, paid or moved along within a date range.
 orderSchema.index({ 'statusHistory.at': -1 });
 // Seller Center: orders that include a seller's products, newest first.

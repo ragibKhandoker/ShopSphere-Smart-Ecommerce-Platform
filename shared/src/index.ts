@@ -25,3 +25,4 @@ export type * from './accountData.ts';
 export type * from './auditLog.ts';
 export type * from './security.ts';
 export type * from './homepage.ts';
+export type * from './recommendation.ts';
