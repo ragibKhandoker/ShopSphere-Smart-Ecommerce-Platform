@@ -193,7 +193,8 @@ export default function AdminCampaignDetailsPage() {
                             <strong>{row.title}</strong>
                           )}
                           <small>
-                            {row.brand} · {row.stock} in stock
+                            {row.brand && `${row.brand} · `}
+                            {row.stock} in stock
                             {row.unavailable && <span className="camp-warn"> · Can’t be ordered now</span>}
                           </small>
                         </span>

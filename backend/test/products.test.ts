@@ -89,6 +89,7 @@ mock.module(new URL('../src/config/mailer.ts', import.meta.url).href, {
 const { default: app } = await import('../src/app.js');
 const { default: User } = await import('../src/models/User.js');
 const { default: Product } = await import('../src/models/Product.js');
+const { default: Brand } = await import('../src/models/Brand.ts');
 const { default: Category } = await import('../src/models/Category.js');
 
 // ---------- Test photos ----------
@@ -440,6 +441,7 @@ describe('POST /api/products', () => {
     assert.equal(files.status, 403);
     assert.match(files.body.message, /Only admins can upload/);
 
+    await Brand.create({ name: 'Sound', nameKey: 'sound', slug: 'sound' }); // sellers choose from the brand list
     const earbuds = { title: 'Seller earbuds', brand: 'Sound', category: 'audio', price: 999, stock: 3, image: 'https://example.com/e.jpg' };
     const sellerSends = (data: object) => request(app).post('/api/products').set('Authorization', `Bearer ${sellerToken}`).send(data);
     // Admin-only fields are refused for sellers.

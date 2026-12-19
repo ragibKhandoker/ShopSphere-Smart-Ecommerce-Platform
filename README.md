@@ -81,6 +81,12 @@ Full API, setup and storage rules: [docs/PRODUCTS.md](docs/PRODUCTS.md).
 Admins manage the category tree at `/admin/categories`; the menus, `/category/...` pages, filters and product
 forms follow it. Rules and full API: [docs/CATEGORIES.md](docs/CATEGORIES.md).
 
+## Brands
+
+`/brands` lists every brand and `/brand/<slug>` shows one with all its products, filters and sorting. Admins manage
+them at `/admin/brands`. Products added before this list: run `npm run create-brands` in `backend` once. Rules and full
+API: [docs/BRANDS.md](docs/BRANDS.md).
+
 ## Search
 
 Product suggestions while typing, recent searches (in the account, or in the browser for guests) and popular searches
@@ -143,7 +149,7 @@ backend/                       # Model + Controller
   src/
     app.js                     # Express app, middleware, route mounting
     config/db.js               # MongoDB Atlas connection
-    models/                    # M: User, Product, Category, Wishlist, Review, StoreFollow, StoreVisit, Banner, Testimonial, Subscriber
+    models/                    # M: User, Product, Category, Brand, Wishlist, Review, StoreFollow, StoreVisit, Banner, Testimonial, Subscriber
     controllers/               # C: request handling / business logic
     routes/                    # URL -> controller mapping only
     services/                  # sessionService: refresh-token sessions (rotation, reuse detection)
@@ -208,6 +214,9 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | GET    | `/api/categories/slug/:slug` | One category, its breadcrumb and sub-categories                  |
 | GET    | `/api/categories/slug/:slug/products` | Its products: filters, sorting, pages                   |
 | POST   | `/api/categories`        | 🔒 Admin: create (also `PUT`, `DELETE` `/:id` and `PATCH` `/:id/status`) |
+| GET    | `/api/brands`, `/api/brands/search` | Active brands: pages with product counts / names to choose from |
+| GET    | `/api/brands/:slug`, `/api/brands/:slug/products` | One brand / its products: filters, sorting, pages |
+| POST   | `/api/brands`            | 🔒 Admin: create (also `PUT`, `DELETE` `/:id` and `PATCH` `/:id/status`) |
 | GET    | `/api/users/profile/completion` | 🔒 `completionPercentage`, `completedFields`, `incompleteFields`, `isComplete` |
 | GET    | `/api/wishlist`          | 🔒 Own saved products: `sortBy`, `sortOrder`, `page`, `limit`         |
 | POST   | `/api/wishlist/add`      | 🔒 Body: `productId`                                                  |
@@ -224,7 +233,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 
 > 🔒 = access token, 🍪 = refresh cookie. How sign-in sessions work: [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md). Two-step sign-in: [docs/TWO_FACTOR.md](docs/TWO_FACTOR.md).
 >
-> Product endpoints in detail: [docs/PRODUCTS.md](docs/PRODUCTS.md). Search: [docs/SEARCH.md](docs/SEARCH.md). Stores: [docs/STORES.md](docs/STORES.md). Categories: [docs/CATEGORIES.md](docs/CATEGORIES.md). Wishlist: [docs/WISHLIST.md](docs/WISHLIST.md).
+> Product endpoints in detail: [docs/PRODUCTS.md](docs/PRODUCTS.md). Search: [docs/SEARCH.md](docs/SEARCH.md). Stores: [docs/STORES.md](docs/STORES.md). Categories: [docs/CATEGORIES.md](docs/CATEGORIES.md). Brands: [docs/BRANDS.md](docs/BRANDS.md). Wishlist: [docs/WISHLIST.md](docs/WISHLIST.md).
 > Profile: [docs/PROFILE.md](docs/PROFILE.md). Coupons: [docs/COUPONS.md](docs/COUPONS.md).
 > The banner / testimonial write endpoints are not protected yet.
 
@@ -236,6 +245,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | `backend`  | `npm start`            | Start API                                  |
 | `backend`  | `npm run seed`         | Replace data in Atlas with the demo data   |
 | `backend`  | `npm run seed:destroy` | Delete products, categories, banners, testimonials |
+| `backend`  | `npm run create-brands` | Add a brand for every brand name products already have, and link them |
 | `backend`  | `npm run organize-categories` | Group the flat demo categories under Electronics and Fashion |
 | `backend`  | `npm test`             | Backend tests (in-memory MongoDB, never touches Atlas; temporary files go to `.tmp/`) |
 | `frontend` | `npm run dev`          | Start React dev server                     |

@@ -1,8 +1,10 @@
 import { AlertCircle, ArrowLeft, ImageOff, Loader2, Plus, Save, Trash2 } from 'lucide-react';
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { searchActiveBrands } from '../../api/brandApi.ts';
 import { sellerApi } from '../../api/sellerApi.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
+import BrandSelect, { NO_BRAND, type ChosenBrand } from '../../components/brand/BrandSelect.tsx';
 import CategorySelect from '../../components/category/CategorySelect.tsx';
 import Field from '../../components/common/ProductField.tsx';
 import SellerStatusBanner from '../../components/seller/SellerStatusBanner.tsx';
@@ -10,15 +12,16 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useCategories } from '../../context/CategoryContext.tsx';
 import { useShop } from '../../context/ShopContext.tsx';
 import type { FieldErrors } from '../../types/account.ts';
-import type { ProductInput } from '../../types/seller.ts';
+import type { ProductInput, SellerProduct } from '../../types/seller.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
+import { brandChange } from '../../utils/brands.ts';
 import { formatPrice } from '../../utils/format.js';
 
 const MAX_HIGHLIGHTS = 8;
 
 interface FormState {
   title: string;
-  brand: string;
+  brand: ChosenBrand;
   category: string;
   price: string;
   oldPrice: string;
@@ -30,7 +33,7 @@ interface FormState {
 
 const EMPTY: FormState = {
   title: '',
-  brand: '',
+  brand: NO_BRAND,
   category: '',
   price: '',
   oldPrice: '',
@@ -45,7 +48,6 @@ const validate = (f: FormState) => {
   const e: FieldErrors = {};
   const title = f.title.trim();
   if (title.length < 3 || title.length > 120) e.title = 'Product name must be 3–120 characters';
-  if (!f.brand.trim() || f.brand.trim().length > 40) e.brand = 'Brand must be 1–40 characters';
   if (!f.category) e.category = 'Choose a category';
   const price = Number(f.price);
   if (!f.price || !Number.isFinite(price) || price <= 0 || price > 10_000_000) e.price = 'Enter a price between ৳1 and ৳1,00,00,000';
@@ -62,9 +64,9 @@ const validate = (f: FormState) => {
   return e;
 };
 
-const toInput = (f: FormState): ProductInput => ({
+const toInput = (f: FormState, before: SellerProduct | null): ProductInput => ({
   title: f.title.trim(),
-  brand: f.brand.trim(),
+  ...brandChange(f.brand, before),
   category: f.category,
   price: Number(f.price),
   oldPrice: f.oldPrice ? Number(f.oldPrice) : null,
@@ -84,6 +86,7 @@ export default function SellerProductForm() {
   const approved = user?.seller?.status === 'approved';
 
   const [form, setForm] = useState<FormState>(EMPTY);
+  const [product, setProduct] = useState<SellerProduct | null>(null);
   const { categories } = useCategories();
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
@@ -103,9 +106,10 @@ export default function SellerProductForm() {
       .product(id)
       .then(({ product: p }) => {
         if (cancelled) return;
+        setProduct(p);
         setForm({
           title: p.title,
-          brand: p.brand,
+          brand: { id: p.brandId ?? null, name: p.brand },
           category: p.category,
           price: String(p.price),
           oldPrice: p.oldPrice ? String(p.oldPrice) : '',
@@ -145,7 +149,7 @@ export default function SellerProductForm() {
     setSaving(true);
     setFormError('');
     try {
-      const data = toInput(form);
+      const data = toInput(form, product);
       if (id) await sellerApi.updateProduct(id, data);
       else await sellerApi.createProduct(data);
       notify(editing ? `“${data.title}” was updated.` : `“${data.title}” is now live in your shop.`, {
@@ -154,7 +158,7 @@ export default function SellerProductForm() {
       navigate('/seller/products');
     } catch (err) {
       const { message, fields } = readApiError(err);
-      setErrors(fields);
+      setErrors({ ...fields, ...(fields.brandId && { brand: fields.brandId }) });
       setFormError(message);
       setSaving(false);
     }
@@ -220,9 +224,18 @@ export default function SellerProductForm() {
                 <input value={form.title} onChange={update('title')} placeholder="e.g. Wireless Earbuds Pro, Black" maxLength={120} disabled={busy} />
               </Field>
               <div className="account-form__grid">
-                <Field label="Brand" error={errors.brand}>
-                  <input value={form.brand} onChange={update('brand')} placeholder="e.g. SoundCore" maxLength={40} disabled={busy} />
-                </Field>
+                <BrandSelect
+                  label="Brand"
+                  optional
+                  value={form.brand}
+                  onChange={(brand) => {
+                    setForm((f) => ({ ...f, brand }));
+                    setErrors((er) => ({ ...er, brand: '' }));
+                  }}
+                  search={searchActiveBrands}
+                  error={errors.brand}
+                  disabled={busy}
+                />
                 <CategorySelect
                   categories={categories}
                   value={form.category}
@@ -332,7 +345,7 @@ export default function SellerProductForm() {
                 {discount > 0 && <em className="product-preview__off">−{discount}%</em>}
               </div>
               <div className="product-preview__body">
-                <small>{form.brand || 'Brand'}{categoryName ? ` · ${categoryName}` : ''}</small>
+                <small>{form.brand.name || 'No brand'}{categoryName ? ` · ${categoryName}` : ''}</small>
                 <strong>{form.title || 'Product name'}</strong>
                 <p>
                   <b>{price ? formatPrice(price) : '৳—'}</b>

@@ -11,7 +11,6 @@ import ProductGrid from '../product/ProductGrid.jsx';
 import FilterSheet from './FilterSheet.tsx';
 import ProductFilters from './ProductFilters.tsx';
 
-const PAGE_SIZE = 24;
 /** Several boxes ticked in a row ask the server once. */
 const FILTER_DELAY = 200;
 
@@ -24,18 +23,21 @@ interface ProductBrowserProps {
   empty: ReactNode;
   /** What the list's own order is called, when nothing is searched for. */
   usualOrder?: string;
+  pageSize?: number;
+  /** No brand filter: on a brand's own page. */
+  hideBrands?: boolean;
 }
 
 /**
- * Products with filters, sorting and pages: the body of the shop and of every category page. What is
+ * Products with filters, sorting and pages: the body of the shop and of every category and brand page. What is
  * chosen is kept in the URL (utils/productFilters.ts), and the server does the work.
  */
-export default function ProductBrowser({ load, categories, empty, usualOrder }: ProductBrowserProps) {
+export default function ProductBrowser({ load, categories, empty, usualOrder, pageSize = 24, hideBrands }: ProductBrowserProps) {
   const { pathname } = useLocation();
   const [params, setParams] = useSearchParams();
   const { categories: allCategories } = useCategories();
 
-  const values = readFilters(params);
+  const values = hideBrands ? { ...readFilters(params), brand: [] } : readFilters(params);
   const sort = readSort(params);
   const page = readPage(params);
   // As text, so the products load again only when something really changed.
@@ -57,7 +59,7 @@ export default function ProductBrowser({ load, categories, empty, usualOrder }: 
     const timer = setTimeout(
       () => {
         loadedFilters.current = filterKey;
-        load({ ...(JSON.parse(filterKey) as FilterValues), sort, page, limit: PAGE_SIZE })
+        load({ ...(JSON.parse(filterKey) as FilterValues), sort, page, limit: pageSize })
           .then((res) => !cancelled && setData(res))
           .catch((err) => !cancelled && setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.'))
           .finally(() => !cancelled && setLoading(false));
@@ -68,7 +70,7 @@ export default function ProductBrowser({ load, categories, empty, usualOrder }: 
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [load, filterKey, sort, page, attempt]);
+  }, [load, filterKey, sort, page, pageSize, attempt]);
 
   // Another page of products: start at its top, not down by the page numbers.
   useEffect(() => {
@@ -101,7 +103,7 @@ export default function ProductBrowser({ load, categories, empty, usualOrder }: 
             </button>
           )}
         </div>
-        <ProductFilters values={values} facets={data?.facets} categories={categories} onChange={change} />
+        <ProductFilters values={values} facets={data?.facets} categories={categories} hideBrands={hideBrands} onChange={change} />
       </aside>
 
       <section className="shop__main" aria-label="Products">
@@ -198,6 +200,7 @@ export default function ProductBrowser({ load, categories, empty, usualOrder }: 
           facets={data?.facets}
           total={data?.total}
           categories={categories}
+          hideBrands={hideBrands}
           load={load}
           onApply={(chosen) => JSON.stringify(chosen) !== filterKey && change(chosen)}
           onClose={() => setSheetOpen(false)}

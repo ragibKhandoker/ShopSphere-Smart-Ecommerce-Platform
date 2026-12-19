@@ -15,13 +15,15 @@ interface ProductFiltersProps {
   facets?: ProductFacets;
   /** The categories to choose from; none: no category filter. */
   categories: CategoryNode[];
+  /** No brand filter. */
+  hideBrands?: boolean;
   onChange: (changes: Partial<FilterValues>) => void;
 }
 
 const toggled = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
 
-/** The filter panel of the shop and the category pages. The server does the filtering and the counting. */
-export default function ProductFilters({ values, facets, categories, onChange }: ProductFiltersProps) {
+/** The filter panel of the shop, the category pages and the brand pages. The server does the filtering and the counting. */
+export default function ProductFilters({ values, facets, categories, hideBrands, onChange }: ProductFiltersProps) {
   const ratingGroup = useId();
 
   if (!facets) {
@@ -56,9 +58,11 @@ export default function ProductFilters({ values, facets, categories, onChange }:
         />
       </FilterSection>
 
-      <FilterSection title="Brand" active={values.brand.length} onClear={() => onChange({ brand: [] })}>
-        <BrandFilter brands={facets.brands} chosen={values.brand} onChange={(brand) => onChange({ brand })} />
-      </FilterSection>
+      {!hideBrands && (
+        <FilterSection title="Brand" active={values.brand.length} onClear={() => onChange({ brand: [] })}>
+          <BrandFilter brands={facets.brands} chosen={values.brand} onChange={(brand) => onChange({ brand })} />
+        </FilterSection>
+      )}
 
       <FilterSection title="Customer rating" active={values.rating ? 1 : 0} onClear={() => onChange({ rating: '' })}>
         {RATINGS.map((r) => (

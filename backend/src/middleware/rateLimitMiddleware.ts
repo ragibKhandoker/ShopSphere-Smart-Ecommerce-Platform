@@ -165,6 +165,13 @@ export const categoryWriteLimiter = limiter(
   'Too many category changes from this network. Please wait a few minutes and try again.',
 );
 
+/** POST / PUT / PATCH / DELETE /api/brands: 120 brand changes per IP per 15 minutes. */
+export const brandWriteLimiter = limiter(
+  'BRAND_WRITE_RATE_LIMIT',
+  120,
+  'Too many brand changes from this network. Please wait a few minutes and try again.',
+);
+
 /** POST / PUT / DELETE /api/products: 120 product changes per IP per 15 minutes. */
 export const productWriteLimiter = limiter(
   'PRODUCT_WRITE_RATE_LIMIT',

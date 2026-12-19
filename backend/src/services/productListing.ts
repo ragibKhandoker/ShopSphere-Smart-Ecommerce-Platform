@@ -268,6 +268,7 @@ export const productFacets = async (base: Filter, q: ProductFilterQuery, tree: C
         // "Apple" and "apple" are one brand.
         brands: [
           others('brand'),
+          { $match: { brand: { $nin: ['', null] } } },
           { $group: { _id: { $toLower: '$brand' }, name: { $first: '$brand' }, count: { $sum: 1 } } },
           { $sort: { count: -1, _id: 1 } },
           { $project: { _id: 0, name: 1, count: 1 } },

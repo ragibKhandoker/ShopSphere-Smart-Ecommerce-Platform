@@ -19,12 +19,12 @@ import { rejectUnsafeInput } from './sanitizeMiddleware.ts';
 
 type AuthUser = { id: string; role: string };
 
-const reject = (res: Response, status: number, code: ApiErrorCode, message: string) =>
-  fail(res, status, code, message, { errors: { images: message } });
+const reject = (res: Response, status: number, code: ApiErrorCode, message: string, field = 'images') =>
+  fail(res, status, code, message, { errors: { [field]: message } });
 
 const tooMany = (max: number) => `You can upload at most ${max} ${max === 1 ? 'photo' : 'photos per product'}`;
 
-const multerError = (err: unknown, maxImages: number, maxBytes: number) => {
+const multerError = (err: unknown, maxImages: number, maxBytes: number, fields: readonly string[]) => {
   if (err instanceof multer.MulterError) {
     switch (err.code) {
       case 'LIMIT_FILE_SIZE':
@@ -32,9 +32,9 @@ const multerError = (err: unknown, maxImages: number, maxBytes: number) => {
       case 'LIMIT_FILE_COUNT':
         return [400, 'TOO_MANY_IMAGES', tooMany(maxImages)] as const;
       case 'LIMIT_UNEXPECTED_FILE':
-        return err.field === 'images'
-          ? ([400, 'TOO_MANY_IMAGES', tooMany(maxImages)] as const)
-          : ([400, 'UNEXPECTED_FILE', 'Photos must be sent in the "images" field'] as const);
+        return fields.includes(err.field ?? '')
+          ? ([400, 'TOO_MANY_IMAGES', tooMany(fields.length > 1 ? 1 : maxImages)] as const)
+          : ([400, 'UNEXPECTED_FILE', `Photos must be sent in the ${fields.map((f) => `"${f}"`).join(' or ')} field`] as const);
       default:
         return [400, 'INVALID_UPLOAD', 'The upload could not be read'] as const;
     }
@@ -43,15 +43,23 @@ const multerError = (err: unknown, maxImages: number, maxBytes: number) => {
   return [400, 'INVALID_UPLOAD', 'The upload could not be read. Please try again.'] as const;
 };
 
-class UnsupportedType extends Error {}
+class UnsupportedType extends Error {
+  /** The form field the file came in. */
+  field: string;
+  constructor(message: string, field: string) {
+    super(message);
+    this.field = field;
+  }
+}
 
 const tempName = () => `${crypto.randomUUID()}.upload`;
 
 /**
  * Parses photos from a multipart request into `req.files` as in-memory buffers.
  * Only `role` may upload files; everyone else gets 403 before any byte is stored.
+ * `named`: one photo in each of these fields, instead of a list in "images".
  */
-const imageUpload = (maxFiles?: number, allowed = 'admin') => (req: Request, res: Response, next: NextFunction) => {
+const imageUpload = (maxFiles?: number, allowed = 'admin', named?: readonly string[]) => (req: Request, res: Response, next: NextFunction) => {
   if (!req.is('multipart/form-data')) return next();
   const { role } = (req as Request & { user: AuthUser }).user;
   if (role !== allowed) {
@@ -71,7 +79,7 @@ const imageUpload = (maxFiles?: number, allowed = 'admin') => (req: Request, res
         })
       : multer.memoryStorage();
 
-  const upload = multer({
+  const form = multer({
     storage,
     limits: {
       fileSize: cfg.maxBytes,
@@ -85,16 +93,18 @@ const imageUpload = (maxFiles?: number, allowed = 'admin') => (req: Request, res
       const typeOk = (IMAGE_MIME_TYPES as readonly string[]).includes(file.mimetype);
       const extOk = !ext || (IMAGE_EXTENSIONS as readonly string[]).includes(ext);
       if (typeOk && extOk) return cb(null, true);
-      cb(new UnsupportedType(`“${safeFileLabel(file.originalname)}” isn’t a JPG, PNG or WEBP image`));
+      cb(new UnsupportedType(`“${safeFileLabel(file.originalname)}” isn’t a JPG, PNG or WEBP image`, file.fieldname));
     },
-  }).array('images', cfg.maxImages);
+  });
+  const upload = named ? form.fields(named.map((name) => ({ name, maxCount: 1 }))) : form.array('images', cfg.maxImages);
 
   upload(req, res, async (err?: unknown) => {
-    const files = (req.files as Express.Multer.File[] | undefined) ?? [];
+    const files = Array.isArray(req.files) ? req.files : Object.values(req.files ?? {}).flat();
     try {
       if (err) {
-        const [status, code, message] = multerError(err, cfg.maxImages, cfg.maxBytes);
-        return reject(res, status, code, message);
+        const [status, code, message] = multerError(err, cfg.maxImages, cfg.maxBytes, named ?? ['images']);
+        const { field = '' } = err as { field?: string };
+        return reject(res, status, code, message, named?.includes(field) ? field : 'images');
       }
       // Disk storage: read the temp files back into memory (they are removed in `finally`).
       const images: IncomingImage[] = await Promise.all(
@@ -103,6 +113,7 @@ const imageUpload = (maxFiles?: number, allowed = 'admin') => (req: Request, res
           size: f.size,
           mimetype: f.mimetype,
           originalname: f.originalname,
+          field: f.fieldname,
         })),
       );
       (req as Request & { images?: IncomingImage[] }).images = images;
@@ -121,6 +132,9 @@ export const productImageUpload = imageUpload();
 
 /** A category's picture: one file. */
 export const categoryImageUpload = imageUpload(1);
+
+/** A brand's pictures: one file each in "logo" and "banner". */
+export const brandImageUpload = imageUpload(2, 'admin', ['logo', 'banner']);
 
 /** A shop's logo or banner, by its seller: one file. */
 export const shopPhotoUpload = imageUpload(1, 'seller');

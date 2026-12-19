@@ -9,6 +9,8 @@ import HomePage from './pages/HomePage.jsx';
 // The home page ships in the main bundle; other pages download only when visited.
 const ShopPage = lazy(() => import('./pages/ShopPage.tsx'));
 const CategoryPage = lazy(() => import('./pages/CategoryPage.tsx'));
+const BrandsPage = lazy(() => import('./pages/BrandsPage.tsx'));
+const BrandPage = lazy(() => import('./pages/BrandPage.tsx'));
 const CollectionPage = lazy(() => import('./pages/CollectionPage.tsx'));
 const LoginPage = lazy(() => import('./pages/LoginPage.jsx'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage.tsx'));
@@ -43,6 +45,8 @@ const AdminProductsPage = lazy(() => import('./pages/admin/AdminProductsPage.tsx
 const AdminProductFormPage = lazy(() => import('./pages/admin/AdminProductFormPage.tsx'));
 const AdminCategoriesPage = lazy(() => import('./pages/admin/AdminCategoriesPage.tsx'));
 const AdminCategoryFormPage = lazy(() => import('./pages/admin/AdminCategoryFormPage.tsx'));
+const AdminBrandsPage = lazy(() => import('./pages/admin/AdminBrandsPage.tsx'));
+const AdminBrandFormPage = lazy(() => import('./pages/admin/AdminBrandFormPage.tsx'));
 const AdminCouponsPage = lazy(() => import('./pages/admin/AdminCouponsPage.tsx'));
 const AdminPromoCodeFormPage = lazy(() => import('./pages/admin/AdminPromoCodeFormPage.tsx'));
 const AdminPromoCodePage = lazy(() => import('./pages/admin/AdminPromoCodePage.tsx'));
@@ -92,6 +96,8 @@ export default function App() {
           <Route index element={<HomePage />} />
           <Route path="shop" element={<ShopPage />} />
           <Route path="category/*" element={<CategoryPage />} />
+          <Route path="brands" element={<BrandsPage />} />
+          <Route path="brand/:slug" element={<BrandPage />} />
           <Route path="collections/:slug" element={<CollectionPage />} />
           <Route path="store/:slug" element={<StorePage />} />
           <Route path="product/:id" element={<ProductPage />} />
@@ -161,6 +167,9 @@ export default function App() {
                 <Route path="admin/categories" element={<AdminCategoriesPage />} />
                 <Route path="admin/categories/new" element={<AdminCategoryFormPage />} />
                 <Route path="admin/categories/:id/edit" element={<AdminCategoryFormPage />} />
+                <Route path="admin/brands" element={<AdminBrandsPage />} />
+                <Route path="admin/brands/new" element={<AdminBrandFormPage />} />
+                <Route path="admin/brands/:id/edit" element={<AdminBrandFormPage />} />
               </Route>
               {/* Seller Center: seller accounts only (the API checks again on every call). */}
               <Route path="seller" element={<SellerRoute />}>

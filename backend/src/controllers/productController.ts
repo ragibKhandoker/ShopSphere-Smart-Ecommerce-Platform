@@ -22,6 +22,7 @@ import {
   type ExistingImage,
 } from '../utils/productImages.ts';
 import { audit } from '../services/auditLog.ts';
+import { brandPageOf, brandsInShop, resolveProductBrand } from '../services/brands.ts';
 import { loadCategoryTree } from '../services/categoryTree.ts';
 import { activeFlashDeal, listProductPage, productFacets, productFilter, productOrder, productSearch, suggestProducts } from '../services/productListing.ts';
 import { notify } from '../services/notifications.ts';
@@ -106,15 +107,9 @@ export const getSearchSuggestions = async (req: Request, res: Reply<SearchSugges
   res.json({ success: true, suggestions });
 };
 
-// GET /api/products/brands
+// GET /api/products/brands   The brand names on products. The brands themselves: GET /api/brands.
 export const getBrands = async (_req: Request, res: Reply<BrandListResponse>) => {
-  const brands = await Product.aggregate([
-    { $match: LISTED },
-    { $group: { _id: '$brand', count: { $sum: 1 } } },
-    { $sort: { count: -1, _id: 1 } },
-    { $project: { _id: 0, name: '$_id', count: 1 } },
-  ]);
-  res.json(brands);
+  res.json(await brandsInShop());
 };
 
 // GET /api/products/:id   (adds "Sold by": the seller's shop name only, and where it sits in the categories)
@@ -127,11 +122,13 @@ export const getProductById = async (req: Request, res: Reply<ProductResponse>) 
   if (!product) return notFound(res);
 
   const shop = (product.seller as unknown as { seller?: { shopName: string; slug: string } } | null)?.seller;
+  const brandPage = await brandPageOf(product.brandId);
   // Main category first. Hidden categories are left out: their pages don't open.
   const node = product.categoryId ? tree.byId.get(String(product.categoryId)) : undefined;
   res.json({
     ...shopProductJson(product),
     seller: shop ? { shopName: shop.shopName, slug: shop.slug } : null,
+    brandPage,
     categoryPath: node
       ? [...node.ancestors, node].filter((c) => c.visible).map((c) => ({ id: c.id, name: c.name, slug: c.slug, path: c.path }))
       : [],
@@ -222,6 +219,8 @@ export const createProduct = async (req: Request, res: Reply<SaveProductResponse
 
   const errors: ValidationErrors = {};
   if (await hiddenCategory(data.category, admin)) errors.category = NOT_IN_LIST;
+  const brand = await resolveProductBrand(data, admin);
+  if (brand.error !== undefined) errors.brand = brand.error;
 
   // Photos: uploaded files (in layout order) or a photo link.
   let layout: ImageLayoutEntry[] = defaultImageLayout([], files.length);
@@ -240,7 +239,7 @@ export const createProduct = async (req: Request, res: Reply<SaveProductResponse
   const upload = await storeImages(res, files);
   if (!upload) return;
 
-  const { image, sku, oldPrice, costPrice, ...fields } = data;
+  const { image, sku, oldPrice, costPrice, brand: _name, brandId: _id, ...fields } = data;
   const images = files.length
     ? reorderProductImages([], upload.images, layout).images
     : image
@@ -251,6 +250,7 @@ export const createProduct = async (req: Request, res: Reply<SaveProductResponse
   try {
     product = await Product.create({
       ...fields,
+      ...(brand.error === undefined && brand.set),
       ...(sku && { sku }),
       ...(oldPrice != null && { oldPrice }),
       ...(costPrice != null && { costPrice }),
@@ -311,6 +311,8 @@ export const updateProduct = async (req: Request, res: Reply<SaveProductResponse
 
   const errors: ValidationErrors = {};
   if (await hiddenCategory(data.category, admin, product.category)) errors.category = NOT_IN_LIST;
+  const brand = await resolveProductBrand(data, admin, product);
+  if (brand.error !== undefined) errors.brand = brand.error;
   // Again, now with the saved price in place of the one that wasn't sent.
   const regular = data.oldPrice === undefined ? (product.oldPrice as number | undefined) : data.oldPrice;
   const priceError = priceRuleError(data.price ?? product.price, regular, formPrices);
@@ -345,10 +347,11 @@ export const updateProduct = async (req: Request, res: Reply<SaveProductResponse
   if (!upload) return;
 
   // 3. Save. The old photos are untouched until this succeeds.
-  const { image: _image, sku, oldPrice, costPrice, ...fields } = data;
+  const { image: _image, sku, oldPrice, costPrice, brand: _name, brandId: _id, ...fields } = data;
   let removed: StoredImage[] = [];
   const wasOffSale = offSale(product.status);
   product.set(fields);
+  if (brand.error === undefined) product.set(brand.set);
   // Sent empty: the value is removed. Not sent: it stays.
   if (sku !== undefined) product.set('sku', sku || undefined);
   if (oldPrice !== undefined) product.set('oldPrice', oldPrice ?? undefined);

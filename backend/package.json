@@ -13,6 +13,7 @@
     "seed:destroy": "node src/seed/seed.js --destroy",
     "create-admin": "node src/scripts/createAdmin.ts",
     "make-admin": "node src/scripts/makeAdmin.ts",
+    "create-brands": "node src/scripts/createBrands.ts",
     "organize-categories": "node src/scripts/organizeCategories.ts",
     "email:preview": "node src/scripts/emailPreview.ts",
     "email:worker": "node src/workers/emailWorker.ts",

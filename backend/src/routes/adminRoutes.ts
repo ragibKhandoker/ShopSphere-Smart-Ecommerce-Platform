@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { getProduct, getProductSettings, listProducts } from '../controllers/adminProductController.ts';
 import { block, getUserById, getUsers, getUserStats, unblock } from '../controllers/adminUserController.ts';
+import { getAdminBrands, getBrandForAdmin } from '../controllers/adminBrandController.ts';
 import { listSellers, reviewSeller } from '../controllers/adminSellerController.ts';
 import {
   adminAnswerCancelRequest,
@@ -46,6 +47,7 @@ import {
   listInventoryTransactionsRequest,
   updateRefundRequest,
 } from '../validators/cancellationValidator.ts';
+import { brandRequest, listAdminBrandsRequest } from '../validators/brandValidator.ts';
 import { categoryRequest } from '../validators/categoryValidator.ts';
 import { couponSettingsRequest, listCouponsRequest } from '../validators/couponValidator.ts';
 import { dashboardStatsRequest } from '../validators/dashboardValidator.ts';
@@ -85,6 +87,9 @@ router.get('/products', validateRequest(listAdminProductsRequest), listProducts)
 router.get('/products/:id', validateRequest(productRequest), getProduct);
 router.get('/categories', listAdminCategories);
 router.get('/categories/:id', validateRequest(categoryRequest), getAdminCategory);
+// Brands, inactive ones too. Changing them: /api/brands (docs/BRANDS.md).
+router.get('/brands', validateRequest(listAdminBrandsRequest), getAdminBrands);
+router.get('/brands/:id', validateRequest(brandRequest), getBrandForAdmin);
 // Welcome coupons, then the codes that admins make themselves (docs/COUPONS.md).
 router.get('/coupons', validateRequest(listCouponsRequest), listCoupons);
 router.route('/coupons/settings').get(getCouponSettings).put(validateRequest(couponSettingsRequest), updateCouponSettings);

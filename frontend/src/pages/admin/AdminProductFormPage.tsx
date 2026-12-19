@@ -1,11 +1,13 @@
 import { AlertCircle, ArrowLeft, CalendarClock, ExternalLink, FileEdit, ImageOff, Loader2, Plus, Save, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { searchAllBrands } from '../../api/brandApi.ts';
 import { categoryApi } from '../../api/categoryApi.ts';
 import { productAdminApi } from '../../api/productAdminApi.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
 import ImageManager from '../../components/admin/products/ImageManager.tsx';
 import { AVAILABILITY_LABELS, StatusBadges, StockBadge, stockStatusOf } from '../../components/admin/products/ProductChips.tsx';
+import BrandSelect, { NO_BRAND, type ChosenBrand } from '../../components/brand/BrandSelect.tsx';
 import CategorySelect from '../../components/category/CategorySelect.tsx';
 import Field from '../../components/common/ProductField.tsx';
 import { useShop } from '../../context/ShopContext.tsx';
@@ -19,6 +21,7 @@ import type {
 } from '../../types/adminProduct.ts';
 import type { AdminCategory } from '../../types/category.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
+import { brandChange } from '../../utils/brands.ts';
 import { formatPrice } from '../../utils/format.js';
 import { sized } from '../../utils/image.js';
 import { formatDateTime } from '../../utils/orderStatus.ts';
@@ -41,7 +44,7 @@ interface FormState {
   shortDescription: string;
   description: string;
   sku: string;
-  brand: string;
+  brand: ChosenBrand;
   /** Slug of the main or sub-category it goes into. */
   category: string;
   regularPrice: string;
@@ -67,7 +70,7 @@ const EMPTY: FormState = {
   shortDescription: '',
   description: '',
   sku: '',
-  brand: '',
+  brand: NO_BRAND,
   category: '',
   regularPrice: '',
   discountPrice: '',
@@ -105,7 +108,7 @@ const fromProduct = (p: AdminProduct): FormState => ({
   shortDescription: p.shortDescription ?? '',
   description: p.description ?? '',
   sku: p.sku ?? '',
-  brand: p.brand,
+  brand: { id: p.brandId ?? null, name: p.brand },
   category: p.category,
   regularPrice: String(p.regularPrice ?? p.price),
   discountPrice: p.discountPrice ? String(p.discountPrice) : '',
@@ -142,7 +145,6 @@ const validate = (f: FormState, photos: number, limits: UploadLimits, status: Pr
   else if (description.length > 3000) e.description = 'Description must be at most 3000 characters';
   if (f.shortDescription.trim().length > 300) e.shortDescription = 'Short description must be at most 300 characters';
   if (f.sku.trim() && !SKU_RE.test(f.sku.trim())) e.sku = 'SKU must be 2–40 letters, numbers, dots, dashes or underscores';
-  if (!f.brand.trim() || f.brand.trim().length > 40) e.brand = 'Brand must be 1–40 characters';
   if (!f.category) e.category = 'Choose a category';
 
   const regular = num(f.regularPrice);
@@ -170,12 +172,12 @@ const validate = (f: FormState, photos: number, limits: UploadLimits, status: Pr
   return e;
 };
 
-const toPayload = (f: FormState, status: ProductStatus, layout: AdminProductPayload['imageLayout']): AdminProductPayload => ({
+const toPayload = (f: FormState, status: ProductStatus, layout: AdminProductPayload['imageLayout'], before: AdminProduct | null): AdminProductPayload => ({
   title: f.title.trim(),
   shortDescription: f.shortDescription.trim(),
   description: f.description.trim(),
   sku: f.sku.trim().toUpperCase(),
-  brand: f.brand.trim(),
+  ...brandChange(f.brand, before),
   category: f.category,
   regularPrice: Number(f.regularPrice),
   discountPrice: f.discountPrice.trim() ? Number(f.discountPrice) : null,
@@ -338,7 +340,7 @@ export default function AdminProductFormPage() {
 
     const { layout, files } = toLayout(items);
     const tags = tagDraft.trim() ? [...new Set([...form.tags, ...tagDraft.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean)])] : form.tags;
-    const payload = toPayload({ ...form, tags }, status, layout);
+    const payload = toPayload({ ...form, tags }, status, layout, product);
     setSaving(status);
     setFormError('');
     if (files.length) setProgress(0);
@@ -364,7 +366,7 @@ export default function AdminProductFormPage() {
     } catch (err) {
       const { message, fields } = readApiError(err);
       // "price" comes back for the regular price when there is no discount.
-      const mapped: FieldErrors = { ...fields, ...(fields.price && { regularPrice: fields.price }), ...(fields.oldPrice && { regularPrice: fields.oldPrice }) };
+      const mapped: FieldErrors = { ...fields, ...(fields.brandId && { brand: fields.brandId }), ...(fields.price && { regularPrice: fields.price }), ...(fields.oldPrice && { regularPrice: fields.oldPrice }) };
       setErrors(mapped);
       setFormError(message);
       setSaving(null);
@@ -480,9 +482,7 @@ export default function AdminProductFormPage() {
                   </Field>
                 </div>
                 <div data-field="brand">
-                  <Field label="Brand" error={errors.brand}>
-                    <input value={form.brand} onChange={update('brand')} placeholder="e.g. UrbanWear" maxLength={40} disabled={busy} />
-                  </Field>
+                  <BrandSelect label="Brand" optional value={form.brand} onChange={(brand) => set('brand', brand)} search={searchAllBrands} error={errors.brand} disabled={busy} />
                 </div>
               </div>
               <div className="account-form__grid" data-field="category">
@@ -817,7 +817,7 @@ export default function AdminProductFormPage() {
                 )}
                 <div className="product-preview__body">
                   <small>
-                    {form.brand || 'Brand'}
+                    {form.brand.name || 'No brand'}
                     {categoryName ? ` · ${categoryName}` : ''}
                   </small>
                   <strong>{form.title || 'Product name'}</strong>

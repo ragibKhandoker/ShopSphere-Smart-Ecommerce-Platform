@@ -6,7 +6,7 @@ import { productFilterQuery } from './productValidator.ts';
 
 // What the category endpoints (/api/categories, /api/admin/categories) accept.
 
-const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const BAD_SLUG = 'Slug can only have lowercase letters, numbers and single dashes (e.g. mens-fashion)';
 const BAD_ORDER = 'Display order must be a whole number from 0 to 9999';
 

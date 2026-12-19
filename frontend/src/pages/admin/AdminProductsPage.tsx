@@ -270,7 +270,7 @@ export default function AdminProductsPage() {
                             {p.sku ? <code className="sku-code">{p.sku}</code> : <span className="admin-products-table__nosku">No SKU</span>}
                             <span>
                               {' '}
-                              · {p.brand} · {categoryName(p.category)}
+                              {p.brand && `· ${p.brand} `}· {categoryName(p.category)}
                             </span>
                           </small>
                           {p.seller && <small className="admin-products-table__seller">Sold by {p.seller.shopName}</small>}

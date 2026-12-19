@@ -9,6 +9,7 @@ import { rejectUnsafeInput } from './middleware/sanitizeMiddleware.ts';
 import { securityHeaders } from './middleware/securityHeaders.ts';
 import authRoutes from './routes/authRoutes.js';
 import bannerRoutes from './routes/bannerRoutes.js';
+import brandRoutes from './routes/brandRoutes.ts';
 import categoryRoutes from './routes/categoryRoutes.ts';
 import couponRoutes from './routes/couponRoutes.ts';
 import newsletterRoutes from './routes/newsletterRoutes.js';
@@ -77,7 +78,7 @@ app.get('/api/health', (req, res) => {
 
 // Product replies for customers show campaign prices from a price list kept for a few seconds (docs/CAMPAIGNS.md).
 app.use(
-  ['/api/products', '/api/search', '/api/categories', '/api/stores', '/api/homepage', '/api/recommendations', '/api/wishlist', '/api/campaigns', '/api/cart'],
+  ['/api/products', '/api/search', '/api/categories', '/api/brands', '/api/stores', '/api/homepage', '/api/recommendations', '/api/wishlist', '/api/campaigns', '/api/cart'],
   campaignPricesMiddleware,
 );
 app.use('/api/auth', authRoutes);
@@ -102,6 +103,7 @@ app.use('/api/reviews', reviewRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/search', searchRoutes);
 app.use('/api/categories', categoryRoutes);
+app.use('/api/brands', brandRoutes);
 app.use('/api/banners', bannerRoutes);
 app.use('/api/testimonials', testimonialRoutes);
 app.use('/api/newsletter', newsletterRoutes);

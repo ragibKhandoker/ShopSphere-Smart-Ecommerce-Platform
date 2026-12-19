@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { cloudinaryClient, isCloudinaryConfigured } from '../config/cloudinary.ts';
 import { LOCAL_URL_PREFIX, uploadConfig, type UploadConfig } from '../config/uploadConfig.ts';
+import Brand from '../models/Brand.ts';
 import Category from '../models/Category.js';
 import Order from '../models/Order.ts';
 import Product from '../models/Product.js';
@@ -22,6 +23,8 @@ export interface IncomingImage {
   size: number;
   mimetype: string;
   originalname: string;
+  /** The form field it was sent in. */
+  field?: string;
 }
 
 /** A file whose bytes were checked to be a real JPG / PNG / WEBP photo. */
@@ -236,17 +239,24 @@ export const deleteLocalImage = async (name: string, cfg: UploadConfig = uploadC
   await fs.rm(file, { force: true });
 };
 
-/** Is this photo still shown by another product or category, or by a past order (orders keep the photo URL)? */
+/** Is this photo still shown by another product, category or brand, or by a past order (orders keep the photo URL)? */
 const stillInUse = async (image: StoredImage, productId?: unknown) => {
-  const [product, category, order] = await Promise.all([
+  const { provider, public_id } = image;
+  const [product, category, brand, order] = await Promise.all([
     Product.exists({
       ...(productId ? { _id: { $ne: productId } } : {}),
-      images: { $elemMatch: { provider: image.provider, public_id: image.public_id } },
+      images: { $elemMatch: { provider, public_id } },
     }),
-    Category.exists({ 'imageFile.provider': image.provider, 'imageFile.public_id': image.public_id } as object),
+    Category.exists({ 'imageFile.provider': provider, 'imageFile.public_id': public_id } as object),
+    Brand.exists({
+      $or: [
+        { 'logo.provider': provider, 'logo.public_id': public_id },
+        { 'banner.provider': provider, 'banner.public_id': public_id },
+      ],
+    }),
     Order.exists({ 'items.image': image.secure_url }),
   ]);
-  return Boolean(product || category || order);
+  return Boolean(product || category || brand || order);
 };
 
 /**

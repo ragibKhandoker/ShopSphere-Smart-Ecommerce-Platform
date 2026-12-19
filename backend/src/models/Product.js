@@ -42,7 +42,10 @@ const productSchema = new mongoose.Schema(
     title: { type: String, required: true, trim: true },
     // URL-friendly name, unique. Made from the title when the product is created.
     slug: { type: String, trim: true, lowercase: true },
-    brand: { type: String, required: true, trim: true },
+    // The brand's name ('' for none) and the brand itself. The name follows the brand when it is renamed
+    // (services/brands.ts). Products from before the brand list have only the name.
+    brand: { type: String, trim: true, default: '' },
+    brandId: { type: mongoose.Schema.Types.ObjectId, ref: 'Brand', default: null },
     // The category it is in (the deepest one chosen), by id, and that category's slug. The slug
     // follows the category when it is renamed; lists are always looked up by id.
     category: { type: String, required: true, lowercase: true, trim: true },
@@ -182,6 +185,10 @@ productSchema.index({ category: 1 });
 // Category pages: their products, by price or newest first.
 productSchema.index({ categoryId: 1, price: 1 });
 productSchema.index({ categoryId: 1, createdAt: -1 });
+// Brand pages: the same, and their usual order.
+productSchema.index({ brandId: 1, price: 1 });
+productSchema.index({ brandId: 1, createdAt: -1 });
+productSchema.index({ brandId: 1, isFeatured: -1, sold: -1 });
 // The shop, over all categories: one index per order it can be sorted in (price: both ways).
 productSchema.index({ price: 1, _id: 1 });
 productSchema.index({ sold: -1, _id: -1 });

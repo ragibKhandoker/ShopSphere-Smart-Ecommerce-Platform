@@ -1,4 +1,5 @@
 import {
+  BadgeCheck,
   BarChart3,
   Bell,
   PackageSearch,
@@ -83,6 +84,7 @@ const ADMIN_GROUP: { title: string; items: NavItem[] } = {
     { to: '/admin/dashboard', label: 'Dashboard', icon: BarChart3 },
     { to: '/admin/products', label: 'Products', icon: PackageSearch },
     { to: '/admin/categories', label: 'Categories', icon: FolderTree },
+    { to: '/admin/brands', label: 'Brands', icon: BadgeCheck },
     { to: '/admin/orders', label: 'Manage orders', icon: ClipboardList },
     { to: '/admin/cancellations', label: 'Cancellations', icon: ClipboardX },
     { to: '/admin/users', label: 'Users', icon: Users },
@@ -167,9 +169,13 @@ export default function AccountLayout() {
           ? 'Add category'
           : /^\/admin\/categories\/[^/]+\/edit$/.test(pathname)
             ? 'Edit category'
-            : /^\/admin\/users\/[^/]+$/.test(pathname)
-              ? 'User details'
-              : '';
+            : pathname === '/admin/brands/new'
+              ? 'Add brand'
+              : /^\/admin\/brands\/[^/]+\/edit$/.test(pathname)
+                ? 'Edit brand'
+                : /^\/admin\/users\/[^/]+$/.test(pathname)
+                  ? 'User details'
+                  : '';
   const isAdmin = user.role === 'admin';
   const root = isAdmin ? { to: '/admin/dashboard', label: 'Store admin' } : { to: '/account', label: 'My account' };
   // Sellers see their Seller Center first; they can still shop with the same account.

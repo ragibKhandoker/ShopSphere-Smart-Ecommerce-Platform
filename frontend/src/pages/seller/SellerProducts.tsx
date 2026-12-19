@@ -218,7 +218,8 @@ export default function SellerProducts() {
                               {p.title}
                             </span>
                             <small>
-                              {p.brand} · {categories.find((c) => c.slug === p.category)?.name ?? p.category}
+                              {p.brand && `${p.brand} · `}
+                              {categories.find((c) => c.slug === p.category)?.name ?? p.category}
                             </small>
                           </div>
                         </div>

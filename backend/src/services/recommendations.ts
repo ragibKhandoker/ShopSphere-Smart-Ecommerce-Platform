@@ -139,7 +139,9 @@ const nodeOf = (tree: CategoryTree, p: Scorable) => (p.categoryId ? tree.byId.ge
 /** The main category a product is in (Electronics for a phone). */
 const departmentOf = (node?: CategoryNode) => (node ? (node.ancestors[0] ?? node) : undefined);
 const tagsOf = (p: Scorable) => new Set((p.tags ?? []).map((t) => t.toLowerCase().trim()).filter(Boolean));
-const brandOf = (p: Scorable) => p.brand.toLowerCase().trim();
+const brandOf = (p: Scorable) => (p.brand ?? '').toLowerCase().trim();
+/** Two products without a brand don't share one. */
+const sharesBrand = (a: Scorable, b: Scorable) => brandOf(a) !== '' && brandOf(a) === brandOf(b);
 
 /** Products in the database, in the order of `ranked`, that still match `filter`. One query. */
 const hydrate = async (ranked: Ranked[], filter: Filter, limit: number): Promise<Recommended[]> => {
@@ -233,9 +235,11 @@ export const alsoBoughtByCustomers = async (productId: string): Promise<{ id: st
 const candidatesFor = async (current: Scorable, tree: CategoryTree, filter: Filter) => {
   const department = departmentOf(nodeOf(tree, current));
   const tags = [...tagsOf(current)];
-  const or: Filter[] = [{ brand: new RegExp(`^${current.brand.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }];
+  const or: Filter[] = [];
+  if (brandOf(current)) or.push({ brand: new RegExp(`^${brandOf(current).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') });
   if (department) or.push({ categoryId: { $in: visibleSubtree(department).map((n) => n._id) } });
   if (tags.length) or.push({ tags: { $in: current.tags ?? [] } });
+  if (!or.length) return [];
   return Product.find({ ...filter, _id: { $ne: current._id }, $or: or }).select(SCORING_FIELDS).limit(CANDIDATES_MAX).lean<Scorable[]>();
 };
 
@@ -256,7 +260,7 @@ export const scoreSimilar = (current: Scorable, candidate: Scorable, tree: Categ
   const shared = sharedOf(tagsOf(current), tagsOf(candidate));
   const tagFit = jaccard(tagsOf(current), tagsOf(candidate));
   const priceFit = priceCloseness(current.price, candidate.price);
-  const sameBrand = brandOf(current) === brandOf(candidate);
+  const sameBrand = sharesBrand(current, candidate);
   const attributesOf = (p: Scorable) => new Set(words([p.title, ...(p.highlights ?? [])].join(' ')));
   const attributeFit = jaccard(attributesOf(current), attributesOf(candidate));
 
@@ -287,7 +291,7 @@ export const scoreCompanion = (current: Scorable, candidate: Scorable, tree: Cat
   const [a, b] = [nodeOf(tree, current), nodeOf(tree, candidate)];
   const sameLeaf = Boolean(a && b && a.id === b.id);
   const sibling = Boolean(a && b && !sameLeaf && departmentOf(a)?.id === departmentOf(b)?.id);
-  const sameBrand = brandOf(current) === brandOf(candidate);
+  const sameBrand = sharesBrand(current, candidate);
   const shared = sharedOf(tagsOf(current), tagsOf(candidate));
   const ratio = current.price > 0 ? candidate.price / current.price : 1;
 

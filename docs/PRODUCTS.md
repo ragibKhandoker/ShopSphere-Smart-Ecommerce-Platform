@@ -95,7 +95,8 @@ the id `legacy`).
 | `sku` | String | **New.** Upper case, unique when set (sparse index) |
 | `shortDescription` | String | **New.** ≤ 300 |
 | `description` | String | Required (≥ 10 characters) on the admin form |
-| `brand`, `category` | String | Unchanged (`category` = a category slug) |
+| `brandId`, `brand` | ObjectId, String | The brand and its name; `null` and `''` for none ([BRANDS.md](BRANDS.md)) |
+| `category` | String | A category slug |
 | `categoryId` | ObjectId | The category or sub-category it is in: see [CATEGORIES.md](CATEGORIES.md) |
 | `subcategory` | String | Free text ≤ 60. No longer used by the admin form |
 | `price` | Number | What the customer pays (the discount price, if any) |
@@ -135,7 +136,7 @@ their own products with JSON and a photo link (`image`), as before; admin-only f
 | `data` | JSON text with the product fields below |
 | `images` | 0–`MAX_PRODUCT_IMAGES` files (JPG / PNG / WEBP, ≤ `MAX_IMAGE_SIZE_MB` each) |
 
-`data` fields: `title`\*, `description`\* (admin), `brand`\*, `category`\* (slug), `regularPrice`\*,
+`data` fields: `title`\*, `description`\* (admin), `brandId` (or `null`), `category`\* (slug), `regularPrice`\*,
 `discountPrice` (lower than the regular price, or null), `costPrice`, `stock`\*, `lowStockThreshold`,
 `availability`, `shortDescription`, `sku`, `subcategory`, `tags` (array or comma text),
 `highlights` (array), `isFeatured`, `isFlashSale`, `isBestSeller`, `isNewArrival`, `status`,

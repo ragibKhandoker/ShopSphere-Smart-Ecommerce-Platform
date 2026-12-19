@@ -32,6 +32,7 @@ delete process.env.CLIENT_URL;
 const { default: app } = await import('../src/app.js');
 const { default: User } = await import('../src/models/User.js');
 const { default: Product } = await import('../src/models/Product.js');
+const { default: Brand } = await import('../src/models/Brand.ts');
 const { default: Category } = await import('../src/models/Category.js');
 const { default: Banner } = await import('../src/models/Banner.js');
 const { linkProductsToCategories } = await import('../src/services/categoryTree.ts');
@@ -404,6 +405,9 @@ describe('category products', () => {
 // ---------- Products and older data ----------
 
 describe('products and their category', () => {
+  // Sellers choose from the brand list.
+  before(() => Brand.create({ name: 'X', nameKey: 'x', slug: 'x' }));
+
   const seller = (method: 'post' | 'put', url: string, category: string) =>
     call(method, url, 'seller').send({ title: 'Seller phone', brand: 'X', category, price: 50, stock: 1, image: 'https://example.com/s.jpg' });
 

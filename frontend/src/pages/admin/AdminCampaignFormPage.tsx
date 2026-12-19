@@ -199,7 +199,8 @@ function ProductPicker({ chosen, onAdd, startAt, endAt, exclude }: { chosen: Set
                 <span className="cpick__info">
                   <strong title={p.title}>{p.title}</strong>
                   <small>
-                    {p.brand} · {p.category} · {p.stock > 0 ? `${p.stock} in stock` : 'Out of stock'}
+                    {p.brand && `${p.brand} · `}
+                    {p.category} · {p.stock > 0 ? `${p.stock} in stock` : 'Out of stock'}
                   </small>
                   {p.busyIn && <small className="cpick__busy">Already in “{p.busyIn}” at this time</small>}
                 </span>
@@ -559,7 +560,8 @@ export default function AdminCampaignFormPage() {
                         <span>
                           <strong title={r.title}>{r.title}</strong>
                           <small>
-                            {r.brand} · {r.category} · {r.stock} in stock{r.sold > 0 && ` · ${r.sold} sold in this campaign`}
+                            {r.brand && `${r.brand} · `}
+                            {r.category} · {r.stock} in stock{r.sold > 0 && ` · ${r.sold} sold in this campaign`}
                           </small>
                           <small>
                             Selling at {formatPrice(r.sellingPrice)}

@@ -1,4 +1,5 @@
 // /api/products, and the admin's lists under /api/admin/products
+import type { ProductBrand } from './brand.ts';
 import type { ProductCampaign } from './campaign.ts';
 import type { Breadcrumb } from './category.ts';
 import type { ApiOk, ApiResponse, FilterOptions, IsoDate, PageOptions, PaginatedResponse, PaginationMeta, SortOptions } from './common.ts';
@@ -29,7 +30,12 @@ export interface Product {
   id: string;
   title: string;
   slug?: string;
+  /** The brand's name; '' for a product without one. */
   brand: string;
+  /** null / missing: not linked to a brand of the brand list. */
+  brandId?: string | null;
+  /** Product page: its brand, when that has a page (an active brand). */
+  brandPage?: ProductBrand | null;
   /** Slug of the category it is in. */
   category: string;
   /** Product page: that category and the ones above it, main category first. */
@@ -147,14 +153,23 @@ export type SearchSuggestionsResponse = ApiOk<{ suggestions: SearchSuggestion[] 
 export type ProductResponse = Product;
 
 /** GET /products/brands. Sent bare. */
-export type BrandListResponse = { name: string; count: number }[];
+export type BrandListResponse = {
+  name: string;
+  count: number;
+  /** Of its page; null when the name isn't in the brand list. */
+  slug: string | null;
+  logo: string;
+}[];
 
 // ---------- Creating and editing: sellers ----------
 
 /** POST /products by a seller, as JSON with a photo link. */
 export interface SellerProductRequest {
   title: string;
-  brand: string;
+  /** A brand of the brand list; null: no brand. */
+  brandId?: string | null;
+  /** The brand's name, instead of its id. Sellers can only use names in the brand list. */
+  brand?: string;
   category: string;
   description: string;
   highlights: string[];
@@ -176,7 +191,10 @@ export interface CreateProductRequest {
   shortDescription: string;
   description: string;
   sku: string;
-  brand: string;
+  /** A brand of the brand list; null: no brand. */
+  brandId?: string | null;
+  /** The brand's name, instead of its id. */
+  brand?: string;
   category: string;
   regularPrice: number;
   /** null: no discount. */
@@ -210,6 +228,7 @@ export interface AdminProduct {
   title: string;
   slug?: string;
   brand: string;
+  brandId?: string | null;
   category: string;
   subcategory?: string;
   sku?: string;
@@ -254,6 +273,7 @@ export interface SellerProduct {
   id: string;
   title: string;
   brand: string;
+  brandId?: string | null;
   category: string;
   description: string;
   highlights: string[];

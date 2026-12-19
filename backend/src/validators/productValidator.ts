@@ -15,6 +15,7 @@ import {
   lineOfText,
   listInUrl,
   numeric,
+  objectId,
   oneLine,
   onlySent,
   optionalInUrl,
@@ -74,7 +75,10 @@ const description = z
 /** Fields sellers and admins share. */
 const shared = {
   title: lineOfText('Product name', { min: 3, max: 120 }),
-  brand: lineOfText('Brand', { min: 1, max: 40 }),
+  // A brand of the brand list; null or '': no brand. Which ones this account may use: services/brands.ts.
+  brandId: noneOr(objectId('Choose a brand from the list')),
+  // Its name, instead of the id.
+  brand: lineOfText('Brand', { max: 40 }).optional(),
   category,
   subcategory: lineOfText('Subcategory', { max: 60 }).optional(),
   // '' removes it.

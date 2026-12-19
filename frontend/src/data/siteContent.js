@@ -14,6 +14,7 @@ export const announcements = [
 export const navLinks = [
   { label: 'Home', to: '/' },
   { label: 'Shop', to: '/shop' },
+  { label: 'Brands', to: '/brands' },
   { label: 'Flash Sales', to: '/campaigns', badge: { text: 'HOT', tone: 'hot' } },
   { label: 'New Arrivals', to: '/shop?sort=newest', badge: { text: 'NEW', tone: 'new' } },
   { label: 'Best Sellers', to: '/collections/best-sellers' },
@@ -33,6 +34,7 @@ export const footerColumns = [
     title: 'Shop',
     links: [
       { label: 'All Products', to: '/shop' },
+      { label: 'All Brands', to: '/brands' },
       { label: 'Flash Deals', to: '/shop?deal=flash' },
       { label: 'New Arrivals', to: '/shop?sort=newest' },
       { label: 'Best Sellers', to: '/collections/best-sellers' },

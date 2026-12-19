@@ -13,6 +13,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useShop } from '../context/ShopContext.tsx';
 import useApi from '../hooks/useApi.js';
 import { notOrderable } from '../utils/availability.ts';
+import { brandUrl } from '../utils/brands.ts';
 import { categoryUrl } from '../utils/categories.ts';
 import { formatPrice } from '../utils/format.js';
 import { storeUrl } from '../utils/stores.ts';
@@ -68,6 +69,8 @@ export default function ProductPage() {
   // Main category first; empty when the product's category is hidden.
   const categoryPath = product.categoryPath ?? [];
   const category = categoryPath.at(-1);
+  // A brand without a page of its own: everything the search finds for its name.
+  const brandLink = product.brandPage ? brandUrl(product.brandPage.slug) : `/shop?q=${encodeURIComponent(product.brand)}`;
   const blocked = notOrderable(product);
   const inStock = product.stock > 0 && !blocked;
   const lowStock = inStock && product.stock <= 10;
@@ -109,9 +112,11 @@ export default function ProductPage() {
         </ProductGallery>
 
         <div className="pdp__info">
-          <Link to={`/shop?q=${encodeURIComponent(product.brand)}`} className="pdp__brand">
-            {product.brand}
-          </Link>
+          {product.brand && (
+            <Link to={brandLink} className="pdp__brand">
+              {product.brand}
+            </Link>
+          )}
           <h1 className="pdp__title">{product.title}</h1>
 
           <div className="pdp__meta">
@@ -225,10 +230,14 @@ export default function ProductPage() {
         <div className="pdp__specs">
           <h2>Product information</h2>
           <dl>
-            <div>
-              <dt>Brand</dt>
-              <dd>{product.brand}</dd>
-            </div>
+            {product.brand && (
+              <div>
+                <dt>Brand</dt>
+                <dd>
+                  <Link to={brandLink}>{product.brand}</Link>
+                </dd>
+              </div>
+            )}
             {category && (
               <div>
                 <dt>Category</dt>

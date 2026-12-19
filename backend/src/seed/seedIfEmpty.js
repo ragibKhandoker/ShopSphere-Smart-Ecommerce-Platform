@@ -2,6 +2,7 @@ import Banner from '../models/Banner.js';
 import Category from '../models/Category.js';
 import Product from '../models/Product.js';
 import Testimonial from '../models/Testimonial.js';
+import { createBrandsFromProducts } from '../services/brands.ts';
 import { productDetails } from './productDetails.js';
 import seedCategories from './seedCategories.js';
 import { banners, categories, products, testimonials } from './seedData.js';
@@ -22,6 +23,8 @@ export default async function seedIfEmpty() {
       if (Model === Category) await seedCategories(docs);
       else await Model.insertMany(docs);
       seeded.push(`${docs.length} ${name}`);
+      // The demo products name their brands: add those to the brand list.
+      if (Model === Product) seeded.push(`${(await createBrandsFromProducts()).created} brands`);
     }
   }
   await fillMissingDetails();

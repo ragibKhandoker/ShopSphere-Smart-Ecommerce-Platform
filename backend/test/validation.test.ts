@@ -55,6 +55,7 @@ const { default: Banner } = await import('../src/models/Banner.js');
 const { default: Category } = await import('../src/models/Category.js');
 const { default: Order } = await import('../src/models/Order.ts');
 const { default: Product } = await import('../src/models/Product.js');
+const { default: Brand } = await import('../src/models/Brand.ts');
 const { default: Subscriber } = await import('../src/models/Subscriber.js');
 const { default: User } = await import('../src/models/User.js');
 
@@ -183,6 +184,7 @@ const ROUTERS: Record<string, string> = {
   '/api/products': 'productRoutes.js',
   '/api/search': 'searchRoutes.ts',
   '/api/categories': 'categoryRoutes.ts',
+  '/api/brands': 'brandRoutes.ts',
   '/api/banners': 'bannerRoutes.js',
   '/api/testimonials': 'testimonialRoutes.js',
   '/api/newsletter': 'newsletterRoutes.js',
@@ -595,6 +597,7 @@ describe('products', () => {
   });
 
   it('15. accepts valid products from sellers and admins', async () => {
+    await Brand.create({ name: 'Generic', nameKey: 'generic', slug: 'generic' }); // sellers choose from the brand list
     const mine = await create({ title: ' Seller  Phone ', tags: 'New, new ,5G', description: 'Nice' });
     assert.equal(mine.status, 201, JSON.stringify(mine.body));
     assert.equal(mine.body.product.title, 'Seller Phone');

@@ -11,6 +11,7 @@ interface FilterSheetProps {
   facets?: ProductFacets;
   total?: number;
   categories: CategoryNode[];
+  hideBrands?: boolean;
   load: LoadProducts;
   onApply: (values: FilterValues) => void;
   onClose: () => void;
@@ -22,7 +23,7 @@ const COUNT_DELAY = 300;
  * The filters on phones and tablets: a panel over the page, open while it is rendered. Choices are
  * collected here and used all at once with "Apply filters"; closing it any other way drops them.
  */
-export default function FilterSheet({ values, facets, total, categories, load, onApply, onClose }: FilterSheetProps) {
+export default function FilterSheet({ values, facets, total, categories, hideBrands, load, onApply, onClose }: FilterSheetProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState(values);
   const [preview, setPreview] = useState<{ facets?: ProductFacets; total?: number }>({ facets, total });
@@ -81,6 +82,7 @@ export default function FilterSheet({ values, facets, total, categories, load, o
             values={draft}
             facets={preview.facets ?? facets}
             categories={categories}
+            hideBrands={hideBrands}
             onChange={(changes) => setDraft((d) => ({ ...d, ...changes }))}
           />
         </div>
