@@ -13,7 +13,8 @@ import { changeFulfillments, newFulfillments, shopNamesOf } from '../services/fu
 import { recordSale, releaseStock as releaseProductStock } from '../services/inventory.ts';
 import { campaignPriceOf, clearCampaignPrices, holdCampaignUnits, liveCampaignLines, releaseCampaignUnits } from '../services/campaignPricing.ts';
 import { queueOrderEmails } from '../services/orderNotifications.ts';
-import { reportLowStock } from '../services/stockAlerts.ts';
+import { takeFromCart } from '../services/cart.ts';
+import { productsChanged } from '../services/productEvents.ts';
 import { orderTotals, sumOf, valuesOf } from '../services/orderTotals.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
 import { orderJson } from '../utils/modelJson.ts';
@@ -253,7 +254,9 @@ export const placeOrder = async (req: Request, res: Reply<SaveOrderResponse>) =>
     // In the background: the customer doesn't wait for the list of stock movements or the confirmation email.
     void recordSale({ _id: order._id, orderNumber: order.orderNumber, items: reserved });
     void queueOrderEmails(order._id);
-    void reportLowStock(order._id, reserved);
+    // Out of the cart first: the buyer isn't told that what they just bought runs low.
+    const bought = reserved.map((i) => i.product);
+    void takeFromCart(userId, bought).then(() => productsChanged(bought));
     if (reserved.some((i) => i.campaign)) clearCampaignPrices();
     // New co-purchases: recommendations are worked out again.
     clearRecommendationCache();

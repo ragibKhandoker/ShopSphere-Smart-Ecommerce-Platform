@@ -119,7 +119,7 @@ the pages use to keep their countdowns on the server's clock.
 | `GET /api/campaigns/active`, `/upcoming` | One of the two lists |
 | `GET /api/campaigns/:slug` | `{ campaign }` (404 `CAMPAIGN_NOT_FOUND` for drafts, ended or cancelled ones) |
 | `GET /api/campaigns/:slug/products?category=&search=&sort=discount\|price_asc\|price_desc\|ending_stock\|newest&page=&limit=` | `{ products: [{ product, campaignPrice, regularPrice, discount, allocated, remaining, soldOut, maxPerCustomer }], total, pages, categories }` |
-| `POST /api/cart/prices` `{ items: [{ productId, quantity }] }` | `{ prices: [{ productId, price, regularPrice, campaign, campaignAllowance }] }`. With a token, `campaignAllowance` takes the customer's earlier purchases into account |
+| `POST /api/cart/prices` `{ items: [{ productId, quantity }] }` | `{ prices: [{ productId, price, regularPrice, campaign, campaignAllowance, stock, lowStock, status, priceDrop }] }`. With a token, `campaignAllowance` takes the customer's earlier purchases into account |
 
 ```json
 {

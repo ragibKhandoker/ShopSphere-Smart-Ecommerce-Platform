@@ -33,6 +33,8 @@ export const NOTIFICATION_TYPES: Record<NotificationType, NotificationCategory> 
   low_stock: 'products',
   out_of_stock: 'products',
   back_in_stock: 'products',
+  price_drop: 'products',
+  saved_low_stock: 'products',
   profile_updated: 'account',
   email_verified: 'account',
   security_alert: 'account',
@@ -62,6 +64,13 @@ const notificationSchema = new mongoose.Schema(
     order: { type: mongoose.Schema.Types.ObjectId, ref: 'Order' },
     orderNumber: { type: String },
     product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product' },
+    // Stock alerts: what the product was called and how many were left at that moment.
+    productTitle: { type: String, maxlength: 200 },
+    stockQuantity: { type: Number, min: 0 },
+    // Price drops: what it cost and costs, at that moment (docs/CUSTOMER_ALERTS.md).
+    previousPrice: { type: Number, min: 0 },
+    currentPrice: { type: Number, min: 0 },
+    discountPercentage: { type: Number, min: 0, max: 100 },
     // A page of this site. Always written by the server, never taken from a request.
     link: { type: String, match: /^\/(?!\/)/ },
     // Order notifications: what the page shows besides the text (status, tracking, reason).
@@ -82,13 +91,15 @@ const notificationSchema = new mongoose.Schema(
     readAt: { type: Date, default: null },
     deletedAt: { type: Date, default: null },
   },
-  { timestamps: { createdAt: true, updatedAt: false } },
+  { timestamps: true },
 );
 
 notificationSchema.index({ user: 1, key: 1 }, { unique: true });
 notificationSchema.index({ user: 1, deletedAt: 1, createdAt: -1 });
 notificationSchema.index({ user: 1, deletedAt: 1, readAt: 1, createdAt: -1 });
 notificationSchema.index({ user: 1, deletedAt: 1, category: 1, createdAt: -1 });
+// A seller's stock alerts (services/inventoryAlerts.ts).
+notificationSchema.index({ user: 1, deletedAt: 1, type: 1, createdAt: -1 });
 // The database removes them by itself. Those that weren't deleted (null) stay.
 notificationSchema.index({ deletedAt: 1 }, { expireAfterSeconds: KEEP_DELETED_DAYS * 24 * 60 * 60 });
 

@@ -3,6 +3,7 @@ import { useWishlist } from '../../context/WishlistContext.tsx';
 import type { WishlistItem, WishlistItemStatus } from '../../types/wishlist.ts';
 import { fixedImg } from '../../utils/image.js';
 import { formatDate } from '../../utils/orderStatus.ts';
+import SavedProductAlerts from '../alerts/SavedProductAlerts.tsx';
 import ProductCard from '../product/ProductCard.tsx';
 import NotifyMeButton from '../stock/NotifyMeButton.tsx';
 
@@ -90,5 +91,14 @@ export default function WishlistProductCard({ item, onAddToCart, adding }: Wishl
     );
   }
 
-  return <ProductCard product={item.product} showAvailability footer={footer} />;
+  // "Only 3 Left!" says what the availability line would.
+  const left = item.lowStock ? item.product.stock : null;
+  return (
+    <ProductCard
+      product={item.product}
+      showAvailability={left === null}
+      extra={<SavedProductAlerts price={item.product.price} priceDrop={item.priceDrop} left={left} />}
+      footer={footer}
+    />
+  );
 }

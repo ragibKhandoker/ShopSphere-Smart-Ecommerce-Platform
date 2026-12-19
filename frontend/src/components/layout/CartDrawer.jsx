@@ -1,15 +1,32 @@
 import { Minus, Plus, Trash2, X } from 'lucide-react';
 import { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useNotifications } from '../../context/NotificationContext.tsx';
 import { useShop } from '../../context/ShopContext.tsx';
+import useCartPrices, { dropSince, maxQtyOf } from '../../hooks/useCartPrices.ts';
 import { formatPrice } from '../../utils/format.js';
 import { fixedImg } from '../../utils/image.js';
+import SavedProductAlerts from '../alerts/SavedProductAlerts.tsx';
 
 const FREE_SHIPPING_MIN = 999;
+
+const NOT_SOLD = { out_of_stock: 'Out of stock right now.', coming_soon: 'Not for sale yet.', discontinued: 'No longer sold.' };
+
+/** Why a line can't be ordered as it is, or '' when it can. The server refuses it as well. */
+const problemOf = (item, line, gone) => {
+  if (gone) return 'No longer available. Please remove it.';
+  if (!line) return '';
+  if (line.status !== 'available') return `${NOT_SOLD[line.status]} Please remove it to check out.`;
+  if (item.qty > line.stock) return `Only ${line.stock} left. Please lower the quantity.`;
+  return item.qty > maxQtyOf(line) ? `You can order up to ${maxQtyOf(line)}. Please lower the quantity.` : '';
+};
 
 export default function CartDrawer() {
   const { cart, cartCount, subtotal, cartOpen, setCartOpen, updateQty, removeFromCart } = useShop();
   const navigate = useNavigate();
+  // Asked when the cart opens, and again when a notification (a price drop, say) arrives while it is open.
+  const { arrivals } = useNotifications();
+  const { lines, gone } = useCartPrices(cartOpen, arrivals);
 
   useEffect(() => {
     if (!cartOpen) return;
@@ -60,30 +77,49 @@ export default function CartDrawer() {
             </div>
 
             <ul className="cart-drawer__items">
-              {cart.map((item) => (
-                <li key={item.id} className="cart-item">
-                  <img {...fixedImg(item.image, 80)} alt={item.title} loading="lazy" decoding="async" />
-                  <div className="cart-item__info">
-                    <span className="cart-item__brand">{item.brand}</span>
-                    <p className="cart-item__title">{item.title}</p>
-                    <div className="cart-item__row">
-                      <div className="qty">
-                        <button onClick={() => updateQty(item.id, item.qty - 1)} aria-label="Decrease">
-                          <Minus size={14} />
-                        </button>
-                        <span>{item.qty}</span>
-                        <button onClick={() => updateQty(item.id, item.qty + 1)} aria-label="Increase">
-                          <Plus size={14} />
-                        </button>
+              {cart.map((item) => {
+                const line = lines.get(item.id);
+                const off = gone.has(item.id);
+                const problem = problemOf(item, line, off);
+                return (
+                  <li key={item.id} className={`cart-item ${off || (line && line.status !== 'available') ? 'is-off' : ''}`}>
+                    <img {...fixedImg(item.image, 80)} alt={item.title} loading="lazy" decoding="async" />
+                    <div className="cart-item__info">
+                      <span className="cart-item__brand">{item.brand}</span>
+                      <p className="cart-item__title">
+                        {off ? (
+                          item.title
+                        ) : (
+                          <Link to={`/product/${item.id}`} onClick={() => setCartOpen(false)}>
+                            {item.title}
+                          </Link>
+                        )}
+                      </p>
+                      <SavedProductAlerts price={item.price} priceDrop={dropSince(line, item.addedAt)} left={line?.lowStock ? line.stock : null} />
+                      <div className="cart-item__row">
+                        <div className="qty">
+                          <button onClick={() => updateQty(item.id, item.qty - 1)} aria-label="Decrease">
+                            <Minus size={14} />
+                          </button>
+                          <span>{item.qty}</span>
+                          <button onClick={() => updateQty(item.id, item.qty + 1)} disabled={off || item.qty >= maxQtyOf(line)} aria-label="Increase">
+                            <Plus size={14} />
+                          </button>
+                        </div>
+                        <strong>{formatPrice(item.price * item.qty)}</strong>
                       </div>
-                      <strong>{formatPrice(item.price * item.qty)}</strong>
+                      {problem && (
+                        <p className="cart-item__problem" role="status">
+                          {problem}
+                        </p>
+                      )}
                     </div>
-                  </div>
-                  <button className="cart-item__remove" onClick={() => removeFromCart(item.id)} aria-label="Remove">
-                    <Trash2 size={16} />
-                  </button>
-                </li>
-              ))}
+                    <button className="cart-item__remove" onClick={() => removeFromCart(item.id)} aria-label="Remove">
+                      <Trash2 size={16} />
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
 
             <div className="cart-drawer__foot">

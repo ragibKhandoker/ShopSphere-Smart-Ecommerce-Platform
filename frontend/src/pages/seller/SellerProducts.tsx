@@ -24,7 +24,6 @@ import type { SellerProduct, StockFilter } from '../../types/seller.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
 import { formatPrice } from '../../utils/format.js';
 
-const LOW_STOCK = 5;
 const FILTERS: { value: StockFilter; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'in_stock', label: 'In stock' },
@@ -33,9 +32,9 @@ const FILTERS: { value: StockFilter; label: string }[] = [
   { value: 'hidden', label: 'Hidden' },
 ];
 
-export function StockChip({ stock }: { stock: number }) {
+function StockChip({ stock, threshold }: { stock: number; threshold: number }) {
   if (stock <= 0) return <span className="stock-chip stock-chip--out">Out of stock</span>;
-  if (stock <= LOW_STOCK) return <span className="stock-chip stock-chip--low">{stock} left</span>;
+  if (stock <= threshold) return <span className="stock-chip stock-chip--low">{stock} left</span>;
   return <span className="stock-chip stock-chip--ok">{stock} in stock</span>;
 }
 
@@ -229,7 +228,7 @@ export default function SellerProducts() {
                         {p.oldPrice ? <small className="seller-table__old">{formatPrice(p.oldPrice)}</small> : null}
                       </td>
                       <td data-label="Stock">
-                        <StockChip stock={p.stock} />
+                        <StockChip stock={p.stock} threshold={p.lowStockThreshold ?? 5} />
                       </td>
                       <td data-label="Sold">{p.sold}</td>
                       <td data-label="Status">

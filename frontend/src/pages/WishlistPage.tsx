@@ -10,6 +10,7 @@ import ProductGrid from '../components/product/ProductGrid.jsx';
 import WishlistEmptyState from '../components/wishlist/WishlistEmptyState.tsx';
 import WishlistProductCard, { STATUS_LABELS } from '../components/wishlist/WishlistProductCard.tsx';
 import WishlistSortDropdown, { WISHLIST_SORTS } from '../components/wishlist/WishlistSortDropdown.tsx';
+import { useNotifications } from '../context/NotificationContext.tsx';
 import { useShop } from '../context/ShopContext.tsx';
 import { useWishlist } from '../context/WishlistContext.tsx';
 import type { WishlistItem, WishlistPageData } from '../types/wishlist.ts';
@@ -22,6 +23,7 @@ const PAGE_SIZE = 12;
 export default function WishlistPage() {
   const { count, ready, isSaved, version, clear } = useWishlist();
   const { cart, addToCart, notify, setCartOpen } = useShop();
+  const { arrivals } = useNotifications();
   const [params, setParams] = useSearchParams();
   const sort = WISHLIST_SORTS.find((s) => s.value === params.get('sort')) ?? WISHLIST_SORTS[0];
   const page = Math.max(1, Math.floor(Number(params.get('page'))) || 1);
@@ -45,7 +47,8 @@ export default function WishlistPage() {
     };
   }, []);
 
-  // `version`: something was saved or removed, so the page is filled up again.
+  // `version`: something was saved or removed, so the page is filled up again. `arrivals`: a notification came in,
+  // maybe about a price or stock on this page.
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -58,7 +61,7 @@ export default function WishlistPage() {
     return () => {
       cancelled = true;
     };
-  }, [sort, page, version, attempt]);
+  }, [sort, page, version, attempt, arrivals]);
 
   const go = (changes: { sort?: string; page?: number }, replace = false) => {
     const next = new URLSearchParams(params);

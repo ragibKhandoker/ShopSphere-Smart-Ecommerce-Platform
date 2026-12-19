@@ -14,6 +14,8 @@ import { startCampaignScheduler } from './src/services/campaignScheduler.ts';
 import { sendsHere, startEmailWorker } from './src/services/emailService.ts';
 import { addMissingFulfillments } from './src/services/fulfillments.ts';
 import { finishRestocks } from './src/services/inventory.ts';
+import { baselineCustomerAlerts, sweepCustomerAlertsQuietly } from './src/services/customerAlerts.ts';
+import { baselineStockAlerts, sweepStockAlertsNowAndThen } from './src/services/stockAlerts.ts';
 import { queueMissedOrderEmails } from './src/services/orderNotifications.ts';
 import { sweepRestocks } from './src/services/stockNotifications.ts';
 import { resumeWelcomes } from './src/services/welcome.ts';
@@ -75,6 +77,11 @@ const start = async () => {
       console.warn(` ⚠️  ADMIN_EMAIL belongs to a customer or seller account. To promote it: npm run make-admin -- ${admin.email}`);
     }
 
+    // Before the first order: what is low already is not news (docs/INVENTORY_ALERTS.md).
+    await baselineStockAlerts();
+    // The same for customers: today's prices and stock are the starting point (docs/CUSTOMER_ALERTS.md).
+    await baselineCustomerAlerts();
+
     // Express and Socket.IO (live notifications) on one port.
     const server = http.createServer(app);
     attachRealtime(server);
@@ -91,9 +98,11 @@ const start = async () => {
       verifyMailer();
       // Retries failed emails and sends the ones a restart left waiting. Also puts back in stock what a
       // cancellation couldn't, if the server stopped halfway, and emails the customers waiting for a product
-      // that came back without anybody noticing (docs/STOCK_NOTIFICATIONS.md). With EMAIL_WORKER=separate the emails are
+      // that came back without anybody noticing (docs/STOCK_NOTIFICATIONS.md), and tells sellers about low
+      // stock that nobody reported (docs/INVENTORY_ALERTS.md), and customers about flash sales that started on
+      // something they saved (docs/CUSTOMER_ALERTS.md). With EMAIL_WORKER=separate the emails are
       // sent by `npm run email:worker` instead, and this server only queues them.
-      const stopEmails = startEmailWorker(() => Promise.all([queueMissedOrderEmails(), resumeWelcomes(), finishRestocks().then(sweepRestocks)]), {
+      const stopEmails = startEmailWorker(() => Promise.all([queueMissedOrderEmails(), resumeWelcomes(), finishRestocks().then(sweepRestocks).then(sweepStockAlertsNowAndThen).then(sweepCustomerAlertsQuietly)]), {
         send: sendsHere(),
       });
       console.log(` ➜  Emails:      ${sendsHere() ? 'sent by this server, in the background' : 'queued here, sent by the email worker'}`);

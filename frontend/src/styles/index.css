@@ -21,6 +21,8 @@
 @import './category.css';
 @import './wishlist.css';
 @import './stock.css';
+@import './inventory-alerts.css';
+@import './customer-alerts.css';
 @import './coupons.css';
 @import './store.css';
 @import './brands.css';

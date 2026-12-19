@@ -691,6 +691,6 @@ describe('privacy', () => {
     }
     await place();
     const [n] = (await list('rahim')).notifications;
-    assert.deepEqual(Object.keys(n).sort(), ['category', 'createdAt', 'details', 'gone', 'id', 'isRead', 'link', 'message', 'order', 'productId', 'readAt', 'title', 'type']);
+    assert.deepEqual(Object.keys(n).sort(), ['category', 'createdAt', 'details', 'gone', 'id', 'isRead', 'link', 'message', 'order', 'priceDrop', 'productId', 'readAt', 'stockQuantity', 'title', 'type']);
   });
 });

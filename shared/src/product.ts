@@ -177,6 +177,8 @@ export interface SellerProductRequest {
   /** null clears the regular (crossed-out) price. */
   oldPrice: number | null;
   stock: number;
+  /** Alert the seller at this many or fewer (0: only when sold out). Left out: 5, or as it is. */
+  lowStockThreshold?: number;
   image: string;
 }
 
@@ -271,6 +273,9 @@ export interface AdminProduct {
 export interface SellerProduct {
   _id: string;
   id: string;
+  sku?: string;
+  /** The seller is alerted at this many or fewer. */
+  lowStockThreshold: number;
   title: string;
   brand: string;
   brandId?: string | null;

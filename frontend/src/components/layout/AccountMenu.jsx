@@ -59,7 +59,7 @@ export default function AccountMenu() {
   const onLogout = async () => {
     setOpen(false);
     await logout();
-    notify('See you soon! Your wishlist is saved in your account, and your cart on this device.', {
+    notify('See you soon! Your cart and wishlist are saved in your account.', {
       title: 'Signed out successfully',
       variant: 'info',
     });

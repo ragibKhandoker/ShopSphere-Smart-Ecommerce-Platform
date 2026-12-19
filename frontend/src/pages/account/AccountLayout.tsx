@@ -3,6 +3,7 @@ import {
   BarChart3,
   Bell,
   BellRing,
+  SlidersHorizontal,
   PackageSearch,
   Boxes,
   ClipboardList,
@@ -33,6 +34,7 @@ import {
   ShieldCheck,
   ShieldHalf,
   TicketPercent,
+  TriangleAlert,
   UserCog,
   UserRound,
   Users,
@@ -43,6 +45,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import Avatar from '../../components/account/Avatar.tsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import UnreadCount from '../../components/notifications/UnreadCount.tsx';
+import InventoryAlertBadge from '../../components/seller/inventory/InventoryAlertBadge.tsx';
 import ChatUnreadBadge from '../../components/chat/ChatUnreadBadge.tsx';
 import WishlistCount from '../../components/wishlist/WishlistCount.tsx';
 import useSignOut from '../../hooks/useSignOut.ts';
@@ -74,6 +77,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     items: [
       { to: '/account/profile', label: 'Profile information', icon: UserRound },
       { to: '/account/addresses', label: 'Saved addresses', icon: MapPin },
+      { to: '/account/alert-preferences', label: 'Alert preferences', icon: SlidersHorizontal },
       { to: '/account/security', label: 'Password & security', icon: ShieldCheck },
       { to: '/account/privacy', label: 'Privacy & data', icon: DatabaseBackup },
     ],
@@ -119,6 +123,7 @@ const SELLER_GROUP: { title: string; items: NavItem[] } = {
   items: [
     { to: '/seller', label: 'Shop overview', icon: Store, end: true },
     { to: '/seller/products', label: 'My products', icon: Boxes },
+    { to: '/seller/inventory-alerts', label: 'Inventory alerts', icon: TriangleAlert },
     { to: '/seller/orders', label: 'Shop orders', icon: ClipboardCheck },
     { to: '/seller/messages', label: 'Customer messages', icon: MessageSquareText },
     { to: '/seller/questions', label: 'Product questions', icon: MessageCircleQuestion },
@@ -230,6 +235,7 @@ export default function AccountLayout() {
                         <span>{label}</span>
                         {to === '/wishlist' && <WishlistCount className="acc-side__badge" />}
                         {to.endsWith('/notifications') && <UnreadCount className="acc-side__badge" />}
+                        {to === '/seller/inventory-alerts' && <InventoryAlertBadge className="acc-side__badge" />}
                         {to.endsWith('/messages') && <ChatUnreadBadge className="acc-side__badge" />}
                       </NavLink>
                     </li>

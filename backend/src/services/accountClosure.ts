@@ -30,6 +30,7 @@ import RefreshToken from '../models/RefreshToken.ts';
 import Review from '../models/Review.ts';
 import StoreFollow from '../models/StoreFollow.ts';
 import { StoreDailyViews, StoreVisit } from '../models/StoreVisit.ts';
+import Cart from '../models/Cart.ts';
 import StockNotification from '../models/StockNotification.ts';
 import Subscriber from '../models/Subscriber.js';
 import TwoFactorChallenge from '../models/TwoFactorChallenge.ts';
@@ -181,7 +182,7 @@ const DELETED = [
   'Your profile: name, email address, phone number, date of birth and photo',
   'Saved addresses',
   'Password, two-step sign-in, devices and every session',
-  'Wishlist, recent searches, followed shops and back-in-stock requests',
+  'Cart, wishlist, recent searches, followed shops and back-in-stock requests',
   'Your reviews (product ratings are recalculated), unanswered product questions and helpful votes',
   'Notifications, unused personal coupons and the newsletter subscription',
   'Data downloads and email history',
@@ -434,6 +435,7 @@ const STEPS: Record<DeletionStep, (ctx: StepContext) => Promise<number>> = {
   shopping: async ({ userId, email }) => {
     const results = await Promise.all([
       Wishlist.deleteMany({ userId }),
+      Cart.deleteMany({ userId }),
       RecentSearch.deleteMany({ userId }),
       ProductInteraction.deleteMany({ user: userId }),
       StoreFollow.deleteMany({ user: userId }),

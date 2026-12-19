@@ -191,10 +191,10 @@ export default function SellerOverview() {
 
         <AccountPanel
           title="Running low"
-          description="Products with 5 or fewer left."
+          description="At or below the limit you set for each product."
           action={
-            <Link to="/seller/products" className="acc-link">
-              All products <ArrowRight size={14} aria-hidden="true" />
+            <Link to="/seller/inventory-alerts" className="acc-link">
+              Inventory alerts <ArrowRight size={14} aria-hidden="true" />
             </Link>
           }
         >

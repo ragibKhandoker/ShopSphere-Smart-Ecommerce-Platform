@@ -5,6 +5,7 @@ import Order from '../models/Order.ts';
 import Product from '../models/Product.js';
 import type { BeforeJson } from '../utils/apiResponse.ts';
 import { releaseCampaignUnits } from './campaignPricing.ts';
+import { productsChanged } from './productEvents.ts';
 import { skipFor } from '../validators/commonValidator.ts';
 
 // Stock that orders take and cancellations give back, and the list of those movements.
@@ -54,6 +55,11 @@ export const recordSale = async ({ _id, orderNumber, items }: Sale) => {
 /** The last refs a product remembers. Far more than can be waiting at the same time. */
 const REFS_KEPT = 100;
 
+export interface Restocked {
+  back: Id[];
+  changed: Id[];
+}
+
 /**
  * Puts the items of one cancellation back in stock and writes that down. Which items and how many comes
  * from the order itself, never from a request.
@@ -62,18 +68,20 @@ const REFS_KEPT = 100;
  * adds the stock, so a second try finds nothing to do. Inside a transaction all of it happens together
  * with the cancellation; without one, finishRestocks() completes what a crash left open.
  *
- * Returns the products that were sold out until now, for announceRestock() (once the transaction is saved).
+ * Returns the products that got stock back, for productsChanged(), and those of them that were sold out until
+ * now, for announceRestock(): both once the transaction is saved.
  */
-export const restock = async (orderId: Id, cancellationId: Id, session?: mongoose.ClientSession) => {
+export const restock = async (orderId: Id, cancellationId: Id, session?: mongoose.ClientSession): Promise<Restocked> => {
   const order = await Order.findOne({ _id: orderId, 'cancellations._id': cancellationId })
     .select('orderNumber user items.product items.campaign cancellations +pendingRestocks')
     .session(session ?? null)
     .lean();
   const cancellation = order?.cancellations.find((c) => c._id.equals(cancellationId));
-  if (!order || !cancellation || !order.pendingRestocks?.includes(String(cancellationId))) return [];
+  if (!order || !cancellation || !order.pendingRestocks?.includes(String(cancellationId))) return { back: [], changed: [] };
 
   const at = new Date();
   const back: Id[] = [];
+  const changed: Id[] = [];
   // One after the other: a transaction can't do two things at once.
   for (const { product, title, seller, quantity } of cancellation.items) {
     const referenceId = `cancel:${cancellationId}:${product}`;
@@ -82,6 +90,7 @@ export const restock = async (orderId: Id, cancellationId: Id, session?: mongoos
       { $inc: { stock: quantity, sold: -quantity }, $push: { restockRefs: { $each: [referenceId], $slice: -REFS_KEPT } } },
       { returnDocument: 'before', session },
     ).lean()) as { stock: number } | null;
+    if (before) changed.push(product);
     if (before && before.stock <= 0 && before.stock + quantity > 0) back.push(product);
     // Units bought at a campaign price go back to the campaign as well, the first time only (docs/CAMPAIGNS.md).
     const bought = order.items.find((i) => i.product.equals(product))?.campaign;
@@ -114,14 +123,17 @@ export const restock = async (orderId: Id, cancellationId: Id, session?: mongoos
     { $set: { 'cancellations.$.stockRestoredAt': at }, $pull: { pendingRestocks: String(cancellationId) } },
     { session, timestamps: false },
   );
-  return back;
+  return { back, changed };
 };
 
 /** Cancellations whose stock was never given back because the server stopped in between (only without transactions). */
 export const finishRestocks = async () => {
   const orders = await Order.find({ 'pendingRestocks.0': { $exists: true } }).select('+pendingRestocks').limit(50).lean();
   for (const { _id, pendingRestocks } of orders) {
-    for (const id of pendingRestocks ?? []) await restock(_id, new mongoose.Types.ObjectId(id));
+    for (const id of pendingRestocks ?? []) {
+      const { changed } = await restock(_id, new mongoose.Types.ObjectId(id));
+      void productsChanged(changed);
+    }
   }
 };
 

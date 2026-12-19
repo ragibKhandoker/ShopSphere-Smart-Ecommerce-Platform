@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import type { DataExportFormat } from '@shopsphere/shared';
 import AccountDeletion from '../models/AccountDeletion.ts';
+import Cart from '../models/Cart.ts';
 import Conversation from '../models/Conversation.ts';
 import Coupon from '../models/Coupon.ts';
 import CouponUsage from '../models/CouponUsage.ts';
@@ -18,6 +19,7 @@ import User from '../models/User.js';
 import UserDevice from '../models/UserDevice.ts';
 import StockNotification from '../models/StockNotification.ts';
 import Wishlist from '../models/Wishlist.ts';
+import { preferencesOf } from './notificationPreferences.ts';
 import { toCsv, type CsvValue } from '../utils/csv.ts';
 import { describeDevice } from '../utils/userAgent.ts';
 import { createZip, type ZipEntry } from '../utils/zip.ts';
@@ -69,6 +71,7 @@ export interface AccountData {
   payments: Record<string, unknown>[];
   shoppingActivity: {
     wishlist: Record<string, unknown>[];
+    cart: Record<string, unknown>[];
     recentSearches: Record<string, unknown>[];
     followedStores: Record<string, unknown>[];
     /** Products the person asked to be emailed about when they are back in stock. */
@@ -83,14 +86,14 @@ export interface AccountData {
   messages: Record<string, unknown>[];
   coupons: Record<string, unknown>[];
   security: { twoFactorEnabled: boolean; signInMethods: string[]; devices: Record<string, unknown>[] };
-  privacy: { newsletter: { subscribed: boolean; since: string | null }; closureRequests: Record<string, unknown>[] };
+  privacy: { alertPreferences: Record<string, boolean>; newsletter: { subscribed: boolean; since: string | null }; closureRequests: Record<string, unknown>[] };
   shop?: { profile: Record<string, unknown>; products: Record<string, unknown>[] };
 }
 
 /** Gathers the data. null when there is no such account (or it was deleted). */
 export const collectAccountData = async (userId: string | Id, format: DataExportFormat, now = new Date()): Promise<AccountData | null> => {
   const id = new mongoose.Types.ObjectId(String(userId));
-  const user = (await User.findOne({ _id: id, deletedAt: null }).select('+password +googleId').lean()) as unknown as Doc | null;
+  const user = (await User.findOne({ _id: id, deletedAt: null }).select('+password +googleId +notificationPreferences').lean()) as unknown as Doc | null;
   if (!user) return null;
   const truncated: string[] = [];
   const capped = <T>(name: string, rows: T[]) => {
@@ -101,7 +104,7 @@ export const collectAccountData = async (userId: string | Id, format: DataExport
     return rows;
   };
 
-  const [orders, wishlist, searches, follows, reviews, notifications, coupons, usages, devices, subscriber, closures, interactions, questions, stockRequests] = await Promise.all([
+  const [orders, wishlist, searches, follows, reviews, notifications, coupons, usages, devices, subscriber, closures, interactions, questions, stockRequests, cart] = await Promise.all([
     Order.find({ user: id }).sort({ createdAt: -1 }).limit(MAX_ROWS + 1).lean() as unknown as Promise<Doc[]>,
     Wishlist.findOne({ userId: id }).lean() as unknown as Promise<{ items: { productId: Id; addedAt: Date }[] } | null>,
     RecentSearch.find({ userId: id }).sort({ searchedAt: -1 }).lean() as unknown as Promise<Doc[]>,
@@ -116,10 +119,11 @@ export const collectAccountData = async (userId: string | Id, format: DataExport
     ProductInteraction.find({ user: id }).sort({ at: -1 }).limit(MAX_ROWS + 1).lean() as unknown as Promise<Doc[]>,
     ProductQuestion.find({ customer: id }).sort({ createdAt: -1 }).limit(MAX_ROWS + 1).lean() as unknown as Promise<Doc[]>,
     StockNotification.find({ user: id }).sort({ createdAt: -1 }).limit(MAX_ROWS + 1).lean() as unknown as Promise<Doc[]>,
+    Cart.findOne({ userId: id }).lean() as unknown as Promise<{ items: { productId: Id; quantity: number; addedAt: Date }[] } | null>,
   ]);
 
   // Names of the products and shops mentioned, read once.
-  const productIds = [...new Set([...(wishlist?.items ?? []).map((i) => String(i.productId)), ...interactions.map((i) => String(i.product))])];
+  const productIds = [...new Set([...(wishlist?.items ?? []).map((i) => String(i.productId)), ...(cart?.items ?? []).map((i) => String(i.productId)), ...interactions.map((i) => String(i.product))])];
   const sellerIds = [...new Set(follows.map((f) => String(f.seller)))];
   const [products, sellers, usedCoupons] = await Promise.all([
     Product.find({ _id: { $in: productIds } }).select('title price').lean() as unknown as Promise<Doc[]>,
@@ -177,6 +181,12 @@ export const collectAccountData = async (userId: string | Id, format: DataExport
         const p = productById.get(String(i.productId));
         return { productId: String(i.productId), product: p ? str(p.title) : '(no longer available)', price: p ? (p.price as number) : null, addedAt: iso(i.addedAt) };
       }),
+      cart: (cart?.items ?? []).map((i) => ({
+        productId: String(i.productId),
+        product: str(productById.get(String(i.productId))?.title) || '(no longer available)',
+        quantity: i.quantity,
+        addedAt: iso(i.addedAt),
+      })),
       recentSearches: searches.map((s) => ({ keyword: str(s.keyword), searchedAt: iso(s.searchedAt) })),
       followedStores: follows.map((f) => {
         const shop = shopById.get(String(f.seller));
@@ -251,6 +261,7 @@ export const collectAccountData = async (userId: string | Id, format: DataExport
       }),
     },
     privacy: {
+      alertPreferences: { ...preferencesOf(user.notificationPreferences as Record<string, boolean> | undefined) },
       newsletter: { subscribed: Boolean(subscriber), since: iso(subscriber?.createdAt) },
       closureRequests: closures.map((c) => ({
         status: str(c.status),
@@ -451,6 +462,7 @@ export const csvFiles = (data: AccountData): ZipEntry[] => {
     },
     { name: 'payments.csv', data: csvOf(data.payments, ['orderNumber', 'kind', 'method', 'status', 'amount', 'date', 'reference']) },
     { name: 'wishlist.csv', data: csvOf(data.shoppingActivity.wishlist, ['productId', 'product', 'price', 'addedAt']) },
+    { name: 'cart.csv', data: csvOf(data.shoppingActivity.cart, ['productId', 'product', 'quantity', 'addedAt']) },
     { name: 'recent_searches.csv', data: csvOf(data.shoppingActivity.recentSearches, ['keyword', 'searchedAt']) },
     { name: 'browsing_history.csv', data: csvOf(data.shoppingActivity.browsingHistory, ['productId', 'product', 'action', 'at']) },
     { name: 'followed_stores.csv', data: csvOf(data.shoppingActivity.followedStores, ['shopName', 'storeAddress', 'followedAt']) },

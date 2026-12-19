@@ -70,6 +70,9 @@ message limits (docs/CHAT.md, docs/NOTIFICATIONS.md).
 | Products / categories / brands (write) | 120 / 15 min | IP | `PRODUCT_WRITE_RATE_LIMIT`, `CATEGORY_WRITE_RATE_LIMIT`, `BRAND_WRITE_RATE_LIMIT` |
 | Wishlist (write) | 300 / 15 min | IP | `WISHLIST_WRITE_RATE_LIMIT` |
 | `POST /api/stock-notifications/subscribe` (docs/STOCK_NOTIFICATIONS.md) | 30 / 15 min | account; IP for guests | `STOCK_NOTIFICATION_RATE_LIMIT` |
+| `PATCH /api/seller/products/:id/low-stock-threshold` (docs/INVENTORY_ALERTS.md) | 100 / 15 min | account | `STOCK_THRESHOLD_RATE_LIMIT` |
+| `PUT /api/cart` (docs/CUSTOMER_ALERTS.md) | 600 / 15 min | account | `CART_WRITE_RATE_LIMIT` |
+| `PUT /api/users/notification-preferences` (docs/CUSTOMER_ALERTS.md) | 60 / 15 min | account | `ALERT_PREFERENCES_RATE_LIMIT` |
 | Reviews, shop settings, seller orders, notifications, chat, admin actions | see `.env.example` | account | `*_RATE_LIMIT` |
 
 Why these numbers:

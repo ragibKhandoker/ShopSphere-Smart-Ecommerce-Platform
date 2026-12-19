@@ -38,18 +38,17 @@ Signed-in users can download a copy of their data and close their account from
 - profile and addresses
 - orders (with packages, tracking and cancellations)
 - payments and refunds
-- wishlist, recent searches, followed shops and back-in-stock requests
+- cart, wishlist, recent searches, followed shops and back-in-stock requests
 - reviews and messages with shops
 - notifications and coupons
 - two-step sign-in and devices
-- the newsletter and closure requests
+- alert preferences, the newsletter and closure requests
 - for sellers: the shop and its products
 
 `exportInfo.notIncluded` says what is deliberately left out, and why:
 
 - passwords, tokens and security codes
 - card data (orders are cash on delivery)
-- the cart (kept in the browser)
 - cookie choices (anonymous)
 
 **Limits:**

@@ -1,6 +1,15 @@
 import { Router } from 'express';
 import { answerMyCancelRequest, cancelMyPart, getMyInventoryTransactions } from '../controllers/cancellationController.ts';
 import {
+  getAlertProducts,
+  getInventoryAlert,
+  getInventoryAlerts,
+  getInventoryAlertSummary,
+  readAllInventoryAlerts,
+  readInventoryAlert,
+  updateLowStockThreshold,
+} from '../controllers/inventoryAlertController.ts';
+import {
   deleteShopPhoto,
   getMyProduct,
   getMyProducts,
@@ -18,10 +27,17 @@ import {
   updateSellerOrder,
 } from '../controllers/sellerOrderController.ts';
 import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
-import { sellerOrderLimiter, shopWriteLimiter } from '../middleware/rateLimitMiddleware.ts';
+import { sellerOrderLimiter, shopWriteLimiter, stockThresholdLimiter } from '../middleware/rateLimitMiddleware.ts';
+import { requireApprovedSeller } from '../middleware/sellerMiddleware.ts';
 import { shopPhotoUpload } from '../middleware/uploadMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
 import { answerCancelRequestRequest, cancelSellerOrderRequest, listInventoryTransactionsRequest } from '../validators/cancellationValidator.ts';
+import {
+  inventoryAlertRequest,
+  listAlertProductsRequest,
+  listInventoryAlertsRequest,
+  updateLowStockThresholdRequest,
+} from '../validators/inventoryAlertValidator.ts';
 import {
   listSellerNotesRequest,
   listSellerOrdersRequest,
@@ -46,6 +62,21 @@ router.delete('/shop/photos/:photo', shopWriteLimiter, validateRequest(shopPhoto
 router.put('/shop', shopWriteLimiter, validateRequest(updateShopRequest), updateShop);
 router.get('/products', validateRequest(listSellerProductsRequest), getMyProducts);
 router.get('/products/:id', validateRequest(sellerProductRequest), getMyProduct);
+router.patch(
+  '/products/:id/low-stock-threshold',
+  stockThresholdLimiter,
+  requireApprovedSeller,
+  validateRequest(updateLowStockThresholdRequest),
+  updateLowStockThreshold,
+);
+
+// Low-stock and sold-out alerts (docs/INVENTORY_ALERTS.md). The fixed paths go before '/:id'.
+router.get('/inventory-alerts', validateRequest(listInventoryAlertsRequest), getInventoryAlerts);
+router.get('/inventory-alerts/summary', getInventoryAlertSummary);
+router.get('/inventory-alerts/products', validateRequest(listAlertProductsRequest), getAlertProducts);
+router.patch('/inventory-alerts/read-all', readAllInventoryAlerts);
+router.get('/inventory-alerts/:id', validateRequest(inventoryAlertRequest), getInventoryAlert);
+router.patch('/inventory-alerts/:id/read', validateRequest(inventoryAlertRequest), readInventoryAlert);
 
 // A seller reaches only their own part of an order, so the order's id is all that is needed.
 router.get('/orders', validateRequest(listSellerOrdersRequest), getSellerOrders);

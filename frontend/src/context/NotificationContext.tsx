@@ -31,6 +31,8 @@ interface NotificationContextValue {
   markAllRead: () => Promise<boolean>;
   remove: (id: string) => Promise<boolean>;
   clear: () => Promise<boolean>;
+  /** For another page's own call that reads some of them: takes over the count and tells the lists. */
+  apply: (work: () => Promise<{ unread: number }>, failed: string) => Promise<boolean>;
   /** Marks it as read and goes to the page it is about. */
   open: (notification: Notification) => void;
 }
@@ -215,8 +217,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<NotificationContextValue>(
-    () => ({ unread, version, arrivals, live, home, setRead, markAllRead, remove, clear, open }),
-    [unread, version, arrivals, live, home, setRead, markAllRead, remove, clear, open],
+    () => ({ unread, version, arrivals, live, home, setRead, markAllRead, remove, clear, apply: change, open }),
+    [unread, version, arrivals, live, home, setRead, markAllRead, remove, clear, change, open],
   );
   return <NotificationContext.Provider value={value}>{children}</NotificationContext.Provider>;
 }

@@ -14,7 +14,9 @@ import Product from '../models/Product.js';
 import User from '../models/User.js';
 import { audit } from '../services/auditLog.ts';
 import { cleanupUploadedImages, ImageError, uploadImage, validateImageFiles, type StoredImage } from '../services/imageStorage.ts';
+import { ABOVE_LIMIT, needsRestocking } from '../services/inventoryAlerts.ts';
 import { latestSellerOrders, OPEN_STATUSES, sellerOrderStats } from '../services/sellerOrders.ts';
+import { IS_LOW } from '../services/stockAlerts.ts';
 import { nameTaken, slugTaken } from '../services/stores.ts';
 import { sellerStats } from '../services/storeStats.ts';
 import { fail, type Reply } from '../utils/apiResponse.ts';
@@ -30,8 +32,6 @@ import {
 
 // Seller Center: a seller's own shop and products. Their orders: sellerOrderController.ts.
 // The seller always comes from the verified JWT; nothing here can reach another seller's data.
-
-const LOW_STOCK = 5;
 
 type AuthUser = { id: string; role: string };
 const sellerId = (req: Request) => new mongoose.Types.ObjectId((req as Request & { user: AuthUser }).user.id);
@@ -64,13 +64,13 @@ export const getOverview = async (req: Request, res: Reply<SellerOverviewRespons
             $sum: { $cond: [{ $and: [{ $ne: ['$isActive', false] }, { $not: [{ $in: ['$status', ['draft', 'archived']] }] }] }, 1, 0] },
           },
           outOfStock: { $sum: { $cond: [{ $lte: ['$stock', 0] }, 1, 0] } },
-          lowStock: { $sum: { $cond: [{ $and: [{ $gt: ['$stock', 0] }, { $lte: ['$stock', LOW_STOCK] }] }, 1, 0] } },
+          lowStock: { $sum: { $cond: [IS_LOW, 1, 0] } },
         },
       },
     ]),
     sellerOrderStats(me),
     latestSellerOrders(me, 5),
-    Product.find({ seller: me, stock: { $lte: LOW_STOCK } })
+    Product.find(needsRestocking(me))
       .sort({ stock: 1 })
       .limit(5)
       .select('title image stock price')
@@ -107,8 +107,9 @@ export const getMyProducts = async (req: Request, res: Reply<SellerProductListRe
     const re = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
     filter.$or = [{ title: re }, { brand: re }];
   }
-  if (stock === 'in_stock') filter.stock = { $gt: LOW_STOCK };
-  if (stock === 'low_stock') filter.stock = { $gt: 0, $lte: LOW_STOCK };
+  // Low: at or below the product's own limit.
+  if (stock === 'in_stock') Object.assign(filter, ABOVE_LIMIT);
+  if (stock === 'low_stock') filter.$expr = IS_LOW;
   if (stock === 'out_of_stock') filter.stock = { $lte: 0 };
   if (stock === 'hidden') filter.isActive = false;
 

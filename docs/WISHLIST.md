@@ -37,7 +37,8 @@ Every route needs `Authorization: Bearer <access token>`.
 Products that are off sale have no price or rating and come last in those orders.
 
 Each item has a `status`: `available`, `out_of_stock`, `coming_soon`, `discontinued` or `unavailable`. Only
-`available` products can go into the cart.
+`available` products can go into the cart. `priceDrop` (cheaper since it was saved) and `lowStock` are behind the
+"Price Dropped!" and "Only 3 Left!" tags ([CUSTOMER_ALERTS.md](CUSTOMER_ALERTS.md)).
 
 | Error code | Status | Meaning |
 | --- | --- | --- |

@@ -244,6 +244,14 @@ export const shopWriteLimiter = limiter(
   byAccount,
 );
 
+/** PATCH /api/seller/products/:id/low-stock-threshold: 100 per account per 15 minutes. Goes after authMiddleware. */
+export const stockThresholdLimiter = limiter(
+  'STOCK_THRESHOLD_RATE_LIMIT',
+  100,
+  'Too many changes to your stock alerts. Please wait a few minutes and try again.',
+  byAccount,
+);
+
 /** POST /api/orders: 60 per account per 15 minutes. Goes after authMiddleware. */
 export const orderPlaceLimiter = limiter(
   'ORDER_PLACE_RATE_LIMIT',
@@ -404,3 +412,9 @@ export const campaignWriteLimiter = limiter('CAMPAIGN_WRITE_RATE_LIMIT', 120, 'T
 
 /** POST /api/cart/prices: 240 per IP per 15 minutes (the cart and checkout ask again when the cart changes). */
 export const cartPricesLimiter = limiter('CART_PRICES_RATE_LIMIT', 240, 'Too many price checks from this network. Please wait a few minutes.');
+
+/** PUT /api/cart: 600 per account per 15 minutes (sent a moment after the cart changes). Goes after authMiddleware. */
+export const cartWriteLimiter = limiter('CART_WRITE_RATE_LIMIT', 600, 'Too many cart changes in a short time. Please wait a few minutes.', byAccount);
+
+/** PUT /api/users/notification-preferences: 60 per account per 15 minutes. Goes after authMiddleware. */
+export const alertPreferencesLimiter = limiter('ALERT_PREFERENCES_RATE_LIMIT', 60, 'Too many changes to your alert preferences. Please wait a few minutes and try again.', byAccount);

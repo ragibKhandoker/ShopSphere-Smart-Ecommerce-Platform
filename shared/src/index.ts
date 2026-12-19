@@ -30,3 +30,5 @@ export type * from './recommendation.ts';
 export type * from './question.ts';
 export type * from './campaign.ts';
 export type * from './stockNotification.ts';
+export type * from './inventoryAlert.ts';
+export type * from './customerAlert.ts';

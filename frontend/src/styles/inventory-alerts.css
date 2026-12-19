@@ -1,0 +1,392 @@
+/* Seller Center: low-stock and sold-out alerts (/seller/inventory-alerts, docs/INVENTORY_ALERTS.md). */
+
+/* ---------- Summary ---------- */
+
+.inv-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.dash-stat__icon--warning {
+  background: rgba(245, 158, 11, 0.14);
+  color: #d97706;
+}
+
+.dash-stat__icon--danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.inv-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius);
+  background: var(--danger-soft);
+  font-size: 14px;
+  color: var(--danger-ink);
+}
+
+.inv-error span {
+  flex: 1;
+}
+
+/* ---------- Products that need restocking ---------- */
+
+.inv-tools {
+  display: flex;
+  flex: 1 1 340px;
+  justify-content: flex-end;
+  gap: 10px;
+  min-width: 0;
+}
+
+.inv-tools .seller-search {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 260px;
+}
+
+.inv-sort {
+  height: 40px;
+  padding: 0 10px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.inv-sort:focus-visible {
+  border-color: var(--primary);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.inv-skeleton {
+  display: grid;
+  gap: 10px;
+}
+
+.inv-skeleton .skeleton {
+  height: 66px;
+  border-radius: 12px;
+}
+
+.inv-table th,
+.inv-table td {
+  padding-inline: 12px;
+}
+
+.inv-table .seller-product {
+  min-width: 170px;
+  max-width: 260px;
+}
+
+.inv-table a.admin-table__name:hover {
+  color: var(--primary);
+}
+
+.inv-row td:first-child {
+  box-shadow: inset 3px 0 0 #f59e0b;
+}
+
+.inv-row--sold_out td:first-child {
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+
+.inv-noimg {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--light);
+}
+
+.inv-sku {
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.inv-stock {
+  font-size: 16px;
+  color: #b45309;
+}
+
+.inv-stock--sold_out {
+  color: var(--danger-ink);
+}
+
+:root[data-theme='dark'] .inv-stock--low_stock {
+  color: #fbbf24;
+}
+
+.inv-time {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.inv-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.inv-actions .btn {
+  white-space: nowrap;
+}
+
+.inv-icon-btn {
+  padding-inline: 10px;
+}
+
+.inv-icon-btn__label {
+  display: none;
+}
+
+/* ---------- Alert history ---------- */
+
+.inv-alerts {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  list-style: none;
+  transition: opacity 0.2s;
+}
+
+.inv-alerts.is-loading {
+  opacity: 0.6;
+}
+
+.inv-alert {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+}
+
+.inv-alert + .inv-alert {
+  border-top: 1px solid var(--border);
+}
+
+.inv-alert.is-unread {
+  background: color-mix(in srgb, var(--primary-soft) 55%, var(--surface));
+}
+
+.inv-alert__icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+
+.inv-alert__icon--low_stock {
+  background: rgba(245, 158, 11, 0.16);
+  color: #d97706;
+}
+
+.inv-alert__icon--sold_out {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.inv-alert__text {
+  min-width: 0;
+}
+
+.inv-alert__text h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.inv-alert.is-unread h4 {
+  font-weight: 700;
+}
+
+.inv-alert__new {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--primary);
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.inv-alert__text p {
+  margin: 2px 0 4px;
+  font-size: 14px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.inv-alert__text small {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.inv-alert__actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.inv-alert__actions .acc-link {
+  white-space: nowrap;
+}
+
+/* ---------- Dialog ---------- */
+
+.inv-dialog {
+  display: grid;
+  gap: 16px;
+}
+
+.inv-dialog__now {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.inv-dialog__now > div {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.inv-dialog__now dt {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.inv-dialog__now dd {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.inv-dialog__add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: -4px;
+}
+
+.inv-dialog__add button {
+  padding: 7px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s;
+}
+
+.inv-dialog__add button:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 760px) {
+  .inv-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .inv-stats > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .inv-tools {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+
+  .inv-tools .seller-search {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .inv-sort {
+    flex: 1;
+  }
+
+  .inv-alert {
+    grid-template-columns: 40px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .inv-alert__actions {
+    grid-column: 2;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+}
+
+/* The table is a list of cards from here down (orders.css): there is room for the words. */
+@media (max-width: 1024px) {
+  .inv-row td:first-child {
+    box-shadow: none;
+  }
+
+  .inv-table tr.inv-row {
+    border-left: 3px solid #f59e0b;
+  }
+
+  .inv-table tr.inv-row--sold_out {
+    border-left-color: var(--danger);
+  }
+
+  .inv-table .seller-product {
+    max-width: none;
+    text-align: left;
+  }
+
+  .inv-table td::before {
+    text-align: left;
+  }
+
+  .inv-table td.inv-table__product {
+    justify-content: flex-start;
+  }
+
+  .inv-table td.inv-table__product::before,
+  .inv-table td.admin-table__actions::before {
+    content: none;
+  }
+
+  .inv-actions {
+    flex: 1;
+    flex-wrap: wrap;
+  }
+
+  .inv-actions .btn {
+    flex: 1 1 auto;
+  }
+
+  .inv-icon-btn__label {
+    display: inline;
+  }
+}

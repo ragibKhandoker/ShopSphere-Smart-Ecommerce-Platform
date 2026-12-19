@@ -256,6 +256,8 @@ const NO_INPUT = [
   'GET /api/admin/coupons/settings',
   'GET /api/seller/overview',
   'GET /api/seller/shop/stats',
+  'GET /api/seller/inventory-alerts/summary',
+  'PATCH /api/seller/inventory-alerts/read-all',
   'GET /api/seller/orders/stats',
   'GET /api/products/brands',
   'GET /api/categories',
@@ -281,6 +283,7 @@ const NO_BODY = [
   'POST /api/auth/devices/:deviceId/',
   'POST /api/stores/:slug/',
   'PATCH /api/notifications/:id/',
+  'PATCH /api/seller/inventory-alerts/:id/read',
   // Marks read or closes the conversation in the URL.
   'PATCH /api/chat/conversations/:id/',
   // Sends a failed email again: which one is in the URL.

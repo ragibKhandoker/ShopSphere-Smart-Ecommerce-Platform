@@ -1,5 +1,7 @@
 import type { IsoDate } from './common.ts';
+import type { PriceDrop } from './customerAlert.ts';
 import type { Product } from './product.ts';
+import type { WishlistItemStatus } from './wishlist.ts';
 
 // Scheduled flash sales and campaigns (docs/CAMPAIGNS.md). Admins plan them; customers see the active and
 // upcoming ones. Whether a campaign is running is always decided by the server's clock.
@@ -126,12 +128,20 @@ export interface CartLinePrice {
   campaign: ProductCampaign | null;
   /** How many more this account may buy at the campaign price (null: no limit or not signed in). */
   campaignAllowance: number | null;
+  /** What is left to buy. */
+  stock: number;
+  /** Some are left, but not more than the product's low-stock limit. */
+  lowStock: boolean;
+  status: Exclude<WishlistItemStatus, 'unavailable'>;
+  /** The last time it got cheaper, while that still holds. Compare `at` with when it went in the cart. */
+  priceDrop: PriceDrop | null;
 }
 
 export interface CartPricesRequest {
   items: { productId: string; quantity: number }[];
 }
 
+/** Products that were deleted or taken off sale are missing. */
 export interface CartPricesResponse extends Ok {
   prices: CartLinePrice[];
   serverTime: IsoDate;

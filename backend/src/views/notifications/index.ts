@@ -16,6 +16,11 @@ export interface Notice {
   link?: string;
   order?: { id: string; orderNumber: string };
   product?: string;
+  /** Stock alerts: what the product is called and how many are left. */
+  productTitle?: string;
+  stockQuantity?: number;
+  /** Price drops: from what to what. */
+  priceDrop?: { previousPrice: number; currentPrice: number; discountPercentage: number };
   /** Order notifications: status, tracking, reason (NotificationDetails). */
   details?: NotificationDetails;
 }
@@ -236,10 +241,23 @@ interface AboutProduct {
 }
 const productPage = ({ id }: AboutProduct) => ({ link: `/seller/products/${id}/edit`, product: id });
 
-export const stockNotice = (p: AboutProduct, left: number): Notice =>
-  left > 0
-    ? { type: 'low_stock', title: 'Low stock', message: `Only ${left} left of “${short(p.title)}”. Restock soon to keep selling.`, ...productPage(p) }
-    : { type: 'out_of_stock', title: 'Out of stock', message: `“${short(p.title)}” has sold out. Customers can’t order it until you restock.`, ...productPage(p) };
+/** To the seller, when a product reaches its low stock limit or sells out (docs/INVENTORY_ALERTS.md). */
+export const stockNotice = (p: AboutProduct, left: number): Notice => ({
+  ...(left > 0
+    ? {
+        type: 'low_stock',
+        title: 'Low stock alert',
+        message: `Your ${short(p.title, 120)} has only ${left} ${left === 1 ? 'unit' : 'units'} remaining. Consider restocking soon.`,
+      }
+    : {
+        type: 'out_of_stock',
+        title: 'Product sold out',
+        message: `Your ${short(p.title, 120)} is now completely out of stock. Update your inventory to make it available again.`,
+      }),
+  ...productPage(p),
+  productTitle: p.title,
+  stockQuantity: left,
+});
 
 export type ProductChange = 'updated' | 'on_sale' | 'off_sale' | 'deleted';
 
@@ -380,6 +398,31 @@ export const answerNotice = ({ productId, title, by, answer }: { productId: stri
   message: `“${short(title, 50)}”: ${short(answer.replace(/\s+/g, ' '), 140)}`,
   link: `/product/${productId}#questions`,
   product: productId,
+});
+
+// ---------- Saved in the cart or wishlist (docs/CUSTOMER_ALERTS.md) ----------
+
+interface SavedProduct {
+  productId: string;
+  title: string;
+}
+
+const savedProduct = ({ productId, title }: SavedProduct) => ({ link: `/product/${productId}`, product: productId, productTitle: title });
+
+export const priceDropNotice = ({ previousPrice, currentPrice, discountPercentage, ...p }: SavedProduct & NonNullable<Notice['priceDrop']>): Notice => ({
+  type: 'price_drop',
+  title: 'Price drop!',
+  message: `Good news! ${short(p.title, 120)} is now available at ${money(currentPrice)}, down from ${money(previousPrice)} (${discountPercentage}% off). Check it out before the price changes again!`,
+  ...savedProduct(p),
+  priceDrop: { previousPrice, currentPrice, discountPercentage },
+});
+
+export const savedLowStockNotice = ({ stock, ...p }: SavedProduct & { stock: number }): Notice => ({
+  type: 'saved_low_stock',
+  title: 'Almost sold out',
+  message: `Only ${stock} ${stock === 1 ? 'unit' : 'units'} of ${short(p.title, 120)} ${stock === 1 ? 'is' : 'are'} remaining! Complete your purchase before it goes out of stock.`,
+  ...savedProduct(p),
+  stockQuantity: stock,
 });
 
 // ---------- Back in stock (docs/STOCK_NOTIFICATIONS.md) ----------

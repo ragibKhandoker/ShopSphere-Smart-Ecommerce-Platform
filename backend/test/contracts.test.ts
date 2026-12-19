@@ -32,6 +32,9 @@ import type {
   CancelRequestRecord,
   OrderCancellation,
   CustomerCancelReason,
+  InventoryAlert,
+  InventoryAlertProduct,
+  InventoryAlertSummary,
   InventoryTransaction,
   Refund,
   SellerCancellation,
@@ -338,6 +341,8 @@ const adminProduct = obj<AdminProduct>({ ...adminProductFields, seller: orNull(o
 const sellerProduct = obj<SellerProduct>({
   _id: str,
   id: str,
+  sku: opt(str),
+  lowStockThreshold: num,
   title: str,
   brand: str,
   brandId: opt(orNull(str)),
@@ -636,6 +641,36 @@ const notification = obj<Notification>({
   link: orNull(str),
   gone: bool,
   details: orNull(obj({ status: opt(str), previousStatus: opt(str), courier: opt(str), trackingNumber: opt(str), reason: opt(str) })),
+  priceDrop: orNull(obj({ previousPrice: num, currentPrice: num, discountPercentage: num })),
+  stockQuantity: orNull(num),
+});
+const inventoryAlertType = oneOf('low_stock', 'sold_out');
+const inventoryAlert = obj<InventoryAlert>({
+  id: str,
+  type: inventoryAlertType,
+  title: str,
+  message: str,
+  productId: str,
+  productName: str,
+  image: str,
+  stockQuantity: orNull(num),
+  isRead: bool,
+  readAt: orNull(iso),
+  createdAt: iso,
+  updatedAt: iso,
+  link: orNull(str),
+});
+const inventoryAlertSummary = obj<InventoryAlertSummary>({ lowStock: num, soldOut: num, needRestocking: num, products: num, unread: num });
+const inventoryAlertProduct = obj<InventoryAlertProduct>({
+  id: str,
+  title: str,
+  image: str,
+  sku: str,
+  stock: num,
+  lowStockThreshold: num,
+  alertType: inventoryAlertType,
+  isActive: bool,
+  updatedAt: iso,
 });
 const notificationStats = obj<NotificationStats>({
   total: num,
@@ -1145,6 +1180,23 @@ describe('replies match the contract', () => {
     const overview = await ok('get', '/seller/overview', 'seller');
     sellerInfo(overview.seller, 'seller');
     list(sellerOrder)(overview.recentOrders, 'recentOrders');
+
+    // One of the seller's products runs low: the alert and the list of what needs restocking.
+    const [stocked] = (await ok('get', '/seller/products?limit=1', 'seller')).products;
+    await ok('patch', `/seller/products/${stocked.id}/low-stock-threshold`, 'seller', { lowStockThreshold: 10_000 });
+    let alerts: { id: string }[] = [];
+    for (let i = 0; i < 100 && !alerts.length; i++) {
+      await new Promise((r) => setTimeout(r, 30));
+      ({ alerts } = await ok('get', '/seller/inventory-alerts', 'seller'));
+    }
+    assert.ok(alerts.length);
+    list(inventoryAlert)(alerts, 'alerts');
+    inventoryAlert((await ok('patch', `/seller/inventory-alerts/${alerts[0].id}/read`, 'seller')).alert, 'alert');
+    inventoryAlertSummary((await ok('get', '/seller/inventory-alerts/summary', 'seller')).summary, 'summary');
+    const restock = await ok('get', '/seller/inventory-alerts/products', 'seller');
+    assert.ok(restock.products.length);
+    list(inventoryAlertProduct)(restock.products, 'products');
+
     const review = await ok('get', '/admin/sellers?status=approved', 'admin');
     assert.equal(review.sellers.length, 1);
     list(sellerApplication)(review.sellers, 'sellers');

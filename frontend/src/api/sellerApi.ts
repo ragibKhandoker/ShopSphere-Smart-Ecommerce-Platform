@@ -4,8 +4,15 @@ import type {
   AnswerCancelRequest,
   ApiMessage,
   CancelSellerOrderRequest,
+  InventoryAlertListResponse,
+  InventoryAlertProductListResponse,
+  InventoryAlertProductQuery,
+  InventoryAlertQuery,
+  InventoryAlertSummaryResponse,
   InventoryTransactionListResponse,
   InventoryTransactionQuery,
+  ReadAllInventoryAlertsResponse,
+  ReadInventoryAlertResponse,
   SaveProductResponse,
   SaveSellerOrderResponse,
   SellerOrderListResponse,
@@ -23,6 +30,7 @@ import type {
   SellerInfoResponse,
   ShopPhoto,
   ShopStatsResponse,
+  UpdateLowStockThresholdResponse,
   UpdateSellerOrderRequest,
   UpdateSellerProductRequest,
   UpdateShopRequest,
@@ -30,7 +38,9 @@ import type {
 import { request, send } from './client.ts';
 import { sendForm } from './upload.ts';
 
-const query = (params: SellerProductQuery | SellerOrderQuery | SellerOrderNoteQuery | InventoryTransactionQuery) => {
+const query = (
+  params: SellerProductQuery | SellerOrderQuery | SellerOrderNoteQuery | InventoryTransactionQuery | InventoryAlertQuery | InventoryAlertProductQuery,
+) => {
   const q = new URLSearchParams(
     Object.entries(params)
       .filter(([, v]) => v !== undefined && v !== '' && v !== 'all')
@@ -79,6 +89,22 @@ export const sellerApi = {
 
   stockMovements: (params: InventoryTransactionQuery = {}) =>
     request<InventoryTransactionListResponse>(`/seller/inventory/transactions${query(params)}`),
+
+  /** Low-stock and sold-out alerts (docs/INVENTORY_ALERTS.md). */
+  alerts: (params: InventoryAlertQuery = {}) => request<InventoryAlertListResponse>(`/seller/inventory-alerts${query(params)}`),
+
+  alertSummary: () => request<InventoryAlertSummaryResponse>('/seller/inventory-alerts/summary'),
+
+  /** What is low or sold out right now. */
+  alertProducts: (params: InventoryAlertProductQuery = {}) =>
+    request<InventoryAlertProductListResponse>(`/seller/inventory-alerts/products${query(params)}`),
+
+  readAlert: (id: string) => send<ReadInventoryAlertResponse>('PATCH', `/seller/inventory-alerts/${encodeURIComponent(id)}/read`),
+
+  readAllAlerts: () => send<ReadAllInventoryAlertsResponse>('PATCH', '/seller/inventory-alerts/read-all'),
+
+  setLowStockThreshold: (id: string, lowStockThreshold: number) =>
+    send<UpdateLowStockThresholdResponse>('PATCH', `/seller/products/${encodeURIComponent(id)}/low-stock-threshold`, { lowStockThreshold }),
 
   createProduct: (data: SellerProductRequest) => send<SaveProductResponse<SellerProduct>>('POST', '/products', data),
 

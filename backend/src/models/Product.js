@@ -10,6 +10,7 @@ export const PRODUCT_AVAILABILITIES = ['available', 'coming_soon', 'discontinued
 export const IMAGE_PROVIDERS = ['cloudinary', 'local', 'external'];
 export const MAX_IMAGES_HARD_LIMIT = 20;
 export const DEFAULT_LOW_STOCK = 5;
+export const INVENTORY_ALERT_STATUSES = ['normal', 'low_stock', 'sold_out'];
 
 // Products customers can open (by link): not drafts / archived, not hidden because their
 // seller isn't approved. Older products without a status count as active.
@@ -65,6 +66,51 @@ const productSchema = new mongoose.Schema(
     reviews: { type: Number, default: 0, min: 0 },
     stock: { type: Number, default: 0, min: 0 },
     lowStockThreshold: { type: Number, default: DEFAULT_LOW_STOCK, min: 0 },
+    // What the seller was last told about its stock (services/stockAlerts.ts, docs/INVENTORY_ALERTS.md).
+    // Never sent to the shop.
+    inventoryAlertStatus: { type: String, enum: INVENTORY_ALERT_STATUSES, select: false },
+    inventoryAlert: {
+      type: new mongoose.Schema(
+        {
+          // Goes up with every change of the status: names the alert, so it is sent once.
+          round: { type: Number, default: 0 },
+          // The seller still has to be told.
+          due: { type: Boolean, default: false },
+          // What was left at that moment.
+          stock: { type: Number },
+          at: { type: Date },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+      select: false,
+    },
+    // What the customers who saved it were last told (services/customerAlerts.ts, docs/CUSTOMER_ALERTS.md).
+    // Never sent as it is.
+    customerAlert: {
+      type: new mongoose.Schema(
+        {
+          // Goes up with every change, so two changes at once can't undo each other.
+          v: { type: Number, required: true },
+          // What customers paid at the last look, flash sales included, and the product's own price.
+          price: { type: Number },
+          base: { type: Number },
+          campaign: { type: String, default: null },
+          // Names the price drop. due: the customers still have to be told.
+          round: { type: Number, default: 0 },
+          priceDue: { type: Boolean, default: false },
+          droppedFrom: { type: Number },
+          droppedAt: { type: Date },
+          // The same for low stock. `low` stays true until there is more than the limit again.
+          low: { type: Boolean, default: false },
+          lowRound: { type: Number, default: 0 },
+          lowDue: { type: Boolean, default: false },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+      select: false,
+    },
     sold: { type: Number, default: 0, min: 0 },
     // The latest cancellations that put some of it back in stock, so none does so twice (services/inventory.ts).
     restockRefs: { type: [String], default: undefined, select: false },
@@ -106,6 +152,10 @@ const productSchema = new mongoose.Schema(
 productSchema.set('toJSON', {
   virtuals: true,
   transform(_doc, ret) {
+    // A product that was just made still has them.
+    delete ret.inventoryAlertStatus;
+    delete ret.inventoryAlert;
+    delete ret.customerAlert;
     // Products from before multi-photo support: show their one photo as the gallery.
     if ((!ret.images || ret.images.length === 0) && ret.image) {
       ret.images = [{ id: 'legacy', public_id: '', secure_url: ret.image, provider: 'external', isPrimary: true, order: 0 }];
@@ -168,6 +218,13 @@ productSchema.pre('validate', async function () {
 
   if (this.sku === '') this.sku = undefined;
 
+  // A new product starts with the stock it has: its seller typed it in, so that is no news. Later changes are.
+  if (this.isNew) {
+    const { stockStatus } = this;
+    this.inventoryAlertStatus = stockStatus === 'out_of_stock' ? 'sold_out' : stockStatus === 'low_stock' ? 'low_stock' : 'normal';
+    this.customerAlert = { v: 1, price: this.price, base: this.price, low: stockStatus !== 'in_stock' };
+  }
+
   // A unique slug, made once. If the name is taken a short random tail is added.
   if (!this.slug) {
     const base = slugify(this.title);
@@ -199,6 +256,14 @@ productSchema.index({ slug: 1 }, { unique: true, sparse: true });
 productSchema.index({ sku: 1 }, { unique: true, sparse: true });
 productSchema.index({ tags: 1 });
 productSchema.index({ status: 1, createdAt: -1 });
+// A seller's products that need restocking, the emptiest first.
+productSchema.index({ seller: 1, stock: 1 });
+// The few alerts that still have to be sent.
+productSchema.index({ 'inventoryAlert.due': 1 }, { partialFilterExpression: { 'inventoryAlert.due': true } });
+productSchema.index({ 'customerAlert.priceDue': 1 }, { partialFilterExpression: { 'customerAlert.priceDue': true } });
+productSchema.index({ 'customerAlert.lowDue': 1 }, { partialFilterExpression: { 'customerAlert.lowDue': true } });
+// Those whose price came from a flash sale at the last look.
+productSchema.index({ 'customerAlert.campaign': 1 }, { partialFilterExpression: { 'customerAlert.campaign': { $type: 'string' } } });
 // Flash Deals: the products marked as a deal, by when their deal ends.
 productSchema.index({ isFlashSale: 1, flashSaleEndsAt: 1 });
 // Finding the products that use a photo, before deleting it.

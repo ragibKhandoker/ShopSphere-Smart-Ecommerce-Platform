@@ -7,6 +7,7 @@ import Wishlist, { MAX_WISHLIST_ITEMS } from '../models/Wishlist.ts';
 import type { BeforeJson } from '../utils/apiResponse.ts';
 // Customer-facing: with the campaign price while a campaign runs (docs/CAMPAIGNS.md).
 import { shopProductJson as productJson } from './campaignPricing.ts';
+import { priceDropOf, runsLow } from './customerAlerts.ts';
 import type { WISHLIST_SORT_NAMES } from '../validators/wishlistValidator.ts';
 
 const oid = (id: string) => new mongoose.Types.ObjectId(id);
@@ -148,15 +149,18 @@ export const wishlistPage = async (
   const rows = result.rows as { productId: mongoose.Types.ObjectId; addedAt: Date }[];
   const total: number = result.total[0]?.n ?? 0;
 
-  const products = new Map((await Product.find({ _id: { $in: rows.map((r) => r.productId) } })).map((p) => [String(p._id), p]));
+  const products = new Map((await Product.find({ _id: { $in: rows.map((r) => r.productId) } }).select('+customerAlert')).map((p) => [String(p._id), p]));
   const items = rows.flatMap(({ productId, addedAt }): BeforeJson<WishlistItem>[] => {
     const product = products.get(String(productId));
     if (!product) return []; // deleted between the two queries
     const status = statusOf(product as Parameters<typeof statusOf>[0]);
-    if (status !== 'unavailable') return [{ product: productJson(product), addedAt, status }];
+    if (status !== 'unavailable') {
+      const json = productJson(product);
+      return [{ product: json, addedAt, status, priceDrop: priceDropOf(product, json.price, addedAt), lowStock: status === 'available' && runsLow(product as never) }];
+    }
     // Off sale: enough to recognise it. Its other details are the shop's business now.
     const { id, title, brand, image } = product;
-    return [{ product: { id, title, brand, image: image ?? '' }, addedAt, status }];
+    return [{ product: { id, title, brand, image: image ?? '' }, addedAt, status, priceDrop: null, lowStock: false }];
   });
   return { items, total, page, limit, pages: Math.ceil(total / limit) };
 };

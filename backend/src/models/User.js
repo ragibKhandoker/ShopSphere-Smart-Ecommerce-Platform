@@ -215,6 +215,12 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    // Alerts about the cart and the wishlist (services/notificationPreferences.ts). Missing means on.
+    notificationPreferences: {
+      type: new mongoose.Schema({ priceDrop: Boolean, lowStock: Boolean, inApp: Boolean, email: Boolean }, { _id: false }),
+      default: undefined,
+      select: false,
+    },
     addresses: {
       type: [addressSchema],
       default: [],
@@ -265,6 +271,7 @@ const userSchema = new mongoose.Schema(
         delete ret.blockReason;
         delete ret.lastFailedLoginAt;
         delete ret.devicesRevokedAt;
+        delete ret.notificationPreferences;
         return ret;
       },
     },

@@ -19,6 +19,8 @@ ShopSphere sends email over SMTP with Nodemailer. Gmail, Brevo, Mailgun, SES or 
 | Payment receipt | The server records the payment: for cash on delivery, when an admin marks the order delivered or confirms the payment | `paymentConfirmation` |
 | Security alert | Password changed, reset or added; email changed (sent to the **old** address); Google sign-in linked; two-step sign-in turned on or off; [sign-in paused](ACCOUNT_LOCKOUT.md) after wrong passwords (once a day at most); sign-in from a [new device](DEVICES.md) | `securityAlert` |
 | **Good News! Your Product Is Back in Stock** (photo, name and a **Shop Now** button) | A product somebody asked about can be bought again ([STOCK_NOTIFICATIONS.md](STOCK_NOTIFICATIONS.md)) | `backInStock` |
+| **Low Stock Alert: Your Product Needs Restocking** / **Sold Out Alert: Your Product Is Now Out of Stock**, to the seller | The product reaches its low-stock threshold, or 0 ([INVENTORY_ALERTS.md](INVENTORY_ALERTS.md)) | `stockAlert` |
+| **Price Drop Alert! Your Cart / Wishlist Product Is Now Cheaper** and **Hurry! Your Saved Product Is Almost Sold Out** | Something in the customer’s cart or wishlist gets cheaper, or reaches its low-stock limit, unless they switched it off ([CUSTOMER_ALERTS.md](CUSTOMER_ALERTS.md)) | `priceDrop`, `savedLowStock` |
 
 Verification and password reset use 6-digit codes, not links. The codes are stored only as hashes, expire,
 work once, and are rate limited (see [AUTHENTICATION.md](AUTHENTICATION.md)).

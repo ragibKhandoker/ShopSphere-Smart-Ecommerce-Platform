@@ -14,7 +14,7 @@ export interface BackInStockEmailData {
 }
 
 /** Email apps need a full address. Photos on our own server are served under the site's /api. */
-const photoUrl = (image: string) => (/^https?:\/\//.test(image) ? image : image.startsWith('/') && siteUrl() ? siteUrl() + image : '');
+export const photoUrl = (image: string) => (/^https?:\/\//.test(image) ? image : image.startsWith('/') && siteUrl() ? siteUrl() + image : '');
 
 export const backInStockEmail = ({ name, productId, title, image }: BackInStockEmailData) => {
   const page = `/product/${productId}`;

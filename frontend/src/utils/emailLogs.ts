@@ -18,6 +18,10 @@ export const EMAIL_TYPE_LABELS: Record<EmailType, string> = {
   account_data: 'Account data',
   account_closure: 'Account closure',
   back_in_stock: 'Back in stock',
+  low_stock_alert: 'Low stock (seller)',
+  sold_out_alert: 'Sold out (seller)',
+  price_drop: 'Price drop',
+  saved_low_stock: 'Low stock (customer)',
 };
 
 /** The four the customer gets about an order come first. */

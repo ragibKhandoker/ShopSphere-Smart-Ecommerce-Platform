@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Notification } from '../../types/notification.ts';
 import { CATEGORY_LABELS, actionLabel, relativeTime, secondaryAction, trackingText } from '../../utils/notifications.ts';
+import { formatPrice } from '../../utils/format.js';
 import { formatDateTime } from '../../utils/orderStatus.ts';
 import NotificationIcon from './NotificationIcon.tsx';
 
@@ -70,6 +71,13 @@ export default function NotificationCard({ notification: n, onOpen, onRead, onDe
           )}
         </div>
         <p>{n.message}</p>
+        {n.priceDrop && (
+          <p className="ntf-item__price">
+            <strong>{formatPrice(n.priceDrop.currentPrice)}</strong>
+            <del>{formatPrice(n.priceDrop.previousPrice)}</del>
+            <em>−{n.priceDrop.discountPercentage}%</em>
+          </p>
+        )}
         <small>
           <span className="ntf-item__category">{CATEGORY_LABELS[n.category]}</span>
           {n.order && <span className="ntf-item__order">#{n.order.orderNumber}</span>}

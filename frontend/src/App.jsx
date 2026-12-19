@@ -26,6 +26,7 @@ const AccountOverview = lazy(() => import('./pages/account/AccountOverview.tsx')
 const MyCouponsPage = lazy(() => import('./pages/account/MyCouponsPage.tsx'));
 const MyQuestionsPage = lazy(() => import('./pages/account/MyQuestionsPage.tsx'));
 const StockNotificationsPage = lazy(() => import('./pages/account/StockNotificationsPage.tsx'));
+const AlertPreferencesPage = lazy(() => import('./pages/account/AlertPreferencesPage.tsx'));
 const NotificationHistoryPage = lazy(() => import('./pages/NotificationHistoryPage.tsx'));
 const MessagesPage = lazy(() => import('./pages/MessagesPage.tsx'));
 const WishlistPage = lazy(() => import('./pages/WishlistPage.tsx'));
@@ -62,6 +63,7 @@ const SellerOrders = lazy(() => import('./pages/seller/SellerOrders.tsx'));
 const SellerOrderDetails = lazy(() => import('./pages/seller/SellerOrderDetails.tsx'));
 const SellerNotes = lazy(() => import('./pages/seller/SellerNotes.tsx'));
 const SellerQuestions = lazy(() => import('./pages/seller/SellerQuestions.tsx'));
+const SellerInventoryAlerts = lazy(() => import('./pages/seller/SellerInventoryAlerts.tsx'));
 const SellerInventory = lazy(() => import('./pages/seller/SellerInventory.tsx'));
 const SellerShop = lazy(() => import('./pages/seller/SellerShop.tsx'));
 const CookiePolicyPage = lazy(() => import('./pages/CookiePolicyPage.tsx'));
@@ -126,6 +128,7 @@ export default function App() {
                   <Route path="coupons" element={<MyCouponsPage />} />
                   <Route path="questions" element={<MyQuestionsPage />} />
                   <Route path="stock-notifications" element={<StockNotificationsPage />} />
+                  <Route path="alert-preferences" element={<AlertPreferencesPage />} />
                   <Route path="messages/:conversationId?" element={<MessagesPage />} />
                 </Route>
                 <Route path="orders" element={<Navigate to="/my-orders" replace />} />
@@ -186,6 +189,7 @@ export default function App() {
                 <Route path="notifications" element={<NotificationHistoryPage />} />
                 <Route path="messages/:conversationId?" element={<MessagesPage />} />
                 <Route path="inventory" element={<SellerInventory />} />
+                <Route path="inventory-alerts" element={<SellerInventoryAlerts />} />
                 <Route path="shop" element={<SellerShop />} />
               </Route>
             </Route>

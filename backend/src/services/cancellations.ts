@@ -20,8 +20,9 @@ import Order, {
 import { together } from '../utils/transaction.ts';
 import { releaseCoupon } from './coupons.ts';
 import { asItWas, CHANGED_MEANWHILE, MAX_TRIES, orderStatusOf, sellerKey, stepsTo, type FulfillmentRecord, type OrderRecord } from './fulfillments.ts';
-import { restock } from './inventory.ts';
+import { restock, type Restocked } from './inventory.ts';
 import { queueOrderEmails, reasonText } from './orderNotifications.ts';
+import { productsChanged } from './productEvents.ts';
 import { announceRestock } from './stockNotifications.ts';
 
 // Cancelling orders or some of their items, by the customer, a seller or an admin (docs/CANCELLATIONS.md).
@@ -213,17 +214,17 @@ const cancelLines = async (orderId: string, requestId: string | undefined, decid
     }
 
     const { update, all } = changesFor(order, plan, cancellationId, new Date());
-    let back: Id[] = [];
+    let restocked: Restocked = { back: [], changed: [] };
     const saved = await together(async (session) => {
       const { modifiedCount } = await Order.updateOne(asItWas(order), update, { session });
       if (!modifiedCount) return false;
-      const restocked = restock(order._id, cancellationId, session);
+      const work = restock(order._id, cancellationId, session);
       // Without a transaction the order is cancelled now, whatever happens next: finishRestocks() tries again.
-      back = await (session
-        ? restocked
-        : restocked.catch((err: Error) => {
+      restocked = await (session
+        ? work
+        : work.catch((err: Error) => {
             console.error(`[stock] cancellation ${cancellationId} not finished:`, err.message);
-            return [];
+            return { back: [], changed: [] };
           }));
       if (all && order.couponCode) await releaseCoupon(order.couponCode, order._id, session);
       return true;
@@ -231,7 +232,9 @@ const cancelLines = async (orderId: string, requestId: string | undefined, decid
     if (!saved) continue;
     void queueOrderEmails(order._id);
     // Sold out until now: the customers waiting for it are emailed, in the background.
-    void announceRestock(back);
+    void announceRestock(restocked.back);
+    // Enough again, or still low: the stock alerts follow.
+    void productsChanged(restocked.changed);
     return { orderId: order._id };
   }
   return refused(CHANGED_MEANWHILE);

@@ -5,6 +5,8 @@ import type { AuthUser } from '../middleware/authMiddleware.ts';
 import { validated } from '../middleware/validateMiddleware.ts';
 import Product, { LIVE } from '../models/Product.js';
 import { currentPrices } from '../services/campaignPricing.ts';
+import { priceDropOf, runsLow } from '../services/customerAlerts.ts';
+import { statusOf } from '../services/wishlist.ts';
 import { campaignOverview, publicCampaign, publicCampaignProducts } from '../services/campaigns.ts';
 import { runCampaignSchedule } from '../services/campaignScheduler.ts';
 import { fail, type Reply } from '../utils/apiResponse.ts';
@@ -64,14 +66,24 @@ export const getPublicCampaignProducts = async (req: Request, res: Reply<Campaig
 export const postCartPrices = async (req: Request, res: Reply<CartPricesResponse>) => {
   const { items } = validated(req, cartPricesRequest).body;
   const user = (req as Request & { user?: AuthUser }).user;
-  const products = await Product.find({ _id: { $in: items.map((i) => i.productId) }, ...LIVE }).select('price stock').lean();
+  const products = await Product.find({ _id: { $in: items.map((i) => i.productId) }, ...LIVE }).select('price stock lowStockThreshold availability +customerAlert').lean();
   const prices = await currentPrices(products as never, user?.role === 'customer' ? user.id : undefined);
   res.set('Cache-Control', 'no-store');
   res.json({
     success: true,
     prices: products.map((p) => {
       const now = prices.get(String(p._id))!;
-      return { productId: String(p._id), price: now.price, regularPrice: now.regularPrice, campaign: now.campaign, campaignAllowance: now.allowance };
+      return {
+        productId: String(p._id),
+        price: now.price,
+        regularPrice: now.regularPrice,
+        campaign: now.campaign,
+        campaignAllowance: now.allowance,
+        stock: Number(p.stock ?? 0),
+        lowStock: runsLow(p as never),
+        status: statusOf(p as never) as Exclude<ReturnType<typeof statusOf>, 'unavailable'>,
+        priceDrop: priceDropOf(p, now.price),
+      };
     }),
     serverTime: serverTime(),
   });

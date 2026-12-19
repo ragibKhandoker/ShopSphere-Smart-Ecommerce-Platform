@@ -67,6 +67,10 @@ const samples: Record<string, RenderedEmail> = {
   orderConfirmationFreeDelivery: renderEmail('orderConfirmation', { ...order, shippingDiscount: 60, couponCode: 'FREESHIP', sellerNote: 'Please pack the watch carefully.\nCall me before delivery.' }),
   orderConfirmationCoupon: renderEmail('orderConfirmation', { ...order, discount: 500, couponCode: coupon.code, total: 19640 }),
   backInStock: renderEmail('backInStock', { name, productId: order.orderId, title: order.items[0].title, image: order.items[0].image ?? '', subscription: order.orderId, round: 1 }),
+  lowStockForSeller: renderEmail('stockAlert', { name: 'Karim', productId: order.orderId, title: order.items[0].title, image: order.items[0].image ?? '', sku: 'NOISE-W-01', stock: 4, threshold: 5, round: 1 }),
+  soldOutForSeller: renderEmail('stockAlert', { name: 'Karim', productId: order.orderId, title: order.items[0].title, image: order.items[0].image ?? '', sku: 'NOISE-W-01', stock: 0, threshold: 5, round: 2 }),
+  priceDrop: renderEmail('priceDrop', { name, userId: order.orderId, savedIn: 'wishlist', productId: order.orderId, title: order.items[0].title, image: order.items[0].image ?? '', previousPrice: 85000, currentPrice: 75000, discountPercentage: 11.76 }),
+  savedLowStock: renderEmail('savedLowStock', { name, userId: order.orderId, savedIn: 'cart', productId: order.orderId, title: order.items[0].title, image: order.items[0].image ?? '', stock: 3 }),
   newOrderForSeller: renderEmail('newOrder', {
     name: 'Karim',
     orderId: order.orderId,

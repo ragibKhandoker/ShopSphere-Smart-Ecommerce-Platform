@@ -55,6 +55,7 @@ export const COOKIE_CATEGORIES: CookieCategory[] = [
         party: 'First-party',
       },
       { name: 'ss_cart', kind: 'Local storage', purpose: 'The items in your shopping cart.', duration: 'Until you empty the cart', party: 'First-party' },
+      { name: 'ss_cart_sync', kind: 'Local storage', purpose: 'Keeps the cart here the same as the one in your account, once you have signed in.', duration: 'Until you clear it', party: 'First-party' },
       {
         name: 'ss_session',
         kind: 'Local storage',

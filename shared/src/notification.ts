@@ -33,6 +33,9 @@ export type NotificationType =
   | 'out_of_stock'
   // a product the customer asked to hear about (POST /stock-notifications/subscribe)
   | 'back_in_stock'
+  // a product in the customer's cart or wishlist (docs/CUSTOMER_ALERTS.md)
+  | 'price_drop'
+  | 'saved_low_stock'
   // account
   | 'profile_updated'
   | 'email_verified'
@@ -79,6 +82,10 @@ export interface Notification {
   gone: boolean;
   /** Order notifications: status, tracking, reason. null for the others. */
   details: NotificationDetails | null;
+  /** price_drop only: what it cost and costs, at that moment. */
+  priceDrop: { previousPrice: number; currentPrice: number; discountPercentage: number } | null;
+  /** Stock alerts: how many were left at that moment. null for the others. */
+  stockQuantity: number | null;
 }
 
 export type NotificationStatus = 'all' | 'unread' | 'read';

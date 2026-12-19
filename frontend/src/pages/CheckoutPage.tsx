@@ -11,8 +11,10 @@ import AddressForm, { emptyAddress } from '../components/account/AddressForm.tsx
 import SellerNoteField from '../components/checkout/SellerNoteField.tsx';
 import CouponAppliedSummary from '../components/coupon/CouponAppliedSummary.tsx';
 import CouponInput from '../components/coupon/CouponInput.tsx';
+import SavedProductAlerts from '../components/alerts/SavedProductAlerts.tsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useShop } from '../context/ShopContext.tsx';
+import { dropSince } from '../hooks/useCartPrices.ts';
 import type { Address, AddressInput } from '../types/account.ts';
 import type { Coupon, CouponQuote } from '../types/coupon.ts';
 import { readApiError } from '../utils/accountValidation.ts';
@@ -394,8 +396,8 @@ export default function CheckoutPage() {
                     <img {...fixedImg(i.image, 56)} alt="" />
                     <em>{i.qty}</em>
                   </span>
-                  <span className="checkout-items__title">
-                    {i.title}
+                  <div className="checkout-items__info">
+                    <span className="checkout-items__title">{i.title}</span>
                     {(() => {
                       const line = linePrices.get(i.id);
                       const sale = line?.campaign && line.price < line.regularPrice ? line.campaign : null;
@@ -408,7 +410,8 @@ export default function CheckoutPage() {
                         </small>
                       );
                     })()}
-                  </span>
+                    <SavedProductAlerts price={i.price} priceDrop={dropSince(linePrices.get(i.id), i.addedAt)} left={linePrices.get(i.id)?.lowStock ? linePrices.get(i.id)!.stock : null} />
+                  </div>
                   <strong>{formatPrice(i.price * i.qty)}</strong>
                 </li>
               ))}

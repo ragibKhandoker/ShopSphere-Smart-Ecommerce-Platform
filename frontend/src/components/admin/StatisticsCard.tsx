@@ -2,7 +2,7 @@ import { ArrowDownRight, ArrowUpRight, Minus, type LucideIcon } from 'lucide-rea
 import type { ReactNode } from 'react';
 import type { Change } from '../../types/dashboard.ts';
 
-type Tone = 'primary' | 'accent' | 'info' | 'success';
+type Tone = 'primary' | 'accent' | 'info' | 'success' | 'warning' | 'danger';
 
 interface StatisticsCardProps {
   title: string;

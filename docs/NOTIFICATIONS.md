@@ -22,7 +22,8 @@ Nothing is made up: each comes from something that was saved. Order events use t
 | Orders | Cancellation asked | Seller; admins; the customer gets a copy ("Cancellation request sent") | same |
 | Orders | Cancellation approved (`cancel_approved`) / declined, with the answer as reason | Customer | same |
 | Payments | Payment recorded; refund sent | Customer; for a payment also the sellers and admins ("Payment confirmed") | same |
-| Products | An order brings the stock to the low stock limit, or to 0 | Seller | `services/stockAlerts.ts` |
+| Products | A product reaches its low-stock threshold, or sells out, whatever changed the stock ([INVENTORY_ALERTS.md](INVENTORY_ALERTS.md)) | Seller | `services/stockAlerts.ts` |
+| Products | Something in their cart or wishlist gets cheaper (`price_drop`) or is almost sold out (`saved_low_stock`), unless switched off ([CUSTOMER_ALERTS.md](CUSTOMER_ALERTS.md)) | Customer | `services/customerAlerts.ts` |
 | Products | An admin changes, takes off sale, puts on sale or deletes the product | Seller | `productController.ts` |
 | Products | An admin approves or rejects the shop | Seller | `adminSellerController.ts` |
 | Account | Profile changed, email verified, security changes, sign-in from a new device | The owner | `services/accountNotifications.ts`, `userController.ts`, `emailVerificationController.ts` |

@@ -2,6 +2,7 @@ import type { CurrentPrice } from '@shopsphere/shared';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { homepageApi } from '../api/homepageApi.ts';
+import useCartSync from '../hooks/useCartSync.ts';
 import type { CartItem, Product } from '../types/catalog.ts';
 
 type CartProduct = Pick<Product, 'id' | 'title' | 'brand' | 'price' | 'image'>;
@@ -43,7 +44,7 @@ export interface ShopContextValue {
   dismissToast: () => void;
 }
 
-// Cart (saved in localStorage) and toast state, shared across the app. The wishlist is in WishlistContext.
+// Cart (saved in localStorage, and in the account: hooks/useCartSync.ts) and toast state, shared across the app. The wishlist is in WishlistContext.
 const ShopContext = createContext<ShopContextValue | null>(null);
 
 function load<T>(key: string, fallback: T): T {
@@ -63,15 +64,26 @@ const save = (key: string, value: unknown) => {
   }
 };
 
+const CART = 'ss_cart';
+/** Lines from before `addedAt` was kept count from now. */
+const loadCart = () => load<CartItem[]>(CART, []).map((i) => (i.addedAt ? i : { ...i, addedAt: new Date().toISOString() }));
+
 export function ShopProvider({ children }: { children: ReactNode }) {
-  const [cart, setCart] = useState<CartItem[]>(() => load<CartItem[]>('ss_cart', []));
+  const [cart, setCart] = useState<CartItem[]>(loadCart);
   const [cartOpen, setCartOpen] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
-    save('ss_cart', cart);
+    save(CART, cart);
   }, [cart]);
+  // Changed in another tab: without this, the next change here would undo it.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => e.key === CART && setCart(loadCart());
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+  useCartSync(cart, setCart);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   const notify = useCallback((message: string, options: ToastOptions = {}) => {
@@ -94,7 +106,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
           return items.map((i) => (i.id === product.id ? { ...i, qty: i.qty + qty } : i));
         }
         const { id, title, brand, price, image } = product;
-        return [...items, { id, title, brand, price, image, qty }];
+        return [...items, { id, title, brand, price, image, qty, addedAt: new Date().toISOString() }];
       });
       // For Trending and For You, with analytics consent only. The price in the cart is only a snapshot:
       // checkout prices every line from the server.
@@ -112,7 +124,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       if (fresh.length) {
         setCart((items) => [
           ...items,
-          ...fresh.filter((p) => !items.some((i) => i.id === p.id)).map(({ id, title, brand, price, image }) => ({ id, title, brand, price, image, qty: 1 })),
+          ...fresh.filter((p) => !items.some((i) => i.id === p.id)).map(({ id, title, brand, price, image }) => ({ id, title, brand, price, image, qty: 1, addedAt: new Date().toISOString() })),
         ]);
         for (const p of fresh) homepageApi.track(p.id, 'cart');
       }

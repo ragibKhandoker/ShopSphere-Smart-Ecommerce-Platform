@@ -73,6 +73,9 @@ const description = z
   .max(3000, 'Description must be at most 3000 characters');
 
 /** Fields sellers and admins share. */
+/** The stock at which the seller is alerted. 0: only when it is sold out. */
+export const lowStockLimit = wholeNumber(0, 10_000, 'Low stock alert must be a whole number from 0 to 10000');
+
 const shared = {
   title: lineOfText('Product name', { min: 3, max: 120 }),
   // A brand of the brand list; null or '': no brand. Which ones this account may use: services/brands.ts.
@@ -105,7 +108,7 @@ const shared = {
     )
     .optional(),
   stock: wholeNumber(0, MAX_STOCK, `Stock must be a whole number from 0 to ${MAX_STOCK}`),
-  lowStockThreshold: wholeNumber(0, 10_000, 'Low stock alert must be a whole number from 0 to 10000').optional(),
+  lowStockThreshold: lowStockLimit.optional(),
   availability: oneOf<ProductAvailability>(PRODUCT_AVAILABILITIES, 'Choose an availability from the list').optional(),
   // What the customer pays, and the regular (crossed-out) price.
   price: price(ENTER_PRICE),

@@ -26,6 +26,7 @@ interface FormState {
   price: string;
   oldPrice: string;
   stock: string;
+  lowStockThreshold: string;
   image: string;
   description: string;
   highlights: string[];
@@ -38,6 +39,7 @@ const EMPTY: FormState = {
   price: '',
   oldPrice: '',
   stock: '',
+  lowStockThreshold: '5',
   image: '',
   description: '',
   highlights: [''],
@@ -58,6 +60,8 @@ const validate = (f: FormState) => {
   }
   const stock = Number(f.stock);
   if (f.stock === '' || !Number.isInteger(stock) || stock < 0 || stock > 100_000) e.stock = 'Stock must be a whole number from 0 to 100000';
+  const limit = Number(f.lowStockThreshold);
+  if (f.lowStockThreshold.trim() === '' || !Number.isInteger(limit) || limit < 0 || limit > 10_000) e.lowStockThreshold = 'Enter a whole number from 0 to 10000';
   if (!/^https?:\/\/\S+$/i.test(f.image.trim())) e.image = 'Enter an image link starting with https://';
   if (f.description.length > 3000) e.description = 'Description must be at most 3000 characters';
   if (f.highlights.some((h) => h.trim().length > 120)) e.highlights = 'Each highlight must be at most 120 characters';
@@ -71,6 +75,7 @@ const toInput = (f: FormState, before: SellerProduct | null): ProductInput => ({
   price: Number(f.price),
   oldPrice: f.oldPrice ? Number(f.oldPrice) : null,
   stock: Number(f.stock),
+  lowStockThreshold: Number(f.lowStockThreshold),
   image: f.image.trim(),
   description: f.description.trim(),
   highlights: f.highlights.map((h) => h.trim()).filter(Boolean),
@@ -114,6 +119,7 @@ export default function SellerProductForm() {
           price: String(p.price),
           oldPrice: p.oldPrice ? String(p.oldPrice) : '',
           stock: String(p.stock),
+          lowStockThreshold: String(p.lowStockThreshold ?? 5),
           image: p.image,
           description: p.description ?? '',
           highlights: p.highlights?.length ? p.highlights : [''],
@@ -261,7 +267,7 @@ export default function SellerProductForm() {
 
             <section className="product-form__section">
               <h3>Price & stock</h3>
-              <div className="account-form__grid pf-grid-3">
+              <div className="account-form__grid">
                 <Field label="Selling price (৳)" error={errors.price}>
                   <input type="number" inputMode="decimal" min={1} step="any" value={form.price} onChange={update('price')} placeholder="1499" disabled={busy} />
                 </Field>
@@ -270,6 +276,9 @@ export default function SellerProductForm() {
                 </Field>
                 <Field label="Stock" error={errors.stock} hint="Units ready to ship">
                   <input type="number" inputMode="numeric" min={0} step={1} value={form.stock} onChange={update('stock')} placeholder="25" disabled={busy} />
+                </Field>
+                <Field label="Low stock alert" error={errors.lowStockThreshold} hint="We tell you when this many or fewer are left">
+                  <input type="number" inputMode="numeric" min={0} step={1} value={form.lowStockThreshold} onChange={update('lowStockThreshold')} placeholder="5" disabled={busy} />
                 </Field>
               </div>
             </section>

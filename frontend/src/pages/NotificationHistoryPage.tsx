@@ -1,6 +1,6 @@
-import { CheckCheck, Loader2, Trash2 } from 'lucide-react';
+import { CheckCheck, Loader2, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import AccountPanel from '../components/account/AccountPanel.tsx';
 import ClearAllConfirmationModal from '../components/notifications/ClearAllConfirmationModal.tsx';
 import NotificationEmptyState from '../components/notifications/NotificationEmptyState.tsx';
@@ -98,6 +98,11 @@ export default function NotificationHistoryPage() {
       }
       action={
         <div className="ntf-actions">
+          {user?.role !== 'admin' && (
+            <Link to="/account/alert-preferences" className="btn btn--ghost btn--sm">
+              <SlidersHorizontal size={15} aria-hidden="true" /> Preferences
+            </Link>
+          )}
           <button type="button" className="btn btn--ghost btn--sm" disabled={!unread || marking} onClick={readAll}>
             {marking ? <Loader2 size={15} className="spin" /> : <CheckCheck size={15} />} Mark all as read
           </button>

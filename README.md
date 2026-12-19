@@ -93,6 +93,18 @@ Sold-out products show **Notify Me When Available**, for customers and guests. W
 everyone waiting gets one email automatically. Customers see their requests at `/account/stock-notifications`. How it
 works and full API: [docs/STOCK_NOTIFICATIONS.md](docs/STOCK_NOTIFICATIONS.md).
 
+## Low-stock and sold-out alerts
+
+Sellers get a notification and an email when a product reaches its low-stock threshold and when it sells out, whatever
+changed the stock. **Seller Center → Inventory alerts** lists what needs restocking. How it works and full API:
+[docs/INVENTORY_ALERTS.md](docs/INVENTORY_ALERTS.md).
+
+## Price-drop and low-stock alerts for customers
+
+Customers are told (live, in the bell and by email) when something in their cart or wishlist gets cheaper or is almost
+sold out. **Account → Alert preferences** switches them on and off. A signed-in customer's cart also follows them to
+other devices. How it works and full API: [docs/CUSTOMER_ALERTS.md](docs/CUSTOMER_ALERTS.md).
+
 ## Search
 
 Product suggestions while typing, recent searches (in the account, or in the browser for guests) and popular searches
