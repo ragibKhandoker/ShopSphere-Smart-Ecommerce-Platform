@@ -174,6 +174,7 @@ const ROUTERS: Record<string, string> = {
   '/api/users': 'userRoutes.ts',
   '/api/orders': 'orderRoutes.ts',
   '/api/wishlist': 'wishlistRoutes.ts',
+  '/api/stock-notifications': 'stockNotificationRoutes.ts',
   '/api/notifications': 'notificationRoutes.ts',
   '/api/chat': 'chatRoutes.ts',
   '/api/coupons': 'couponRoutes.ts',

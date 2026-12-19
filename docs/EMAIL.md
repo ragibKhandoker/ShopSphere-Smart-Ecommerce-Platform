@@ -18,6 +18,7 @@ ShopSphere sends email over SMTP with Nodemailer. Gmail, Brevo, Mailgun, SES or 
 | The other steps of one seller's part (processing, packed, out for delivery, delivery failed) | The seller, or an admin for that part only ([SELLER_ORDERS.md](SELLER_ORDERS.md)) | `packageUpdate` |
 | Payment receipt | The server records the payment: for cash on delivery, when an admin marks the order delivered or confirms the payment | `paymentConfirmation` |
 | Security alert | Password changed, reset or added; email changed (sent to the **old** address); Google sign-in linked; two-step sign-in turned on or off; [sign-in paused](ACCOUNT_LOCKOUT.md) after wrong passwords (once a day at most); sign-in from a [new device](DEVICES.md) | `securityAlert` |
+| **Good News! Your Product Is Back in Stock** (photo, name and a **Shop Now** button) | A product somebody asked about can be bought again ([STOCK_NOTIFICATIONS.md](STOCK_NOTIFICATIONS.md)) | `backInStock` |
 
 Verification and password reset use 6-digit codes, not links. The codes are stored only as hashes, expire,
 work once, and are rate limited (see [AUTHENTICATION.md](AUTHENTICATION.md)).
@@ -158,7 +159,9 @@ npm test                                                         # uses a fake S
 1. Write a function in `views/emails/` that returns `{ subject, html, text }`, using the helpers from `layout.ts`.
    Put everything a person typed through `escapeHtml`.
 2. Add it to `EMAIL_TEMPLATES` in `views/emails/index.ts`.
-3. Call `queueEmail` with a `key` that names the event.
+3. Call `queueEmail` with a `key` that names the event. One of many at once? Add `bulk: true`: other emails go first.
+4. Something has to happen only once it is delivered, or must be checked right before? Add a hook in
+   `services/emailHooks.ts`.
 
 **Online payments:** when a payment gateway is added, set `paymentStatus: 'paid'`, `paidAt` and push `'paid'` to
 `pendingEmails` only in the gateway's callback after verifying it, then call `queueOrderEmails(order._id)`. The receipt

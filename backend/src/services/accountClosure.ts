@@ -30,6 +30,7 @@ import RefreshToken from '../models/RefreshToken.ts';
 import Review from '../models/Review.ts';
 import StoreFollow from '../models/StoreFollow.ts';
 import { StoreDailyViews, StoreVisit } from '../models/StoreVisit.ts';
+import StockNotification from '../models/StockNotification.ts';
 import Subscriber from '../models/Subscriber.js';
 import TwoFactorChallenge from '../models/TwoFactorChallenge.ts';
 import User from '../models/User.js';
@@ -180,7 +181,7 @@ const DELETED = [
   'Your profile: name, email address, phone number, date of birth and photo',
   'Saved addresses',
   'Password, two-step sign-in, devices and every session',
-  'Wishlist, recent searches and followed shops',
+  'Wishlist, recent searches, followed shops and back-in-stock requests',
   'Your reviews (product ratings are recalculated), unanswered product questions and helpful votes',
   'Notifications, unused personal coupons and the newsletter subscription',
   'Data downloads and email history',
@@ -439,6 +440,7 @@ const STEPS: Record<DeletionStep, (ctx: StepContext) => Promise<number>> = {
       // Used coupons stay: their orders point to them.
       Coupon.deleteMany({ user: userId, usedCount: 0 }),
       Subscriber.deleteMany({ email }),
+      StockNotification.deleteMany({ $or: [{ user: userId }, { email }] }),
     ]);
     return results.reduce((n, r) => n + deleted(r), 0);
   },

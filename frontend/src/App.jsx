@@ -25,6 +25,7 @@ const AccountLayout = lazy(() => import('./pages/account/AccountLayout.tsx'));
 const AccountOverview = lazy(() => import('./pages/account/AccountOverview.tsx'));
 const MyCouponsPage = lazy(() => import('./pages/account/MyCouponsPage.tsx'));
 const MyQuestionsPage = lazy(() => import('./pages/account/MyQuestionsPage.tsx'));
+const StockNotificationsPage = lazy(() => import('./pages/account/StockNotificationsPage.tsx'));
 const NotificationHistoryPage = lazy(() => import('./pages/NotificationHistoryPage.tsx'));
 const MessagesPage = lazy(() => import('./pages/MessagesPage.tsx'));
 const WishlistPage = lazy(() => import('./pages/WishlistPage.tsx'));
@@ -124,6 +125,7 @@ export default function App() {
                   <Route path="profile" element={<ProfileForm />} />
                   <Route path="coupons" element={<MyCouponsPage />} />
                   <Route path="questions" element={<MyQuestionsPage />} />
+                  <Route path="stock-notifications" element={<StockNotificationsPage />} />
                   <Route path="messages/:conversationId?" element={<MessagesPage />} />
                 </Route>
                 <Route path="orders" element={<Navigate to="/my-orders" replace />} />

@@ -20,6 +20,7 @@ export const EMAIL_TYPES = [
   'security',
   'account_data',
   'account_closure',
+  'back_in_stock',
 ] as const satisfies readonly EmailType[];
 
 const STATUS_FILTERS = ['all', ...EMAIL_JOB_STATUSES] as const satisfies readonly (EmailLogStatus | 'all')[];

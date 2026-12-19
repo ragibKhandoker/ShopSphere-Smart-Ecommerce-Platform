@@ -4,6 +4,7 @@ import type { WishlistItem, WishlistItemStatus } from '../../types/wishlist.ts';
 import { fixedImg } from '../../utils/image.js';
 import { formatDate } from '../../utils/orderStatus.ts';
 import ProductCard from '../product/ProductCard.tsx';
+import NotifyMeButton from '../stock/NotifyMeButton.tsx';
 
 interface WishlistProductCardProps {
   item: WishlistItem;
@@ -31,21 +32,25 @@ export default function WishlistProductCard({ item, onAddToCart, adding }: Wishl
         <CalendarDays size={13} aria-hidden="true" /> Saved {formatDate(item.addedAt)}
       </p>
       <div>
-        <button
-          type="button"
-          className="btn btn--primary btn--sm"
-          onClick={() => onAddToCart(item)}
-          disabled={status !== 'available' || adding}
-          aria-label={status === 'available' ? `Add ${product.title} to cart` : `${product.title}: ${STATUS_LABELS[status]}`}
-        >
-          {status === 'available' ? (
-            <>
-              {adding ? <Loader2 size={15} className="spin" /> : <ShoppingBag size={15} aria-hidden="true" />} Add to cart
-            </>
-          ) : (
-            STATUS_LABELS[status]
-          )}
-        </button>
+        {status === 'out_of_stock' ? (
+          <NotifyMeButton product={product} className="btn btn--primary btn--sm" iconSize={15} compact />
+        ) : (
+          <button
+            type="button"
+            className="btn btn--primary btn--sm"
+            onClick={() => onAddToCart(item)}
+            disabled={status !== 'available' || adding}
+            aria-label={status === 'available' ? `Add ${product.title} to cart` : `${product.title}: ${STATUS_LABELS[status]}`}
+          >
+            {status === 'available' ? (
+              <>
+                {adding ? <Loader2 size={15} className="spin" /> : <ShoppingBag size={15} aria-hidden="true" />} Add to cart
+              </>
+            ) : (
+              STATUS_LABELS[status]
+            )}
+          </button>
+        )}
         <button
           type="button"
           className="wish-card__remove"

@@ -1,0 +1,306 @@
+/* "Notify me when available" (docs/STOCK_NOTIFICATIONS.md): the button on sold-out products, its dialog and
+   /account/stock-notifications. */
+
+/* ---------- Tags ---------- */
+
+.stock-tag,
+.stock-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.stock-tag--out,
+.stock-status--cancelled {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.stock-tag--out {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+}
+
+.stock-tag--in,
+.stock-status--notified {
+  background: rgba(22, 163, 74, 0.12);
+  color: var(--success);
+}
+
+.stock-status--pending {
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+}
+
+.product-card__label.is-out {
+  background: #b91c1c;
+  color: #fff;
+}
+
+/* ---------- Button ---------- */
+
+.notify-btn:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+/* On a product card, in the place of "Add to cart". Always visible: it is the only thing left to do here. */
+/* The label follows the width of the photo, not of the screen: cards are narrow next to the filters too. */
+.product-card__media {
+  container-type: inline-size;
+}
+
+@container (max-width: 225px) {
+  .notify-btn__rest {
+    display: none;
+  }
+}
+
+.wish-card__footer .notify-btn__rest {
+  display: none;
+}
+
+.product-card__add.notify-btn {
+  background: var(--primary);
+  font-size: 13px;
+  opacity: 1;
+  transform: none;
+}
+
+.product-card__add.notify-btn:hover:not(:disabled) {
+  background: var(--primary-dark);
+}
+
+.product-card__add.notify-btn.is-waiting {
+  background: var(--success);
+}
+
+.btn.notify-btn.is-waiting {
+  border-color: transparent;
+  background: rgba(22, 163, 74, 0.12);
+  box-shadow: none;
+  color: var(--success);
+}
+
+.pdp__notify {
+  margin-top: 12px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.pdp__notify a {
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.pdp__notify a:hover {
+  text-decoration: underline;
+}
+
+/* ---------- Dialog ---------- */
+
+.notify-modal {
+  display: grid;
+  gap: 18px;
+}
+
+.notify-modal__product {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.notify-modal__product img,
+.notify-modal__noimg {
+  flex: 0 0 auto;
+  width: 84px;
+  height: 84px;
+  border-radius: 12px;
+  background: var(--surface);
+  object-fit: cover;
+}
+
+.notify-modal__noimg,
+.stock-row__noimg {
+  display: grid;
+  place-items: center;
+  color: var(--light);
+}
+
+.notify-modal__product > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.notify-modal__product small,
+.stock-row__info small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.notify-modal__product strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.notify-modal__product .stock-tag {
+  margin-top: 2px;
+}
+
+.notify-modal .field__control input:read-only {
+  text-overflow: ellipsis;
+  cursor: default;
+}
+
+.qa-dialog .notify-modal__note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* The dialog's own grey text colour would win otherwise. */
+.qa-dialog .notify-modal .field__error {
+  color: var(--danger);
+}
+
+/* ---------- Account page ---------- */
+
+.stock-list {
+  display: grid;
+  gap: 12px;
+}
+
+.stock-row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.stock-row__photo img,
+.stock-row__noimg {
+  display: block;
+  width: 84px;
+  height: 84px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  object-fit: cover;
+}
+
+.stock-row__noimg {
+  display: grid;
+}
+
+.stock-row__info {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.stock-row__info h3 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.stock-row__info h3 a:hover {
+  color: var(--primary);
+}
+
+.stock-row__price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.stock-row__price strong {
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.stock-row__date {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.stock-row__date svg {
+  margin-right: 3px;
+  vertical-align: -2px;
+}
+
+.stock-row__side {
+  display: grid;
+  justify-items: end;
+  gap: 12px;
+}
+
+.stock-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .notify-btn__rest {
+    display: none;
+  }
+
+  .pdp__buy.pdp__buy--notify {
+    grid-template-columns: minmax(0, 1fr) 52px;
+  }
+
+  .stock-row {
+    grid-template-columns: 72px minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .stock-row__photo img,
+  .stock-row__noimg {
+    width: 72px;
+    height: 72px;
+  }
+
+  .stock-row__side {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+}

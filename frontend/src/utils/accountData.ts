@@ -25,7 +25,7 @@ export const EXPORT_CATEGORIES = [
   'Saved delivery addresses',
   'Orders, packages and their tracking',
   'Payments and refunds (no card details: orders are cash on delivery)',
-  'Wishlist, recent searches and followed shops',
+  'Wishlist, recent searches, followed shops and back-in-stock requests',
   'Your reviews and messages with shops',
   'Notifications and coupons',
   'Security: two-step sign-in and signed-in devices',

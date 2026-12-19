@@ -40,6 +40,7 @@ import testimonialRoutes from './routes/testimonialRoutes.js';
 import uploadRoutes from './routes/uploadRoutes.ts';
 import userRoutes from './routes/userRoutes.ts';
 import wishlistRoutes from './routes/wishlistRoutes.ts';
+import stockNotificationRoutes from './routes/stockNotificationRoutes.ts';
 
 const app = express();
 
@@ -85,6 +86,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/wishlist', wishlistRoutes);
+app.use('/api/stock-notifications', stockNotificationRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/coupons', couponRoutes);

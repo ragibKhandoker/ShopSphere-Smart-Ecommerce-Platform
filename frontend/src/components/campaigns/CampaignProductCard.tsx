@@ -6,6 +6,7 @@ import type { CampaignProductView } from '../../types/campaign.ts';
 import { notOrderable } from '../../utils/availability.ts';
 import { formatPrice } from '../../utils/format.js';
 import { fluidImg } from '../../utils/image.js';
+import NotifyMeButton from '../stock/NotifyMeButton.tsx';
 import CampaignStockBar from './CampaignStockBar.tsx';
 
 const SIZES = '(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 260px';
@@ -62,15 +63,19 @@ export default function CampaignProductCard({ item, upcoming }: CampaignProductC
           item.maxPerCustomer !== null && <p className="cpc__hint">Limit {item.maxPerCustomer} per customer</p>
         )}
         <CampaignStockBar allocated={item.allocated} remaining={item.remaining} soldOut={item.soldOut} />
-        <button
-          type="button"
-          className={`btn btn--sm ${upcoming ? 'btn--ghost' : 'btn--primary'} cpc__add ${added ? 'is-added' : ''}`}
-          onClick={onAdd}
-          disabled={outOfStock || blocked !== null}
-        >
-          {added ? <Check size={15} /> : upcoming ? <ShoppingBag size={15} /> : <Zap size={15} />}
-          <span>{blocked ?? (outOfStock ? 'Out of stock' : added ? 'Added' : upcoming ? `Buy now at ${formatPrice(item.regularPrice)}` : saleOver ? 'Add at regular price' : 'Add to cart')}</span>
-        </button>
+        {outOfStock && !blocked ? (
+          <NotifyMeButton product={product} className="btn btn--sm btn--primary cpc__add" iconSize={15} compact />
+        ) : (
+          <button
+            type="button"
+            className={`btn btn--sm ${upcoming ? 'btn--ghost' : 'btn--primary'} cpc__add ${added ? 'is-added' : ''}`}
+            onClick={onAdd}
+            disabled={blocked !== null}
+          >
+            {added ? <Check size={15} /> : upcoming ? <ShoppingBag size={15} /> : <Zap size={15} />}
+            <span>{blocked ?? (added ? 'Added' : upcoming ? `Buy now at ${formatPrice(item.regularPrice)}` : saleOver ? 'Add at regular price' : 'Add to cart')}</span>
+          </button>
+        )}
       </div>
     </article>
   );

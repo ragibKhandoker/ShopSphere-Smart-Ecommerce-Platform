@@ -35,6 +35,10 @@ export default function PrivacyPolicyPage() {
             approximate location, so we can alert you to sign-ins you don’t recognise and let you sign other devices out.
           </li>
           <li><strong>Your activity:</strong> wishlist, followed stores and, when signed in, recent searches.</li>
+          <li>
+            <strong>Back-in-stock requests:</strong> the email address you give us and the product, also without an account. We
+            send one email, and delete the request 180 days after it was sent or cancelled.
+          </li>
         </ul>
       </section>
 

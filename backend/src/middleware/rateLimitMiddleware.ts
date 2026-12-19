@@ -193,6 +193,17 @@ export const wishlistWriteLimiter = limiter(
   'Too many wishlist changes from this network. Please wait a few minutes and try again.',
 );
 
+/**
+ * POST /api/stock-notifications/subscribe: 30 per account, or per IP for guests, per 15 minutes. Goes after
+ * optionalAuth.
+ */
+export const stockSubscribeLimiter = limiter(
+  'STOCK_NOTIFICATION_RATE_LIMIT',
+  30,
+  'Too many notification requests in a short time. Please wait a few minutes and try again.',
+  { keyGenerator: (req) => (req as Request & { user?: { id: string } }).user?.id ?? ipKeyGenerator(req.ip ?? '') },
+);
+
 /** POST /api/search/events: 100 searches of guests per IP per 15 minutes. */
 export const searchEventLimiter = limiter(
   'SEARCH_EVENT_RATE_LIMIT',

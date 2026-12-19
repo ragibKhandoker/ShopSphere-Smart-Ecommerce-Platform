@@ -69,6 +69,7 @@ message limits (docs/CHAT.md, docs/NOTIFICATIONS.md).
 | `POST /api/admin/account-deletions/:id/retry` | 30 / 15 min | account | `DELETION_RETRY_RATE_LIMIT` |
 | Products / categories / brands (write) | 120 / 15 min | IP | `PRODUCT_WRITE_RATE_LIMIT`, `CATEGORY_WRITE_RATE_LIMIT`, `BRAND_WRITE_RATE_LIMIT` |
 | Wishlist (write) | 300 / 15 min | IP | `WISHLIST_WRITE_RATE_LIMIT` |
+| `POST /api/stock-notifications/subscribe` (docs/STOCK_NOTIFICATIONS.md) | 30 / 15 min | account; IP for guests | `STOCK_NOTIFICATION_RATE_LIMIT` |
 | Reviews, shop settings, seller orders, notifications, chat, admin actions | see `.env.example` | account | `*_RATE_LIMIT` |
 
 Why these numbers:

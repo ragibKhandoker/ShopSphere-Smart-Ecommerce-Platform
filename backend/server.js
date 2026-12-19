@@ -15,6 +15,7 @@ import { sendsHere, startEmailWorker } from './src/services/emailService.ts';
 import { addMissingFulfillments } from './src/services/fulfillments.ts';
 import { finishRestocks } from './src/services/inventory.ts';
 import { queueMissedOrderEmails } from './src/services/orderNotifications.ts';
+import { sweepRestocks } from './src/services/stockNotifications.ts';
 import { resumeWelcomes } from './src/services/welcome.ts';
 import { ensureAdminAccount } from './src/services/adminAccount.ts';
 import { backfillLastLogins } from './src/services/adminUsers.ts';
@@ -89,9 +90,10 @@ const start = async () => {
       // Sign-up codes go out by email: say right away if SMTP isn't usable.
       verifyMailer();
       // Retries failed emails and sends the ones a restart left waiting. Also puts back in stock what a
-      // cancellation couldn't, if the server stopped halfway. With EMAIL_WORKER=separate the emails are
+      // cancellation couldn't, if the server stopped halfway, and emails the customers waiting for a product
+      // that came back without anybody noticing (docs/STOCK_NOTIFICATIONS.md). With EMAIL_WORKER=separate the emails are
       // sent by `npm run email:worker` instead, and this server only queues them.
-      const stopEmails = startEmailWorker(() => Promise.all([queueMissedOrderEmails(), resumeWelcomes(), finishRestocks()]), {
+      const stopEmails = startEmailWorker(() => Promise.all([queueMissedOrderEmails(), resumeWelcomes(), finishRestocks().then(sweepRestocks)]), {
         send: sendsHere(),
       });
       console.log(` ➜  Emails:      ${sendsHere() ? 'sent by this server, in the background' : 'queued here, sent by the email worker'}`);

@@ -68,6 +68,8 @@ type CatalogCode =
   | 'PRODUCT_NOT_FOUND'
   | 'INVALID_PRODUCT_ID'
   | 'PRODUCT_UNAVAILABLE'
+  | 'PRODUCT_IN_STOCK' // 409: nothing to wait for (stock notifications)
+  | 'STOCK_NOTIFICATION_LIMIT' // 409
   | 'PRICE_CHANGED' // with `prices`
   | 'DUPLICATE_SKU'
   | 'EDIT_CONFLICT'

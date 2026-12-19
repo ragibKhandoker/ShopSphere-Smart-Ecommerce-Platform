@@ -18,7 +18,8 @@ export type EmailType =
   | 'welcome'
   | 'security'
   | 'account_data'
-  | 'account_closure';
+  | 'account_closure'
+  | 'back_in_stock';
 
 /**
  * pending: waiting to be sent (also between tries). sending: being sent right now. sent: the mail server

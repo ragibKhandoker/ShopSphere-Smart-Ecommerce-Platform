@@ -17,6 +17,7 @@ export const EMAIL_TYPE_LABELS: Record<EmailType, string> = {
   security: 'Security alert',
   account_data: 'Account data',
   account_closure: 'Account closure',
+  back_in_stock: 'Back in stock',
 };
 
 /** The four the customer gets about an order come first. */

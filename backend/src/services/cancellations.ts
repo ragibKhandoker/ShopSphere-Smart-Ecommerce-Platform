@@ -22,6 +22,7 @@ import { releaseCoupon } from './coupons.ts';
 import { asItWas, CHANGED_MEANWHILE, MAX_TRIES, orderStatusOf, sellerKey, stepsTo, type FulfillmentRecord, type OrderRecord } from './fulfillments.ts';
 import { restock } from './inventory.ts';
 import { queueOrderEmails, reasonText } from './orderNotifications.ts';
+import { announceRestock } from './stockNotifications.ts';
 
 // Cancelling orders or some of their items, by the customer, a seller or an admin (docs/CANCELLATIONS.md).
 //
@@ -212,17 +213,25 @@ const cancelLines = async (orderId: string, requestId: string | undefined, decid
     }
 
     const { update, all } = changesFor(order, plan, cancellationId, new Date());
+    let back: Id[] = [];
     const saved = await together(async (session) => {
       const { modifiedCount } = await Order.updateOne(asItWas(order), update, { session });
       if (!modifiedCount) return false;
       const restocked = restock(order._id, cancellationId, session);
       // Without a transaction the order is cancelled now, whatever happens next: finishRestocks() tries again.
-      await (session ? restocked : restocked.catch((err: Error) => console.error(`[stock] cancellation ${cancellationId} not finished:`, err.message)));
+      back = await (session
+        ? restocked
+        : restocked.catch((err: Error) => {
+            console.error(`[stock] cancellation ${cancellationId} not finished:`, err.message);
+            return [];
+          }));
       if (all && order.couponCode) await releaseCoupon(order.couponCode, order._id, session);
       return true;
     });
     if (!saved) continue;
     void queueOrderEmails(order._id);
+    // Sold out until now: the customers waiting for it are emailed, in the background.
+    void announceRestock(back);
     return { orderId: order._id };
   }
   return refused(CHANGED_MEANWHILE);

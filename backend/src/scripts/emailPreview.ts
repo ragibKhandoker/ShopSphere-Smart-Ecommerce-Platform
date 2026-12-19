@@ -66,6 +66,7 @@ const samples: Record<string, RenderedEmail> = {
   orderConfirmation: renderEmail('orderConfirmation', order),
   orderConfirmationFreeDelivery: renderEmail('orderConfirmation', { ...order, shippingDiscount: 60, couponCode: 'FREESHIP', sellerNote: 'Please pack the watch carefully.\nCall me before delivery.' }),
   orderConfirmationCoupon: renderEmail('orderConfirmation', { ...order, discount: 500, couponCode: coupon.code, total: 19640 }),
+  backInStock: renderEmail('backInStock', { name, productId: order.orderId, title: order.items[0].title, image: order.items[0].image ?? '', subscription: order.orderId, round: 1 }),
   newOrderForSeller: renderEmail('newOrder', {
     name: 'Karim',
     orderId: order.orderId,

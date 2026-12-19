@@ -16,6 +16,7 @@ import StoreFollow from '../models/StoreFollow.ts';
 import Subscriber from '../models/Subscriber.js';
 import User from '../models/User.js';
 import UserDevice from '../models/UserDevice.ts';
+import StockNotification from '../models/StockNotification.ts';
 import Wishlist from '../models/Wishlist.ts';
 import { toCsv, type CsvValue } from '../utils/csv.ts';
 import { describeDevice } from '../utils/userAgent.ts';
@@ -70,6 +71,8 @@ export interface AccountData {
     wishlist: Record<string, unknown>[];
     recentSearches: Record<string, unknown>[];
     followedStores: Record<string, unknown>[];
+    /** Products the person asked to be emailed about when they are back in stock. */
+    stockNotifications: Record<string, unknown>[];
     /** Products viewed or put in the cart, for the For You shelf (only kept with analytics consent). */
     browsingHistory: Record<string, unknown>[];
   };
@@ -98,7 +101,7 @@ export const collectAccountData = async (userId: string | Id, format: DataExport
     return rows;
   };
 
-  const [orders, wishlist, searches, follows, reviews, notifications, coupons, usages, devices, subscriber, closures, interactions, questions] = await Promise.all([
+  const [orders, wishlist, searches, follows, reviews, notifications, coupons, usages, devices, subscriber, closures, interactions, questions, stockRequests] = await Promise.all([
     Order.find({ user: id }).sort({ createdAt: -1 }).limit(MAX_ROWS + 1).lean() as unknown as Promise<Doc[]>,
     Wishlist.findOne({ userId: id }).lean() as unknown as Promise<{ items: { productId: Id; addedAt: Date }[] } | null>,
     RecentSearch.find({ userId: id }).sort({ searchedAt: -1 }).lean() as unknown as Promise<Doc[]>,
@@ -112,6 +115,7 @@ export const collectAccountData = async (userId: string | Id, format: DataExport
     AccountDeletion.find({ user: id }).sort({ requestedAt: -1 }).lean() as unknown as Promise<Doc[]>,
     ProductInteraction.find({ user: id }).sort({ at: -1 }).limit(MAX_ROWS + 1).lean() as unknown as Promise<Doc[]>,
     ProductQuestion.find({ customer: id }).sort({ createdAt: -1 }).limit(MAX_ROWS + 1).lean() as unknown as Promise<Doc[]>,
+    StockNotification.find({ user: id }).sort({ createdAt: -1 }).limit(MAX_ROWS + 1).lean() as unknown as Promise<Doc[]>,
   ]);
 
   // Names of the products and shops mentioned, read once.
@@ -178,6 +182,14 @@ export const collectAccountData = async (userId: string | Id, format: DataExport
         const shop = shopById.get(String(f.seller));
         return { shopName: shop?.shopName ?? '(closed shop)', storeAddress: shop?.slug ? `/store/${shop.slug}` : '', followedAt: iso(f.createdAt) };
       }),
+      stockNotifications: capped('stockNotifications', stockRequests).map((s) => ({
+        productId: String(s.product),
+        product: str(s.productTitle),
+        email: str(s.email),
+        status: str(s.status),
+        askedAt: iso(s.createdAt),
+        notifiedAt: iso(s.notifiedAt),
+      })),
       browsingHistory: capped('browsingHistory', interactions).map((i) => {
         const p = productById.get(String(i.product));
         return { productId: String(i.product), product: p ? str(p.title) : '(no longer available)', action: i.type === 'cart' ? 'Added to cart' : 'Viewed', at: iso(i.at) };
@@ -442,6 +454,7 @@ export const csvFiles = (data: AccountData): ZipEntry[] => {
     { name: 'recent_searches.csv', data: csvOf(data.shoppingActivity.recentSearches, ['keyword', 'searchedAt']) },
     { name: 'browsing_history.csv', data: csvOf(data.shoppingActivity.browsingHistory, ['productId', 'product', 'action', 'at']) },
     { name: 'followed_stores.csv', data: csvOf(data.shoppingActivity.followedStores, ['shopName', 'storeAddress', 'followedAt']) },
+    { name: 'stock_notifications.csv', data: csvOf(data.shoppingActivity.stockNotifications, ['productId', 'product', 'email', 'status', 'askedAt', 'notifiedAt']) },
     { name: 'reviews.csv', data: csvOf(data.reviews, ['productId', 'product', 'rating', 'comment', 'writtenAt', 'updatedAt']) },
     { name: 'product_questions.csv', data: csvOf(data.productQuestions, ['productId', 'product', 'question', 'askedAt', 'status', 'answer', 'answeredAt', 'hiddenByModerator']) },
     { name: 'notifications.csv', data: csvOf(data.notifications, ['type', 'category', 'title', 'message', 'orderNumber', 'receivedAt', 'readAt']) },

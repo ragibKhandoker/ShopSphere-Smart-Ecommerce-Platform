@@ -381,3 +381,14 @@ export const answerNotice = ({ productId, title, by, answer }: { productId: stri
   link: `/product/${productId}#questions`,
   product: productId,
 });
+
+// ---------- Back in stock (docs/STOCK_NOTIFICATIONS.md) ----------
+
+/** To a customer who asked to be told: the product can be bought again. The email says the same. */
+export const backInStockNotice = ({ productId, title }: { productId: string; title: string }): Notice => ({
+  type: 'back_in_stock',
+  title: 'Back in stock',
+  message: `“${short(title, 90)}” is available again. Order it before it sells out.`,
+  link: `/product/${productId}`,
+  product: productId,
+});

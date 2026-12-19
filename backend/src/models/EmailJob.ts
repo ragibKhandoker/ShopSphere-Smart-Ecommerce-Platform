@@ -30,6 +30,8 @@ const emailJobSchema = new mongoose.Schema(
     order: { type: mongoose.Schema.Types.ObjectId, ref: 'Order' },
     orderNumber: { type: String },
     subject: { type: String, maxlength: 300 },
+    // One of many at once (back in stock): waits until the emails people expect right away are sent.
+    bulk: { type: Boolean },
     status: { type: String, enum: EMAIL_JOB_STATUSES, default: 'pending' },
     attempts: { type: Number, default: 0 },
     nextAttemptAt: { type: Date, default: Date.now },
@@ -46,6 +48,7 @@ const emailJobSchema = new mongoose.Schema(
 );
 
 emailJobSchema.index({ status: 1, nextAttemptAt: 1 });
+emailJobSchema.index({ status: 1, bulk: 1, nextAttemptAt: 1 });
 emailJobSchema.index({ createdAt: 1 }, { expireAfterSeconds: KEEP_DAYS * 24 * 60 * 60 });
 // The admin's email log: by status and type, newest first; one order's or one account's emails.
 emailJobSchema.index({ status: 1, type: 1, createdAt: -1 });

@@ -8,9 +8,11 @@ import ProductQuestions from '../components/questions/ProductQuestions.tsx';
 import ProductCampaignBox from '../components/campaigns/ProductCampaignBox.tsx';
 import ProductRecommendations from '../components/recommendations/ProductRecommendations.tsx';
 import Rating from '../components/product/Rating.jsx';
+import NotifyMeButton from '../components/stock/NotifyMeButton.tsx';
 import WishlistButton from '../components/wishlist/WishlistButton.tsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useShop } from '../context/ShopContext.tsx';
+import { useStockNotify } from '../context/StockNotifyContext.tsx';
 import useApi from '../hooks/useApi.js';
 import { notOrderable } from '../utils/availability.ts';
 import { brandUrl } from '../utils/brands.ts';
@@ -26,12 +28,27 @@ const MAX_QTY = 10;
 export default function ProductPage() {
   const { id } = useParams();
   const { addToCart, setCartOpen } = useShop();
-  const { initializing } = useAuth();
+  const { initializing, user } = useAuth();
+  const { isBack, isWaiting, forget } = useStockNotify();
   const [qty, setQty] = useState(1);
 
   // Goes up when a flash sale on this product ends while the page is open: the product is loaded again.
   const [version, setVersion] = useState(0);
   const { data: product, loading, error } = useApi(() => api.getProduct(id), [id, version]);
+
+  // "Notify me" was pressed, but the product turned out to be back: show it as it is now.
+  const back = isBack(id);
+  useEffect(() => {
+    if (!back) return;
+    setVersion((v) => v + 1);
+    forget(id);
+  }, [back, forget, id]);
+
+  // In stock again: should it sell out later, the button asks anew.
+  const buyable = product?.stock > 0 ? product.id : null;
+  useEffect(() => {
+    if (buyable) forget(buyable);
+  }, [buyable, forget]);
 
   useEffect(() => {
     setQty(1);
@@ -169,34 +186,54 @@ export default function ProductPage() {
 
           {product.description && <p className="pdp__lead">{product.description}</p>}
 
-          <div className="pdp__buy">
-            <div className="qty" role="group" aria-label="Quantity">
-              <button
-                type="button"
-                onClick={() => setQty((q) => Math.max(1, q - 1))}
-                disabled={qty <= 1}
-                aria-label="Decrease quantity"
-              >
-                <Minus size={16} />
+          {/* Sold out: an email when it is back, in the place of the buy buttons. */}
+          {product.stock <= 0 && !blocked ? (
+            <>
+              <div className="pdp__buy pdp__buy--notify">
+                <NotifyMeButton product={product} className="btn btn--primary btn--lg" />
+                <WishlistButton product={product} className="pdp__wish" size={20} />
+              </div>
+              <p className="pdp__notify" role="status">
+                {isWaiting(product.id) ? (
+                  <>
+                    We’ll email you as soon as this product is back in stock.{' '}
+                    {user && user.role !== 'admin' && <Link to="/account/stock-notifications">Manage notifications</Link>}
+                  </>
+                ) : (
+                  'This product is sold out right now. We can send you one email when it’s back.'
+                )}
+              </p>
+            </>
+          ) : (
+            <div className="pdp__buy">
+              <div className="qty" role="group" aria-label="Quantity">
+                <button
+                  type="button"
+                  onClick={() => setQty((q) => Math.max(1, q - 1))}
+                  disabled={qty <= 1}
+                  aria-label="Decrease quantity"
+                >
+                  <Minus size={16} />
+                </button>
+                <span aria-live="polite">{qty}</span>
+                <button
+                  type="button"
+                  onClick={() => setQty((q) => Math.min(maxQty, q + 1))}
+                  disabled={qty >= maxQty}
+                  aria-label="Increase quantity"
+                >
+                  <Plus size={16} />
+                </button>
+              </div>
+              <button type="button" className="btn btn--primary btn--lg" onClick={onAdd} disabled={!inStock}>
+                Add to cart
               </button>
-              <span aria-live="polite">{qty}</span>
-              <button
-                type="button"
-                onClick={() => setQty((q) => Math.min(maxQty, q + 1))}
-                disabled={qty >= maxQty}
-                aria-label="Increase quantity"
-              >
-                <Plus size={16} />
+              <button type="button" className="btn btn--accent btn--lg" onClick={onBuyNow} disabled={!inStock}>
+                Buy now
               </button>
+              <WishlistButton product={product} className="pdp__wish" size={20} />
             </div>
-            <button type="button" className="btn btn--primary btn--lg" onClick={onAdd} disabled={!inStock}>
-              Add to cart
-            </button>
-            <button type="button" className="btn btn--accent btn--lg" onClick={onBuyNow} disabled={!inStock}>
-              Buy now
-            </button>
-            <WishlistButton product={product} className="pdp__wish" size={20} />
-          </div>
+          )}
 
           <ul className="pdp__service">
             <li>

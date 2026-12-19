@@ -100,6 +100,7 @@ export const actionLabel = ({ type, category, link, details }: Notification): st
   if (type === 'new_message') return 'Open chat';
   if (type === 'new_question') return 'Answer question';
   if (type === 'question_answered') return 'See answer';
+  if (type === 'back_in_stock') return 'Shop now';
   if (type === 'product_deleted') return 'View products';
   if (category === 'products' && link.startsWith('/seller/products/')) return 'View product';
   if (link === '/seller') return 'Open Seller Center';

@@ -31,6 +31,8 @@ export type NotificationType =
   | 'product_deleted'
   | 'low_stock'
   | 'out_of_stock'
+  // a product the customer asked to hear about (POST /stock-notifications/subscribe)
+  | 'back_in_stock'
   // account
   | 'profile_updated'
   | 'email_verified'

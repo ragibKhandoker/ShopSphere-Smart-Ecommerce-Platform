@@ -60,6 +60,7 @@ const LOOKS: Record<NotificationType, [LucideIcon, Tone]> = {
   product_deleted: [Trash2, 'danger'],
   low_stock: [Boxes, 'warning'],
   out_of_stock: [PackageX, 'danger'],
+  back_in_stock: [PackageCheck, 'success'],
   profile_updated: [UserRound, 'info'],
   email_verified: [MailCheck, 'success'],
   security_alert: [ShieldAlert, 'warning'],

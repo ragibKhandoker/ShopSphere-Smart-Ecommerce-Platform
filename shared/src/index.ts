@@ -29,3 +29,4 @@ export type * from './homepage.ts';
 export type * from './recommendation.ts';
 export type * from './question.ts';
 export type * from './campaign.ts';
+export type * from './stockNotification.ts';

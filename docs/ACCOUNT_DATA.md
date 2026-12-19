@@ -38,7 +38,7 @@ Signed-in users can download a copy of their data and close their account from
 - profile and addresses
 - orders (with packages, tracking and cancellations)
 - payments and refunds
-- wishlist, recent searches and followed shops
+- wishlist, recent searches, followed shops and back-in-stock requests
 - reviews and messages with shops
 - notifications and coupons
 - two-step sign-in and devices
@@ -116,7 +116,7 @@ The deletion runs these steps in order. Each step is recorded on the request and
 | --- | --- |
 | `sessions` | refresh tokens and devices deleted |
 | `security` | two-step codes, password resets, email verifications, unfinished sign-ups deleted |
-| `shopping` | wishlist, recent searches, followed shops, unused personal coupons, newsletter subscription deleted |
+| `shopping` | wishlist, recent searches, followed shops, back-in-stock requests, unused personal coupons, newsletter subscription deleted |
 | `reviews` | the user's reviews deleted one by one, so product ratings are recalculated |
 | `messages` | open conversations closed; the shop keeps its messages, shown from "Deleted user" |
 | `notifications` | deleted |

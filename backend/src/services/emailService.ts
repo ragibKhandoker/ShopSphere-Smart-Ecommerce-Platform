@@ -3,6 +3,7 @@ import { isMailConfigured, sendMail } from '../config/mailer.ts';
 import EmailJob from '../models/EmailJob.ts';
 import { EMAIL_RE } from '../validators/commonValidator.ts';
 import { EMAIL_TEMPLATES, emailTypeOf, renderEmail, type EmailData, type EmailTemplate } from '../views/emails/index.ts';
+import { hookFor } from './emailHooks.ts';
 
 // Sends the emails that tell people something happened (welcome, orders, security alerts).
 //
@@ -54,6 +55,8 @@ interface QueueInput<T extends EmailTemplate> {
   user?: Id;
   order?: Id;
   orderNumber?: string;
+  /** One of many sent at once: other emails go first. */
+  bulk?: boolean;
 }
 
 /** EMAIL_WORKER=separate: this process only queues; `npm run email:worker` sends. */
@@ -72,13 +75,13 @@ const subjectOf = <T extends EmailTemplate>(template: T, data: EmailData<T>) => 
  * Saves an email to be sent in the background. Never throws: what the email is about (an order, a
  * new password) has already happened and must not fail because of it. Returns false if it wasn't saved.
  */
-export const queueEmail = async <T extends EmailTemplate>({ key, to, template, data, user, order, orderNumber }: QueueInput<T>) => {
+export const queueEmail = async <T extends EmailTemplate>({ key, to, template, data, user, order, orderNumber, bulk }: QueueInput<T>) => {
   if (!EMAIL_RE.test(to)) {
     console.error(`[email] ${template} not queued: invalid address`);
     return false;
   }
   try {
-    await EmailJob.create({ key, to, template, type: emailTypeOf(template, data), data, user, order, orderNumber, subject: subjectOf(template, data) });
+    await EmailJob.create({ key, to, template, type: emailTypeOf(template, data), data, user, order, orderNumber, bulk, subject: subjectOf(template, data) });
   } catch (err) {
     // Already queued or sent: exactly what the key is for.
     if ((err as { code?: number }).code === 11000) return true;
@@ -99,7 +102,7 @@ const claimJob = async (now: Date) =>
       ],
     },
     { $set: { status: 'sending', lockedUntil: new Date(now.getTime() + LOCK_MS), lastAttemptAt: now }, $inc: { attempts: 1 } },
-    { sort: { nextAttemptAt: 1 }, returnDocument: 'after' },
+    { sort: { bulk: 1, nextAttemptAt: 1 }, returnDocument: 'after' },
   ).lean()) as Job | null;
 
 interface SmtpError extends Error {
@@ -117,11 +120,15 @@ const isPermanent = (err: SmtpError) =>
   !err.message.includes('5.4.5');
 
 // A sent email's contents are removed. A failed one keeps them, so an admin can send it again (retryEmailJob).
-const finish = (job: Job, status: 'sent' | 'failed', extra: Record<string, unknown>) =>
-  EmailJob.updateOne(
+// What waits for the outcome is told first (services/emailHooks.ts): after a crash in between it is told again.
+const finish = async (job: Job, status: 'sent' | 'failed', extra: Record<string, unknown>) => {
+  const hook = hookFor(job.template);
+  if (hook && job.data) await (status === 'sent' ? hook.sent(job.data) : hook.failed(job.data, String(extra.lastError ?? '')));
+  await EmailJob.updateOne(
     { _id: job._id },
     { $set: { status, ...extra }, $unset: status === 'sent' ? { data: 1, lockedUntil: 1 } : { lockedUntil: 1 } },
   );
+};
 
 const deliver = async (job: Job, now: Date) => {
   const label = `[email] ${job.template} to ${maskEmail(job.to)}`;
@@ -132,6 +139,13 @@ const deliver = async (job: Job, now: Date) => {
   if (now.getTime() - (job.retriedAt ?? job.createdAt).getTime() > STALE_MS || job.attempts > MAX_EMAIL_ATTEMPTS) {
     await finish(job, 'failed', { lastError: 'Too old to send' });
     return console.error(`${label} given up: too old`);
+  }
+
+  // Cancelled, or not true any more since it was queued: gone without being sent.
+  const hook = hookFor(job.template);
+  if (hook && job.data && !(await hook.stillNeeded(job.data))) {
+    await EmailJob.deleteOne({ _id: job._id });
+    return;
   }
 
   let message;

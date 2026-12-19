@@ -7,6 +7,7 @@ import { notOrderable } from '../../utils/availability.ts';
 import type { CardBadge } from '../../utils/homepage.ts';
 import { formatPrice } from '../../utils/format.js';
 import { fluidImg } from '../../utils/image.js';
+import NotifyMeButton from '../stock/NotifyMeButton.tsx';
 import WishlistButton from '../wishlist/WishlistButton.tsx';
 
 // Card width: half the screen on phones, a third on tablets, ~260px on desktop.
@@ -48,8 +49,9 @@ export default function ProductCard({ product, showStock = false, showAvailabili
   // One label at most, so the photo stays clean.
   // A running flash sale wins over every other label: its price is on the card.
   const flash = product.campaign && !product.campaign.soldOut ? product.campaign : null;
-  const label = flash ? 'Flash Sale' : badge !== undefined ? (badge?.label ?? null) : product.isNewArrival ? 'New' : product.isBestSeller ? 'Best seller' : null;
-  const labelClass = flash ? 'is-flash' : badge ? `is-${badge.tone}` : label === 'New' ? 'is-new' : '';
+  const waitable = soldOut && !blocked;
+  const label = waitable ? 'Out of stock' : flash ? 'Flash Sale' : badge !== undefined ? (badge?.label ?? null) : product.isNewArrival ? 'New' : product.isBestSeller ? 'Best seller' : null;
+  const labelClass = waitable ? 'is-out' : flash ? 'is-flash' : badge ? `is-${badge.tone}` : label === 'New' ? 'is-new' : '';
 
   return (
     <article className="product-card">
@@ -68,16 +70,17 @@ export default function ProductCard({ product, showStock = false, showAvailabili
 
         <WishlistButton product={product} className="product-card__wish" />
 
-        {/* Add to cart on the photo: slides up on hover (always shown on touch screens). */}
-        {!footer && (
+        {/* Add to cart on the photo: slides up on hover (always shown on touch screens). Sold out: "Notify me" instead. */}
+        {!footer && waitable && <NotifyMeButton product={product} className="product-card__add" iconSize={16} compact />}
+        {!footer && !waitable && (
           <button
             type="button"
             className={`product-card__add ${added ? 'is-added' : ''}`}
             onClick={onAdd}
-            disabled={soldOut || blocked !== null}
+            disabled={blocked !== null}
           >
             {added ? <Check size={16} /> : <ShoppingBag size={16} />}
-            <span>{blocked ?? (soldOut ? 'Sold out' : added ? 'Added to cart' : 'Add to cart')}</span>
+            <span>{blocked ?? (added ? 'Added to cart' : 'Add to cart')}</span>
           </button>
         )}
       </div>

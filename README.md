@@ -87,6 +87,12 @@ forms follow it. Rules and full API: [docs/CATEGORIES.md](docs/CATEGORIES.md).
 them at `/admin/brands`. Products added before this list: run `npm run create-brands` in `backend` once. Rules and full
 API: [docs/BRANDS.md](docs/BRANDS.md).
 
+## Back-in-stock notifications
+
+Sold-out products show **Notify Me When Available**, for customers and guests. When the stock goes from 0 to something,
+everyone waiting gets one email automatically. Customers see their requests at `/account/stock-notifications`. How it
+works and full API: [docs/STOCK_NOTIFICATIONS.md](docs/STOCK_NOTIFICATIONS.md).
+
 ## Search
 
 Product suggestions while typing, recent searches (in the account, or in the browser for guests) and popular searches
@@ -221,6 +227,8 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | GET    | `/api/wishlist`          | 🔒 Own saved products: `sortBy`, `sortOrder`, `page`, `limit`         |
 | POST   | `/api/wishlist/add`      | 🔒 Body: `productId`                                                  |
 | DELETE | `/api/wishlist/remove/:productId`, `/api/wishlist/clear` | 🔒 Remove one / all                   |
+| POST   | `/api/stock-notifications/subscribe` | Email when a sold-out product is back: `productId`, `email` (guests) |
+| GET    | `/api/stock-notifications/my-subscriptions` | 🔒 Own requests; `DELETE /api/stock-notifications/:id` cancels one |
 | GET    | `/api/notifications`     | 🔒 Own notifications; also `/unread-count`, `/stats`, `PATCH /:id/read`, `/:id/unread`, `/mark-all-read`, `DELETE /:id`, `/clear`: see [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md) |
 | GET    | `/api/coupons/my-coupons` | 🔒 Own coupons; `POST /api/coupons/validate` checks a code for a cart |
 | GET    | `/api/admin/coupons`     | 🔒 Admin: every coupon; `GET`, `PUT` `/settings` for the welcome coupon rules |

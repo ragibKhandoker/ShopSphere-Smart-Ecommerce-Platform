@@ -8,6 +8,7 @@ import { ChatProvider } from './context/ChatContext.tsx';
 import { ConsentProvider } from './context/ConsentContext.tsx';
 import { NotificationProvider } from './context/NotificationContext.tsx';
 import { ShopProvider } from './context/ShopContext.tsx';
+import { StockNotifyProvider } from './context/StockNotifyContext.tsx';
 import { WishlistProvider } from './context/WishlistContext.tsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
 import './styles/index.css';
@@ -20,13 +21,15 @@ createRoot(document.getElementById('root')).render(
           <AuthProvider>
             <ShopProvider>
               <WishlistProvider>
-                <NotificationProvider>
-                  <ChatProvider>
-                    <CategoryProvider>
-                      <App />
-                    </CategoryProvider>
-                  </ChatProvider>
-                </NotificationProvider>
+                <StockNotifyProvider>
+                  <NotificationProvider>
+                    <ChatProvider>
+                      <CategoryProvider>
+                        <App />
+                      </CategoryProvider>
+                    </ChatProvider>
+                  </NotificationProvider>
+                </StockNotifyProvider>
               </WishlistProvider>
             </ShopProvider>
           </AuthProvider>

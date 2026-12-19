@@ -11,7 +11,10 @@ import { skipFor } from '../validators/commonValidator.ts';
 
 type Id = mongoose.Types.ObjectId;
 
-/** Undoes a checkout that failed halfway: there is no order, so nothing to write down. */
+/**
+ * Undoes a checkout that failed halfway: there is no order, so nothing to write down. Not a restock: the stock
+ * was gone for a moment only. Someone who subscribed in that moment is found by sweepRestocks().
+ */
 export const releaseStock = (items: { product: Id | string; quantity: number }[]) =>
   Promise.all(items.map((i) => Product.updateOne({ _id: i.product }, { $inc: { stock: i.quantity, sold: -i.quantity } })));
 
@@ -58,6 +61,8 @@ const REFS_KEPT = 100;
  * Safe to repeat, also at the same moment: the product remembers the cancellation in the same write that
  * adds the stock, so a second try finds nothing to do. Inside a transaction all of it happens together
  * with the cancellation; without one, finishRestocks() completes what a crash left open.
+ *
+ * Returns the products that were sold out until now, for announceRestock() (once the transaction is saved).
  */
 export const restock = async (orderId: Id, cancellationId: Id, session?: mongoose.ClientSession) => {
   const order = await Order.findOne({ _id: orderId, 'cancellations._id': cancellationId })
@@ -65,9 +70,10 @@ export const restock = async (orderId: Id, cancellationId: Id, session?: mongoos
     .session(session ?? null)
     .lean();
   const cancellation = order?.cancellations.find((c) => c._id.equals(cancellationId));
-  if (!order || !cancellation || !order.pendingRestocks?.includes(String(cancellationId))) return;
+  if (!order || !cancellation || !order.pendingRestocks?.includes(String(cancellationId))) return [];
 
   const at = new Date();
+  const back: Id[] = [];
   // One after the other: a transaction can't do two things at once.
   for (const { product, title, seller, quantity } of cancellation.items) {
     const referenceId = `cancel:${cancellationId}:${product}`;
@@ -76,6 +82,7 @@ export const restock = async (orderId: Id, cancellationId: Id, session?: mongoos
       { $inc: { stock: quantity, sold: -quantity }, $push: { restockRefs: { $each: [referenceId], $slice: -REFS_KEPT } } },
       { returnDocument: 'before', session },
     ).lean()) as { stock: number } | null;
+    if (before && before.stock <= 0 && before.stock + quantity > 0) back.push(product);
     // Units bought at a campaign price go back to the campaign as well, the first time only (docs/CAMPAIGNS.md).
     const bought = order.items.find((i) => i.product.equals(product))?.campaign;
     if (before && bought) await releaseCampaignUnits(order.user, [{ campaignProduct: bought.campaignProduct, quantity }], session);
@@ -107,6 +114,7 @@ export const restock = async (orderId: Id, cancellationId: Id, session?: mongoos
     { $set: { 'cancellations.$.stockRestoredAt': at }, $pull: { pendingRestocks: String(cancellationId) } },
     { session, timestamps: false },
   );
+  return back;
 };
 
 /** Cancellations whose stock was never given back because the server stopped in between (only without transactions). */

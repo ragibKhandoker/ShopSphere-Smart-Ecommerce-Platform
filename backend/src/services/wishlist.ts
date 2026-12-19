@@ -88,7 +88,7 @@ export const forgetProduct = (productId: mongoose.Types.ObjectId) =>
   Wishlist.updateMany({ 'items.productId': productId }, { $pull: { items: { productId } } });
 
 /** unavailable: taken off sale (draft, archived, seller not approved). */
-const statusOf = (p: { isActive?: boolean; status?: string; availability?: string; stock?: number }): WishlistItemStatus => {
+export const statusOf = (p: { isActive?: boolean; status?: string; availability?: string; stock?: number }): WishlistItemStatus => {
   if (p.isActive === false || p.status === 'draft' || p.status === 'archived') return 'unavailable';
   if (p.availability === 'coming_soon' || p.availability === 'discontinued') return p.availability;
   return (p.stock ?? 0) > 0 ? 'available' : 'out_of_stock';

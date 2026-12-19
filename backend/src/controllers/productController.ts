@@ -26,6 +26,7 @@ import { brandPageOf, brandsInShop, resolveProductBrand } from '../services/bran
 import { loadCategoryTree } from '../services/categoryTree.ts';
 import { activeFlashDeal, listProductPage, productFacets, productFilter, productOrder, productSearch, suggestProducts } from '../services/productListing.ts';
 import { notify } from '../services/notifications.ts';
+import { announceRestock, canBeBought, forgetStockNotifications } from '../services/stockNotifications.ts';
 import { forgetProduct } from '../services/wishlist.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
 import { productJson } from '../utils/modelJson.ts';
@@ -350,6 +351,7 @@ export const updateProduct = async (req: Request, res: Reply<SaveProductResponse
   const { image: _image, sku, oldPrice, costPrice, brand: _name, brandId: _id, ...fields } = data;
   let removed: StoredImage[] = [];
   const wasOffSale = offSale(product.status);
+  const couldBeBought = canBeBought(product);
   product.set(fields);
   if (brand.error === undefined) product.set(brand.set);
   // Sent empty: the value is removed. Not sent: it stays.
@@ -379,6 +381,8 @@ export const updateProduct = async (req: Request, res: Reply<SaveProductResponse
     }
     throw err;
   }
+  // From sold out (or off sale) to available: the customers who asked are emailed, in the background.
+  if (!couldBeBought && canBeBought(product)) void announceRestock([product._id]);
   const isOffSale = offSale(product.status);
   if (changed) {
     audit(req, {
@@ -416,7 +420,7 @@ export const deleteProduct = async (req: Request, res: Reply<ApiMessage>) => {
   await product.deleteOne();
   audit(req, { action: 'product.deleted', category: 'business', status: 'WARNING', severity: 'low', description: `Product deleted: ${String(product.title)}`, resourceType: 'product', resourceId: product._id, metadata: { title: String(product.title), byRole: authUser(req).role } });
   clearRecommendationCache();
-  await forgetProduct(product._id);
+  await Promise.all([forgetProduct(product._id), forgetStockNotifications(product._id)]);
   await reportToSeller(req, product, 'deleted');
   // Photos an order still shows are kept, so order history keeps its pictures.
   await cleanupUploadedImages(images, { productId: product._id });

@@ -32,6 +32,7 @@ export const NOTIFICATION_TYPES: Record<NotificationType, NotificationCategory> 
   product_deleted: 'products',
   low_stock: 'products',
   out_of_stock: 'products',
+  back_in_stock: 'products',
   profile_updated: 'account',
   email_verified: 'account',
   security_alert: 'account',
