@@ -272,6 +272,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | `backend`  | `npm start`            | Start API                                  |
 | `backend`  | `npm run seed`         | Replace data in Atlas with the demo data   |
 | `backend`  | `npm run seed:destroy` | Delete products, categories, banners, testimonials |
+| `backend`  | `npm run add-product-slugs` | Give products from before slugs one, for readable links (`-- --dry-run` only shows them) |
 | `backend`  | `npm run create-brands` | Add a brand for every brand name products already have, and link them |
 | `backend`  | `npm run organize-categories` | Group the flat demo categories under Electronics and Fashion |
 | `backend`  | `npm test`             | Backend tests (in-memory MongoDB, never touches Atlas; temporary files go to `.tmp/`) |

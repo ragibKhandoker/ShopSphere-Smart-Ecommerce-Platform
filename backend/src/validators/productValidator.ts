@@ -20,6 +20,7 @@ import {
   onlySent,
   optionalInUrl,
   paging,
+  refuseWith,
   searchText,
   sortOrder,
   webLink,
@@ -246,9 +247,17 @@ export const updateProductRequest = (req: Request): { params: typeof inUrl; body
 // DELETE /api/products/:id and GET /api/admin/products/:id
 export const productRequest = { params: inUrl };
 
-// GET /api/products/:id   To customers, a malformed id is a product that doesn't exist.
+/** A product's id or its slug. */
+const PRODUCT_REF_RE = /^(?:[a-f\d]{24}|[a-z\d]+(?:-[a-z\d]+)*)$/;
+
+// GET /api/products/:id   An id, or the slug in shared links. To customers, a malformed one is a product that doesn't exist.
 export const productPageRequest = {
-  params: z.object({ id: idInUrl('Product not found', 'PRODUCT_NOT_FOUND', 404) }),
+  params: z.object({
+    id: z
+      .string('Product not found')
+      .toLowerCase()
+      .refine((v) => v.length <= 120 && PRODUCT_REF_RE.test(v), { error: 'Product not found', ...refuseWith('PRODUCT_NOT_FOUND', 404) }),
+  }),
 };
 
 // ---------- Lists ----------

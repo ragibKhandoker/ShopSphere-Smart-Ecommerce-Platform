@@ -194,6 +194,13 @@ export const slugify = (text, fallback = 'product') =>
     .slice(0, 80)
     .replace(/-+$/g, '') || fallback;
 
+/** If the name is taken (or is an address under /api/products) a short random tail is added. */
+export const uniqueProductSlug = async (title, id) => {
+  const base = slugify(title);
+  const taken = ['brands', 'search-suggestions'].includes(base) || (await mongoose.model('Product').exists({ slug: base, _id: { $ne: id } }));
+  return taken ? `${base}-${crypto.randomBytes(3).toString('hex')}` : base;
+};
+
 productSchema.pre('validate', async function () {
   // Keep the category id in step with the chosen slug.
   if (this.isModified('category') || !this.categoryId) {
@@ -225,12 +232,8 @@ productSchema.pre('validate', async function () {
     this.customerAlert = { v: 1, price: this.price, base: this.price, low: stockStatus !== 'in_stock' };
   }
 
-  // A unique slug, made once. If the name is taken a short random tail is added.
-  if (!this.slug) {
-    const base = slugify(this.title);
-    const taken = await mongoose.model('Product').exists({ slug: base, _id: { $ne: this._id } });
-    this.slug = taken ? `${base}-${crypto.randomBytes(3).toString('hex')}` : base;
-  }
+  // Made once: it stays when the product is renamed, so shared links keep working.
+  if (!this.slug) this.slug = await uniqueProductSlug(this.title, this._id);
 });
 
 // Only drafts and archived products may be without a photo.

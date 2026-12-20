@@ -10,7 +10,7 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": ".*(facebookexternalhit|Facebot|Twitterbot|TelegramBot|WhatsApp|LinkedInBot|Slackbot|Discordbot|Pinterestbot|redditbot|SkypeUriPreview).*"
+          "value": "(WhatsApp.*|.*(facebookexternalhit|meta-externalfetcher|Facebot|Twitterbot|TelegramBot|LinkedInBot|Slackbot|Discordbot|Pinterestbot|redditbot|SkypeUriPreview|Cardyb|Mastodon|kakaotalk-scrap|vkShare|Iframely).*)"
         }
       ],
       "destination": "/api/product-preview?id=:id"

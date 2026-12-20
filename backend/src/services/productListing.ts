@@ -1,9 +1,9 @@
 import type { ProductDeal, ProductFacets, ProductSort, SearchSuggestion, StockStatus } from '@shopsphere/shared';
 import type { PipelineStage } from 'mongoose';
-import Product, { DEFAULT_LOW_STOCK, LISTED } from '../models/Product.js';
+import Product, { DEFAULT_LOW_STOCK, LISTED, LIVE } from '../models/Product.js';
 // Customer-facing: with the campaign price while a campaign runs (docs/CAMPAIGNS.md).
 import { shopProductJson as productJson } from './campaignPricing.ts';
-import { skipFor } from '../validators/commonValidator.ts';
+import { OBJECT_ID_RE, skipFor } from '../validators/commonValidator.ts';
 import type { ProductFilterQuery } from '../validators/productValidator.ts';
 import { sumCounts, visibleSubtree, type CategoryNode, type CategoryTree } from './categoryTree.ts';
 
@@ -17,6 +17,11 @@ type Filter = Record<string, unknown>;
 type Sort = Record<string, 1 | -1>;
 
 export const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// ---------- One product ----------
+
+/** The product customers open at /product/<ref>: its id, or its slug in shared links. Both are indexed. */
+export const liveProduct = (ref: string): Filter => ({ ...(OBJECT_ID_RE.test(ref) ? { _id: ref } : { slug: ref }), ...LIVE });
 
 // ---------- Filters ----------
 

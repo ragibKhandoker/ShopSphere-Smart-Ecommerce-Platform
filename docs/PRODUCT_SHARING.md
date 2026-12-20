@@ -1,8 +1,20 @@
 # Sharing products
 
-**Share product** on the product page (`/product/<id>`) opens a dialog with Facebook, WhatsApp, X, Telegram, Email and
+**Share product** on the product page opens a dialog with Facebook, WhatsApp, X, Telegram, Email and
 **Copy link**. Guests and signed-in customers get the same public link. Nothing is sent by ShopSphere: each button opens
 the network's own page with the message filled in, and the customer sends it there.
+
+Shared links use the product's slug: `/product/samsung-galaxy-s25-ultra`. It is made once, from the first name, and stays
+when the product is renamed, so old links keep working. `/product/<id>` opens the same page, and its preview names the
+slug address as the real one.
+
+Products from before slugs existed are shared by id until they get one. Once, on each database:
+
+```bash
+cd backend
+npm run add-product-slugs -- --dry-run   # show which products would get one
+npm run add-product-slugs                # add them; can run again, existing slugs never change
+```
 
 ## What each button opens
 
@@ -29,9 +41,24 @@ When something doesn't work:
 
 Social networks' robots don't run the React app, so they would find the same empty page for every product:
 
-1. A robot asks for `https://<site>/product/<id>`. `frontend/vercel.json` knows it by its `User-Agent`.
+1. A robot asks for `https://<site>/product/<slug>`. `frontend/vercel.json` knows it by its `User-Agent`.
 2. Vercel runs `frontend/api/product-preview.js`, which asks the API for `GET /api/products/:id/link-preview`.
-3. The API answers with a small HTML page: `og:*`, `product:*` and `twitter:*` tags of that product.
+3. The API answers with a small HTML page: `og:*`, `product:*` and `twitter:*` tags of that product. It is the complete
+   first response; no JavaScript is involved.
+
+This also covers links that are copied from the address bar and pasted anywhere; the share button isn't needed.
+
+| Product | Description in the preview |
+| --- | --- |
+| Regular price | `Name \| Price: ৳1,50,000. <short description> Shop now at ShopSphere!` |
+| On sale, or in a running campaign | `Name - Now ৳1,50,000 (Previously ৳1,65,000). …` |
+| Sold out, coming soon, discontinued | The same, with `Currently out of stock.`, `Coming soon.` or `No longer available.` |
+| Without a description | `Discover product details and order online.` in its place |
+
+It has at most 200 characters; only the middle part is shortened. HTML in descriptions is taken out.
+
+Nothing is cached on our side, so a new name, price or photo is in the next preview at once (a campaign's start or end
+within `CAMPAIGN_CACHE_SECONDS`, 15 by default). It costs one indexed query.
 
 Everybody else gets the app at the same address. Drafts, archived and hidden products answer 404. If the API can't be
 reached the robot gets 503, so it tries again later instead of remembering an empty preview.
@@ -58,14 +85,17 @@ found.
 Locally, with both servers running (the dev server uses the rule from `vercel.json`):
 
 ```bash
-curl -A WhatsApp http://localhost:5173/product/<id>
+curl -A WhatsApp/2 http://localhost:5173/product/<slug>
 ```
 
-On the live site the same command must show the product's `og:title`. Then try the link in:
+On the live site the same command must show the product's `og:title`. Without `-A` (or with *View source* in a browser)
+you get the app's page, which is the same for every product: that is expected. Then try the link in:
 
-- Facebook: <https://developers.facebook.com/tools/debug/> (**Scrape Again** refreshes what it remembers)
+- Facebook: <https://developers.facebook.com/tools/debug/> (**Scrape Again** refreshes what it remembers, for Messenger too)
+- LinkedIn: <https://www.linkedin.com/post-inspector/> (inspecting also refreshes)
 - Telegram: send the link to `@WebpageBot` to refresh it
-- WhatsApp and X: paste the link in a message or post
+- WhatsApp and X: paste the link in a message or post. Neither has a refresh button; adding `?v=2` to the link makes them
+  read it as a new one
 
 Backend tests: `backend/test/productShare.test.ts`.
 
@@ -74,4 +104,7 @@ Backend tests: `backend/test/productShare.test.ts`.
 - Previews can't work for `localhost`: the networks can't reach it.
 - Networks remember previews for days, so a changed price can show late.
 - A sleeping API (Render's free plan) can take longer to wake than a robot waits: the first share may have no preview.
-- Product links contain the product's id, as all of the shop's links do.
+- Only robots named in the `User-Agent` rule get a preview. An app that isn't in it shows a plain link.
+- A photo link to another website that has since broken gives a preview without a picture. Uploaded photos don't have
+  this problem.
+- WhatsApp and X show only the first part of a description, which is why the price comes early.

@@ -27,9 +27,9 @@ import ChatWithSellerButton from '../components/chat/ChatWithSellerButton.tsx';
 const MAX_QTY = 10;
 
 // One product: photo, price, add to cart, description and highlights, then related items.
-// Data comes from GET /api/products/:id.
+// Data comes from GET /api/products/:id. The address has the product's id or, in shared links, its slug.
 export default function ProductPage() {
-  const { id } = useParams();
+  const { id: ref } = useParams();
   const { addToCart, setCartOpen } = useShop();
   const { initializing, user } = useAuth();
   const { isBack, isWaiting, forget } = useStockNotify();
@@ -37,7 +37,8 @@ export default function ProductPage() {
 
   // Goes up when a flash sale on this product ends while the page is open: the product is loaded again.
   const [version, setVersion] = useState(0);
-  const { data: product, loading, error } = useApi(() => api.getProduct(id), [id, version]);
+  const { data: product, loading, error } = useApi(() => api.getProduct(ref), [ref, version]);
+  const id = product?.id ?? ref;
 
   // "Notify me" was pressed, but the product turned out to be back: show it as it is now.
   const back = isBack(id);
@@ -55,7 +56,7 @@ export default function ProductPage() {
 
   useEffect(() => {
     setQty(1);
-  }, [id]);
+  }, [ref]);
 
   // A view, for Trending and For You (only with analytics consent; repeats within half an hour aren't
   // counted). After the sign-in is restored, so an account's view isn't counted as a guest's.
@@ -68,13 +69,13 @@ export default function ProductPage() {
   useSeo({
     title: product && `${product.title} | ShopSphere`,
     description: product && shorten(product.shortDescription || product.description, 200),
-    canonicalPath: product && productPath(product.id),
+    canonicalPath: product && productPath(product),
     image: product?.image,
     type: 'product',
   });
 
   // Also covers moving from one product to another: never show the previous one.
-  if (loading && product?.id !== id) return <ProductSkeleton />;
+  if (loading && product?.id !== ref && product?.slug !== ref) return <ProductSkeleton />;
 
   if (error || !product) {
     return (

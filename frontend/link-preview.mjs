@@ -8,8 +8,11 @@ const TIMEOUT = 20_000;
 const html = (status, body) =>
   new Response(body, { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
 
+/** A product's id, or its slug (shared links). */
+const PRODUCT_REF = /^[a-z\d]+(-[a-z\d]+)*$/i;
+
 export const productPreview = async (id, apiUrl) => {
-  if (!/^[a-f\d]{24}$/i.test(id ?? '')) return html(404, '<!DOCTYPE html><title>Product not found | ShopSphere</title>');
+  if (!id || id.length > 120 || !PRODUCT_REF.test(id)) return html(404, '<!DOCTYPE html><title>Product not found | ShopSphere</title>');
   try {
     const res = await fetch(`${apiUrl}/api/products/${id}/link-preview`, { signal: AbortSignal.timeout(TIMEOUT) });
     if (res.ok || res.status === 404) return html(res.status, await res.text());

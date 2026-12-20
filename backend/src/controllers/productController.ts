@@ -4,7 +4,7 @@ import { uploadConfig } from '../config/uploadConfig.ts';
 import { uploadedImages } from '../middleware/uploadMiddleware.ts';
 import { validated } from '../middleware/validateMiddleware.ts';
 import mongoose from 'mongoose';
-import Product, { LISTED, LIVE } from '../models/Product.js';
+import Product, { LISTED } from '../models/Product.js';
 import { clearRecommendationCache } from '../services/recommendations.ts';
 import {
   ImageError,
@@ -24,7 +24,7 @@ import {
 import { audit } from '../services/auditLog.ts';
 import { brandPageOf, brandsInShop, resolveProductBrand } from '../services/brands.ts';
 import { loadCategoryTree } from '../services/categoryTree.ts';
-import { activeFlashDeal, listProductPage, productFacets, productFilter, productOrder, productSearch, suggestProducts } from '../services/productListing.ts';
+import { activeFlashDeal, listProductPage, liveProduct, productFacets, productFilter, productOrder, productSearch, suggestProducts } from '../services/productListing.ts';
 import { notify } from '../services/notifications.ts';
 import { forgetInCarts } from '../services/cart.ts';
 import { productsChanged } from '../services/productEvents.ts';
@@ -119,7 +119,7 @@ export const getBrands = async (_req: Request, res: Reply<BrandListResponse>) =>
 export const getProductById = async (req: Request, res: Reply<ProductResponse>) => {
   const { id } = validated(req, productPageRequest).params;
   const [product, tree] = await Promise.all([
-    Product.findOne({ _id: id, ...LIVE }).populate('seller', 'seller.shopName seller.slug'),
+    Product.findOne(liveProduct(id)).populate('seller', 'seller.shopName seller.slug'),
     loadCategoryTree(),
   ]);
   if (!product) return notFound(res);

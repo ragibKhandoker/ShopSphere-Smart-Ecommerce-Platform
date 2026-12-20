@@ -4,7 +4,7 @@ import { formatPrice } from './format.js';
 // Links that share a product (docs/PRODUCT_SHARING.md). Each opens the network's own page with the message filled in;
 // nothing is sent until the customer sends it there.
 
-export type ShareableProduct = Pick<Product, 'id' | 'title' | 'price' | 'image'> & { shortDescription?: string; description?: string };
+export type ShareableProduct = Pick<Product, 'id' | 'slug' | 'title' | 'price' | 'image'> & { shortDescription?: string; description?: string };
 
 export type SharePlatform = 'facebook' | 'whatsapp' | 'x' | 'telegram' | 'email';
 
@@ -23,7 +23,8 @@ export const shorten = (text: string | undefined, max: number) => {
   return `${chars.slice(0, max - 1).join('').replace(/\s+\S*$/, '')}…`;
 };
 
-export const productPath = (id: string) => `/product/${encodeURIComponent(id)}`;
+/** Its address by name. Older products without a slug go by their id; the page opens with either. */
+export const productPath = ({ id, slug }: Pick<Product, 'id' | 'slug'>) => `/product/${encodeURIComponent(slug || id)}`;
 
 // encodeURIComponent, not URLSearchParams: email apps show a "+" as a plus sign, not as a space.
 const withQuery = (address: string, query: Record<string, string>) =>
@@ -37,7 +38,7 @@ export const productShare = (product: ShareableProduct, origin = window.location
   const title = shorten(product.title, 100);
   if (!product.id || !title || !/^https?:/.test(origin)) return null;
 
-  const url = new URL(productPath(product.id), origin).href;
+  const url = new URL(productPath(product), origin).href;
   const price = Number.isFinite(product.price) ? formatPrice(product.price) : '';
   const about = shorten(product.shortDescription || product.description, 140);
   // Lines of a message; what the product doesn't have is left out.
