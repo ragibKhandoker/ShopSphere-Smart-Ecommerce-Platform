@@ -8,6 +8,7 @@ import {
   getSearchSuggestions,
   updateProduct,
 } from '../controllers/productController.ts';
+import { getProductLinkPreview } from '../controllers/productShareController.ts';
 import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
 import { productWriteLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { requireApprovedSeller } from '../middleware/sellerMiddleware.ts';
@@ -34,6 +35,8 @@ router
   .post(...canManage, productImageUpload, validateRequest(createProductRequest), createProduct);
 router.get('/brands', getBrands);
 router.get('/search-suggestions', validateRequest(suggestionsRequest), getSearchSuggestions);
+// The page social networks read when a product link is shared (docs/PRODUCT_SHARING.md).
+router.get('/:id/link-preview', validateRequest(productPageRequest), getProductLinkPreview);
 router
   .route('/:id')
   .get(validateRequest(productPageRequest), getProductById)

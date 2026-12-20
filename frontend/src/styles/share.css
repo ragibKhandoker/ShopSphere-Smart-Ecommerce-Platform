@@ -1,0 +1,247 @@
+/* Sharing a product (docs/PRODUCT_SHARING.md): the button on the product page and its dialog. */
+
+.pdp__top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.share-btn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  margin-left: auto;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+
+.share-btn:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+/* ---------- Dialog ---------- */
+
+.share-dialog {
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overscroll-behavior: contain;
+}
+
+.share-dialog .qa-dialog__box {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.share-dialog__product {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.share-dialog__product img,
+.share-dialog__nophoto {
+  flex: 0 0 auto;
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  background: var(--surface);
+  object-fit: cover;
+}
+
+.share-dialog__nophoto {
+  display: grid;
+  place-items: center;
+  color: var(--light);
+}
+
+.share-dialog__product > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.share-dialog__product strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 14.5px;
+  line-height: 1.4;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.share-dialog__product div > span {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.share-dialog__platforms {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.share-option {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 10px 2px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  transition: background 0.2s;
+}
+
+.share-option:hover {
+  background: var(--surface-2);
+}
+
+.share-option__icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  transition: transform 0.25s var(--ease), box-shadow 0.25s;
+}
+
+.share-option:hover .share-option__icon,
+.share-option:focus-visible .share-option__icon {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 18px -4px var(--brand);
+}
+
+.share-option--facebook {
+  --brand: #1877f2;
+}
+
+.share-option--whatsapp {
+  --brand: #25d366;
+}
+
+.share-option--x {
+  --brand: #0f1419;
+}
+
+.share-option--telegram {
+  --brand: #229ed9;
+}
+
+.share-option--email {
+  --brand: var(--accent);
+}
+
+/* Black on a dark card would disappear. */
+:root[data-theme='dark'] .share-option--x .share-option__icon {
+  background: #000;
+  box-shadow: inset 0 0 0 1px var(--light);
+}
+
+.share-dialog__copy {
+  display: flex;
+  gap: 8px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.share-dialog__copy:focus-within {
+  border-color: var(--primary);
+}
+
+.share-dialog__copy input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 10px;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 13.5px;
+  color: var(--muted);
+  text-overflow: ellipsis;
+}
+
+.share-dialog__copy .btn {
+  flex: 0 0 auto;
+  min-width: 122px;
+  height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+  box-shadow: none;
+}
+
+.share-dialog__copy .btn.is-copied {
+  background: var(--success);
+}
+
+/* For screen readers only. */
+.share-dialog__status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.confirm-dialog .share-dialog__error {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--danger-ink);
+}
+
+/* utils/clipboard.ts: has to be on the page to be selected, not to be seen. */
+.copy-field {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+/* Phones: from the bottom of the screen, in reach of the thumb. */
+@media (max-width: 640px) {
+  .share-dialog {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+
+  .share-dialog .qa-dialog__box {
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+  }
+
+  .share-option {
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .share-option__icon {
+    transition: none;
+  }
+}

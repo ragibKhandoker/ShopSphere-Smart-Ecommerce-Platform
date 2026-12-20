@@ -87,6 +87,12 @@ forms follow it. Rules and full API: [docs/CATEGORIES.md](docs/CATEGORIES.md).
 them at `/admin/brands`. Products added before this list: run `npm run create-brands` in `backend` once. Rules and full
 API: [docs/BRANDS.md](docs/BRANDS.md).
 
+## Sharing products
+
+**Share product** on every product page: Facebook, WhatsApp, X, Telegram, email or a copied link, for guests too. Shared
+links show the product's photo, name and price. How it works, deployment and testing:
+[docs/PRODUCT_SHARING.md](docs/PRODUCT_SHARING.md).
+
 ## Back-in-stock notifications
 
 Sold-out products show **Notify Me When Available**, for customers and guests. When the stock goes from 0 to something,
@@ -217,6 +223,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | *      | `/api/search/recent`     | 🔒 Own recent searches: list, add, merge, remove, clear                |
 | GET    | `/api/search/popular`    | Popular searches; `POST /api/search/events` counts a guest's search   |
 | GET    | `/api/products/:id`      | Live products only (no drafts); never includes the cost price         |
+| GET    | `/api/products/:id/link-preview` | HTML with Open Graph tags, for social networks' robots        |
 | POST   | `/api/products`          | 🔒 Admin (multipart, photos) or approved seller (JSON, photo link)    |
 | PUT    | `/api/products/:id`      | 🔒 Same; sellers only their own products                              |
 | DELETE | `/api/products/:id`      | 🔒 Same; also deletes the product's photos from storage               |

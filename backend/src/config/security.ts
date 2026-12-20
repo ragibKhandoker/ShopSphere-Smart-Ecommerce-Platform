@@ -3,7 +3,8 @@ import { isProduction } from './authConfig.ts';
 
 // The security headers of every API response (middleware/securityHeaders.ts, docs/SECURITY_HEADERS.md).
 //
-// The API answers with JSON and pictures only: no page of the shop comes from here (the frontend is on
+// The API answers with JSON and pictures only, and one plain page for social networks' robots that loads nothing
+// (views/pages/productLinkPreview.ts): no page of the shop comes from here (the frontend is on
 // Vercel, with its own headers in frontend/vercel.json, made by frontend/security-headers.mjs). So the API's
 // Content-Security-Policy forbids everything: a response that a browser opens as a page by mistake can't run
 // scripts, load anything or be framed. It is always enforced: there is nothing it could break.

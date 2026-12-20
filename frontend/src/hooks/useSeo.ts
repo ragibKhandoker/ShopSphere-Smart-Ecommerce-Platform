@@ -9,6 +9,8 @@ interface Seo {
   canonicalPath?: string;
   /** Shown with the link when the page is shared. */
   image?: string;
+  /** Open Graph type: 'product' on a product page. */
+  type?: 'website' | 'product';
   /** For a page that doesn't exist: the app itself is always answered with 200, so nothing else says so. */
   noIndex?: boolean;
 }
@@ -17,7 +19,7 @@ interface Seo {
  * Title, meta description, canonical link and share preview (Open Graph) of the open page, put back when it closes.
  * `canonicalPath` leaves out filters and sorting, so search engines index one page.
  */
-export default function useSeo({ title, description, canonicalPath, image, noIndex }: Seo) {
+export default function useSeo({ title, description, canonicalPath, image, type = 'website', noIndex }: Seo) {
   useEffect(() => {
     if (!title) return;
     document.title = title;
@@ -49,12 +51,17 @@ export default function useSeo({ title, description, canonicalPath, image, noInd
       const { origin } = window.location;
       tags.push(
         ['property', 'og:site_name', 'ShopSphere'],
-        ['property', 'og:type', 'website'],
+        ['property', 'og:type', type],
         ['property', 'og:title', title],
         ['property', 'og:url', `${origin}${canonicalPath}`],
+        ['name', 'twitter:card', image ? 'summary_large_image' : 'summary'],
+        ['name', 'twitter:title', title],
       );
-      if (description) tags.push(['property', 'og:description', description]);
-      if (image) tags.push(['property', 'og:image', new URL(assetUrl(image), origin).href]);
+      if (description) tags.push(['property', 'og:description', description], ['name', 'twitter:description', description]);
+      if (image) {
+        const src = new URL(assetUrl(image), origin).href;
+        tags.push(['property', 'og:image', src], ['name', 'twitter:image', src]);
+      }
     }
     if (noIndex) tags.push(['name', 'robots', 'noindex']);
     const added = tags.map(([attribute, key, content]) => {
@@ -65,5 +72,5 @@ export default function useSeo({ title, description, canonicalPath, image, noInd
     });
     document.head.append(...added);
     return () => added.forEach((meta) => meta.remove());
-  }, [title, description, canonicalPath, image, noIndex]);
+  }, [title, description, canonicalPath, image, type, noIndex]);
 }

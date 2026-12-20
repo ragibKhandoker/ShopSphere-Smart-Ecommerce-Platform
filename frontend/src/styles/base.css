@@ -382,8 +382,9 @@ button {
 /* ---------- Toast ---------- */
 .toast {
   position: fixed;
-  left: 50%;
-  bottom: 28px;
+  inset: auto auto 28px 50%;
+  margin: 0;
+  border: 0;
   z-index: 100;
   display: flex;
   align-items: center;

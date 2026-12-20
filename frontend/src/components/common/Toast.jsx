@@ -1,6 +1,12 @@
 import { CheckCircle2, Info, X } from 'lucide-react';
 import { useShop } from '../../context/ShopContext.tsx';
 
+// In the browser's top layer, so a message also shows above an open <dialog>. Browsers without popovers
+// show it as before.
+const showOnTop = (el) => {
+  if (el?.showPopover && !el.matches(':popover-open')) el.showPopover();
+};
+
 // Plain toast (bottom): cart / wishlist messages.
 // Titled notice (top): account events such as "Signed in successfully", with an icon,
 // a close button and a bar that runs down until it disappears.
@@ -10,7 +16,7 @@ export default function Toast() {
 
   if (!toast.title) {
     return (
-      <div className="toast" role="status" key={toast.key}>
+      <div ref={showOnTop} popover="manual" className="toast" role="status" key={toast.key}>
         <span>{toast.message}</span>
       </div>
     );

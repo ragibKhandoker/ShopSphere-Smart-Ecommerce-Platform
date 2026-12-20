@@ -7,6 +7,7 @@ import ProductGallery from '../components/product/ProductGallery.jsx';
 import ProductQuestions from '../components/questions/ProductQuestions.tsx';
 import ProductCampaignBox from '../components/campaigns/ProductCampaignBox.tsx';
 import ProductRecommendations from '../components/recommendations/ProductRecommendations.tsx';
+import ShareProductButton from '../components/product/ShareProductButton.tsx';
 import Rating from '../components/product/Rating.jsx';
 import NotifyMeButton from '../components/stock/NotifyMeButton.tsx';
 import WishlistButton from '../components/wishlist/WishlistButton.tsx';
@@ -14,10 +15,12 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useShop } from '../context/ShopContext.tsx';
 import { useStockNotify } from '../context/StockNotifyContext.tsx';
 import useApi from '../hooks/useApi.js';
+import useSeo from '../hooks/useSeo.ts';
 import { notOrderable } from '../utils/availability.ts';
 import { brandUrl } from '../utils/brands.ts';
 import { categoryUrl } from '../utils/categories.ts';
 import { formatPrice } from '../utils/format.js';
+import { productPath, shorten } from '../utils/productShare.ts';
 import { storeUrl } from '../utils/stores.ts';
 import ChatWithSellerButton from '../components/chat/ChatWithSellerButton.tsx';
 
@@ -61,12 +64,14 @@ export default function ProductPage() {
     if (viewed && !initializing) homepageApi.track(viewed, 'view');
   }, [viewed, initializing]);
 
-  useEffect(() => {
-    if (product) document.title = `${product.title} | ShopSphere`;
-    return () => {
-      document.title = 'ShopSphere | Online Shopping in Bangladesh';
-    };
-  }, [product]);
+  // Social networks read the same from the server: they don't run this app (docs/PRODUCT_SHARING.md).
+  useSeo({
+    title: product && `${product.title} | ShopSphere`,
+    description: product && shorten(product.shortDescription || product.description, 200),
+    canonicalPath: product && productPath(product.id),
+    image: product?.image,
+    type: 'product',
+  });
 
   // Also covers moving from one product to another: never show the previous one.
   if (loading && product?.id !== id) return <ProductSkeleton />;
@@ -129,11 +134,14 @@ export default function ProductPage() {
         </ProductGallery>
 
         <div className="pdp__info">
-          {product.brand && (
-            <Link to={brandLink} className="pdp__brand">
-              {product.brand}
-            </Link>
-          )}
+          <div className="pdp__top">
+            {product.brand && (
+              <Link to={brandLink} className="pdp__brand">
+                {product.brand}
+              </Link>
+            )}
+            <ShareProductButton key={product.id} product={product} />
+          </div>
           <h1 className="pdp__title">{product.title}</h1>
 
           <div className="pdp__meta">

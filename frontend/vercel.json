@@ -5,6 +5,17 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/product/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Facebot|Twitterbot|TelegramBot|WhatsApp|LinkedInBot|Slackbot|Discordbot|Pinterestbot|redditbot|SkypeUriPreview).*"
+        }
+      ],
+      "destination": "/api/product-preview?id=:id"
+    },
+    {
       "source": "/((?!assets/|api/).*)",
       "destination": "/index.html"
     }
