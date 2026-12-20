@@ -188,6 +188,7 @@ describe('settings', () => {
       wishlistUpdates: SITE,
       messages: SITE,
       promotionalOffers: OFF,
+      referralUpdates: ON,
       securityAlerts: ON,
       accountUpdates: ON,
     });

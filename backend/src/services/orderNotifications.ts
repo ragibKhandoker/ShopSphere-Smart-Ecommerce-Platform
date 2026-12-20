@@ -28,6 +28,7 @@ import {
 import { queueEmail } from './emailService.ts';
 import { tell } from './noticeDelivery.ts';
 import { notify, notifyMany } from './notifications.ts';
+import { reviewReferral } from './referralRewards.ts';
 
 // Emails and notifications (docs/NOTIFICATIONS.md) about an order.
 //
@@ -41,6 +42,9 @@ import { notify, notifyMany } from './notifications.ts';
 // a payment gateway.
 //
 // 'placed' also tells every seller in the order about their own items.
+//
+// Every event also makes the server look at the customer's referral again (docs/REFERRALS.md): the order may
+// complete it, or undo it.
 //
 // Admins (every active admin account) hear about new orders, cancellation requests, payments and failed
 // deliveries. The customer also gets a copy of their own cancellation request.
@@ -311,6 +315,7 @@ export const queueOrderEmails = async (orderId: mongoose.Types.ObjectId | string
   try {
     const order = (await Order.findById(orderId).select('+pendingEmails').lean()) as unknown as OrderDoc | null;
     if (!order?.pendingEmails?.length) return;
+    const reviewed = await reviewReferral(order.user);
     const accountOf = (id: mongoose.Types.ObjectId) =>
       User.findById(id).select('name email').lean() as unknown as Promise<{ name: string; email: string } | null>;
     const user = await accountOf(order.user);
@@ -319,6 +324,7 @@ export const queueOrderEmails = async (orderId: mongoose.Types.ObjectId | string
     for (const event of order.pendingEmails) {
       const key = `order:${order._id}:${event}`;
       const [kind, id] = event.split(':');
+      // Not reviewed: the events stay, so it is tried again with them.
       let done = true;
       if (CANCELLATION_EVENTS.includes(kind)) {
         for (const { seller, data } of cancellationMails(order, kind, id)) {
@@ -371,7 +377,7 @@ export const queueOrderEmails = async (orderId: mongoose.Types.ObjectId | string
         }
       }
       done = (await toAdmins(key, adminNotice(order, event))) && done;
-      if (done) await Order.updateOne({ _id: order._id }, { $pull: { pendingEmails: event } }, { timestamps: false });
+      if (done && reviewed) await Order.updateOne({ _id: order._id }, { $pull: { pendingEmails: event } }, { timestamps: false });
     }
   } catch (err) {
     console.error('[email] order emails not queued:', (err as Error).message);

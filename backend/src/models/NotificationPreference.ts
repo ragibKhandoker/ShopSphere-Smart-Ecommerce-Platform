@@ -28,6 +28,8 @@ export const PREFERENCE_CATEGORIES: Record<NotificationPreferenceCategory, Categ
   messages: { roles: ['customer'], defaults: SITE_ONLY },
   // Advertising is only for those who ask for it.
   promotionalOffers: { roles: SHOPPERS, defaults: { inApp: false, email: false } },
+  // Friends they invited, and the coupons both get (docs/REFERRALS.md).
+  referralUpdates: { roles: SHOPPERS, defaults: BOTH },
   // Some security messages are sent whatever is chosen: MANDATORY_SECURITY_EVENTS.
   securityAlerts: { roles: SHOPPERS, defaults: BOTH },
   accountUpdates: { roles: SHOPPERS, defaults: BOTH },

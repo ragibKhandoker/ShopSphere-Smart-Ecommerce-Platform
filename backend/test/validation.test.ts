@@ -178,6 +178,7 @@ const ROUTERS: Record<string, string> = {
   '/api/notifications': 'notificationRoutes.ts',
   '/api/chat': 'chatRoutes.ts',
   '/api/coupons': 'couponRoutes.ts',
+  '/api/referrals': 'referralRoutes.ts',
   '/api/admin': 'adminRoutes.ts',
   '/api/seller': 'sellerRoutes.ts',
   '/api/stores': 'storeRoutes.ts',
@@ -222,6 +223,10 @@ for (const [prefix, file] of Object.entries(ROUTERS)) {
 // These read nothing from the URL, the query or the body. Sign-in routes use the refresh cookie, whose
 // format is checked in utils/refreshCookie.ts.
 const NO_INPUT = [
+  'GET /api/referrals/dashboard',
+  'GET /api/referrals/rewards',
+  'GET /api/admin/referrals/stats',
+  'GET /api/admin/referrals/settings',
   'GET /api/notifications/preferences',
   'POST /api/auth/refresh',
   'POST /api/auth/logout',

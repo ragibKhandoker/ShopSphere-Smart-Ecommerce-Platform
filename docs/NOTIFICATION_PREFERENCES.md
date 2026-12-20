@@ -18,6 +18,7 @@ Every switch is saved at once; if the server refuses, it goes back. *Enable all*
 | `wishlistUpdates` | Something in the cart or wishlist is almost sold out | on | off |
 | `messages` (customers only) | Chat messages from shops, answers to product questions | on | off |
 | `promotionalOffers` | Offers an admin sends | **off** | **off** |
+| `referralUpdates` | A friend joined, referral coupons earned or about to expire ([REFERRALS.md](REFERRALS.md)) | on | on |
 | `securityAlerts` | New device, two-step sign-in switched on. See below | on | on |
 | `accountUpdates` | Welcome, profile changes, system updates | on | on |
 | `sellerOrders` | New orders, cancellations, cancellation requests | on | on |

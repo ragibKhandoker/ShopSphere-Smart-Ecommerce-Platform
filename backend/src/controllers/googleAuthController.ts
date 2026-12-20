@@ -7,6 +7,8 @@ import User from '../models/User.js';
 import { sendSecurityAlert } from '../services/accountNotifications.ts';
 import { audit } from '../services/auditLog.ts';
 import { couponView, type CouponDoc } from '../services/coupons.ts';
+import { joinReferral } from '../services/referralRewards.ts';
+import { referredFields, referrerFor } from '../services/referrals.ts';
 import { welcomeNewMember } from '../services/welcome.ts';
 import { fail, type Reply } from '../utils/apiResponse.ts';
 import { googleLoginRequest } from '../validators/authValidator.ts';
@@ -25,7 +27,7 @@ const cleanName = (name: string | undefined, email: string) => {
   return fromEmail.length >= 2 ? fromEmail : 'ShopSphere Shopper';
 };
 
-// POST /api/auth/google   body: { credential }   (the ID token from Google Identity Services)
+// POST /api/auth/google   body: { credential, referralToken? }   (the ID token from Google Identity Services)
 // Signs in the Google account's user, linking it to an existing account with the same
 // email, or creates a new customer account.
 export const googleAuth = async (req: Request, res: Reply<GoogleLoginResponse>) => {
@@ -34,7 +36,7 @@ export const googleAuth = async (req: Request, res: Reply<GoogleLoginResponse>) 
     return fail(res, 503, 'GOOGLE_UNAVAILABLE', 'Google sign-in is not available right now');
   }
 
-  const { credential } = validated(req, googleLoginRequest).body;
+  const { credential, referralToken } = validated(req, googleLoginRequest).body;
 
   let payload;
   try {
@@ -53,6 +55,7 @@ export const googleAuth = async (req: Request, res: Reply<GoogleLoginResponse>) 
   const email = payload.email.toLowerCase();
   let isNewUser = false;
   let coupon: CouponDoc | null = null;
+  let referralCoupon: CouponDoc | null = null;
   let user = await User.findOne({ googleId: payload.sub });
 
   if (!user) {
@@ -84,12 +87,14 @@ export const googleAuth = async (req: Request, res: Reply<GoogleLoginResponse>) 
         isEmailVerified: true,
         emailVerifiedAt: new Date(),
         welcomePending: true,
+        ...(await referredFields(await referrerFor(referralToken, email))),
       });
       isNewUser = true;
       audit(req, { action: 'user.registered', category: 'user', description: 'Account created with Google', actor: user, resourceType: 'user', resourceId: user._id, metadata: { method: 'google', role: 'customer' } });
       // An unfinished email sign-up for this address is no longer needed.
       await PendingRegistration.deleteOne({ email });
       coupon = await welcomeNewMember(user);
+      referralCoupon = await joinReferral(user, req.ip);
     }
   }
 
@@ -105,5 +110,5 @@ export const googleAuth = async (req: Request, res: Reply<GoogleLoginResponse>) 
   const accessToken = await openSession(req, res, user, { newAccount: isNewUser, method: 'google' });
   res
     .status(isNewUser ? 201 : 200)
-    .json(signedInBody(isNewUser ? 'Registration successful' : 'Login successful', accessToken, user, { isNewUser, welcomeCoupon: coupon && couponView(coupon) }));
+    .json(signedInBody(isNewUser ? 'Registration successful' : 'Login successful', accessToken, user, { isNewUser, welcomeCoupon: coupon && couponView(coupon), referralCoupon: referralCoupon && couponView(referralCoupon) }));
 };

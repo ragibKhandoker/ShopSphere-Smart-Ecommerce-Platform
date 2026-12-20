@@ -55,6 +55,8 @@ const ACTIONS: Record<AuditAction, true> = {
   'campaign.resumed': true,
   'campaign.cancelled': true,
   'campaign.deleted': true,
+  'referral.settings_updated': true,
+  'referral.reviewed': true,
   'security.token_invalid': true,
   'security.unauthorized': true,
   'security.permission_denied': true,

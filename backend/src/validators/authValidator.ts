@@ -1,5 +1,6 @@
 import type { AccountType, BusinessType, GoogleLoginRequest, LoginRequest } from '@shopsphere/shared';
 import * as z from 'zod';
+import { referralToken } from './referralValidator.ts';
 import { ALWAYS, email, newPassword, oneLine, optionalPhone, personName, refuseWith, samePassword } from './commonValidator.ts';
 
 // What the sign-up and sign-in endpoints (/api/auth) accept.
@@ -46,6 +47,7 @@ export const registerRequest = {
       phone: optionalPhone,
       shopName: shopName.optional(),
       businessType: businessType.default('individual'),
+      referralToken,
     })
     .refine(...samePassword('password', 'Passwords don’t match'))
     .refine((form) => form.accountType !== 'seller' || form.phone !== '', {
@@ -59,12 +61,13 @@ export const registerRequest = {
       ...ALWAYS,
     })
     // confirmPassword was only needed for the check above, so it isn't passed on.
-    .transform(({ name, email, password, accountType, phone, shopName = '', businessType }) => ({
+    .transform(({ name, email, password, accountType, phone, shopName = '', businessType, referralToken }) => ({
       name,
       email,
       password,
       accountType,
       phone,
+      referralToken,
       seller: accountType === 'seller' ? { shopName, slug: shopSlug(shopName), businessType } : undefined,
     })),
 };
@@ -86,6 +89,7 @@ export const loginRequest = {
 export const googleLoginRequest = {
   body: z.strictObject({
     credential: z.string('Missing Google credential').min(1, 'Missing Google credential').max(8192, 'This Google credential is not valid'),
+    referralToken,
   }) satisfies z.ZodType<GoogleLoginRequest>,
 };
 

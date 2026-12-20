@@ -12,6 +12,7 @@ export type * from './order.ts';
 export type * from './cancellation.ts';
 export type * from './coupon.ts';
 export type * from './promoCode.ts';
+export type * from './referral.ts';
 export type * from './wishlist.ts';
 export type * from './notification.ts';
 export type * from './notificationPreference.ts';

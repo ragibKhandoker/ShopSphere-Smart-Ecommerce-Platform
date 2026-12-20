@@ -566,7 +566,7 @@ const couponTerms = {
   redeemedAt: orNull(iso),
   redeemedDiscount: orNull(num),
 };
-const coupon = obj<Coupon>({ ...couponTerms, category: oneOf('welcome'), description: str, usageLimit: num, usedCount: num, redeemedOrderId: orNull(str) });
+const coupon = obj<Coupon>({ ...couponTerms, category: oneOf('welcome', 'referral'), referralRole: orNull(oneOf('referrer', 'friend')), description: str, usageLimit: num, usedCount: num, redeemedOrderId: orNull(str) });
 const adminCoupon = obj<AdminCoupon>({
   ...couponTerms,
   customer: orNull(obj({ id: str, name: str, email: str })),

@@ -30,6 +30,7 @@ Nothing is made up: each comes from something that was saved. Order events use t
 | Marketplace | Welcome, with the coupon | New member | `services/accountNotifications.ts` |
 | Marketplace | New review, new follower | Seller | `services/reviews.ts`, `services/stores.ts` |
 | Marketplace | The first chat message the receiver hasn't read (one per unread streak, none while the conversation is open) | Customer or seller | `services/chat.ts` ([CHAT.md](CHAT.md)) |
+| Promotions | Invitation sent, friend joined, referral coupon earned or about to expire ([REFERRALS.md](REFERRALS.md)) | Referrer; the friend for their own coupon | `services/referrals.ts`, `services/referralRewards.ts` |
 | Promotions | An admin sends an offer from `/admin/announcements` | Everyone, customers or sellers (active accounts) who switched on *Promotional offers* | `services/announcements.ts` |
 | System Updates | An admin sends a notice about the site from `/admin/announcements` | same | same |
 

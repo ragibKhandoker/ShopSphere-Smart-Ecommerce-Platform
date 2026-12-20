@@ -42,6 +42,7 @@ import type { BeforeJson } from '../utils/apiResponse.ts';
 import { generateTicket, hashTicket } from '../utils/otp.ts';
 import { recordAudit, redactAuditUser } from './auditLog.ts';
 import { deleteExportsOf } from './dataExports.ts';
+import { forgetReferralsOf } from './referralRewards.ts';
 import { maskEmail, queueEmail } from './emailService.ts';
 import { cleanupUploadedImages, type StoredImage } from './imageStorage.ts';
 import { escapeRegex } from './productListing.ts';
@@ -185,6 +186,7 @@ const DELETED = [
   'Password, two-step sign-in, devices and every session',
   'Cart, wishlist, recent searches, followed shops and back-in-stock requests',
   'Your reviews (product ratings are recalculated), unanswered product questions and helpful votes',
+  'Your referral link, and the email addresses in your invitations',
   'Notifications, unused personal coupons and the newsletter subscription',
   'Data downloads and email history',
 ];
@@ -434,6 +436,8 @@ const STEPS: Record<DeletionStep, (ctx: StepContext) => Promise<number>> = {
   },
 
   shopping: async ({ userId, email }) => {
+    // First, so that the coupons it takes back are deleted below.
+    const referrals = await forgetReferralsOf(userId, email);
     const results = await Promise.all([
       Wishlist.deleteMany({ userId }),
       Cart.deleteMany({ userId }),
@@ -445,7 +449,7 @@ const STEPS: Record<DeletionStep, (ctx: StepContext) => Promise<number>> = {
       Subscriber.deleteMany({ email }),
       StockNotification.deleteMany({ $or: [{ user: userId }, { email }] }),
     ]);
-    return results.reduce((n, r) => n + deleted(r), 0);
+    return results.reduce((n, r) => n + deleted(r), referrals);
   },
 
   // One by one, so every product's rating is worked out again without them.
@@ -520,7 +524,7 @@ const STEPS: Record<DeletionStep, (ctx: StepContext) => Promise<number>> = {
           deletedAt: now,
           updatedAt: now,
         },
-        $unset: { password: '', googleId: '', seller: '', notificationPreferences: '', welcomePending: '', blockReason: '', lockedUntil: '' },
+        $unset: { password: '', googleId: '', seller: '', notificationPreferences: '', welcomePending: '', referralCode: '', referredBy: '', referralJoinedAt: '', referralPending: '', blockReason: '', lockedUntil: '' },
       },
     );
     return photo + changed(result);

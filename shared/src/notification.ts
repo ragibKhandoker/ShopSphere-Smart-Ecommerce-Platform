@@ -50,6 +50,12 @@ export type NotificationType =
   | 'question_answered'
   // chat: the first unread message of a conversation
   | 'new_message'
+  // refer a friend (docs/REFERRALS.md): the first three for the customer who invites
+  | 'referral_invited'
+  | 'referral_joined'
+  | 'referral_reward'
+  | 'referral_welcome'
+  | 'coupon_expiring'
   // announcements from the ShopSphere team (POST /admin/announcements)
   | 'promotion'
   | 'system_update';

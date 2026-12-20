@@ -9,6 +9,8 @@ import PendingRegistration from '../models/PendingRegistration.ts';
 import User from '../models/User.js';
 import { audit } from '../services/auditLog.ts';
 import { couponView } from '../services/coupons.ts';
+import { joinReferral } from '../services/referralRewards.ts';
+import { referredFields, referrerFor } from '../services/referrals.ts';
 import { shopTaken } from '../services/stores.ts';
 import { welcomeNewMember } from '../services/welcome.ts';
 import { fail, type Reply } from '../utils/apiResponse.ts';
@@ -167,6 +169,8 @@ export const register = async (req: Request, res: Reply<RegisterResponse>) => {
   const id = prev?._id ?? new mongoose.Types.ObjectId();
   const existingAccount = Boolean(existingUser);
   const role: Role = isSeller ? 'seller' : 'customer';
+  // Looked up for existing accounts too, so that both replies take the same time.
+  const referrer = await referrerFor(data.referralToken, data.email);
 
   // The role comes only from the account type chosen on the form, never from a `role` field:
   // a public sign-up is a customer or a seller (pending admin approval), never an admin.
@@ -179,6 +183,7 @@ export const register = async (req: Request, res: Reply<RegisterResponse>) => {
     role,
     seller: isSeller && !existingAccount ? data.seller : undefined,
     existingAccount,
+    ...(referrer && !existingAccount && { referredBy: referrer }),
     ticketHash: hashTicket(ticket),
     otpHash: existingAccount ? unguessableHash(id.toString()) : hashOtp(id.toString(), otp),
     otpExpiresAt: new Date(now.getTime() + cfg.expiryMs),
@@ -262,7 +267,7 @@ export const verifyOtp = async (req: Request, res: Reply<VerifyEmailResponse>) =
   // with the same code (double click, replay) finds nothing.
   const claimed = (await PendingRegistration.findOneAndDelete({ _id: pending._id, otpHash: pending.otpHash })
     .select('+passwordHash')
-    .lean()) as (Pending & { passwordHash?: string; phone: string; seller?: Record<string, unknown> }) | null;
+    .lean()) as (Pending & { passwordHash?: string; phone: string; seller?: Record<string, unknown>; referredBy?: mongoose.Types.ObjectId }) | null;
   if (!claimed?.passwordHash) {
     return fail(res, 400, 'OTP_USED', 'This code has already been used. If your account isn’t ready, sign up again.');
   }
@@ -276,6 +281,7 @@ export const verifyOtp = async (req: Request, res: Reply<VerifyEmailResponse>) =
     emailVerifiedAt: now,
     isActive: true,
     welcomePending: true,
+    ...(await referredFields(claimed.referredBy)),
     ...(claimed.role === 'seller' && claimed.seller && { seller: { ...claimed.seller, nameKey: claimed.seller.slug, status: 'pending', appliedAt: now } }),
   });
   // Already a bcrypt hash: stored as it is (see the User model's save hook).
@@ -299,6 +305,7 @@ export const verifyOtp = async (req: Request, res: Reply<VerifyEmailResponse>) =
     audit(req, { action: 'seller.applied', category: 'business', description: 'Applied to sell on ShopSphere', actor: user, resourceType: 'seller', resourceId: user._id, metadata: { shopName: String(claimed.seller?.shopName ?? '') } });
   }
   const coupon = await welcomeNewMember(user);
+  const referralCoupon = await joinReferral(user, req.ip);
   const accessToken = await openSession(req, res, user, { newAccount: true, method: 'sign_up' });
   res
     .status(201)
@@ -307,7 +314,7 @@ export const verifyOtp = async (req: Request, res: Reply<VerifyEmailResponse>) =
         claimed.role === 'seller' ? 'Email verified. Your seller account is waiting for approval.' : 'Email verified. Your account is ready.',
         accessToken,
         user,
-        { welcomeCoupon: coupon && couponView(coupon) },
+        { welcomeCoupon: coupon && couponView(coupon), referralCoupon: referralCoupon && couponView(referralCoupon) },
       ),
     );
 };

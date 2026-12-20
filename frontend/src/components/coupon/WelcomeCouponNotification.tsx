@@ -2,23 +2,27 @@ import { Gift, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
+import type { Coupon } from '../../types/coupon.ts';
 import { couponAmount } from '../../utils/coupon.ts';
 import { formatPrice } from '../../utils/format.js';
 import { formatDate } from '../../utils/orderStatus.ts';
 import CopyCodeButton from './CopyCodeButton.tsx';
 
-// Shown once, right after a new customer's account is created: here is your coupon.
+// Shown once, right after a new customer's account is created: here is your coupon, and the one for
+// joining through a friend's link.
 export default function WelcomeCouponNotification() {
-  const { user, welcomeCoupon: coupon, dismissWelcomeCoupon } = useAuth();
+  const { user, welcomeCoupon, referralCoupon, dismissWelcomeCoupon } = useAuth();
   const ref = useRef<HTMLDialogElement>(null);
-  const open = Boolean(user && coupon);
+  const coupons = [welcomeCoupon, referralCoupon].filter((c): c is Coupon => Boolean(c));
+  const open = Boolean(user && coupons.length);
 
   useEffect(() => {
     const dialog = ref.current;
     if (open && dialog && !dialog.open) dialog.showModal();
   }, [open]);
 
-  if (!user || !coupon) return null;
+  if (!user || !coupons.length) return null;
+  const several = coupons.length > 1;
 
   return (
     <dialog
@@ -36,18 +40,24 @@ export default function WelcomeCouponNotification() {
           <Gift size={26} />
         </span>
         <h2 id="welcome-coupon-title">Welcome to ShopSphere, {user.name.split(' ')[0]}!</h2>
-        <p>Your account is ready, and here is a gift to start with.</p>
+        <p>Your account is ready, and here {several ? 'are two gifts' : 'is a gift'} to start with.</p>
 
-        <div className="cpn-welcome__ticket">
-          <strong>{couponAmount(coupon)} OFF</strong>
-          <code>{coupon.code}</code>
-          <CopyCodeButton code={coupon.code} className="btn btn--ghost btn--sm" />
-        </div>
-        <p className="cpn-welcome__terms">
-          {coupon.maxDiscount !== null && `Up to ${formatPrice(coupon.maxDiscount)} off. `}
-          {coupon.minPurchase > 0 && `For orders of ${formatPrice(coupon.minPurchase)} or more. `}
-          Valid until {formatDate(coupon.expiresAt)}. It’s also in your email and under My coupons.
-        </p>
+        {coupons.map((coupon) => (
+          <div key={coupon.id}>
+            {several && <p className="cpn-welcome__for">{coupon.referralRole ? 'For joining through a friend' : 'For new members'}</p>}
+            <div className="cpn-welcome__ticket">
+              <strong>{couponAmount(coupon)} OFF</strong>
+              <code>{coupon.code}</code>
+              <CopyCodeButton code={coupon.code} className="btn btn--ghost btn--sm" />
+            </div>
+            <p className="cpn-welcome__terms">
+              {coupon.maxDiscount !== null && `Up to ${formatPrice(coupon.maxDiscount)} off. `}
+              {coupon.minPurchase > 0 && `For orders of ${formatPrice(coupon.minPurchase)} or more. `}
+              Valid until {formatDate(coupon.expiresAt)}.{!several && ' It’s also in your email and under My coupons.'}
+            </p>
+          </div>
+        ))}
+        {several && <p className="cpn-welcome__terms">One coupon per order. Both are also in your email and under My coupons.</p>}
 
         <div className="wish-prompt__actions">
           <Link to="/shop" className="btn btn--primary" onClick={dismissWelcomeCoupon}>

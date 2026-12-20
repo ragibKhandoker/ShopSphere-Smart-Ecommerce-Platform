@@ -25,6 +25,7 @@ export const EMAIL_TYPES = [
   'sold_out_alert',
   'price_drop',
   'saved_low_stock',
+  'referral',
   'activity',
   'promotion',
   'announcement',

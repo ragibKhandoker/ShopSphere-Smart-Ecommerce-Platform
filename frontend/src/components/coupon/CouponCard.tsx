@@ -1,7 +1,7 @@
 import { Gift } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Coupon } from '../../types/coupon.ts';
-import { COUPON_STATE_LABELS, couponAmount, timeLeft } from '../../utils/coupon.ts';
+import { COUPON_STATE_LABELS, couponAmount, couponTitle, timeLeft } from '../../utils/coupon.ts';
 import { formatPrice } from '../../utils/format.js';
 import { formatDate } from '../../utils/orderStatus.ts';
 import CopyCodeButton from './CopyCodeButton.tsx';
@@ -23,7 +23,7 @@ export default function CouponCard({ coupon }: { coupon: Coupon }) {
       <div className="cpn__body">
         <header className="cpn__head">
           <div>
-            <h3>Your exclusive welcome reward</h3>
+            <h3>{couponTitle(coupon)}</h3>
             <p>{coupon.description}</p>
           </div>
           <span className={`cpn-state cpn-state--${state}`}>{COUPON_STATE_LABELS[state]}</span>

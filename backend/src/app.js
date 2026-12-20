@@ -29,6 +29,7 @@ import productQuestionRoutes from './routes/productQuestionRoutes.ts';
 import questionRoutes from './routes/questionRoutes.ts';
 import sellerQuestionRoutes from './routes/sellerQuestionRoutes.ts';
 import adminQuestionRoutes from './routes/adminQuestionRoutes.ts';
+import referralRoutes from './routes/referralRoutes.ts';
 import orderRoutes from './routes/orderRoutes.ts';
 import adminRoutes from './routes/adminRoutes.ts';
 import reviewRoutes from './routes/reviewRoutes.ts';
@@ -90,6 +91,7 @@ app.use('/api/stock-notifications', stockNotificationRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/coupons', couponRoutes);
+app.use('/api/referrals', referralRoutes);
 // Product Q&A (docs/PRODUCT_QA.md), before the routers they sit under.
 app.use('/api/products/:productId/questions', productQuestionRoutes);
 app.use('/api/questions', questionRoutes);

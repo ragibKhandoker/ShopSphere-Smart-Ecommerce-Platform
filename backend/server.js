@@ -17,6 +17,7 @@ import { finishRestocks } from './src/services/inventory.ts';
 import { baselineCustomerAlerts, sweepCustomerAlertsQuietly } from './src/services/customerAlerts.ts';
 import { baselineStockAlerts, sweepStockAlertsNowAndThen } from './src/services/stockAlerts.ts';
 import { queueMissedOrderEmails } from './src/services/orderNotifications.ts';
+import { sweepReferrals } from './src/services/referralRewards.ts';
 import { sweepRestocks } from './src/services/stockNotifications.ts';
 import { resumeWelcomes } from './src/services/welcome.ts';
 import { ensureAdminAccount } from './src/services/adminAccount.ts';
@@ -100,9 +101,10 @@ const start = async () => {
       // cancellation couldn't, if the server stopped halfway, and emails the customers waiting for a product
       // that came back without anybody noticing (docs/STOCK_NOTIFICATIONS.md), and tells sellers about low
       // stock that nobody reported (docs/INVENTORY_ALERTS.md), and customers about flash sales that started on
-      // something they saved (docs/CUSTOMER_ALERTS.md). With EMAIL_WORKER=separate the emails are
+      // something they saved (docs/CUSTOMER_ALERTS.md), and finishes referrals and reminds people of coupons that
+      // are about to expire (docs/REFERRALS.md). With EMAIL_WORKER=separate the emails are
       // sent by `npm run email:worker` instead, and this server only queues them.
-      const stopEmails = startEmailWorker(() => Promise.all([queueMissedOrderEmails(), resumeWelcomes(), finishRestocks().then(sweepRestocks).then(sweepStockAlertsNowAndThen).then(sweepCustomerAlertsQuietly)]), {
+      const stopEmails = startEmailWorker(() => Promise.all([queueMissedOrderEmails(), resumeWelcomes(), sweepReferrals(), finishRestocks().then(sweepRestocks).then(sweepStockAlertsNowAndThen).then(sweepCustomerAlertsQuietly)]), {
         send: sendsHere(),
       });
       console.log(` ➜  Emails:      ${sendsHere() ? 'sent by this server, in the background' : 'queued here, sent by the email worker'}`);

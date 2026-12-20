@@ -22,7 +22,8 @@ export const otpConfig = () => ({
   pendingTtlMs: 30 * 60_000,
 });
 
-const secret = () => {
+/** The key for everything the server signs or hashes outside the JWTs. */
+export const otpSecret = () => {
   const value = process.env.OTP_SECRET || process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET;
   if (!value) throw new Error('OTP_SECRET (or JWT_ACCESS_SECRET) is not set. Add it to backend/.env.');
   return value;
@@ -33,7 +34,7 @@ export const generateOtp = () => crypto.randomInt(0, 1_000_000).toString().padSt
 
 /** HMAC-SHA256 of the code, tied to one pending registration so hashes can't be reused across rows. */
 export const hashOtp = (pendingId: string, otp: string) =>
-  crypto.createHmac('sha256', secret()).update(`${pendingId}:${otp}`).digest('hex');
+  crypto.createHmac('sha256', otpSecret()).update(`${pendingId}:${otp}`).digest('hex');
 
 /** Constant-time comparison of two hex digests. */
 export const safeEqualHex = (a: string, b: string) => {

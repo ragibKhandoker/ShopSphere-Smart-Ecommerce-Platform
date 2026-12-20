@@ -3,6 +3,7 @@ import { describeDevice } from '../../utils/userAgent.ts';
 import { isMandatorySecurityEvent, type SecurityEvent } from '../emails/accountEmails.ts';
 import type { CancellationEmailData } from '../emails/cancellationEmails.ts';
 import { BRAND, money } from '../emails/layout.ts';
+import { rewardText } from '../emails/referralEmails.ts';
 import type { EmailItem, NewOrderEmailData, OrderEmailData, PackageEmailData, Shipment } from '../emails/orderEmails.ts';
 
 // What the notifications say and where they lead. Plain text: the page shows it as text, never as HTML.
@@ -437,6 +438,60 @@ export const savedLowStockNotice = ({ stock, ...p }: SavedProduct & { stock: num
   message: `Only ${stock} ${stock === 1 ? 'unit' : 'units'} of ${short(p.title, 120)} ${stock === 1 ? 'is' : 'are'} remaining! Complete your purchase before it goes out of stock.`,
   ...savedProduct(p),
   stockQuantity: stock,
+});
+
+// ---------- Refer a friend (docs/REFERRALS.md) ----------
+
+const REFER_LINK = '/account/refer-a-friend';
+const COUPONS_LINK = '/account/coupons';
+
+interface RewardCoupon {
+  code: string;
+  type: 'percentage' | 'fixed';
+  value: number;
+  maxDiscount?: number | null;
+  minPurchase: number;
+  expiresAt: Date;
+}
+const lastDay = (c: RewardCoupon) => c.expiresAt.toLocaleDateString('en-GB', { dateStyle: 'medium', timeZone: 'Asia/Dhaka' });
+/** "10% off, up to ৳500, on an order of ৳1,000 or more" */
+const worth = (c: RewardCoupon) => `${rewardText(c)}${c.minPurchase ? `${c.maxDiscount ? ',' : ''} on an order of ${money(c.minPurchase)} or more` : ''}`;
+
+/** `friend`: the masked address. */
+export const invitationSentNotice = (friend: string): Notice => ({
+  type: 'referral_invited',
+  title: 'Invitation sent',
+  message: `Your invitation to ${friend} is on its way. We’ll tell you when they join.`,
+  link: REFER_LINK,
+});
+
+/** Without saying who: their account is their own business. */
+export const friendJoinedNotice = (minPurchase: number): Notice => ({
+  type: 'referral_joined',
+  title: 'Your friend joined ShopSphere!',
+  message: `Someone you invited has created an account. You’ll get your reward coupon once they complete their first order${minPurchase ? ` of ${money(minPurchase)} or more` : ''}.`,
+  link: REFER_LINK,
+});
+
+export const referralRewardNotice = (c: RewardCoupon): Notice => ({
+  type: 'referral_reward',
+  title: 'You earned a referral reward! 🎉',
+  message: `Your friend completed their first qualifying purchase. Thank you! Your coupon ${c.code} gives you ${worth(c)}. Use it by ${lastDay(c)}.`,
+  link: COUPONS_LINK,
+});
+
+export const referralWelcomeNotice = (c: RewardCoupon): Notice => ({
+  type: 'referral_welcome',
+  title: 'Your referral reward is here 🎁',
+  message: `You joined through a friend’s invitation, so here is an extra coupon: ${c.code} gives you ${worth(c)}. Use it by ${lastDay(c)}.`,
+  link: COUPONS_LINK,
+});
+
+export const couponExpiringNotice = (c: RewardCoupon): Notice => ({
+  type: 'coupon_expiring',
+  title: 'Your coupon expires soon',
+  message: `Your referral coupon ${c.code} (${rewardText(c)}) can be used until ${lastDay(c)}. Don’t miss it!`,
+  link: COUPONS_LINK,
 });
 
 // ---------- Back in stock (docs/STOCK_NOTIFICATIONS.md) ----------

@@ -21,7 +21,8 @@ ShopSphere sends email over SMTP with Nodemailer. Gmail, Brevo, Mailgun, SES or 
 | **Good News! Your Product Is Back in Stock** (photo, name and a **Shop Now** button) | A product somebody asked about can be bought again ([STOCK_NOTIFICATIONS.md](STOCK_NOTIFICATIONS.md)) | `backInStock` |
 | **Low Stock Alert: Your Product Needs Restocking** / **Sold Out Alert: Your Product Is Now Out of Stock**, to the seller | The product reaches its low-stock threshold, or 0 ([INVENTORY_ALERTS.md](INVENTORY_ALERTS.md)) | `stockAlert` |
 | **Price Drop Alert! Your Cart / Wishlist Product Is Now Cheaper** and **Hurry! Your Saved Product Is Almost Sold Out** | Something in the customer’s cart or wishlist gets cheaper, or reaches its low-stock limit, unless they switched it off ([CUSTOMER_ALERTS.md](CUSTOMER_ALERTS.md)) | `priceDrop`, `savedLowStock` |
-| A notification by email: reviews, messages, questions, followers, product changes, payments to sellers, offers and system updates | It happens, and the account wants this kind by email | `notice` |
+| **Your Friend Invited You to ShopSphere!** (the referral link and the friend’s reward) | A customer invites somebody. It goes to an address without an account ([REFERRALS.md](REFERRALS.md)) | `referralInvitation` |
+| A notification by email: referrals, reviews, messages, questions, followers, product changes, payments to sellers, offers and system updates | It happens, and the account wants this kind by email | `notice` |
 
 Every email to an account follows its notification settings, at queueing and again right before sending, except the
 mandatory ones: [NOTIFICATION_PREFERENCES.md](NOTIFICATION_PREFERENCES.md).

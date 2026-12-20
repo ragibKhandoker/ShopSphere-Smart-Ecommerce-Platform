@@ -26,6 +26,8 @@ const OF_TEMPLATE: Record<EmailTemplate, NotificationPreferenceCategory | null> 
   stockAlert: 'sellerInventory',
   priceDrop: 'priceDropAlerts',
   savedLowStock: 'wishlistUpdates',
+  // To somebody without an account, who has no settings.
+  referralInvitation: null,
   // Says itself what it is about.
   notice: null,
 };

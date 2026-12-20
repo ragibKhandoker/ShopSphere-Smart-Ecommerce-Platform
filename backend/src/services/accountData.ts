@@ -12,6 +12,7 @@ import Product from '../models/Product.js';
 import ProductInteraction from '../models/ProductInteraction.ts';
 import RecentSearch from '../models/RecentSearch.ts';
 import ProductQuestion from '../models/ProductQuestion.ts';
+import Referral from '../models/Referral.ts';
 import Review from '../models/Review.ts';
 import StoreFollow from '../models/StoreFollow.ts';
 import Subscriber from '../models/Subscriber.js';
@@ -85,6 +86,8 @@ export interface AccountData {
   notifications: Record<string, unknown>[];
   messages: Record<string, unknown>[];
   coupons: Record<string, unknown>[];
+  /** Friends they invited, and how it went. */
+  referrals: Record<string, unknown>[];
   security: { twoFactorEnabled: boolean; signInMethods: string[]; devices: Record<string, unknown>[] };
   privacy: { notificationPreferences: NotificationPreferences; newsletter: { subscribed: boolean; since: string | null }; closureRequests: Record<string, unknown>[] };
   shop?: { profile: Record<string, unknown>; products: Record<string, unknown>[] };
@@ -104,7 +107,7 @@ export const collectAccountData = async (userId: string | Id, format: DataExport
     return rows;
   };
 
-  const [orders, wishlist, searches, follows, reviews, notifications, coupons, usages, devices, subscriber, closures, interactions, questions, stockRequests, cart] = await Promise.all([
+  const [orders, wishlist, searches, follows, reviews, notifications, coupons, usages, devices, subscriber, closures, interactions, questions, stockRequests, cart, referrals] = await Promise.all([
     Order.find({ user: id }).sort({ createdAt: -1 }).limit(MAX_ROWS + 1).lean() as unknown as Promise<Doc[]>,
     Wishlist.findOne({ userId: id }).lean() as unknown as Promise<{ items: { productId: Id; addedAt: Date }[] } | null>,
     RecentSearch.find({ userId: id }).sort({ searchedAt: -1 }).lean() as unknown as Promise<Doc[]>,
@@ -120,6 +123,7 @@ export const collectAccountData = async (userId: string | Id, format: DataExport
     ProductQuestion.find({ customer: id }).sort({ createdAt: -1 }).limit(MAX_ROWS + 1).lean() as unknown as Promise<Doc[]>,
     StockNotification.find({ user: id }).sort({ createdAt: -1 }).limit(MAX_ROWS + 1).lean() as unknown as Promise<Doc[]>,
     Cart.findOne({ userId: id }).lean() as unknown as Promise<{ items: { productId: Id; quantity: number; addedAt: Date }[] } | null>,
+    Referral.find({ referrerId: id }).sort({ createdAt: -1 }).limit(MAX_ROWS + 1).lean() as unknown as Promise<Doc[]>,
   ]);
 
   // Names of the products and shops mentioned, read once.
@@ -243,6 +247,14 @@ export const collectAccountData = async (userId: string | Id, format: DataExport
       })),
       ...usages.map((u) => ({ code: codeById.get(String(u.coupon)) ?? '', kind: 'promo', discount: `৳${u.discount}`, expiresAt: null, usedAt: iso(u.usedAt) })),
     ],
+    referrals: capped('referrals', referrals).map((r) => ({
+      // Only what they typed in themselves: how a friend came to a shared link is the friend's business.
+      invitedEmail: r.invitationSentAt ? str(r.referredEmail) : '',
+      status: str(r.referralStatus),
+      invitedAt: iso(r.invitationSentAt),
+      friendJoinedAt: iso(r.registeredAt),
+      completedAt: iso(r.completedAt),
+    })),
     security: {
       twoFactorEnabled: user.twoFactorEnabled === true,
       signInMethods: [...(user.password ? ['password'] : []), ...(user.googleId ? ['google'] : [])],
@@ -472,6 +484,7 @@ export const csvFiles = (data: AccountData): ZipEntry[] => {
     { name: 'notifications.csv', data: csvOf(data.notifications, ['type', 'category', 'title', 'message', 'orderNumber', 'receivedAt', 'readAt']) },
     { name: 'messages.csv', data: csvOf(data.messages, ['conversationWith', 'from', 'message', 'type', 'attachments', 'sentAt', 'readAt']) },
     { name: 'coupons.csv', data: csvOf(data.coupons, ['code', 'kind', 'discount', 'expiresAt', 'usedAt']) },
+    { name: 'referrals.csv', data: csvOf(data.referrals, ['invitedEmail', 'status', 'invitedAt', 'friendJoinedAt', 'completedAt']) },
     { name: 'devices.csv', data: csvOf(data.security.devices, ['browser', 'operatingSystem', 'deviceType', 'ipAddress', 'approximateLocation', 'firstSeenAt', 'lastSeenAt', 'status']) },
   ];
   if (data.shop) files.push({ name: 'shop_products.csv', data: csvOf(data.shop.products, ['productId', 'title', 'sku', 'price', 'discount', 'stock', 'status', 'createdAt']) });

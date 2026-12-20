@@ -93,6 +93,7 @@ export const actionLabel = ({ type, category, link, details }: Notification): st
   if (category === 'orders' || category === 'payments') return 'View order';
   if (type === 'security_alert') return 'Review security';
   if (link.startsWith('/account/coupons')) return 'View coupons';
+  if (link.startsWith('/account/refer-a-friend')) return 'View referrals';
   if (category === 'account') return 'View account';
   if (type === 'promotion') return 'View offer';
   if (type === 'new_review') return 'Read review';

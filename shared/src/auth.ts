@@ -18,6 +18,8 @@ export interface RegisterRequest {
   /** Seller accounts only. */
   shopName?: string;
   businessType?: BusinessType;
+  /** From GET /referrals/validate/:code, when a friend's link was opened. One that isn't valid is ignored. */
+  referralToken?: string;
 }
 
 /** The emailed code that is waiting to be entered. Times are seconds from when the reply arrived. */
@@ -69,6 +71,8 @@ export interface LoginRequest {
 export interface GoogleLoginRequest {
   /** The ID token from Google Identity Services. */
   credential: string;
+  /** As for sign-up by email. Only counts when this makes a new account. */
+  referralToken?: string;
 }
 
 interface SignedIn {
@@ -96,6 +100,8 @@ export type LoginResponse = SignedInResponse | TwoFactorRequiredResponse;
 interface NewMember {
   /** null: no offer right now, or not a new account. */
   welcomeCoupon: Coupon | null;
+  /** For joining through a friend's link. null: they didn't, or it is still being prepared. */
+  referralCoupon: Coupon | null;
 }
 
 // The extras are sent twice, at the top and in `data`, as older clients read either.

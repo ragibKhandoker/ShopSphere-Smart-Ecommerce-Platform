@@ -14,6 +14,7 @@ import {
 import { createAnnouncement, getAnnouncements } from '../controllers/announcementController.ts';
 import { getConsentRecords, getConsentStats } from '../controllers/consentController.ts';
 import { getAdminCategory, listAdminCategories } from '../controllers/categoryController.ts';
+import { getReferralRules, getReferrals, getReferralStats, reviewReferral, updateReferralRules } from '../controllers/adminReferralController.ts';
 import { getCouponSettings, listCoupons, updateCouponSettings } from '../controllers/couponController.ts';
 import { getDashboardStats } from '../controllers/dashboardController.ts';
 import { getEmailLogById, getEmailLogs, getEmailLogStats, retryEmail } from '../controllers/emailLogController.ts';
@@ -62,6 +63,7 @@ import {
   promoCodeStatusRequest,
   updatePromoCodeRequest,
 } from '../validators/promoCodeValidator.ts';
+import { listReferralsRequest, referralSettingsRequest, reviewReferralRequest } from '../validators/referralValidator.ts';
 import { listSellersRequest, reviewSellerRequest } from '../validators/sellerValidator.ts';
 
 // Admin-only API. The check runs here on the server for every request,
@@ -90,6 +92,12 @@ router.get('/categories/:id', validateRequest(categoryRequest), getAdminCategory
 // Brands, inactive ones too. Changing them: /api/brands (docs/BRANDS.md).
 router.get('/brands', validateRequest(listAdminBrandsRequest), getAdminBrands);
 router.get('/brands/:id', validateRequest(brandRequest), getBrandForAdmin);
+// Refer a friend (docs/REFERRALS.md).
+router.get('/referrals', validateRequest(listReferralsRequest), getReferrals);
+router.get('/referrals/stats', getReferralStats);
+router.route('/referrals/settings').get(getReferralRules).put(validateRequest(referralSettingsRequest), updateReferralRules);
+router.patch('/referrals/:id', validateRequest(reviewReferralRequest), reviewReferral);
+
 // Welcome coupons, then the codes that admins make themselves (docs/COUPONS.md).
 router.get('/coupons', validateRequest(listCouponsRequest), listCoupons);
 router.route('/coupons/settings').get(getCouponSettings).put(validateRequest(couponSettingsRequest), updateCouponSettings);

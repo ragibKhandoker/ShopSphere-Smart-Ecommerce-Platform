@@ -30,6 +30,10 @@ const ACTIONS: Partial<Record<NotificationType, string>> = {
   product_on_sale: 'View the product',
   product_off_sale: 'View the product',
   product_deleted: 'My products',
+  referral_joined: 'See my referrals',
+  referral_reward: 'View my coupon',
+  referral_welcome: 'View my coupon',
+  coupon_expiring: 'View my coupon',
 };
 
 export const noticeEmail = ({ name, type, title, message, link }: NoticeEmailData) => {

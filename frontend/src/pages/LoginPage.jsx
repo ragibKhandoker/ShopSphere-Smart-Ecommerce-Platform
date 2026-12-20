@@ -165,9 +165,9 @@ export default function LoginPage() {
     setGoogleBusy(true);
     setFormError('');
     try {
-      const { user, challenge, isNewUser, welcomeCoupon } = await loginWithGoogle(credential);
+      const { user, challenge, isNewUser, welcomeCoupon, referralCoupon } = await loginWithGoogle(credential);
       if (challenge) return askForCode(challenge);
-      if (welcomeCoupon) return; // the welcome dialog with their coupon greets them instead
+      if (welcomeCoupon || referralCoupon) return; // the welcome dialog with their coupon greets them instead
       const first = user.name.split(' ')[0];
       notify(
         isNewUser

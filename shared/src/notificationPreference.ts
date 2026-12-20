@@ -18,6 +18,7 @@ export type NotificationPreferenceCategory =
   | 'wishlistUpdates'
   | 'messages'
   | 'promotionalOffers'
+  | 'referralUpdates'
   | 'securityAlerts'
   | 'accountUpdates'
   // what sellers hear about their shop

@@ -12,6 +12,7 @@ import {
 } from './privacyEmails.ts';
 import { noticeEmail } from './noticeEmails.ts';
 import { priceDropEmail, savedLowStockEmail } from './savedProductEmails.ts';
+import { referralInvitationEmail } from './referralEmails.ts';
 import { stockAlertEmail } from './stockAlertEmails.ts';
 import { backInStockEmail } from './stockEmails.ts';
 import { newOrderEmail, orderConfirmationEmail, orderShippedEmail, orderStatusEmail, packageUpdateEmail, paymentConfirmationEmail } from './orderEmails.ts';
@@ -39,6 +40,7 @@ export const EMAIL_TEMPLATES = {
   stockAlert: stockAlertEmail,
   priceDrop: priceDropEmail,
   savedLowStock: savedLowStockEmail,
+  referralInvitation: referralInvitationEmail,
   notice: noticeEmail,
 };
 
@@ -76,6 +78,7 @@ const TEMPLATE_TYPES: Record<EmailTemplate, EmailType> = {
   stockAlert: 'low_stock_alert',
   priceDrop: 'price_drop',
   savedLowStock: 'saved_low_stock',
+  referralInvitation: 'referral',
   notice: 'activity',
 };
 
@@ -101,5 +104,6 @@ export const emailTypeOf = (template: string, data?: unknown): EmailType => {
   if (template === 'stockAlert' && d.stock === 0) return 'sold_out_alert';
   if (template === 'notice' && d.type === 'promotion') return 'promotion';
   if (template === 'notice' && d.type === 'system_update') return 'announcement';
+  if (template === 'notice' && d.type?.startsWith('referral_')) return 'referral';
   return TEMPLATE_TYPES[template as EmailTemplate] ?? 'order_update';
 };

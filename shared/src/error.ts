@@ -140,6 +140,16 @@ type CampaignCode =
   | 'CAMPAIGN_STOCK' // 409 at checkout: fewer left at the campaign price than asked, with `productId`
   | 'CAMPAIGN_LIMIT'; // 409 at checkout: more than this account may buy at the campaign price, with `productId`
 
+/** Refer a friend (docs/REFERRALS.md). */
+type ReferralCode =
+  | 'REFERRAL_DISABLED' // 409
+  | 'REFERRAL_CODE_INVALID' // 404
+  | 'REFERRAL_SELF' // 400
+  | 'REFERRAL_DUPLICATE' // 409: this customer's invitation is still open
+  | 'REFERRAL_NOT_POSSIBLE' // 409: deliberately doesn't say why
+  | 'REFERRAL_DAILY_LIMIT' // 429, with `retryAfter`
+  | 'REFERRAL_EMAIL_LIMIT'; // 429: the address was sent enough invitations
+
 /** Every reason the API can give for refusing a request. */
 export type ApiErrorCode =
   | GeneralCode
@@ -150,7 +160,8 @@ export type ApiErrorCode =
   | UploadCode
   | CouponCode
   | AccountDataCode
-  | CampaignCode;
+  | CampaignCode
+  | ReferralCode;
 
 /** Facts that come with certain codes. */
 export interface ApiErrorDetails {

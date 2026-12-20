@@ -59,6 +59,8 @@ export type AuditAction =
   | 'campaign.resumed'
   | 'campaign.cancelled'
   | 'campaign.deleted'
+  | 'referral.settings_updated'
+  | 'referral.reviewed'
   // Security
   | 'security.token_invalid'
   | 'security.unauthorized'

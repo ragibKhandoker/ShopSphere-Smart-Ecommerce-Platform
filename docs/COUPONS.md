@@ -1,8 +1,10 @@
 # Coupons
 
-There are two kinds. Customers type both into the same field at checkout, one per order.
+There are three kinds. Customers type all of them into the same field at checkout, one per order.
 
 - **Welcome coupons**: one personal coupon for every new member.
+- **Referral coupons**: personal as well, for inviting a friend or joining through one ([REFERRALS.md](REFERRALS.md)).
+  They are used, given back and refused exactly like welcome coupons.
 - **Promo codes**: made by an admin, for anyone who knows the code. See [below](#promo-codes).
 
 # Welcome coupons

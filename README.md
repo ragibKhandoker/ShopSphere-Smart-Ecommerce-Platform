@@ -155,6 +155,12 @@ New members get a personal coupon (10% off by default) by email and under **My c
 Admins also make promo codes for everyone (percentage, fixed amount or free shipping, with dates and limits), and see
 how they are used, at `/admin/coupons`. Rules and full API: [docs/COUPONS.md](docs/COUPONS.md).
 
+## Refer a friend
+
+Customers invite friends by email or with their own link (`/account/refer-a-friend`). The friend gets a coupon for joining,
+the customer one after the friend's first qualifying order. Daily limits, and `/admin/referrals` for the rules and anything
+suspicious. How it works and full API: [docs/REFERRALS.md](docs/REFERRALS.md).
+
 ## Profile setup
 
 The account overview shows how complete the profile is, what is missing, and a form for each missing part.
@@ -258,6 +264,8 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | GET    | `/api/coupons/my-coupons` | 🔒 Own coupons; `POST /api/coupons/validate` checks a code for a cart |
 | GET    | `/api/admin/coupons`     | 🔒 Admin: every coupon; `GET`, `PUT` `/settings` for the welcome coupon rules |
 | GET, POST | `/api/admin/promo-codes`  | 🔒 Admin: promo codes; `/:id` to change or delete one, `/:id/analytics` for its use |
+| GET    | `/api/referrals/dashboard` | 🔒 Own referral link, limit and numbers; `POST /invite`, `GET /history`, `/rewards`; public: `/validate/:code` |
+| GET    | `/api/admin/referrals`   | 🔒 Admin: every referral; `/stats`, `GET`, `PUT` `/settings`, `PATCH /:id` |
 | GET    | `/api/banners`           | Query: `placement` (`hero`, `side`, `promo`, `wide`)                  |
 | POST   | `/api/banners`           |                                                                       |
 | GET    | `/api/testimonials`      |                                                                       |
@@ -267,7 +275,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 > 🔒 = access token, 🍪 = refresh cookie. How sign-in sessions work: [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md). Two-step sign-in: [docs/TWO_FACTOR.md](docs/TWO_FACTOR.md).
 >
 > Product endpoints in detail: [docs/PRODUCTS.md](docs/PRODUCTS.md). Search: [docs/SEARCH.md](docs/SEARCH.md). Stores: [docs/STORES.md](docs/STORES.md). Categories: [docs/CATEGORIES.md](docs/CATEGORIES.md). Brands: [docs/BRANDS.md](docs/BRANDS.md). Wishlist: [docs/WISHLIST.md](docs/WISHLIST.md).
-> Profile: [docs/PROFILE.md](docs/PROFILE.md). Coupons: [docs/COUPONS.md](docs/COUPONS.md).
+> Profile: [docs/PROFILE.md](docs/PROFILE.md). Coupons: [docs/COUPONS.md](docs/COUPONS.md). Referrals: [docs/REFERRALS.md](docs/REFERRALS.md).
 > The banner / testimonial write endpoints are not protected yet.
 
 ## Scripts

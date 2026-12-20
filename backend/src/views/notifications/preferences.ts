@@ -43,6 +43,11 @@ const OF_TYPE: Record<NotificationType, NotificationPreferenceCategory | null> =
   new_question: 'sellerCustomers',
   question_answered: 'messages',
   new_message: 'messages',
+  referral_invited: 'referralUpdates',
+  referral_joined: 'referralUpdates',
+  referral_reward: 'referralUpdates',
+  referral_welcome: 'referralUpdates',
+  coupon_expiring: 'referralUpdates',
   promotion: 'promotionalOffers',
   system_update: 'accountUpdates',
 };

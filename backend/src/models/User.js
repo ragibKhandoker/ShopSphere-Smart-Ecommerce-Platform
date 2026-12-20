@@ -235,6 +235,28 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       select: false,
     },
+    // Refer a friend (services/referrals.ts). Their own code, made when it is first needed.
+    referralCode: {
+      type: String,
+      select: false,
+    },
+    // Who referred them: set by the server when the account is created, and never changed.
+    referredBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      immutable: true,
+      select: false,
+    },
+    referralJoinedAt: {
+      type: Date,
+      immutable: true,
+      select: false,
+    },
+    // True until the referral is recorded and the new member has the coupon for it (joinReferral).
+    referralPending: {
+      type: Boolean,
+      select: false,
+    },
     // Set whenever the password changes; useful for auditing and for invalidating old tokens later.
     passwordChangedAt: {
       type: Date,
@@ -265,6 +287,10 @@ const userSchema = new mongoose.Schema(
         delete ret.googleId;
         delete ret.passwordChangedAt;
         delete ret.welcomePending;
+        delete ret.referralCode;
+        delete ret.referredBy;
+        delete ret.referralJoinedAt;
+        delete ret.referralPending;
         delete ret.failedLoginAttempts;
         delete ret.lockedUntil;
         delete ret.blockedAt;
@@ -303,6 +329,9 @@ userSchema.index({ 'seller.status': 1, 'seller.appliedAt': -1 });
 
 // The few members whose welcome was interrupted.
 userSchema.index({ createdAt: 1 }, { partialFilterExpression: { welcomePending: true } });
+// The same for referrals (another name, as the fields are the same). One account per referral code.
+userSchema.index({ createdAt: 1, _id: 1 }, { name: 'referral_pending', partialFilterExpression: { referralPending: true } });
+userSchema.index({ referralCode: 1 }, { unique: true, sparse: true });
 
 userSchema.methods.comparePassword = function (candidate) {
   return bcrypt.compare(candidate, this.password);

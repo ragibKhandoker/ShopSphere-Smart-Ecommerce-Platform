@@ -1,0 +1,624 @@
+/* Refer a friend: customer page, banner on the sign-up page, admin page (docs/REFERRALS.md) */
+
+/* ---------- Hero ---------- */
+.ref-hero {
+  overflow: hidden;
+}
+
+.ref-hero__top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 28px;
+  padding: 30px;
+  border-bottom: 1px solid var(--promo-border);
+  background: linear-gradient(120deg, var(--promo-a), var(--promo-b));
+}
+
+.ref-hero__eyebrow {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.ref-hero h1 {
+  margin-bottom: 10px;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-wrap: balance;
+  color: var(--ink);
+}
+
+.ref-hero__text > p:last-child {
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.ref-hero__rewards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ref-ticket {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 18px 12px;
+  border: 1.5px dashed var(--primary);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: center;
+}
+
+.ref-ticket > svg {
+  color: var(--primary);
+}
+
+.ref-ticket > span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.ref-ticket strong {
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.ref-ticket small {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.ref-ticket .ref-ticket__skeleton {
+  width: 80%;
+  height: 48px;
+  border-radius: 8px;
+}
+
+/* ---------- Invite ---------- */
+.ref-invite {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 22px 28px;
+  padding: 26px 30px 30px;
+}
+
+.ref-invite form {
+  grid-column: 1 / -1;
+}
+
+.ref-invite__skeleton {
+  grid-column: 1 / -1;
+  height: 168px;
+  border-radius: var(--radius);
+}
+
+.ref-invite label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ref-invite__row,
+.ref-link__row {
+  display: flex;
+  gap: 10px;
+}
+
+.ref-invite__row .btn,
+.ref-link__row .btn {
+  flex: none;
+  height: 48px;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.ref-invite__field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.ref-invite__field svg {
+  position: absolute;
+  top: 50%;
+  left: 15px;
+  color: var(--muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.ref-invite__field input,
+.ref-link__row input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.ref-invite__field input {
+  padding-left: 43px;
+}
+
+.ref-invite__field input:focus,
+.ref-link__row input:focus {
+  border-color: var(--primary);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.ref-invite__field input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.ref-invite__field input:disabled {
+  background: var(--surface-2);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.ref-invite .field__error {
+  margin-top: 8px;
+}
+
+.ref-invite__notice {
+  margin-top: 12px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ref-link {
+  grid-row: 2;
+  min-width: 0;
+}
+
+.ref-link > p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ref-link__row input {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface-2);
+  font-size: 14px;
+  text-overflow: ellipsis;
+}
+
+.ref-link small,
+.ref-limit small {
+  display: block;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.ref-link code {
+  font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.ref-limit {
+  font-size: 14px;
+  color: var(--text);
+}
+
+.ref-limit strong {
+  font-size: 18px;
+  color: var(--ink);
+}
+
+.ref-limit__bar {
+  display: block;
+  height: 8px;
+  margin-top: 12px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.ref-limit__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+  transition: width 0.4s var(--ease);
+}
+
+/* ---------- How it works ---------- */
+.ref-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ref-steps li > span {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.ref-steps strong {
+  color: var(--ink);
+}
+
+.ref-steps p {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.ref-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* ---------- Tables ---------- */
+.ref-filter select {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.ref-table td small {
+  margin-top: 3px;
+}
+
+.ref-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.ref-status--invited {
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+.ref-status--registered {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.ref-status--pending_purchase {
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+}
+
+:root[data-theme='dark'] .ref-status--pending_purchase {
+  color: #fbbf24;
+}
+
+.ref-status--completed {
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+}
+
+:root[data-theme='dark'] .ref-status--completed {
+  color: #4ade80;
+}
+
+.ref-status--cancelled {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+}
+
+.ref-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.ref-dot::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--light);
+}
+
+.ref-dot--good::before {
+  background: var(--success);
+}
+
+.ref-dot--wait::before {
+  background: var(--star);
+}
+
+.ref-dot--bad::before {
+  background: var(--danger);
+}
+
+/* ---------- Banner on the sign-up page ---------- */
+.ref-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--promo-border);
+  border-radius: var(--radius);
+  background: linear-gradient(120deg, var(--promo-a), var(--promo-b));
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+  color: var(--text);
+}
+
+.ref-banner strong {
+  display: block;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.ref-banner__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--primary);
+  color: #fff;
+}
+
+.ref-banner--quiet {
+  border-color: var(--border);
+  background: var(--surface-2);
+}
+
+.ref-banner--quiet > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--muted);
+}
+
+/* Two coupons in the welcome dialog */
+.confirm-dialog__box .cpn-welcome__for {
+  margin: 16px 0 -8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* ---------- Admin ---------- */
+.ref-person {
+  min-width: 145px;
+  max-width: 210px;
+  overflow-wrap: anywhere;
+}
+
+.ref-person a:hover {
+  color: var(--primary);
+}
+
+.ref-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+}
+
+.ref-flags > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--danger-soft);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--danger-ink);
+}
+
+.ref-flags.is-reviewed > span {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.ref-coupons small {
+  white-space: nowrap;
+}
+
+.ref-coupons .cpn-state {
+  padding: 2px 8px;
+  font-size: 11.5px;
+}
+
+.ref-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.ref-actions .btn {
+  justify-content: center;
+  box-shadow: none;
+}
+
+.ref-actions .ref-actions__cancel {
+  color: var(--danger-ink);
+}
+
+.ref-flag-list {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+  text-align: left;
+  color: var(--muted);
+}
+
+.ref-flag-list b {
+  display: block;
+  color: var(--ink);
+}
+
+.ref-settings {
+  gap: 24px;
+}
+
+.ref-settings fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 20px 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.ref-settings legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.ref-settings legend + * {
+  clear: both;
+}
+
+/* ---------- Smaller screens ---------- */
+@media (max-width: 1180px) {
+  .ref-hero__top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ref-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1024px) {
+  /* The tables are cards from here. */
+  .ref-person {
+    min-width: 0;
+    max-width: none;
+  }
+
+  .ref-invite {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ref-link {
+    grid-row: auto;
+  }
+
+  .ref-flags {
+    justify-content: flex-end;
+  }
+
+  .ref-actions {
+    flex-flow: row wrap;
+    justify-content: flex-end;
+  }
+
+  .ref-table--admin td:last-child:has(.ref-actions:empty) {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .ref-hero__top {
+    padding: 22px 18px;
+  }
+
+  .ref-hero h1 {
+    font-size: 23px;
+  }
+
+  .ref-invite {
+    padding: 20px 18px 22px;
+  }
+
+  .ref-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .ref-invite__row,
+  .ref-link__row {
+    flex-wrap: wrap;
+  }
+
+  .ref-invite__field,
+  .ref-invite__row .btn,
+  .ref-link__row input {
+    flex: 1 1 100%;
+  }
+
+  .ref-link__row .btn {
+    flex: 1;
+  }
+
+  .ref-steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .ref-steps li {
+    display: flex;
+    gap: 14px;
+  }
+
+  .ref-steps li > span {
+    flex: none;
+    margin: 0;
+  }
+}

@@ -22,7 +22,9 @@ interface CouponTerms {
 /** A coupon of the signed-in customer. */
 export interface Coupon extends CouponTerms {
   id: string;
-  category: 'welcome';
+  category: 'welcome' | 'referral';
+  /** Referral coupons: for inviting a friend (referrer), or for joining through a link (friend). null for the others. */
+  referralRole: 'referrer' | 'friend' | null;
   description: string;
   usageLimit: number;
   usedCount: number;

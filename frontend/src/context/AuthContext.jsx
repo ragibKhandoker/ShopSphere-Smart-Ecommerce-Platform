@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { api } from '../api/client.ts';
 import { onSessionEnded, refreshAccessToken } from '../api/session.ts';
 import { twoFactorApi } from '../api/twoFactorApi.ts';
+import { referralAttribution } from '../utils/referralAttribution.ts';
 import { accessToken, sessionHint } from '../utils/accessToken.ts';
 
 // Signed-in user state.
@@ -21,6 +22,8 @@ export function AuthProvider({ children }) {
   const [sessionNotice, setSessionNotice] = useState(null);
   // Set right after a customer signs up: WelcomeCouponNotification shows it once.
   const [welcomeCoupon, setWelcomeCoupon] = useState(null);
+  // The same, for those who joined through a friend's link.
+  const [referralCoupon, setReferralCoupon] = useState(null);
 
   // Cookie -> access token -> current user. A server that can't be reached leaves the user
   // signed out for now but keeps the cookie, so the next visit can try again.
@@ -74,6 +77,7 @@ export function AuthProvider({ children }) {
     setUser(res.data.user);
     // Sellers find theirs under My coupons; after sign-up they are told about the shop review instead.
     setWelcomeCoupon((res.data.user.role === 'customer' && res.data.welcomeCoupon) || null);
+    setReferralCoupon((res.data.user.role === 'customer' && res.data.referralCoupon) || null);
     channel?.postMessage('login');
     return res.data.user;
   }, []);
@@ -83,6 +87,7 @@ export function AuthProvider({ children }) {
     sessionHint.clear();
     setUser(null);
     setWelcomeCoupon(null);
+    setReferralCoupon(null);
     channel?.postMessage('logout');
   }, []);
 
@@ -105,16 +110,18 @@ export function AuthProvider({ children }) {
 
   // Sign-up is two steps: register() emails a code (no account yet), verifyEmail() checks it,
   // creates the account and signs in.
+  // A friend's invitation this browser came with goes along; the server checks it.
   // Buyer: name, email, password, confirmPassword, phone. Seller also: shopName, businessType.
   const register = useCallback(async (data) => {
-    const res = await api.auth.register(data);
+    const res = await api.auth.register({ ...data, referralToken: referralAttribution.get()?.token });
     return { message: res.message, verification: res.verification };
   }, []);
 
   const verifyEmail = useCallback(
     async ({ email, ticket, otp }) => {
       const res = await api.auth.verifyOtp({ email, ticket, otp });
-      return { user: startSession(res), welcomeCoupon: res.data.welcomeCoupon ?? null };
+      referralAttribution.clear();
+      return { user: startSession(res), welcomeCoupon: res.data.welcomeCoupon ?? null, referralCoupon: res.data.referralCoupon ?? null };
     },
     [startSession],
   );
@@ -128,9 +135,11 @@ export function AuthProvider({ children }) {
   // { challenge } like login().
   const loginWithGoogle = useCallback(
     async (credential) => {
-      const res = await api.auth.google(credential);
+      const res = await api.auth.google({ credential, referralToken: referralAttribution.get()?.token });
       if (res.data.twoFactorRequired) return { challenge: res.data.challenge };
-      return { user: startSession(res), isNewUser: Boolean(res.data.isNewUser), welcomeCoupon: res.data.welcomeCoupon ?? null };
+      const isNewUser = Boolean(res.data.isNewUser);
+      if (isNewUser) referralAttribution.clear();
+      return { user: startSession(res), isNewUser, welcomeCoupon: res.data.welcomeCoupon ?? null, referralCoupon: res.data.referralCoupon ?? null };
     },
     [startSession],
   );
@@ -157,7 +166,10 @@ export function AuthProvider({ children }) {
 
   const clearSessionNotice = useCallback(() => setSessionNotice(null), []);
 
-  const dismissWelcomeCoupon = useCallback(() => setWelcomeCoupon(null), []);
+  const dismissWelcomeCoupon = useCallback(() => {
+    setWelcomeCoupon(null);
+    setReferralCoupon(null);
+  }, []);
 
   const value = useMemo(
     () => ({
@@ -173,12 +185,13 @@ export function AuthProvider({ children }) {
       resendCode,
       loginWithGoogle,
       welcomeCoupon,
+      referralCoupon,
       dismissWelcomeCoupon,
       logout,
       logoutAll,
       updateUser,
     }),
-    [user, initializing, sessionNotice, clearSessionNotice, login, verifyTwoFactor, register, verifyEmail, resendCode, loginWithGoogle, welcomeCoupon, dismissWelcomeCoupon, logout, logoutAll, updateUser],
+    [user, initializing, sessionNotice, clearSessionNotice, login, verifyTwoFactor, register, verifyEmail, resendCode, loginWithGoogle, welcomeCoupon, referralCoupon, dismissWelcomeCoupon, logout, logoutAll, updateUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

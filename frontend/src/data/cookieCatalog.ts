@@ -64,6 +64,13 @@ export const COOKIE_CATEGORIES: CookieCategory[] = [
         party: 'First-party',
       },
       {
+        name: 'ss_referral',
+        kind: 'Local storage',
+        purpose: 'The invitation link of a friend you opened, so that you get your coupon when you sign up.',
+        duration: 'Until you sign up, or up to 30 days',
+        party: 'First-party',
+      },
+      {
         name: 'ss_checkout_code, ss_order_note',
         kind: 'Session storage',
         purpose: 'The coupon code and order note you entered, while you check out.',

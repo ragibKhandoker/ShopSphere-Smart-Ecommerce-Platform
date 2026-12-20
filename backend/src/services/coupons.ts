@@ -1,11 +1,12 @@
 import { randomInt } from 'node:crypto';
-import type { ApiErrorCode, AppliedCoupon, Coupon as CouponContract, CouponState, WelcomeCouponSettings } from '@shopsphere/shared';
+import type { ApiErrorCode, AppliedCoupon, Coupon as CouponContract, CouponState, ReferralReward, WelcomeCouponSettings } from '@shopsphere/shared';
 import type mongoose from 'mongoose';
 import {
   WELCOME_CODE_PREFIX,
   WELCOME_COUPON_DEFAULTS,
   WELCOME_USAGE_LIMIT,
 } from '../config/couponConfig.ts';
+import { REFERRAL_CODE_PREFIXES, REFERRAL_USAGE_LIMIT } from '../config/referralConfig.ts';
 import Coupon from '../models/Coupon.ts';
 import CouponSettings, { WELCOME_SETTINGS_ID } from '../models/CouponSettings.ts';
 import Order from '../models/Order.ts';
@@ -13,7 +14,7 @@ import type { BeforeJson } from '../utils/apiResponse.ts';
 import { shippingFeeFor, sumOf } from './orderTotals.ts';
 import { checkPromo, isSelective, redeemPromo, releasePromo, type PromoDoc } from './promoCodes.ts';
 
-// Coupons: handing out welcome coupons, and checking and using up every kind. What only promo codes have
+// Coupons: handing out welcome and referral coupons, and checking and using up every kind. What only promo codes have
 // is in promoCodes.ts.
 //
 // A coupon is used at the moment an order is placed with it (typing it in at checkout changes nothing),
@@ -25,7 +26,9 @@ export interface CouponDoc {
   _id: mongoose.Types.ObjectId;
   code: string;
   user: mongoose.Types.ObjectId;
-  category: 'welcome';
+  category: 'welcome' | 'referral';
+  referral?: mongoose.Types.ObjectId;
+  referralRole?: 'referrer' | 'friend';
   type: 'percentage' | 'fixed';
   value: number;
   maxDiscount?: number;
@@ -59,8 +62,8 @@ export const saveWelcomeRules = async (rules: WelcomeCouponSettings, adminId: st
 // ---------- Handing out ----------
 
 // No 0/O or 1/I/L: the code may be typed in by hand. 31^8 codes, picked by the OS's secure generator.
-const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
-const newCode = () => WELCOME_CODE_PREFIX + Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
+export const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+const newCode = (prefix: string) => prefix + Array.from({ length: 8 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('');
 
 const DAY_MS = 86_400_000;
 const DHAKA_MS = 6 * 3_600_000;
@@ -83,7 +86,7 @@ export const issueWelcomeCoupon = async (userId: Id): Promise<CouponDoc | null> 
   for (let attempt = 0; ; attempt++) {
     try {
       const coupon = await Coupon.create({
-        code: newCode(),
+        code: newCode(WELCOME_CODE_PREFIX),
         user: userId,
         category: 'welcome',
         type: 'percentage',
@@ -98,6 +101,45 @@ export const issueWelcomeCoupon = async (userId: Id): Promise<CouponDoc | null> 
       if ((err as { code?: number }).code !== 11000) throw err;
       // Either another request just gave this member their coupon, or the random code is taken.
       const other = await welcomeCouponOf(userId);
+      if (other) return other;
+      if (attempt >= 4) throw err;
+    }
+  }
+};
+
+interface ReferralCouponFor {
+  userId: Id;
+  referralId: Id;
+  role: 'referrer' | 'friend';
+  reward: ReferralReward;
+  validityDays: number;
+}
+
+/** One side's coupon of a referral. Calling it again returns the same coupon. */
+export const issueReferralCoupon = async ({ userId, referralId, role, reward, validityDays }: ReferralCouponFor): Promise<CouponDoc> => {
+  const given = () => Coupon.findOne({ category: 'referral', referral: referralId, referralRole: role }).lean<CouponDoc>();
+  const existing = await given();
+  if (existing) return existing;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const coupon = await Coupon.create({
+        code: newCode(REFERRAL_CODE_PREFIXES[role]),
+        user: userId,
+        category: 'referral',
+        referral: referralId,
+        referralRole: role,
+        type: reward.type,
+        value: reward.value,
+        ...(reward.maxDiscount && { maxDiscount: reward.maxDiscount }),
+        minPurchase: reward.minPurchase,
+        expiresAt: endOfDay(new Date(), validityDays),
+        usageLimit: REFERRAL_USAGE_LIMIT,
+      });
+      return coupon.toObject() as unknown as CouponDoc;
+    } catch (err) {
+      if ((err as { code?: number }).code !== 11000) throw err;
+      // As above: given a moment ago, or the code is taken.
+      const other = await given();
       if (other) return other;
       if (attempt >= 4) throw err;
     }
@@ -123,6 +165,7 @@ export const couponView = (c: CouponDoc): BeforeJson<CouponContract> => ({
   id: String(c._id),
   code: c.code,
   category: c.category,
+  referralRole: c.referralRole ?? null,
   description: describe(c),
   type: c.type,
   value: c.value,
@@ -164,7 +207,7 @@ export interface CouponProblem {
 
 const ALREADY_USED: CouponProblem = { status: 409, code: 'COUPON_USED', message: 'You have already used this coupon.' };
 
-const welcomeProblem = (c: CouponDoc, userId: Id): CouponProblem | null => {
+const personalProblem = (c: CouponDoc, userId: Id): CouponProblem | null => {
   if (String(c.user) !== String(userId)) {
     return { status: 403, code: 'COUPON_NOT_YOURS', message: 'This coupon is not assigned to your account.' };
   }
@@ -246,7 +289,7 @@ export const checkCoupon = async (code: string, userId: Id, lines: CartLineValue
     covered = check.covered;
   } else {
     if (String(coupon.user) === String(userId)) coupon = await settle(coupon);
-    const problem = welcomeProblem(coupon, userId);
+    const problem = personalProblem(coupon, userId);
     if (problem) return { problem };
   }
 

@@ -1,5 +1,6 @@
 import Cart from '../models/Cart.ts';
 import Product, { DEFAULT_LOW_STOCK, ORDERABLE } from '../models/Product.js';
+import Referral from '../models/Referral.ts';
 import StockNotification from '../models/StockNotification.ts';
 import User from '../models/User.js';
 import Wishlist from '../models/Wishlist.ts';
@@ -109,7 +110,19 @@ const savedLowStock: EmailHook<'savedLowStock'> = {
   failed: async () => {},
 };
 
-const HOOKS: { [T in EmailTemplate]?: EmailHook<T> } = { backInStock, stockAlert, priceDrop, savedLowStock };
+// An invitation (docs/REFERRALS.md): not once the friend has joined or the referral has ended. One that can't
+// be delivered ends the referral, so the customer sees it and can invite them again.
+const referralInvitation: EmailHook<'referralInvitation'> = {
+  stillNeeded: async ({ referral }) => Boolean(await Referral.exists({ _id: referral, referralStatus: 'invited', expiresAt: { $gt: new Date() } })),
+  sent: async () => {},
+  failed: ({ referral }) =>
+    Referral.updateOne(
+      { _id: referral, referralStatus: 'invited' },
+      { $set: { referralStatus: 'cancelled', cancelReason: 'email_failed', cancelledAt: new Date() }, $unset: { open: 1 } },
+    ),
+};
+
+const HOOKS: { [T in EmailTemplate]?: EmailHook<T> } = { backInStock, stockAlert, priceDrop, savedLowStock, referralInvitation };
 
 export const hookFor = (template: string) =>
   (Object.hasOwn(HOOKS, template) ? HOOKS[template as EmailTemplate] : undefined) as EmailHook<EmailTemplate> | undefined;

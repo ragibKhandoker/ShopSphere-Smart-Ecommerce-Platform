@@ -89,11 +89,13 @@ export interface AuthContextValue {
   /** Sends the form; the account exists only after verifyEmail(). */
   register: (data: RegisterRequest) => Promise<{ message: string; verification: VerificationInfo }>;
   /** Checks the emailed code, creates the account and signs in. */
-  verifyEmail: (data: VerifyEmailRequest) => Promise<{ user: User; welcomeCoupon: Coupon | null }>;
+  verifyEmail: (data: VerifyEmailRequest) => Promise<{ user: User; welcomeCoupon: Coupon | null; referralCoupon: Coupon | null }>;
   resendCode: (data: ResendCodeRequest) => Promise<{ message: string; verification: VerificationInfo }>;
-  loginWithGoogle: (credential: string) => Promise<SignInResult<{ isNewUser: boolean; welcomeCoupon: Coupon | null }>>;
+  loginWithGoogle: (credential: string) => Promise<SignInResult<{ isNewUser: boolean; welcomeCoupon: Coupon | null; referralCoupon: Coupon | null }>>;
   /** A new customer's coupon, until they close the dialog that shows it. */
   welcomeCoupon: Coupon | null;
+  /** Their coupon for joining through a friend's link, shown in the same dialog. */
+  referralCoupon: Coupon | null;
   dismissWelcomeCoupon: () => void;
   /** Signs this device out (revokes its session on the server). */
   logout: () => Promise<void>;

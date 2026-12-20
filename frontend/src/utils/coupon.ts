@@ -13,6 +13,10 @@ export const COUPON_STATE_LABELS: Record<CouponState, string> = {
 /** "10%" or "৳200". */
 export const couponAmount = (c: Pick<Coupon, 'type' | 'value'>) => (c.type === 'percentage' ? `${c.value}%` : formatPrice(c.value));
 
+/** What the customer got it for. */
+export const couponTitle = ({ referralRole }: Pick<Coupon, 'referralRole'>) =>
+  referralRole === 'referrer' ? 'Your reward for inviting a friend' : referralRole === 'friend' ? 'Your reward for joining through a friend' : 'Your exclusive welcome reward';
+
 export const PROMO_STATE_LABELS: Record<PromoCodeState, string> = {
   active: 'Active',
   scheduled: 'Starts later',

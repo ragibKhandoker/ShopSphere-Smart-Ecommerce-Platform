@@ -213,6 +213,24 @@ export const searchEventLimiter = limiter(
 
 const byAccount = { keyGenerator: (req: Request) => (req as Request & { user: { id: string } }).user.id };
 
+/**
+ * POST /api/referrals/invite: 30 requests per account per hour, whatever the answer. How many invitations may be
+ * sent a day is a setting (services/referralQuota.ts). Goes after authMiddleware.
+ */
+export const referralInviteLimiter = limiter(
+  'REFERRAL_INVITE_RATE_LIMIT',
+  30,
+  'Too many invitation attempts in a short time. Please wait a while and try again.',
+  { ...byAccount, windowMs: 60 * 60_000 },
+);
+
+/** GET /api/referrals/validate/:code: 60 per IP per 15 minutes, so codes can't be guessed. */
+export const referralCheckLimiter = limiter(
+  'REFERRAL_CHECK_RATE_LIMIT',
+  60,
+  'Too many requests from this network. Please wait a few minutes and try again.',
+);
+
 /** POST /api/stores/:slug/view: 120 visits per IP per 15 minutes, to all stores together. */
 export const storeViewLimiter = limiter(
   'STORE_VIEW_RATE_LIMIT',

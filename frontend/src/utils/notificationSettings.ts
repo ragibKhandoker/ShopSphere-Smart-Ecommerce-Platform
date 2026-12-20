@@ -2,6 +2,7 @@ import {
   Boxes,
   ClipboardCheck,
   CreditCard,
+  Gift,
   Heart,
   Megaphone,
   MessageSquareText,
@@ -34,6 +35,7 @@ export const SETTINGS: Record<NotificationPreferenceCategory, SettingInfo> = {
   wishlistUpdates: { label: 'Wishlist updates', text: 'Something in your cart or wishlist is almost sold out.', icon: Heart },
   messages: { label: 'Messages and answers', text: 'A shop writes to you, or answers your product question.', icon: MessageSquareText },
   promotionalOffers: { label: 'Promotional offers', text: 'Sales, coupons and campaigns. Only if you want them.', icon: Megaphone },
+  referralUpdates: { label: 'Referrals and rewards', text: 'A friend joins or shops, and the coupons you get for it.', icon: Gift },
   securityAlerts: { label: 'Security alerts', text: 'Sign-ins from a new device and two-step sign-in.', icon: ShieldCheck },
   accountUpdates: { label: 'Account updates', text: 'Changes to your profile, and important news about ShopSphere.', icon: UserRound },
   sellerOrders: { label: 'Shop orders', text: 'New orders, cancellations and cancellation requests.', icon: ClipboardCheck },
@@ -43,7 +45,7 @@ export const SETTINGS: Record<NotificationPreferenceCategory, SettingInfo> = {
   sellerSales: { label: 'Sales and payments', text: 'A customer’s payment for your order has arrived.', icon: Wallet },
 };
 
-export const SHOPPING: NotificationPreferenceCategory[] = ['orderUpdates', 'paymentUpdates', 'priceDropAlerts', 'backInStockAlerts', 'wishlistUpdates', 'messages', 'promotionalOffers', 'securityAlerts', 'accountUpdates'];
+export const SHOPPING: NotificationPreferenceCategory[] = ['orderUpdates', 'paymentUpdates', 'priceDropAlerts', 'backInStockAlerts', 'wishlistUpdates', 'messages', 'promotionalOffers', 'referralUpdates', 'securityAlerts', 'accountUpdates'];
 export const SELLING: NotificationPreferenceCategory[] = ['sellerOrders', 'sellerInventory', 'sellerProducts', 'sellerCustomers', 'sellerSales'];
 
 /** "Disable all" leaves these on: they are about the safety of the account. Their own switch still works. */

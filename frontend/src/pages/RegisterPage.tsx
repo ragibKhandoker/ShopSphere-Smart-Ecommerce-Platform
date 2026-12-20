@@ -20,10 +20,12 @@ import AuthLayout from '../components/auth/AuthLayout.jsx';
 import FormField from '../components/auth/FormField.jsx';
 import GoogleButton from '../components/auth/GoogleButton.tsx';
 import PasswordStrength, { isStrongPassword } from '../components/auth/PasswordStrength.jsx';
+import ReferralInvitationBanner from '../components/auth/ReferralInvitationBanner.tsx';
 import { SellerFloatCards, SellerPerks, SellerSteps } from '../components/auth/SellerShowcase.tsx';
 import SignupProgress from '../components/auth/SignupProgress.tsx';
 import { SignupFloatCards, SignupPerks, SignupProof } from '../components/auth/SignupShowcase.tsx';
 import WelcomeCoupon from '../components/auth/WelcomeCoupon.tsx';
+import useReferralInvitation from '../hooks/useReferralInvitation.ts';
 import useWelcomeOffer from '../hooks/useWelcomeOffer.ts';
 import Preloader, { usePreloader } from '../components/common/Preloader.tsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -116,6 +118,7 @@ const validate = (f: Form, type: AccountType) => {
 
 // /register (buyer) and /register?type=seller. One form; the seller version adds shop details,
 // makes the phone number required, and the new shop waits for an admin to approve it.
+// ?ref=CODE: a friend's referral link (docs/REFERRALS.md).
 export default function RegisterPage() {
   const { register, loginWithGoogle } = useAuth();
   const { notify } = useShop();
@@ -125,6 +128,7 @@ export default function RegisterPage() {
   const type: AccountType = params.get('type') === 'seller' ? 'seller' : 'buyer';
   const isSeller = type === 'seller';
   const offer = useWelcomeOffer();
+  const { invitation, retry: checkInvitation } = useReferralInvitation(params.get('ref')?.trim() ?? '');
   // "Change email" on the code page comes back here with the earlier details filled in.
   const prefill = (location.state as { prefill?: { name?: string; email?: string; shopName?: string } } | null)?.prefill;
 
@@ -149,7 +153,8 @@ export default function RegisterPage() {
 
   const setType = (next: AccountType) => {
     // Keep the URL in step so the choice survives a refresh and can be linked to.
-    setParams(next === 'seller' ? { type: 'seller' } : {}, { replace: true, state: location.state });
+    const ref = params.get('ref');
+    setParams({ ...(next === 'seller' && { type: 'seller' }), ...(ref && { ref }) }, { replace: true, state: location.state });
     setErrors({});
     setFormError('');
   };
@@ -212,8 +217,8 @@ export default function RegisterPage() {
         navigate('/verify-identity', { state: location.state });
         return;
       }
-      const { user, isNewUser, welcomeCoupon } = result;
-      if (welcomeCoupon) return; // the welcome dialog with their coupon greets them instead
+      const { user, isNewUser, welcomeCoupon, referralCoupon } = result;
+      if (welcomeCoupon || referralCoupon) return; // the welcome dialog with their coupon greets them instead
       const first = user.name.split(' ')[0];
       notify(
         isNewUser
@@ -286,6 +291,8 @@ export default function RegisterPage() {
           </Link>
         </p>
       </div>
+
+      <ReferralInvitationBanner invitation={invitation} onRetry={checkInvitation} />
 
       <AccountTypeSwitch value={type} onChange={setType} disabled={busy} label="Sign up as" />
 

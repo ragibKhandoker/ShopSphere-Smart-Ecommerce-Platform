@@ -45,6 +45,11 @@ export const NOTIFICATION_TYPES: Record<NotificationType, NotificationCategory> 
   new_question: 'marketplace',
   question_answered: 'marketplace',
   new_message: 'marketplace',
+  referral_invited: 'promotions',
+  referral_joined: 'promotions',
+  referral_reward: 'promotions',
+  referral_welcome: 'promotions',
+  coupon_expiring: 'promotions',
   promotion: 'promotions',
   system_update: 'system',
 };

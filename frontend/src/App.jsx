@@ -24,6 +24,7 @@ const ProductPage = lazy(() => import('./pages/ProductPage.jsx'));
 const AccountLayout = lazy(() => import('./pages/account/AccountLayout.tsx'));
 const AccountOverview = lazy(() => import('./pages/account/AccountOverview.tsx'));
 const MyCouponsPage = lazy(() => import('./pages/account/MyCouponsPage.tsx'));
+const ReferFriendPage = lazy(() => import('./pages/account/ReferFriendPage.tsx'));
 const MyQuestionsPage = lazy(() => import('./pages/account/MyQuestionsPage.tsx'));
 const StockNotificationsPage = lazy(() => import('./pages/account/StockNotificationsPage.tsx'));
 const NotificationSettingsPage = lazy(() => import('./pages/account/NotificationSettingsPage.tsx'));
@@ -52,6 +53,7 @@ const AdminBrandFormPage = lazy(() => import('./pages/admin/AdminBrandFormPage.t
 const AdminCouponsPage = lazy(() => import('./pages/admin/AdminCouponsPage.tsx'));
 const AdminPromoCodeFormPage = lazy(() => import('./pages/admin/AdminPromoCodeFormPage.tsx'));
 const AdminPromoCodePage = lazy(() => import('./pages/admin/AdminPromoCodePage.tsx'));
+const AdminReferralsPage = lazy(() => import('./pages/admin/AdminReferralsPage.tsx'));
 const AdminAnnouncementsPage = lazy(() => import('./pages/admin/AdminAnnouncementsPage.tsx'));
 const AdminEmailsPage = lazy(() => import('./pages/admin/AdminEmailsPage.tsx'));
 const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage.tsx'));
@@ -126,6 +128,7 @@ export default function App() {
                   <Route index element={<AccountOverview />} />
                   <Route path="profile" element={<ProfileForm />} />
                   <Route path="coupons" element={<MyCouponsPage />} />
+                  <Route path="refer-a-friend" element={<ReferFriendPage />} />
                   <Route path="questions" element={<MyQuestionsPage />} />
                   <Route path="stock-notifications" element={<StockNotificationsPage />} />
                   {/* Its old address: links in emails sent before. */}
@@ -168,6 +171,7 @@ export default function App() {
                 <Route path="admin/coupons/new" element={<AdminPromoCodeFormPage />} />
                 <Route path="admin/coupons/:id" element={<AdminPromoCodePage />} />
                 <Route path="admin/coupons/:id/edit" element={<AdminPromoCodeFormPage />} />
+                <Route path="admin/referrals" element={<AdminReferralsPage />} />
                 <Route path="admin/announcements" element={<AdminAnnouncementsPage />} />
                 <Route path="admin/emails" element={<AdminEmailsPage />} />
                 <Route path="admin/consent" element={<AdminConsentPage />} />

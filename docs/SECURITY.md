@@ -73,6 +73,8 @@ message limits (docs/CHAT.md, docs/NOTIFICATIONS.md).
 | `PATCH /api/seller/products/:id/low-stock-threshold` (docs/INVENTORY_ALERTS.md) | 100 / 15 min | account | `STOCK_THRESHOLD_RATE_LIMIT` |
 | `PUT /api/cart` (docs/CUSTOMER_ALERTS.md) | 600 / 15 min | account | `CART_WRITE_RATE_LIMIT` |
 | `PATCH /api/notifications/preferences` (docs/NOTIFICATION_PREFERENCES.md) | 120 / 15 min | account | `NOTIFICATION_PREFERENCES_RATE_LIMIT` |
+| `POST /api/referrals/invite` (docs/REFERRALS.md; the daily limit comes on top) | 30 / hour | account | `REFERRAL_INVITE_RATE_LIMIT` |
+| `GET /api/referrals/validate/:code` | 60 / 15 min | IP | `REFERRAL_CHECK_RATE_LIMIT` |
 | Reviews, shop settings, seller orders, notifications, chat, admin actions | see `.env.example` | account | `*_RATE_LIMIT` |
 
 Why these numbers:

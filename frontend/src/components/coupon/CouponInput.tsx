@@ -76,7 +76,7 @@ export default function CouponInput({ available, subtotal, checking, error, disa
           >
             <TicketPercent size={18} aria-hidden="true" />
             <span>
-              <strong>{couponAmount(c)} off with your welcome coupon</strong>
+              <strong>{couponAmount(c)} off with your {c.category} coupon</strong>
               <small>{missing > 0 ? `Add ${formatPrice(missing)} more to use it` : c.code}</small>
             </span>
             {missing <= 0 && <em>Use</em>}
