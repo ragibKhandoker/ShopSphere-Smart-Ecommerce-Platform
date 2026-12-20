@@ -20,7 +20,8 @@ import User from '../models/User.js';
 import type { BeforeJson } from '../utils/apiResponse.ts';
 import { skipFor } from '../validators/commonValidator.ts';
 import { answerNotice, questionNotice } from '../views/notifications/index.ts';
-import { notify, notifyMany } from './notifications.ts';
+import { tell } from './noticeDelivery.ts';
+import { notifyMany } from './notifications.ts';
 import { escapeRegex } from './productListing.ts';
 import { publicName } from './reviews.ts';
 
@@ -179,10 +180,10 @@ export const askQuestion = async (userId: string, productId: string, text: strin
   const notice = { title: product.title, question: text };
   const key = `question:${doc._id}`;
   if (product.seller) {
-    await notify(product.seller, key, questionNotice({ ...notice, link: `/seller/questions?question=${doc._id}` }));
+    await tell(product.seller, key, questionNotice({ ...notice, link: `/seller/questions?question=${doc._id}` }));
   } else {
     const admins = (await User.find({ role: 'admin', isActive: { $ne: false } }).select('_id').lean()).map((u) => u._id);
-    await notifyMany(admins, key, questionNotice({ ...notice, link: `/admin/questions?status=all&question=${doc._id}` }));
+    await notifyMany(admins, key, { ...questionNotice({ ...notice, link: `/admin/questions?status=all&question=${doc._id}` }), preference: null });
   }
 
   const asker = await User.findById(customer).select(ASKER).lean();
@@ -417,7 +418,7 @@ export const answerQuestion = async (seller: Answerer, actorId: string, question
     const by = seller === null ? 'ShopSphere' : (((await User.findById(seller).select('seller.shopName').lean()) as unknown as Shop | null)?.seller?.shopName ?? 'The seller');
     const customerId = answered.customer && typeof answered.customer === 'object' && '_id' in answered.customer ? answered.customer._id : q.customer;
     if (customerId) {
-      await notify(customerId, `answer:${q._id}`, answerNotice({ productId: String(q.product), title: q.productTitle, by, answer: text }));
+      await tell(customerId, `answer:${q._id}`, answerNotice({ productId: String(q.product), title: q.productTitle, by, answer: text }));
     }
     return { question: managed(answered), changed: true };
   }

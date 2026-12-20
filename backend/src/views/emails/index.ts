@@ -10,6 +10,7 @@ import {
   dataExportReadyEmail,
   dataExportRequestedEmail,
 } from './privacyEmails.ts';
+import { noticeEmail } from './noticeEmails.ts';
 import { priceDropEmail, savedLowStockEmail } from './savedProductEmails.ts';
 import { stockAlertEmail } from './stockAlertEmails.ts';
 import { backInStockEmail } from './stockEmails.ts';
@@ -38,6 +39,7 @@ export const EMAIL_TEMPLATES = {
   stockAlert: stockAlertEmail,
   priceDrop: priceDropEmail,
   savedLowStock: savedLowStockEmail,
+  notice: noticeEmail,
 };
 
 export type EmailTemplate = keyof typeof EMAIL_TEMPLATES;
@@ -74,6 +76,7 @@ const TEMPLATE_TYPES: Record<EmailTemplate, EmailType> = {
   stockAlert: 'low_stock_alert',
   priceDrop: 'price_drop',
   savedLowStock: 'saved_low_stock',
+  notice: 'activity',
 };
 
 const STEP_TYPES: Partial<Record<string, EmailType>> = {
@@ -92,9 +95,11 @@ const CANCELLATION_TYPES: Record<string, EmailType> = {
 
 /** The type shown in the admins' email log, from the template and what it was sent about. */
 export const emailTypeOf = (template: string, data?: unknown): EmailType => {
-  const d = (data ?? {}) as { status?: string; event?: string; stock?: number };
+  const d = (data ?? {}) as { status?: string; event?: string; stock?: number; type?: string };
   if (template === 'orderStatus' || template === 'packageUpdate') return STEP_TYPES[d.status ?? ''] ?? 'order_update';
   if (template === 'cancellation' && d.event) return CANCELLATION_TYPES[d.event] ?? 'order_cancelled';
   if (template === 'stockAlert' && d.stock === 0) return 'sold_out_alert';
+  if (template === 'notice' && d.type === 'promotion') return 'promotion';
+  if (template === 'notice' && d.type === 'system_update') return 'announcement';
   return TEMPLATE_TYPES[template as EmailTemplate] ?? 'order_update';
 };

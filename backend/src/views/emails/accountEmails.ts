@@ -90,6 +90,10 @@ export const welcomeEmail = ({ name, shopName, coupon }: WelcomeData) => {
 
 export type SecurityEvent = 'password_reset' | 'password_changed' | 'password_set' | 'email_changed' | 'google_linked' | 'two_factor_enabled' | 'two_factor_disabled' | 'sign_in_paused' | 'new_device';
 
+/** Can be switched off under "Security alerts". Everything else about how somebody signs in is always reported. */
+const OPTIONAL_SECURITY_EVENTS: readonly SecurityEvent[] = ['new_device', 'two_factor_enabled'];
+export const isMandatorySecurityEvent = (event: string | undefined) => !OPTIONAL_SECURITY_EVENTS.includes(event as SecurityEvent);
+
 export interface SecurityAlertData {
   name: string;
   event: SecurityEvent;

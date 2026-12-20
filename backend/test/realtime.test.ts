@@ -187,12 +187,12 @@ describe('notification:new', () => {
     const [gotAlice, gotBob] = [alice, bob].map((s) => collect<NotificationNewEvent>(s, 'notification:new'));
     await notify(ids.alice, 'order:1:shipped', NOTICE);
     await wait(100);
-    const offer = { type: 'promotion', title: 'Winter sale', message: 'Up to 30% off this week.', link: '/shop' } as const;
+    const offer = { type: 'system_update', title: 'Winter sale', message: 'Up to 30% off this week.', link: '/shop' } as const;
     assert.equal((await notifyMany([ids.alice, ids.bob], 'announcement:1', offer)).saved, 2);
     assert.equal((await notifyMany([ids.alice, ids.bob], 'announcement:1', offer)).saved, 0);
     await wait(100);
     assert.deepEqual(gotAlice.map((e) => [e.notification.title, e.unread]), [[NOTICE.title, 1], ['Winter sale', 2]]);
-    assert.deepEqual(gotBob.map((e) => [e.notification.category, e.unread]), [['promotions', 1]]);
+    assert.deepEqual(gotBob.map((e) => [e.notification.category, e.unread]), [['system', 1]]);
   });
 
   it('is sent once for an event that is reported twice', async () => {

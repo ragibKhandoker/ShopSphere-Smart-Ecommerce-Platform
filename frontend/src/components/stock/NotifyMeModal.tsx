@@ -13,7 +13,7 @@ interface NotifyMeModalProps {
   product: NotifyProduct | null;
   /** The signed-in customer's address; '' for a guest. */
   accountEmail: string;
-  onSubscribed: (productId: string, already: boolean) => void;
+  onSubscribed: (productId: string, already: boolean, alertsOff: boolean) => void;
   /** It came back while the page was open. */
   onInStock: (productId: string) => void;
   onClose: () => void;
@@ -51,7 +51,7 @@ export default function NotifyMeModal({ product, accountEmail, onSubscribed, onI
     setBusy(true);
     try {
       const res = await stockNotificationApi.subscribe(product.id, email);
-      onSubscribed(product.id, res.alreadySubscribed);
+      onSubscribed(product.id, res.alreadySubscribed, res.alertsOff);
     } catch (err) {
       const { message, fields } = readApiError(err);
       if (err instanceof ApiError && err.code === 'PRODUCT_IN_STOCK') onInStock(product.id);

@@ -17,6 +17,7 @@ const announcementSchema = new mongoose.Schema(
     // A page of this site, as for notifications.
     link: { type: String, match: /^\/(?!\/)/, immutable: true },
     recipients: { type: Number, default: 0, min: 0 },
+    emails: { type: Number, default: 0, min: 0 },
     sentBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, immutable: true },
   },
   { timestamps: { createdAt: true, updatedAt: false } },

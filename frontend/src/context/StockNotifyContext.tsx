@@ -66,13 +66,16 @@ export function StockNotifyProvider({ children }: { children: ReactNode }) {
   }, [userId]);
 
   const onSubscribed = useCallback(
-    (id: string, already: boolean) => {
+    (id: string, already: boolean, alertsOff: boolean) => {
       setWaiting((now) => new Set([...now, id]));
       setVersion((v) => v + 1);
       setProduct(null);
-      notify('We’ll notify you as soon as this product is back in stock.', {
+      const text = alertsOff
+        ? 'But your back-in-stock alerts are switched off. Switch them on in your notification settings to hear from us.'
+        : 'We’ll notify you as soon as this product is back in stock.';
+      notify(text, {
         title: already ? 'You’re already on the list' : 'You’re on the list!',
-        variant: already ? 'info' : 'success',
+        variant: already || alertsOff ? 'info' : 'success',
         duration: 6000,
       });
     },

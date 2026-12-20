@@ -5,7 +5,7 @@ import User from '../models/User.js';
 import type { BeforeJson } from '../utils/apiResponse.ts';
 import { followerNotice } from '../views/notifications/index.ts';
 import { loadCategoryTree } from './categoryTree.ts';
-import { notify } from './notifications.ts';
+import { tell } from './noticeDelivery.ts';
 
 // Sellers' public stores. The shop itself is User.seller; customers can only open approved ones.
 
@@ -93,7 +93,7 @@ export const follow = async (user: string, store: StoreRecord) => {
     if ((err as { code?: unknown } | null)?.code !== 11000) throw err;
     return;
   }
-  await notify(store._id, `follow:${user}`, followerNotice(store.seller.slug));
+  await tell(store._id, `follow:${user}`, followerNotice(store.seller.slug));
 };
 
 export const unfollow = (user: string, seller: Id) => StoreFollow.deleteOne({ user, seller });

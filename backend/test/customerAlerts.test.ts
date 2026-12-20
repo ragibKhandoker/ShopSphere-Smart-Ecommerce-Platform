@@ -82,6 +82,7 @@ const { default: Campaign } = await import('../src/models/Campaign.ts');
 const { default: CampaignProduct } = await import('../src/models/CampaignProduct.ts');
 const { default: EmailJob } = await import('../src/models/EmailJob.ts');
 const { default: Notification } = await import('../src/models/Notification.ts');
+const { default: NotificationPreference } = await import('../src/models/NotificationPreference.ts');
 const { processEmailQueue } = await import('../src/services/emailService.ts');
 const { baselineCustomerAlerts, checkCustomerAlerts, sweepCustomerAlerts } = await import('../src/services/customerAlerts.ts');
 
@@ -181,6 +182,9 @@ beforeEach(async () => {
   await settle();
   await Promise.all([Product, EmailJob, Notification, Order, Cart, Wishlist, Campaign, CampaignProduct].map((m) => (m as unknown as mongoose.Model<unknown>).deleteMany({})));
   await User.updateMany({}, { $unset: { notificationPreferences: 1 } });
+  // Low-stock emails are off until somebody wants them; here everybody does.
+  await NotificationPreference.deleteMany({});
+  await NotificationPreference.insertMany(Object.values(ids).map((userId) => ({ userId, preferences: { wishlistUpdates: { email: true } } })));
   busy = false;
   inbox.length = 0;
 });
@@ -420,24 +424,16 @@ describe('low stock', () => {
 // ---------- Preferences ----------
 
 describe('preferences', () => {
-  const PATH = '/users/notification-preferences';
-  const prefer = (who: Who, body: object) => ok('put', PATH, who, body);
-  const ON = { priceDrop: true, lowStock: true, inApp: true, email: true };
-
-  it('everything is on until it is switched off, and only what is sent changes', async () => {
-    assert.deepEqual((await ok('get', PATH, 'rahim')).preferences, ON);
-    assert.deepEqual((await prefer('rahim', { email: false })).preferences, { ...ON, email: false });
-    assert.deepEqual((await prefer('rahim', { lowStock: false })).preferences, { ...ON, email: false, lowStock: false });
-    assert.deepEqual((await ok('get', PATH, 'karim')).preferences, ON);
-    assert.equal('notificationPreferences' in (await ok('get', '/auth/me', 'rahim')).user, false);
-  });
+  // The settings themselves: test/notificationPreferences.test.ts.
+  const prefer = (who: Who, body: object) => ok('patch', '/notifications/preferences', who, body);
+  const OFF = { inApp: false, email: false };
 
   it('each kind of alert can be switched off by itself', async () => {
     const p = await product();
     await wish('rahim', p._id);
     await wish('karim', p._id);
-    await prefer('rahim', { priceDrop: false });
-    await prefer('karim', { lowStock: false });
+    await prefer('rahim', { priceDropAlerts: OFF });
+    await prefer('karim', { wishlistUpdates: OFF });
     await edit(p._id, { price: 70000, stock: 2 });
     assert.deepEqual((await told('rahim')).map((n) => n.type), ['saved_low_stock']);
     assert.deepEqual((await told('karim')).map((n) => n.type), ['price_drop']);
@@ -448,17 +444,11 @@ describe('preferences', () => {
     const p = await product();
     await wish('rahim', p._id);
     await wish('karim', p._id);
-    await prefer('rahim', { email: false });
-    await prefer('karim', { inApp: false });
+    await prefer('rahim', { priceDropAlerts: { email: false } });
+    await prefer('karim', { priceDropAlerts: { inApp: false } });
     await edit(p._id, { price: 70000 });
     assert.deepEqual([(await told('rahim')).length, emailsTo('rahim').length], [1, 0]);
     assert.deepEqual([(await told('karim')).length, emailsTo('karim').length], [0, 1]);
-  });
-
-  it('refuses anything else, and guests', async () => {
-    for (const body of [{}, { email: 'no' }, { email: null }, { userId: String(ids.karim), email: false }, { $set: { role: 'admin' } }]) await refused(400, 'put', PATH, 'rahim', body);
-    await refused(401, 'get', PATH);
-    await refused(401, 'put', PATH, undefined, { email: false });
   });
 });
 
@@ -473,7 +463,7 @@ describe('emails', () => {
     assert.deepEqual([job?.type, job?.status, job?.bulk], ['price_drop', 'sent', true]);
     const { renderEmail } = await import('../src/views/emails/index.ts');
     const { html, text } = renderEmail('priceDrop', { name: 'Rahim', userId: '1', savedIn: 'wishlist', productId: String(p._id), title: 'Phone <b>"X"</b>', image: 'https://example.com/p.jpg', previousPrice: 85000, currentPrice: 75000, discountPercentage: 11.76 });
-    for (const part of ['https://example.com/p.jpg', `https://shop.example.com/product/${p._id}`, '৳85,000', '৳75,000', '/account/alert-preferences', 'Shop Now']) assert.ok(html.includes(part), part);
+    for (const part of ['https://example.com/p.jpg', `https://shop.example.com/product/${p._id}`, '৳85,000', '৳75,000', '/settings/notifications', 'Shop Now']) assert.ok(html.includes(part), part);
     assert.ok(!html.includes('<b>"X"'));
     assert.match(text, /Previous price: ৳85,000\nNew price: ৳75,000/);
   });
@@ -490,7 +480,7 @@ describe('emails', () => {
     assert.equal((await told('rahim')).length, 1); // on the site at once
     busy = false;
     await ok('delete', `/wishlist/remove/${p._id}`, 'rahim');
-    await ok('put', '/users/notification-preferences', 'karim', { email: false });
+    await ok('patch', '/notifications/preferences', 'karim', { priceDropAlerts: { email: false } });
     await EmailJob.updateMany({}, { $set: { nextAttemptAt: new Date(0) } });
     await processEmailQueue();
     assert.deepEqual([emailsTo('rahim'), emailsTo('karim'), emailsTo('gazi')], [[], [], [WISH_MAIL]]);

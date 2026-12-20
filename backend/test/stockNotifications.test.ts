@@ -159,7 +159,7 @@ describe('subscribing', () => {
     const p = await product();
     const res = await subscribe(p._id, { who: 'rahim' });
     assert.equal(res.status, 201);
-    assert.deepEqual(res.body, { success: true, message: 'You’re on the list! We’ll notify you as soon as this product is back in stock.', alreadySubscribed: false });
+    assert.deepEqual(res.body, { success: true, message: 'You’re on the list! We’ll notify you as soon as this product is back in stock.', alreadySubscribed: false, alertsOff: false });
     const [doc] = await StockNotification.find().lean();
     assert.deepEqual([doc.email, String(doc.user), doc.status, doc.notifiedAt, doc.productTitle], ['rahim@example.com', String(ids.rahim), 'pending', null, 'Wireless Headphones']);
   });

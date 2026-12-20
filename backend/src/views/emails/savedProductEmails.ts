@@ -1,4 +1,5 @@
 import { BRAND, button, escapeHtml, firstName, heading, layout, money, paragraph, secondaryButton, siteUrl, textFooter, textLink } from './layout.ts';
+import { SETTINGS_PATH } from './noticeEmails.ts';
 import { photoUrl } from './stockEmails.ts';
 
 // To a customer: a product in their cart or wishlist got cheaper or runs low (services/customerAlerts.ts,
@@ -24,7 +25,6 @@ export interface SavedLowStockEmailData extends SavedProductEmailData {
   stock: number;
 }
 
-const SETTINGS = '/account/alert-preferences';
 const THANKS = `Thank you for shopping with ${BRAND}!`;
 
 interface Parts {
@@ -52,7 +52,7 @@ const savedProductEmail = ({ data, subject, preheader, title, news, tag, details
     html: layout({
       preheader,
       hasCode: false,
-      reason: `this product is in your ${data.savedIn} on ${BRAND}. You can switch these alerts off in your account, under Alert preferences`,
+      reason: `this product is in your ${data.savedIn} on ${BRAND}. You can switch these alerts off in your account, under Notification settings`,
       body: [
         heading(title),
         paragraph(escapeHtml(hello)),
@@ -67,7 +67,7 @@ const savedProductEmail = ({ data, subject, preheader, title, news, tag, details
 </table>`,
         paragraph(escapeHtml(next)),
         button(action, page),
-        secondaryButton('Alert preferences', SETTINGS),
+        secondaryButton('Notification settings', SETTINGS_PATH),
         paragraph(escapeHtml(THANKS)),
       ].join('\n'),
     }),
@@ -82,7 +82,7 @@ const savedProductEmail = ({ data, subject, preheader, title, news, tag, details
       next,
       '',
       ...textLink(action, page),
-      ...textLink('Alert preferences', SETTINGS),
+      ...textLink('Notification settings', SETTINGS_PATH),
       THANKS,
       '',
       ...textFooter(),

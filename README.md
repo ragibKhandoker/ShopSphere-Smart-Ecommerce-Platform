@@ -108,8 +108,14 @@ changed the stock. **Seller Center → Inventory alerts** lists what needs resto
 ## Price-drop and low-stock alerts for customers
 
 Customers are told (live, in the bell and by email) when something in their cart or wishlist gets cheaper or is almost
-sold out. **Account → Alert preferences** switches them on and off. A signed-in customer's cart also follows them to
+sold out. **Account → Notification settings** switches them on and off. A signed-in customer's cart also follows them to
 other devices. How it works and full API: [docs/CUSTOMER_ALERTS.md](docs/CUSTOMER_ALERTS.md).
+
+## Notification settings
+
+Customers and sellers choose for every kind of news whether it comes in the app, by email, both or not at all
+(`/settings/notifications`). Offers are off until somebody asks for them; changes to a password or email address are
+always reported. How it works and full API: [docs/NOTIFICATION_PREFERENCES.md](docs/NOTIFICATION_PREFERENCES.md).
 
 ## Search
 

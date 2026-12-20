@@ -27,6 +27,7 @@ for (const name of ['EMAIL_HOST', 'EMAIL_USER', 'EMAIL_PASS', 'CLIENT_URL', 'JWT
 
 const { default: app } = await import('../src/app.js');
 const { default: EmailJob } = await import('../src/models/EmailJob.ts');
+const { default: NotificationPreference } = await import('../src/models/NotificationPreference.ts');
 const { default: Notification, NOTIFICATION_TYPES } = await import('../src/models/Notification.ts');
 const { default: Order } = await import('../src/models/Order.ts');
 const { default: Product } = await import('../src/models/Product.js');
@@ -53,7 +54,7 @@ const PEOPLE: Record<Who, { name: string; role: string; shop?: string }> = {
   books: { name: 'Bina Seller', role: 'seller', shop: 'Book Corner' },
   admin: { name: 'Admin User', role: 'admin' },
 };
-const MODELS = [User, Order, Product, EmailJob, Review, StoreFollow, Announcement] as unknown as mongoose.Model<unknown>[];
+const MODELS = [User, Order, Product, EmailJob, Review, StoreFollow, Announcement, NotificationPreference] as unknown as mongoose.Model<unknown>[];
 
 const signIn = async (who: Who) => {
   const res = await request(app).post('/api/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
@@ -595,9 +596,12 @@ describe('deleting', () => {
 
 describe('announcements', () => {
   const OFFER = { category: 'promotions', audience: 'customers', title: 'Winter sale', message: 'Up to 30% off warm clothes this week.', link: '/shop' };
+  /** Offers are only for those who ask for them. */
+  const wantOffers = (...who: Who[]) => NotificationPreference.insertMany(who.map((w) => ({ userId: ids[w], preferences: { promotionalOffers: { inApp: true } } })));
   const inbox = async (who: Who, category: string) => (await list(who, `category=${category}`)).notifications;
 
   it('an offer reaches the customers, and only them', async () => {
+    await wantOffers('rahim', 'karim', 'gadget', 'admin');
     const res = await call('post', '/admin/announcements', 'admin', OFFER);
     assert.equal(res.status, 201, JSON.stringify(res.body));
     assert.deepEqual([res.body.announcement.recipients, res.body.announcement.sentBy], [2, 'Admin User']);
@@ -622,6 +626,7 @@ describe('announcements', () => {
   });
 
   it('a list given twice the same key is saved once per account', async () => {
+    await wantOffers('rahim', 'karim', 'gadget');
     const notice = { type: 'promotion', title: 'Offer', message: 'An offer for you' } as const;
     assert.deepEqual(await notifyMany([ids.rahim, ids.karim], 'announcement:test', notice), { saved: 2, ok: true });
     assert.deepEqual(await notifyMany([ids.rahim, ids.karim, ids.gadget], 'announcement:test', notice), { saved: 1, ok: true });

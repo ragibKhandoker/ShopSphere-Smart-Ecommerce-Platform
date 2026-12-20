@@ -26,6 +26,7 @@ import {
   type Notice,
 } from '../views/notifications/index.ts';
 import { queueEmail } from './emailService.ts';
+import { tell } from './noticeDelivery.ts';
 import { notify, notifyMany } from './notifications.ts';
 
 // Emails and notifications (docs/NOTIFICATIONS.md) about an order.
@@ -302,6 +303,9 @@ const emailFor = (order: OrderDoc, name: string, event: OrderEvent | Fulfillment
   return { template: TEMPLATES[event as OrderEvent], data, notice: orderNotice(event as OrderEvent, data) };
 };
 
+/** Both are tried, whatever becomes of the first: the event is done when neither is left. */
+const both = (onSite: boolean, byEmail: boolean) => onSite && byEmail;
+
 /** Notifies about, and queues the emails for, what happened to an order. Never throws: the order itself is already saved. */
 export const queueOrderEmails = async (orderId: mongoose.Types.ObjectId | string) => {
   try {
@@ -321,15 +325,17 @@ export const queueOrderEmails = async (orderId: mongoose.Types.ObjectId | string
           const person = seller ? await accountOf(seller) : user;
           const saved =
             !person ||
-            ((await notify(seller ?? order.user, key, cancellationNotice(data))) &&
-              (await queueEmail({
+            both(
+              await notify(seller ?? order.user, key, cancellationNotice(data)),
+              await queueEmail({
                 key: seller ? `${key}:${seller}` : key,
                 to: person.email,
                 user: seller ?? order.user,
                 ...ofOrder,
                 template: 'cancellation',
                 data: { ...data, name: person.name },
-              })));
+              }),
+            );
           done &&= saved;
         }
         if (kind === 'cancel_asked') {
@@ -349,16 +355,18 @@ export const queueOrderEmails = async (orderId: mongoose.Types.ObjectId | string
             const person = await accountOf(seller);
             const saved =
               !person ||
-              ((await notify(seller, key, newOrderNotice(data))) &&
-                (await queueEmail({ key: `${key}:${seller}`, to: person.email, user: seller, ...ofOrder, template: 'newOrder', data: { ...data, name: person.name } })));
+              both(
+                await notify(seller, key, newOrderNotice(data)),
+                await queueEmail({ key: `${key}:${seller}`, to: person.email, user: seller, ...ofOrder, template: 'newOrder', data: { ...data, name: person.name } }),
+              );
             done &&= saved;
           }
         }
-        // Their customer's cash arrived. Only on the site: a seller sends no receipt.
+        // Their customer's cash arrived. By email only for sellers who asked for that.
         if (event === 'paid') {
           for (const { seller, status } of order.fulfillments) {
             if (!seller || status === 'cancelled') continue;
-            done = (await notify(seller, key, sellerPaidNotice({ orderId: String(order._id), orderNumber: order.orderNumber }))) && done;
+            done = (await tell(seller, key, sellerPaidNotice({ orderId: String(order._id), orderNumber: order.orderNumber }))) && done;
           }
         }
       }

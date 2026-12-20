@@ -215,7 +215,8 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
-    // Alerts about the cart and the wishlist (services/notificationPreferences.ts). Missing means on.
+    // Only read: what somebody chose before there was a collection for it (models/NotificationPreference.ts).
+    // It counts until they choose again (services/notificationPreferences.ts).
     notificationPreferences: {
       type: new mongoose.Schema({ priceDrop: Boolean, lowStock: Boolean, inApp: Boolean, email: Boolean }, { _id: false }),
       default: undefined,

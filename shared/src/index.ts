@@ -14,6 +14,7 @@ export type * from './coupon.ts';
 export type * from './promoCode.ts';
 export type * from './wishlist.ts';
 export type * from './notification.ts';
+export type * from './notificationPreference.ts';
 export type * from './chat.ts';
 export type * from './email.ts';
 export type * from './search.ts';

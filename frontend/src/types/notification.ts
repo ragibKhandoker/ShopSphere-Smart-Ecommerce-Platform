@@ -6,8 +6,12 @@ export type {
   CreateAnnouncementRequest,
   Notification,
   NotificationCategory,
+  NotificationChannel,
+  NotificationPreferenceCategory,
+  NotificationPreferences,
   NotificationQuery,
   NotificationStats,
   NotificationStatus,
   NotificationType,
+  UpdateNotificationPreferencesRequest,
 } from '@shopsphere/shared';

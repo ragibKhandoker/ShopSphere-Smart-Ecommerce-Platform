@@ -1,0 +1,50 @@
+import type { NotificationPreferenceCategory, NotificationType } from '@shopsphere/shared';
+import type { Notice } from './index.ts';
+
+// Which setting decides about a notification (docs/NOTIFICATION_PREFERENCES.md). null: always delivered.
+// Some types go to more than one kind of reader; those notices name their setting themselves (`preference`).
+
+const OF_TYPE: Record<NotificationType, NotificationPreferenceCategory | null> = {
+  order_placed: 'orderUpdates',
+  new_order: 'sellerOrders',
+  order_confirmed: 'orderUpdates',
+  order_processing: 'orderUpdates',
+  order_packed: 'orderUpdates',
+  order_shipped: 'orderUpdates',
+  order_out_for_delivery: 'orderUpdates',
+  order_delivery_failed: 'orderUpdates',
+  order_delivered: 'orderUpdates',
+  order_cancelled: 'orderUpdates',
+  cancel_requested: 'orderUpdates',
+  cancel_approved: 'orderUpdates',
+  cancel_declined: 'orderUpdates',
+  payment_received: 'paymentUpdates',
+  payment_refunded: 'paymentUpdates',
+  // Whether the shop may sell at all: every seller has to know.
+  shop_approved: null,
+  shop_rejected: null,
+  product_updated: 'sellerProducts',
+  product_on_sale: 'sellerProducts',
+  product_off_sale: 'sellerProducts',
+  product_deleted: 'sellerProducts',
+  low_stock: 'sellerInventory',
+  out_of_stock: 'sellerInventory',
+  back_in_stock: 'backInStockAlerts',
+  price_drop: 'priceDropAlerts',
+  saved_low_stock: 'wishlistUpdates',
+  profile_updated: 'accountUpdates',
+  email_verified: 'accountUpdates',
+  security_alert: 'securityAlerts',
+  // They asked for the copy and are waiting for it.
+  data_export: null,
+  welcome: 'accountUpdates',
+  new_review: 'sellerCustomers',
+  new_follower: 'sellerCustomers',
+  new_question: 'sellerCustomers',
+  question_answered: 'messages',
+  new_message: 'messages',
+  promotion: 'promotionalOffers',
+  system_update: 'accountUpdates',
+};
+
+export const preferenceOfNotice = (notice: Notice) => (notice.preference !== undefined ? notice.preference : OF_TYPE[notice.type]);

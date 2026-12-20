@@ -22,6 +22,9 @@ export const EMAIL_TYPE_LABELS: Record<EmailType, string> = {
   sold_out_alert: 'Sold out (seller)',
   price_drop: 'Price drop',
   saved_low_stock: 'Low stock (customer)',
+  activity: 'Activity',
+  promotion: 'Offer',
+  announcement: 'Announcement',
 };
 
 /** The four the customer gets about an order come first. */

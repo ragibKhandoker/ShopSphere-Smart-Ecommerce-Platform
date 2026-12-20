@@ -19,6 +19,7 @@ import Coupon from '../models/Coupon.ts';
 import EmailJob from '../models/EmailJob.ts';
 import EmailVerification from '../models/EmailVerification.ts';
 import Notification from '../models/Notification.ts';
+import NotificationPreference from '../models/NotificationPreference.ts';
 import Order from '../models/Order.ts';
 import PasswordReset from '../models/PasswordReset.ts';
 import PendingRegistration from '../models/PendingRegistration.ts';
@@ -460,7 +461,9 @@ const STEPS: Record<DeletionStep, (ctx: StepContext) => Promise<number>> = {
   messages: async ({ userId, now }) =>
     changed(await Conversation.updateMany({ participants: userId, status: 'active' }, { $set: { status: 'closed', closedAt: now, closedBy: userId } })),
 
-  notifications: async ({ userId }) => deleted(await Notification.deleteMany({ user: userId })),
+  // With the settings about them.
+  notifications: async ({ userId }) =>
+    deleted(await Notification.deleteMany({ user: userId })) + deleted(await NotificationPreference.deleteMany({ userId })),
 
   exports: async ({ userId }) => deleteExportsOf(userId),
 
@@ -517,7 +520,7 @@ const STEPS: Record<DeletionStep, (ctx: StepContext) => Promise<number>> = {
           deletedAt: now,
           updatedAt: now,
         },
-        $unset: { password: '', googleId: '', seller: '', welcomePending: '', blockReason: '', lockedUntil: '' },
+        $unset: { password: '', googleId: '', seller: '', notificationPreferences: '', welcomePending: '', blockReason: '', lockedUntil: '' },
       },
     );
     return photo + changed(result);

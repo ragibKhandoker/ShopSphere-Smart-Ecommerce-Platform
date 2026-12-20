@@ -25,6 +25,9 @@ export const EMAIL_TYPES = [
   'sold_out_alert',
   'price_drop',
   'saved_low_stock',
+  'activity',
+  'promotion',
+  'announcement',
 ] as const satisfies readonly EmailType[];
 
 const STATUS_FILTERS = ['all', ...EMAIL_JOB_STATUSES] as const satisfies readonly (EmailLogStatus | 'all')[];

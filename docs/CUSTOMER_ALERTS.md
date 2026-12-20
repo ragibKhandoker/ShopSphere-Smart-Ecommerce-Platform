@@ -79,9 +79,9 @@ placing the order reads the products again ([CAMPAIGNS.md](CAMPAIGNS.md)).
 
 ## Preferences
 
-**Account → Alert preferences** (`/account/alert-preferences`): price-drop alerts, low-stock alerts, in-app
-notifications, emails. All on until switched off. They are only about the cart and wishlist: messages about orders and
-security always arrive.
+**Account → Notification settings** (`/settings/notifications`): *Price-drop alerts* and *Wishlist updates* (low stock),
+each in the app and by email by itself. Low-stock emails are off until somebody switches them on. Everything about these
+settings: [NOTIFICATION_PREFERENCES.md](NOTIFICATION_PREFERENCES.md).
 
 ## API
 
@@ -89,8 +89,6 @@ security always arrive.
 | --- | --- |
 | `GET /api/cart` | The signed-in account's cart, with the products as they are now |
 | `PUT /api/cart` | `{ items: [{ productId, quantity }] }`: the whole cart. Up to 100 products |
-| `GET /api/users/notification-preferences` | `{ preferences: { priceDrop, lowStock, inApp, email } }` |
-| `PUT /api/users/notification-preferences` | Any of the four; the others stay |
 | `POST /api/cart/prices` | Each line now also has `stock`, `lowStock`, `status` and `priceDrop` |
 | `GET /api/wishlist` | Each item now also has `priceDrop` (since it was saved) and `lowStock` |
 
@@ -105,6 +103,5 @@ Reading the notifications, the unread count and marking them read: [NOTIFICATION
 | --- | --- |
 | `CUSTOMER_ALERT_EMAILS=off` | No emails, only the notifications on the site |
 | `CART_WRITE_RATE_LIMIT` | `PUT /api/cart` per account per 15 minutes (600) |
-| `ALERT_PREFERENCES_RATE_LIMIT` | `PUT` preferences per account per 15 minutes (60) |
 
 Tests: `backend/test/customerAlerts.test.ts`.

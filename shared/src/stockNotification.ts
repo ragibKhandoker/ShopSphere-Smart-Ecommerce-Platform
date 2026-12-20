@@ -35,8 +35,9 @@ export interface SubscribeStockRequest {
 /**
  * Guests always get the same answer, whether the address was on the list or not: it must not tell a stranger
  * what somebody else is waiting for. `alreadySubscribed` is only ever true for a signed-in customer.
+ * `alertsOff`: these alerts are switched off in their settings, on the site and by email.
  */
-export type SubscribeStockResponse = ApiOk<{ message: string; alreadySubscribed: boolean }>;
+export type SubscribeStockResponse = ApiOk<{ message: string; alreadySubscribed: boolean; alertsOff: boolean }>;
 
 /** GET /stock-notifications/my-subscriptions. Newest first. */
 export type MyStockNotificationsQuery = PageOptions;

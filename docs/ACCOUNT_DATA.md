@@ -42,7 +42,7 @@ Signed-in users can download a copy of their data and close their account from
 - reviews and messages with shops
 - notifications and coupons
 - two-step sign-in and devices
-- alert preferences, the newsletter and closure requests
+- notification settings, the newsletter and closure requests
 - for sellers: the shop and its products
 
 `exportInfo.notIncluded` says what is deliberately left out, and why:

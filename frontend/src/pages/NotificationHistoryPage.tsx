@@ -99,8 +99,8 @@ export default function NotificationHistoryPage() {
       action={
         <div className="ntf-actions">
           {user?.role !== 'admin' && (
-            <Link to="/account/alert-preferences" className="btn btn--ghost btn--sm">
-              <SlidersHorizontal size={15} aria-hidden="true" /> Preferences
+            <Link to="/settings/notifications" className="btn btn--ghost btn--sm">
+              <SlidersHorizontal size={15} aria-hidden="true" /> Settings
             </Link>
           )}
           <button type="button" className="btn btn--ghost btn--sm" disabled={!unread || marking} onClick={readAll}>

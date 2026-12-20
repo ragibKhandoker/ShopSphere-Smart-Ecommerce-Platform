@@ -22,7 +22,7 @@ const AUDIENCES: [AnnouncementAudience, string][] = [
 ];
 const AUDIENCE_LABEL = Object.fromEntries(AUDIENCES) as Record<AnnouncementAudience, string>;
 
-const EMPTY: CreateAnnouncementRequest = { category: 'promotions', audience: 'everyone', title: '', message: '', link: '' };
+const EMPTY: CreateAnnouncementRequest = { category: 'promotions', audience: 'everyone', title: '', message: '', link: '', email: false };
 
 type Errors = Partial<Record<keyof CreateAnnouncementRequest, string>>;
 
@@ -160,6 +160,19 @@ export default function AdminAnnouncementsPage() {
               <input value={form.link} onChange={(e) => set({ link: e.target.value })} maxLength={200} placeholder="/shop" spellCheck={false} aria-invalid={Boolean(errors.link)} disabled={sending} />
             </ProductField>
 
+            <label className="pf-toggle">
+              <input type="checkbox" checked={Boolean(form.email)} onChange={(e) => set({ email: e.target.checked })} disabled={sending} />
+              <span>
+                <b>Also send by email</b>
+                <small>To confirmed addresses of people who want these emails.</small>
+              </span>
+            </label>
+            <p className="ann-form__who">
+              {form.category === 'promotions'
+                ? 'Only accounts that switched on Promotional offers get this, on the site and by email separately.'
+                : 'Accounts that switched off Account updates don’t get this.'}
+            </p>
+
             <div className="account-form__actions">
               <button type="submit" className="btn btn--primary" disabled={sending}>
                 {sending ? <Loader2 size={16} className="spin" aria-hidden="true" /> : <Send size={16} aria-hidden="true" />}
@@ -225,6 +238,7 @@ export default function AdminAnnouncementsPage() {
                       <span className="ntf-item__category">{a.category === 'promotions' ? 'Promotion' : 'System update'}</span>
                       <span>
                         <Users size={13} aria-hidden="true" /> {AUDIENCE_LABEL[a.audience]} · {a.recipients} {a.recipients === 1 ? 'account' : 'accounts'}
+                        {a.emails > 0 && ` · ${a.emails} by email`}
                       </span>
                       <time dateTime={a.createdAt}>{formatDateTime(a.createdAt)}</time>
                       <span>by {a.sentBy}</span>
@@ -243,7 +257,7 @@ export default function AdminAnnouncementsPage() {
         open={confirming}
         tone="primary"
         title="Send this announcement?"
-        message={`“${form.title.trim()}” will be sent to ${AUDIENCE_LABEL[form.audience].toLowerCase()} as a ${form.category === 'promotions' ? 'promotion' : 'system update'}. It can’t be taken back once sent.`}
+        message={`“${form.title.trim()}” will be sent to ${AUDIENCE_LABEL[form.audience].toLowerCase()} as a ${form.category === 'promotions' ? 'promotion' : 'system update'}${form.email ? ', also by email' : ''}. It can’t be taken back once sent.`}
         confirmLabel="Send now"
         busy={sending}
         onCancel={() => setConfirming(false)}

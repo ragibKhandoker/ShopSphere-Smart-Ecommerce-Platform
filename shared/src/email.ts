@@ -23,7 +23,11 @@ export type EmailType =
   | 'low_stock_alert'
   | 'sold_out_alert'
   | 'price_drop'
-  | 'saved_low_stock';
+  | 'saved_low_stock'
+  // a notification that was also wanted by email: a review, a message, a product change…
+  | 'activity'
+  | 'promotion'
+  | 'announcement';
 
 /**
  * pending: waiting to be sent (also between tries). sending: being sent right now. sent: the mail server

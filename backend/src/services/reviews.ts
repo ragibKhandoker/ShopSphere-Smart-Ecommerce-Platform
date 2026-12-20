@@ -7,7 +7,7 @@ import User from '../models/User.js';
 import type { BeforeJson } from '../utils/apiResponse.ts';
 import { skipFor } from '../validators/commonValidator.ts';
 import { reviewNotice } from '../views/notifications/index.ts';
-import { notify } from './notifications.ts';
+import { tell } from './noticeDelivery.ts';
 
 // Reviews of sellers' products, by customers whose order of it was delivered and paid for.
 // ShopSphere's own products have no seller: they can't be reviewed, and keep the rating they were added with.
@@ -104,7 +104,7 @@ type SaveResult = { review: BeforeJson<MyReview>; created: boolean } | { problem
 /** Tells the seller. Once per customer and product: changing a review, or writing it again, is no news. */
 const reportReview = async (seller: Id, user: Id, product: Id, review: { title: string; rating: number; comment: string }) => {
   const shop = (await User.findById(seller).select('seller.slug').lean()) as { seller?: { slug: string } } | null;
-  if (shop?.seller) await notify(seller, `review:${user}:${product}`, reviewNotice({ slug: shop.seller.slug, ...review }));
+  if (shop?.seller) await tell(seller, `review:${user}:${product}`, reviewNotice({ slug: shop.seller.slug, ...review }));
 };
 
 /** `userId` comes from the access token. */

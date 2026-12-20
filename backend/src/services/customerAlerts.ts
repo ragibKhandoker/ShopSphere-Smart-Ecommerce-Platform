@@ -1,4 +1,4 @@
-import type { NotificationPreferences, PriceDrop } from '@shopsphere/shared';
+import type { PriceDrop } from '@shopsphere/shared';
 import type mongoose from 'mongoose';
 import CampaignProduct from '../models/CampaignProduct.ts';
 import Cart from '../models/Cart.ts';
@@ -9,7 +9,7 @@ import type { BeforeJson } from '../utils/apiResponse.ts';
 import { priceDropNotice, savedLowStockNotice, type Notice } from '../views/notifications/index.ts';
 import { campaignFor, currentPrices, liveCampaignLines, type LiveLine } from './campaignPricing.ts';
 import { queueEmail } from './emailService.ts';
-import { preferencesOf } from './notificationPreferences.ts';
+import { wanting } from './notificationPreferences.ts';
 import { notifyMany } from './notifications.ts';
 
 // Tells customers when something in their cart or wishlist gets cheaper or runs low (docs/CUSTOMER_ALERTS.md).
@@ -165,13 +165,12 @@ interface Person {
   _id: Id;
   name: string;
   email: string;
-  notificationPreferences?: Partial<NotificationPreferences>;
 }
 
 /** Tells everyone who saved the product, the way each wants it. false: not everything was saved, try again later. */
 const tellSavers = async (
   product: Doc,
-  about: 'priceDrop' | 'lowStock',
+  about: 'priceDropAlerts' | 'wishlistUpdates',
   key: string,
   notice: Notice,
   email: (person: Person, savedIn: SavedIn) => Promise<boolean>,
@@ -179,18 +178,17 @@ const tellSavers = async (
   let ok = true;
   for await (const { userIds, savedIn } of saversOf(product._id)) {
     const people = (await User.find({ _id: { $in: userIds }, ...SHOPPERS })
-      .select('name email +notificationPreferences')
+      .select('name email')
       .lean()) as unknown as Person[];
-    const wanting = people
-      // Sellers shop with the same account. News about their own products reaches them in Seller Center.
-      .filter((p) => String(p._id) !== String(product.seller ?? ''))
-      .map((person) => ({ person, wants: preferencesOf(person.notificationPreferences) }))
-      .filter(({ wants }) => wants[about]);
-    const inApp = await notifyMany(wanting.filter(({ wants }) => wants.inApp).map(({ person }) => person._id), key, notice);
-    if (!inApp.ok) ok = false;
-    const toMail = emailsOn() ? wanting.filter(({ wants }) => wants.email) : [];
+    // Sellers shop with the same account. News about their own products reaches them in Seller Center.
+    const readers = people.filter((p) => String(p._id) !== String(product.seller ?? ''));
+    const ids = readers.map((p) => p._id);
+    // notifyMany leaves out who doesn't want it on the site.
+    if (!(await notifyMany(ids, key, notice)).ok) ok = false;
+    const byEmail = emailsOn() ? await wanting(ids, about, 'email') : new Set<string>();
+    const toMail = readers.filter((p) => byEmail.has(String(p._id)));
     for (let i = 0; i < toMail.length; i += AT_ONCE) {
-      const saved = await Promise.all(toMail.slice(i, i + AT_ONCE).map(({ person }) => email(person, savedIn)));
+      const saved = await Promise.all(toMail.slice(i, i + AT_ONCE).map((person) => email(person, savedIn)));
       if (!saved.every(Boolean)) ok = false;
     }
   }
@@ -226,7 +224,7 @@ const tell = async (id: Id | string) => {
       // A flash sale announces each of its prices once, also when it is paused and resumed.
       const key = `price-drop:${productId}:${campaign && memory.campaign ? `${memory.campaign}:${price}` : memory.round}`;
       const drop = { previousPrice: from, currentPrice: price, discountPercentage: percentOff(from, price) };
-      ok = await tellSavers(product, 'priceDrop', key, priceDropNotice({ ...about, ...drop }), (person, savedIn) =>
+      ok = await tellSavers(product, 'priceDropAlerts', key, priceDropNotice({ ...about, ...drop }), (person, savedIn) =>
         queueEmail({
           key: `${key}:${person._id}`,
           to: person.email,
@@ -234,6 +232,7 @@ const tell = async (id: Id | string) => {
           template: 'priceDrop',
           data: { ...toPerson(person, savedIn), ...drop },
           bulk: true,
+          wanted: true,
         }),
       );
     }
@@ -244,7 +243,7 @@ const tell = async (id: Id | string) => {
     let ok = true;
     if (forSale && runsLow(product)) {
       const key = `saved-low-stock:${productId}:${memory.lowRound}`;
-      ok = await tellSavers(product, 'lowStock', key, savedLowStockNotice({ ...about, stock: product.stock }), (person, savedIn) =>
+      ok = await tellSavers(product, 'wishlistUpdates', key, savedLowStockNotice({ ...about, stock: product.stock }), (person, savedIn) =>
         queueEmail({
           key: `${key}:${person._id}`,
           to: person.email,
@@ -252,6 +251,7 @@ const tell = async (id: Id | string) => {
           template: 'savedLowStock',
           data: { ...toPerson(person, savedIn), stock: product.stock },
           bulk: true,
+          wanted: true,
         }),
       );
     }

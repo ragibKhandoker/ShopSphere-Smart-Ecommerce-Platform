@@ -3,7 +3,9 @@ import { isMailConfigured, sendMail } from '../config/mailer.ts';
 import EmailJob from '../models/EmailJob.ts';
 import { EMAIL_RE } from '../validators/commonValidator.ts';
 import { EMAIL_TEMPLATES, emailTypeOf, renderEmail, type EmailData, type EmailTemplate } from '../views/emails/index.ts';
+import { preferenceOfEmail } from '../views/emails/preferences.ts';
 import { hookFor } from './emailHooks.ts';
+import { wants } from './notificationPreferences.ts';
 
 // Sends the emails that tell people something happened (welcome, orders, security alerts).
 //
@@ -15,6 +17,9 @@ import { hookFor } from './emailHooks.ts';
 // The queue lives in MongoDB, so it needs nothing else to run and survives restarts. By default the API
 // server sends the emails itself, in the background. With EMAIL_WORKER=separate it only queues them, and
 // `npm run email:worker` (src/workers/emailWorker.ts) sends them in a process of its own.
+//
+// An email that its reader has switched off (docs/NOTIFICATION_PREFERENCES.md) isn't queued, and one that was
+// switched off while it waited isn't sent.
 //
 // Emails with a code are not sent through here: their controllers send them directly, because the
 // person is waiting for them and a code must not be stored.
@@ -38,6 +43,7 @@ interface Job {
   to: string;
   template: EmailTemplate;
   data: EmailData<EmailTemplate>;
+  user?: mongoose.Types.ObjectId;
   attempts: number;
   createdAt: Date;
   retriedAt?: Date;
@@ -51,12 +57,15 @@ interface QueueInput<T extends EmailTemplate> {
   to: string;
   template: T;
   data: EmailData<T>;
-  /** For the log: the account it goes to, and the order it is about. */
+  /** The account it goes to: its settings decide whether it is sent. Without one (a guest) it always is. */
   user?: Id;
+  /** For the log: the order it is about. */
   order?: Id;
   orderNumber?: string;
   /** One of many sent at once: other emails go first. */
   bulk?: boolean;
+  /** The caller has just asked for many accounts at once whether they want it. */
+  wanted?: boolean;
 }
 
 /** EMAIL_WORKER=separate: this process only queues; `npm run email:worker` sends. */
@@ -74,13 +83,15 @@ const subjectOf = <T extends EmailTemplate>(template: T, data: EmailData<T>) => 
 /**
  * Saves an email to be sent in the background. Never throws: what the email is about (an order, a
  * new password) has already happened and must not fail because of it. Returns false if it wasn't saved.
+ * Switched off by the account it goes to: true, as there is nothing to try again.
  */
-export const queueEmail = async <T extends EmailTemplate>({ key, to, template, data, user, order, orderNumber, bulk }: QueueInput<T>) => {
+export const queueEmail = async <T extends EmailTemplate>({ key, to, template, data, user, order, orderNumber, bulk, wanted }: QueueInput<T>) => {
   if (!EMAIL_RE.test(to)) {
     console.error(`[email] ${template} not queued: invalid address`);
     return false;
   }
   try {
+    if (user && !wanted && !(await wants(user, preferenceOfEmail(template, data), 'email'))) return true;
     await EmailJob.create({ key, to, template, type: emailTypeOf(template, data), data, user, order, orderNumber, bulk, subject: subjectOf(template, data) });
   } catch (err) {
     // Already queued or sent: exactly what the key is for.
@@ -143,6 +154,12 @@ const deliver = async (job: Job, now: Date) => {
 
   // Cancelled, or not true any more since it was queued: gone without being sent.
   const hook = hookFor(job.template);
+  if (job.user && !(await wants(job.user, preferenceOfEmail(job.template, job.data), 'email'))) {
+    // Switched off since it was queued.
+    if (hook?.unwanted && job.data) await hook.unwanted(job.data);
+    await EmailJob.deleteOne({ _id: job._id });
+    return;
+  }
   if (hook && job.data && !(await hook.stillNeeded(job.data))) {
     await EmailJob.deleteOne({ _id: job._id });
     return;

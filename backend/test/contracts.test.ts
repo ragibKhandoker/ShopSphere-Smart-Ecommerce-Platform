@@ -687,6 +687,7 @@ const announcement = obj<Announcement>({
   message: str,
   link: orNull(str),
   recipients: num,
+  emails: num,
   sentBy: str,
   createdAt: iso,
 });

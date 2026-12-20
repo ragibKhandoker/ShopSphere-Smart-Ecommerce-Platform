@@ -1,7 +1,7 @@
 import type { CancelStockNotificationResponse, MyStockNotificationsResponse, SubscribeStockResponse } from '@shopsphere/shared';
 import type { Request } from 'express';
 import { validated } from '../middleware/validateMiddleware.ts';
-import { MAX_WAITING, accountEmail, cancelOwn, listOwn, subscribeToStock } from '../services/stockNotifications.ts';
+import { MAX_WAITING, accountEmail, alertsOff, cancelOwn, listOwn, subscribeToStock } from '../services/stockNotifications.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
 import { myStockNotificationsRequest, stockNotificationRequest, subscribeStockRequest } from '../validators/stockNotificationValidator.ts';
 
@@ -29,12 +29,16 @@ export const subscribe = async (req: Request, res: Reply<SubscribeStockResponse>
       return fail(res, 409, 'STOCK_NOTIFICATION_LIMIT', `This address is already waiting for ${MAX_WAITING} products, which is the most we allow`);
   }
   const alreadySubscribed = Boolean(userId) && result === 'existing';
+  const silent = Boolean(userId) && (await alertsOff(userId!));
   res.status(alreadySubscribed ? 200 : 201).json({
     success: true,
-    message: alreadySubscribed
+    message: silent
+      ? 'You’re on the list, but your back-in-stock alerts are switched off. Switch them on in your notification settings to hear from us.'
+      : alreadySubscribed
       ? 'You’re already on the list. We’ll notify you as soon as this product is back in stock.'
       : 'You’re on the list! We’ll notify you as soon as this product is back in stock.',
     alreadySubscribed,
+    alertsOff: silent,
   });
 };
 

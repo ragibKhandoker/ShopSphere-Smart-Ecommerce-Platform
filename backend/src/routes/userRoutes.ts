@@ -14,9 +14,8 @@ import {
   updateProfile,
   uploadProfilePhoto,
 } from '../controllers/userController.ts';
-import { getPreferences, putPreferences } from '../controllers/customerAlertController.ts';
 import { authMiddleware } from '../middleware/authMiddleware.ts';
-import { alertPreferencesLimiter, passwordChangeLimiter, profilePhotoLimiter, resendOtpLimiter, verifyOtpLimiter } from '../middleware/rateLimitMiddleware.ts';
+import { passwordChangeLimiter, profilePhotoLimiter, resendOtpLimiter, verifyOtpLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
 import { MAX_PHOTO_BYTES, PHOTO_TYPES } from '../models/ProfilePhoto.ts';
 import {
@@ -29,7 +28,6 @@ import {
   userPhotoRequest,
   verifyEmailCodeRequest,
 } from '../validators/accountValidator.ts';
-import { preferencesRequest } from '../validators/customerAlertValidator.ts';
 
 const router = Router();
 
@@ -59,11 +57,5 @@ router
   .put(validateRequest(updateAddressRequest), updateAddress)
   .delete(validateRequest(addressRequest), deleteAddress);
 router.patch('/addresses/:addressId/default', validateRequest(addressRequest), setDefaultAddress);
-
-// Price-drop and low-stock alerts about the cart and the wishlist (docs/CUSTOMER_ALERTS.md).
-router
-  .route('/notification-preferences')
-  .get(getPreferences)
-  .put(alertPreferencesLimiter, validateRequest(preferencesRequest), putPreferences);
 
 export default router;

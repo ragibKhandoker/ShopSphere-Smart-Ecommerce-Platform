@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import type { DataExportFormat } from '@shopsphere/shared';
+import type { DataExportFormat, NotificationPreferences, UserRole } from '@shopsphere/shared';
 import AccountDeletion from '../models/AccountDeletion.ts';
 import Cart from '../models/Cart.ts';
 import Conversation from '../models/Conversation.ts';
@@ -19,7 +19,7 @@ import User from '../models/User.js';
 import UserDevice from '../models/UserDevice.ts';
 import StockNotification from '../models/StockNotification.ts';
 import Wishlist from '../models/Wishlist.ts';
-import { preferencesOf } from './notificationPreferences.ts';
+import { readPreferences } from './notificationPreferences.ts';
 import { toCsv, type CsvValue } from '../utils/csv.ts';
 import { describeDevice } from '../utils/userAgent.ts';
 import { createZip, type ZipEntry } from '../utils/zip.ts';
@@ -48,7 +48,7 @@ const NOT_INCLUDED = [
   'Card numbers or other payment credentials: ShopSphere takes cash on delivery and stores none.',
   'Your shopping cart: it is kept in your browser only, not on our servers.',
   'Your cookie choices: they are stored in your browser with a random id that isn’t linked to your account.',
-  'Recently viewed products and notification preferences: ShopSphere doesn’t store these.',
+  'Recently viewed products: ShopSphere doesn’t store these.',
   'Billing addresses: ShopSphere has delivery addresses only.',
 ];
 
@@ -86,14 +86,14 @@ export interface AccountData {
   messages: Record<string, unknown>[];
   coupons: Record<string, unknown>[];
   security: { twoFactorEnabled: boolean; signInMethods: string[]; devices: Record<string, unknown>[] };
-  privacy: { alertPreferences: Record<string, boolean>; newsletter: { subscribed: boolean; since: string | null }; closureRequests: Record<string, unknown>[] };
+  privacy: { notificationPreferences: NotificationPreferences; newsletter: { subscribed: boolean; since: string | null }; closureRequests: Record<string, unknown>[] };
   shop?: { profile: Record<string, unknown>; products: Record<string, unknown>[] };
 }
 
 /** Gathers the data. null when there is no such account (or it was deleted). */
 export const collectAccountData = async (userId: string | Id, format: DataExportFormat, now = new Date()): Promise<AccountData | null> => {
   const id = new mongoose.Types.ObjectId(String(userId));
-  const user = (await User.findOne({ _id: id, deletedAt: null }).select('+password +googleId +notificationPreferences').lean()) as unknown as Doc | null;
+  const user = (await User.findOne({ _id: id, deletedAt: null }).select('+password +googleId').lean()) as unknown as Doc | null;
   if (!user) return null;
   const truncated: string[] = [];
   const capped = <T>(name: string, rows: T[]) => {
@@ -261,7 +261,7 @@ export const collectAccountData = async (userId: string | Id, format: DataExport
       }),
     },
     privacy: {
-      alertPreferences: { ...preferencesOf(user.notificationPreferences as Record<string, boolean> | undefined) },
+      notificationPreferences: await readPreferences(String(id), user.role as UserRole),
       newsletter: { subscribed: Boolean(subscriber), since: iso(subscriber?.createdAt) },
       closureRequests: closures.map((c) => ({
         status: str(c.status),

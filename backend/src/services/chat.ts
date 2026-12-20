@@ -20,7 +20,8 @@ import type { BeforeJson } from '../utils/apiResponse.ts';
 import type { ConversationFilters } from '../validators/chatValidator.ts';
 import { skipFor } from '../validators/commonValidator.ts';
 import { messageNotice } from '../views/notifications/index.ts';
-import { notify, readNotificationsAbout } from './notifications.ts';
+import { tell } from './noticeDelivery.ts';
+import { readNotificationsAbout } from './notifications.ts';
 import { escapeRegex } from './productListing.ts';
 import { isViewing, pushToUser, realtimeServer, tabsOf, userRoom } from './realtime.ts';
 
@@ -515,10 +516,10 @@ const tellReceiver = async (conversation: ConversationDoc, message: MessageDoc, 
     const unread = conversation.unreadCounts[otherSide(senderRole)];
     if (unread === 1 && !isViewing(receiverId, String(conversation._id))) {
       const home = senderRole === 'customer' ? '/seller/messages' : '/account/messages';
-      await notify(
+      await tell(
         receiverId,
         `chat:${conversation._id}:${message._id}`,
-        messageNotice({ from: forReceiver.with.name, text: message.content, link: `${home}/${conversation._id}` }),
+        messageNotice({ from: forReceiver.with.name, text: message.content, link: `${home}/${conversation._id}`, toSeller: senderRole === 'customer' }),
       );
     }
   } catch (err) {

@@ -5,7 +5,7 @@ import User from '../models/User.js';
 import Wishlist from '../models/Wishlist.ts';
 import type { EmailData, EmailTemplate } from '../views/emails/index.ts';
 import { currentPrices } from './campaignPricing.ts';
-import { preferencesOf } from './notificationPreferences.ts';
+import { wants } from './notificationPreferences.ts';
 
 // What else has to happen when a queued email is sent or given up. Called by the queue itself
 // (services/emailService.ts), so it is the same in the API server and in the separate email worker.
@@ -18,7 +18,23 @@ interface EmailHook<T extends EmailTemplate> {
   sent: (data: EmailData<T>) => Promise<unknown>;
   /** Given up, after all its tries. */
   failed: (data: EmailData<T>, reason: string) => Promise<unknown>;
+  /** Not sent: its reader switched these emails off after it was queued. */
+  unwanted?: (data: EmailData<T>) => Promise<unknown>;
 }
+
+/**
+ * "Back in stock" for an account that gets no emails about it. Told on the site: done. Not told at all: it keeps
+ * waiting, and the next restock asks the settings again.
+ */
+export const closeWithoutEmail = (subscription: unknown, round: number, told: boolean) => {
+  const at = new Date();
+  return StockNotification.updateOne(
+    { _id: String(subscription), status: 'pending', round },
+    told
+      ? { $set: { status: 'notified', notifiedAt: at, closedAt: at, queuedAt: null, failedAt: null, lastError: '' } }
+      : { $set: { queuedAt: null, failedAt: at, lastError: 'Switched off in the notification settings' }, $inc: { round: 1 } },
+  );
+};
 
 // "Back in stock" (docs/STOCK_NOTIFICATIONS.md): a subscription is notified only once its email is delivered.
 const backInStock: EmailHook<'backInStock'> = {
@@ -48,6 +64,10 @@ const backInStock: EmailHook<'backInStock'> = {
       { _id: subscription, status: 'pending', round },
       { $set: { queuedAt: null, failedAt: new Date(), lastError: reason.slice(0, 300) }, $inc: { round: 1 } },
     ),
+  unwanted: async ({ subscription, round }) => {
+    const sub = await StockNotification.findById(subscription).select('user').lean();
+    if (sub) await closeWithoutEmail(subscription, round, await wants(sub.user, 'backInStockAlerts', 'inApp'));
+  },
 };
 
 // A seller's stock alert (docs/INVENTORY_ALERTS.md): only while the product is still as low as the email says.
@@ -59,21 +79,20 @@ const stockAlert: EmailHook<'stockAlert'> = {
 };
 
 // Price drops and low stock of saved products (docs/CUSTOMER_ALERTS.md): an email can wait for its turn, so it is
-// only sent if it is still true, the product is still saved, and the customer still wants it.
-const savedProductOf = async (userId: string, productId: string, about: 'priceDrop' | 'lowStock') => {
+// only sent if it is still true and the product is still saved.
+const savedProductOf = async (userId: string, productId: string) => {
   const [user, wished, inCart] = await Promise.all([
-    User.findOne({ _id: userId, isActive: { $ne: false }, deletedAt: null, deletionScheduledAt: null }).select('+notificationPreferences').lean(),
+    User.exists({ _id: userId, isActive: { $ne: false }, deletedAt: null, deletionScheduledAt: null }),
     Wishlist.exists({ userId, 'items.productId': productId }),
     Cart.exists({ userId, 'items.productId': productId }),
   ]);
-  const wants = preferencesOf((user as { notificationPreferences?: Record<string, boolean> } | null)?.notificationPreferences);
-  if (!user || !wants.email || !wants[about] || !(wished || inCart)) return null;
+  if (!user || !(wished || inCart)) return null;
   return Product.findOne({ _id: productId, ...ORDERABLE, stock: { $gt: 0 } }).select('price stock lowStockThreshold').lean();
 };
 
 const priceDrop: EmailHook<'priceDrop'> = {
   stillNeeded: async ({ userId, productId, currentPrice }) => {
-    const product = await savedProductOf(userId, productId, 'priceDrop');
+    const product = await savedProductOf(userId, productId);
     // The price in the email must be the price in the shop. A lower one since then has its own email.
     return Boolean(product) && (await currentPrices([product as never])).get(productId)?.price === currentPrice;
   },
@@ -83,7 +102,7 @@ const priceDrop: EmailHook<'priceDrop'> = {
 
 const savedLowStock: EmailHook<'savedLowStock'> = {
   stillNeeded: async ({ userId, productId }) => {
-    const product = await savedProductOf(userId, productId, 'lowStock');
+    const product = await savedProductOf(userId, productId);
     return Boolean(product) && product!.stock <= (product!.lowStockThreshold ?? DEFAULT_LOW_STOCK);
   },
   sent: async () => {},

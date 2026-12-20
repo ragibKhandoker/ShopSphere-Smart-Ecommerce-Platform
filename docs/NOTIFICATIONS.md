@@ -30,7 +30,7 @@ Nothing is made up: each comes from something that was saved. Order events use t
 | Marketplace | Welcome, with the coupon | New member | `services/accountNotifications.ts` |
 | Marketplace | New review, new follower | Seller | `services/reviews.ts`, `services/stores.ts` |
 | Marketplace | The first chat message the receiver hasn't read (one per unread streak, none while the conversation is open) | Customer or seller | `services/chat.ts` ([CHAT.md](CHAT.md)) |
-| Promotions | An admin sends an offer from `/admin/announcements` | Everyone, customers or sellers (active accounts) | `services/announcements.ts` |
+| Promotions | An admin sends an offer from `/admin/announcements` | Everyone, customers or sellers (active accounts) who switched on *Promotional offers* | `services/announcements.ts` |
 | System Updates | An admin sends a notice about the site from `/admin/announcements` | same | same |
 
 The texts and links are in `backend/src/views/notifications/index.ts`. Admin notifications link to
@@ -58,6 +58,8 @@ write its text in `views/notifications`, give it an icon in `NotificationIcon.ts
 
 ## Rules
 
+- **Only what somebody wants.** `notify` and `notifyMany` leave out accounts that switched this kind off in the app;
+  that counts as done (`true`). Which setting decides, and what is always delivered: [NOTIFICATION_PREFERENCES.md](NOTIFICATION_PREFERENCES.md).
 - **Never twice.** `key` names the event and is unique per account. `notify` never throws: the order or the password
   has already been saved. `notifyMany(userIds, key, notice)` is the same for many accounts in one write
   (announcements, `announcement:<id>`), and pushes each one live with that account's own unread count.
@@ -79,8 +81,8 @@ All need an access token. Errors look as everywhere ([API_CONTRACTS.md](API_CONT
 | PATCH | `/api/notifications/mark-all-read` | `updated`, `unread` |
 | DELETE | `/api/notifications/:id` | `unread` |
 | DELETE | `/api/notifications/clear-all` | `deleted`, `unread` |
-| GET | `/api/admin/announcements` | Admins: what was sent, newest first, with `recipients`; `page`, `limit` |
-| POST | `/api/admin/announcements` | Admins: `{ category: promotions \| system, audience: everyone \| customers \| sellers, title, message, link? }`. `link` must be a page of this site (`/shop`). |
+| GET | `/api/admin/announcements` | Admins: what was sent, newest first, with `recipients` (in the app) and `emails`; `page`, `limit` |
+| POST | `/api/admin/announcements` | Admins: `{ category: promotions \| system, audience: everyone \| customers \| sellers, title, message, link?, email? }`. `email: true` also sends it by email to those who want it. `link` must be a page of this site (`/shop`). |
 
 ## The page
 

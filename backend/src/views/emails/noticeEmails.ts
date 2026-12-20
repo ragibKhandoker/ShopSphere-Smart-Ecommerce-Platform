@@ -1,0 +1,57 @@
+import type { NotificationPreferenceCategory, NotificationType } from '@shopsphere/shared';
+import { BRAND, button, escapeHtml, firstName, heading, layout, paragraph, siteUrl, textFooter, textLink } from './layout.ts';
+
+// A notification as an email: the same title, text and link. For news without an email of its own (reviews,
+// questions, messages, product changes, payments to sellers) and for announcements.
+
+/** Where people choose what they get. Every email that can be switched off leads there. */
+export const SETTINGS_PATH = '/settings/notifications';
+
+export interface NoticeEmailData {
+  name: string;
+  type: NotificationType;
+  /** The setting that decides about it. */
+  preference: NotificationPreferenceCategory | null;
+  title: string;
+  message: string;
+  /** A page of this site. */
+  link?: string;
+}
+
+const ACTIONS: Partial<Record<NotificationType, string>> = {
+  promotion: 'Shop now',
+  new_message: 'Read and reply',
+  new_question: 'Answer the question',
+  question_answered: 'See the answer',
+  new_review: 'See the review',
+  new_follower: 'Open my store',
+  payment_received: 'View the order',
+  product_updated: 'View the product',
+  product_on_sale: 'View the product',
+  product_off_sale: 'View the product',
+  product_deleted: 'My products',
+};
+
+export const noticeEmail = ({ name, type, title, message, link }: NoticeEmailData) => {
+  const hello = `Hello ${firstName(name)},`;
+  const action = ACTIONS[type] ?? 'View details';
+  const settings = siteUrl() + SETTINGS_PATH;
+  const reason = type === 'promotion' ? `you asked for offers from ${BRAND}` : `you have a ${BRAND} account and chose to get this kind of news by email`;
+  const stop = type === 'promotion' ? 'Unsubscribe from offers' : 'Choose which emails you get';
+  return {
+    subject: title,
+    html: layout({
+      preheader: message,
+      hasCode: false,
+      reason,
+      body: [
+        heading(title),
+        paragraph(escapeHtml(hello)),
+        paragraph(escapeHtml(message).replace(/\n/g, '<br>')),
+        ...(link ? [button(action, link)] : []),
+        ...(siteUrl() ? [paragraph(`<a href="${escapeHtml(settings)}" style="font-size:13px;color:#64748B;">${stop}</a>`)] : []),
+      ].join('\n'),
+    }),
+    text: [hello, '', title, message, '', ...(link ? textLink(action, link) : []), ...textLink(stop, SETTINGS_PATH), `You received this email because ${reason}.`, '', ...textFooter()].join('\n'),
+  };
+};

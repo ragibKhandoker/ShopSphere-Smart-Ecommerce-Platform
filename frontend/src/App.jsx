@@ -26,7 +26,7 @@ const AccountOverview = lazy(() => import('./pages/account/AccountOverview.tsx')
 const MyCouponsPage = lazy(() => import('./pages/account/MyCouponsPage.tsx'));
 const MyQuestionsPage = lazy(() => import('./pages/account/MyQuestionsPage.tsx'));
 const StockNotificationsPage = lazy(() => import('./pages/account/StockNotificationsPage.tsx'));
-const AlertPreferencesPage = lazy(() => import('./pages/account/AlertPreferencesPage.tsx'));
+const NotificationSettingsPage = lazy(() => import('./pages/account/NotificationSettingsPage.tsx'));
 const NotificationHistoryPage = lazy(() => import('./pages/NotificationHistoryPage.tsx'));
 const MessagesPage = lazy(() => import('./pages/MessagesPage.tsx'));
 const WishlistPage = lazy(() => import('./pages/WishlistPage.tsx'));
@@ -128,7 +128,8 @@ export default function App() {
                   <Route path="coupons" element={<MyCouponsPage />} />
                   <Route path="questions" element={<MyQuestionsPage />} />
                   <Route path="stock-notifications" element={<StockNotificationsPage />} />
-                  <Route path="alert-preferences" element={<AlertPreferencesPage />} />
+                  {/* Its old address: links in emails sent before. */}
+                  <Route path="alert-preferences" element={<Navigate to="/settings/notifications" replace />} />
                   <Route path="messages/:conversationId?" element={<MessagesPage />} />
                 </Route>
                 <Route path="orders" element={<Navigate to="/my-orders" replace />} />
@@ -137,6 +138,10 @@ export default function App() {
                 <Route path="addresses" element={<AddressBook />} />
                 <Route path="security" element={<AccountSecurity />} />
                 <Route path="privacy" element={<PrivacyDataPage />} />
+              </Route>
+              <Route element={<ShopperRoute />}>
+                <Route path="settings" element={<Navigate to="/settings/notifications" replace />} />
+                <Route path="settings/notifications" element={<NotificationSettingsPage />} />
               </Route>
               <Route path="wishlist" element={<WishlistPage />} />
               <Route path="my-orders" element={<MyOrdersPage />} />

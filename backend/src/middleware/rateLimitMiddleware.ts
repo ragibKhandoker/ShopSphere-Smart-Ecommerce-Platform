@@ -416,5 +416,5 @@ export const cartPricesLimiter = limiter('CART_PRICES_RATE_LIMIT', 240, 'Too man
 /** PUT /api/cart: 600 per account per 15 minutes (sent a moment after the cart changes). Goes after authMiddleware. */
 export const cartWriteLimiter = limiter('CART_WRITE_RATE_LIMIT', 600, 'Too many cart changes in a short time. Please wait a few minutes.', byAccount);
 
-/** PUT /api/users/notification-preferences: 60 per account per 15 minutes. Goes after authMiddleware. */
-export const alertPreferencesLimiter = limiter('ALERT_PREFERENCES_RATE_LIMIT', 60, 'Too many changes to your alert preferences. Please wait a few minutes and try again.', byAccount);
+/** PATCH /api/notifications/preferences: 120 per account per 15 minutes. Goes after authMiddleware. */
+export const notificationPreferencesLimiter = limiter('NOTIFICATION_PREFERENCES_RATE_LIMIT', 120, 'Too many changes to your notification settings. Please wait a few minutes and try again.', byAccount);

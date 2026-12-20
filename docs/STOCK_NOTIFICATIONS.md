@@ -48,6 +48,11 @@ was 0 before. If it is forgotten, the sweep still finds the product.
 - The email's key is unique. Two updates, two servers or a repeated sweep queue the same email once.
 - `notified` is final. When the product sells out again, only people who ask again are told next time.
 
+### Switched off
+
+An account without *Back-in-stock* emails is told in the app only, which closes the request. With both off it keeps waiting
+for the next restock, and subscribing answers `alertsOff: true` ([NOTIFICATION_PREFERENCES.md](NOTIFICATION_PREFERENCES.md)).
+
 ### Right before sending
 
 The queue asks `services/emailHooks.ts` whether the email is still needed. It is dropped when the customer cancelled,

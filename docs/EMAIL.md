@@ -21,6 +21,10 @@ ShopSphere sends email over SMTP with Nodemailer. Gmail, Brevo, Mailgun, SES or 
 | **Good News! Your Product Is Back in Stock** (photo, name and a **Shop Now** button) | A product somebody asked about can be bought again ([STOCK_NOTIFICATIONS.md](STOCK_NOTIFICATIONS.md)) | `backInStock` |
 | **Low Stock Alert: Your Product Needs Restocking** / **Sold Out Alert: Your Product Is Now Out of Stock**, to the seller | The product reaches its low-stock threshold, or 0 ([INVENTORY_ALERTS.md](INVENTORY_ALERTS.md)) | `stockAlert` |
 | **Price Drop Alert! Your Cart / Wishlist Product Is Now Cheaper** and **Hurry! Your Saved Product Is Almost Sold Out** | Something in the customer’s cart or wishlist gets cheaper, or reaches its low-stock limit, unless they switched it off ([CUSTOMER_ALERTS.md](CUSTOMER_ALERTS.md)) | `priceDrop`, `savedLowStock` |
+| A notification by email: reviews, messages, questions, followers, product changes, payments to sellers, offers and system updates | It happens, and the account wants this kind by email | `notice` |
+
+Every email to an account follows its notification settings, at queueing and again right before sending, except the
+mandatory ones: [NOTIFICATION_PREFERENCES.md](NOTIFICATION_PREFERENCES.md).
 
 Verification and password reset use 6-digit codes, not links. The codes are stored only as hashes, expire,
 work once, and are rate limited (see [AUTHENTICATION.md](AUTHENTICATION.md)).
@@ -161,8 +165,9 @@ npm test                                                         # uses a fake S
 1. Write a function in `views/emails/` that returns `{ subject, html, text }`, using the helpers from `layout.ts`.
    Put everything a person typed through `escapeHtml`.
 2. Add it to `EMAIL_TEMPLATES` in `views/emails/index.ts`.
-3. Call `queueEmail` with a `key` that names the event. One of many at once? Add `bulk: true`: other emails go first.
-4. Something has to happen only once it is delivered, or must be checked right before? Add a hook in
+3. Say which setting decides about it in `views/emails/preferences.ts` (`null`: always sent).
+4. Call `queueEmail` with a `key` that names the event. One of many at once? Add `bulk: true`: other emails go first.
+5. Something has to happen only once it is delivered, or must be checked right before? Add a hook in
    `services/emailHooks.ts`.
 
 **Online payments:** when a payment gateway is added, set `paymentStatus: 'paid'`, `paidAt` and push `'paid'` to

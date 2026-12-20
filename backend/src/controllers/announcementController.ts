@@ -15,9 +15,10 @@ export const getAnnouncements = async (req: Request, res: Reply<AnnouncementList
   res.json({ success: true, ...(await listAnnouncements(validated(req, listAnnouncementsRequest).query)) });
 };
 
-// POST /api/admin/announcements   body: { category, audience, title, message, link? }
+// POST /api/admin/announcements   body: { category, audience, title, message, link?, email? }
 export const createAnnouncement = async (req: Request, res: Reply<CreateAnnouncementResponse>) => {
-  const announcement = await sendAnnouncement(adminId(req), validated(req, createAnnouncementRequest).body);
+  const { body } = validated(req, createAnnouncementRequest);
+  const announcement = await sendAnnouncement(adminId(req), body);
   const people = `${announcement.recipients} ${announcement.recipients === 1 ? 'account' : 'accounts'}`;
-  res.status(201).json({ success: true, message: `Announcement sent to ${people}`, announcement });
+  res.status(201).json({ success: true, message: `Announcement sent to ${people}${body.email ? `, and by email to ${announcement.emails}` : ''}`, announcement });
 };

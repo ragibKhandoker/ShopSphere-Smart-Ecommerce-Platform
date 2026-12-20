@@ -1,6 +1,6 @@
-import type { AnnouncementCategory, FulfillmentStatus, NotificationDetails, NotificationType } from '@shopsphere/shared';
+import type { AnnouncementCategory, FulfillmentStatus, NotificationDetails, NotificationPreferenceCategory, NotificationType } from '@shopsphere/shared';
 import { describeDevice } from '../../utils/userAgent.ts';
-import type { SecurityEvent } from '../emails/accountEmails.ts';
+import { isMandatorySecurityEvent, type SecurityEvent } from '../emails/accountEmails.ts';
 import type { CancellationEmailData } from '../emails/cancellationEmails.ts';
 import { BRAND, money } from '../emails/layout.ts';
 import type { EmailItem, NewOrderEmailData, OrderEmailData, PackageEmailData, Shipment } from '../emails/orderEmails.ts';
@@ -10,6 +10,8 @@ import type { EmailItem, NewOrderEmailData, OrderEmailData, PackageEmailData, Sh
 
 export interface Notice {
   type: NotificationType;
+  /** The setting that decides about it, when it isn't the usual one of its type (./preferences.ts). null: always delivered. */
+  preference?: NotificationPreferenceCategory | null;
   title: string;
   message: string;
   /** A page of this site. */
@@ -134,6 +136,7 @@ export const newOrderNotice = (d: Omit<NewOrderEmailData, 'name'>): Notice => ({
 
 export const sellerPaidNotice = (d: AboutOrder): Notice => ({
   type: 'payment_received',
+  preference: 'sellerSales',
   title: 'Payment received',
   message: `The customer’s payment for order #${d.orderNumber} has arrived.`,
   ...forSeller(d),
@@ -141,7 +144,11 @@ export const sellerPaidNotice = (d: AboutOrder): Notice => ({
 
 // ---------- Cancellations ----------
 
-export const cancellationNotice = (d: Omit<CancellationEmailData, 'name'>): Notice => ({ ...cancellationText(d), details: { reason: d.answer || d.reason } });
+export const cancellationNotice = (d: Omit<CancellationEmailData, 'name'>): Notice => ({
+  ...cancellationText(d),
+  ...(d.to === 'seller' && { preference: 'sellerOrders' }),
+  details: { reason: d.answer || d.reason },
+});
 
 const cancellationText = (d: Omit<CancellationEmailData, 'name'>): Notice => {
   const number = `#${d.orderNumber}`;
@@ -195,10 +202,12 @@ export const cancelRequestSentNotice = (d: AboutOrder & { items: EmailItem[]; re
 });
 
 // ---------- For admins ----------
-// Every active admin gets these. No customer name, address or phone: those are on the order's page.
+// Every active admin gets these, whatever their settings: it is their work. No customer name, address or phone:
+// those are on the order's page.
 
 export const adminNewOrderNotice = (d: AboutOrder & { items: EmailItem[]; total: number; paymentMethod: string; city: string }): Notice => ({
   type: 'new_order',
+  preference: null,
   title: 'New order received',
   message: `A new order #${d.orderNumber} has been placed by a customer${d.city ? ` in ${d.city}` : ''}: ${what(d.items)}, ${money(d.total)}${d.paymentMethod === 'cod' ? ', cash on delivery' : ''}.`,
   ...forAdmin(d),
@@ -207,6 +216,7 @@ export const adminNewOrderNotice = (d: AboutOrder & { items: EmailItem[]; total:
 
 export const adminCancelRequestNotice = (d: AboutOrder & { items: EmailItem[]; reason: string; shopName: string }): Notice => ({
   type: 'cancel_requested',
+  preference: null,
   title: 'Cancellation requested',
   message: `A customer would like to cancel ${what(d.items)} in order #${d.orderNumber}. ${
     d.shopName ? `${d.shopName} will answer, or you can.` : 'These are ShopSphere’s own products: please answer it.'
@@ -218,6 +228,7 @@ export const adminCancelRequestNotice = (d: AboutOrder & { items: EmailItem[]; r
 
 export const adminPaidNotice = (d: AboutOrder & { total: number }): Notice => ({
   type: 'payment_received',
+  preference: null,
   title: 'Payment confirmed',
   message: `The payment of ${money(d.total)} for order #${d.orderNumber} has been received.`,
   ...forAdmin(d),
@@ -227,6 +238,7 @@ export const adminPaidNotice = (d: AboutOrder & { total: number }): Notice => ({
 /** A delivery that didn't work: someone may have to call the customer or the courier. */
 export const adminDeliveryFailedNotice = (d: AboutOrder & { shopName: string; note: string }): Notice => ({
   type: 'order_delivery_failed',
+  preference: null,
   title: 'Delivery failed',
   message: `A delivery of order #${d.orderNumber}${d.shopName ? ` from ${d.shopName}` : ''} failed.${d.note ? ` Note: ${short(d.note, 160)}` : ''} It can be sent out again.`,
   ...forAdmin(d),
@@ -299,8 +311,9 @@ export const followerNotice = (slug: string): Notice => ({
 });
 
 /** The first message of a conversation that the receiver hasn't read: one notification, not one per message. */
-export const messageNotice = ({ from, text, link }: { from: string; text: string; link: string }): Notice => ({
+export const messageNotice = ({ from, text, link, toSeller }: { from: string; text: string; link: string; toSeller: boolean }): Notice => ({
   type: 'new_message',
+  preference: toSeller ? 'sellerCustomers' : 'messages',
   title: `New message from ${short(from, 60)}`,
   message: short(text.replace(/\s+/g, ' '), 160),
   link,
@@ -350,6 +363,7 @@ export const securityNotice = (event: SecurityEvent, device?: { userAgent: strin
   const where = os === 'Unknown system' ? 'on a new device' : `in ${browser} on ${os}`;
   return {
     type: 'security_alert',
+    preference: isMandatorySecurityEvent(event) ? null : 'securityAlerts',
     title,
     message: device
       ? `Your account was used ${where}${device.location ? `, near ${device.location}` : ''}. Not you? Change your password.`

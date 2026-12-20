@@ -7,7 +7,9 @@ import type { BeforeJson } from '../utils/apiResponse.ts';
 import { skipFor } from '../validators/commonValidator.ts';
 import { backInStockNotice } from '../views/notifications/index.ts';
 import { shopProductJson } from './campaignPricing.ts';
+import { closeWithoutEmail } from './emailHooks.ts';
 import { queueEmail } from './emailService.ts';
+import { wants } from './notificationPreferences.ts';
 import { notify } from './notifications.ts';
 import { statusOf } from './wishlist.ts';
 
@@ -20,7 +22,8 @@ import { statusOf } from './wishlist.ts';
 //                         in between, a shop approved again, a change made in the database)
 //
 // The emails go through the email queue (services/emailService.ts): its retries and its log. Its hook
-// (services/emailHooks.ts) marks a subscription as notified, only once the email was delivered.
+// (services/emailHooks.ts) marks a subscription as notified, only once the email was delivered. An account that
+// switched these emails off is told on the site only, and is notified with that.
 
 type Id = mongoose.Types.ObjectId;
 
@@ -33,6 +36,10 @@ type Sellable = Parameters<typeof statusOf>[0];
 export const canBeBought = (product: unknown) => statusOf(product as Sellable) === 'available';
 
 // ---------- Subscribing ----------
+
+/** An account that would hear nothing: these alerts are switched off on the site and by email. */
+export const alertsOff = async (userId: string) =>
+  !(await wants(userId, 'backInStockAlerts', 'inApp')) && !(await wants(userId, 'backInStockAlerts', 'email'));
 
 /** The address of the account as it is now. */
 export const accountEmail = async (userId: string) =>
@@ -155,6 +162,13 @@ interface Restocked {
 const queueOne = async (sub: Waiting, product: Restocked, account?: { name: string; email: string }) => {
   const productId = String(product._id);
   const key = `back-in-stock:${sub._id}:${sub.round}`;
+  const notice = backInStockNotice({ productId, title: product.title });
+  if (sub.user && account && !(await wants(sub.user, 'backInStockAlerts', 'email'))) {
+    const onSite = await wants(sub.user, 'backInStockAlerts', 'inApp');
+    if (onSite && !(await notify(sub.user, key, notice))) return false;
+    await closeWithoutEmail(sub._id, sub.round, onSite);
+    return onSite;
+  }
   const saved = await queueEmail({
     key,
     to: account?.email ?? sub.email,
@@ -165,7 +179,7 @@ const queueOne = async (sub: Waiting, product: Restocked, account?: { name: stri
   });
   if (!saved) return false; // logged; the next sweep tries again
   await StockNotification.updateOne({ _id: sub._id, status: 'pending', round: sub.round, queuedAt: null }, { $set: { queuedAt: new Date(), failedAt: null } });
-  if (sub.user && account) await notify(sub.user, key, backInStockNotice({ productId, title: product.title }));
+  if (sub.user && account) await notify(sub.user, key, notice);
   return true;
 };
 

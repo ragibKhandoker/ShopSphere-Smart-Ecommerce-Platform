@@ -146,6 +146,8 @@ export interface CreateAnnouncementRequest {
   title: string;
   message: string;
   link?: string;
+  /** Also by email, to those whose settings allow it: offers only to accounts that asked for them. Default: false. */
+  email?: boolean;
 }
 
 export interface Announcement {
@@ -155,8 +157,10 @@ export interface Announcement {
   title: string;
   message: string;
   link: string | null;
-  /** How many accounts got it. */
+  /** How many accounts got it on the site. */
   recipients: number;
+  /** How many were sent it by email. */
+  emails: number;
   sentBy: string;
   createdAt: IsoDate;
 }

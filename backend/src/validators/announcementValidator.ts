@@ -24,6 +24,7 @@ export const createAnnouncementRequest = {
     title: requiredLine('Title', { min: 3, max: 120 }),
     message: requiredLine('Message', { min: 10, max: 400 }),
     link: sitePage,
+    email: z.boolean('email must be true or false').default(false),
   }),
 };
 

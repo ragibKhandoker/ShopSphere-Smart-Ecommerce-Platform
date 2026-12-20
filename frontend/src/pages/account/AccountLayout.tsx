@@ -77,7 +77,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     items: [
       { to: '/account/profile', label: 'Profile information', icon: UserRound },
       { to: '/account/addresses', label: 'Saved addresses', icon: MapPin },
-      { to: '/account/alert-preferences', label: 'Alert preferences', icon: SlidersHorizontal },
+      { to: '/settings/notifications', label: 'Notification settings', icon: SlidersHorizontal },
       { to: '/account/security', label: 'Password & security', icon: ShieldCheck },
       { to: '/account/privacy', label: 'Privacy & data', icon: DatabaseBackup },
     ],
@@ -234,7 +234,7 @@ export default function AccountLayout() {
                         <Icon size={18} aria-hidden="true" />
                         <span>{label}</span>
                         {to === '/wishlist' && <WishlistCount className="acc-side__badge" />}
-                        {to.endsWith('/notifications') && <UnreadCount className="acc-side__badge" />}
+                        {to.endsWith('/notifications') && to !== '/settings/notifications' && <UnreadCount className="acc-side__badge" />}
                         {to === '/seller/inventory-alerts' && <InventoryAlertBadge className="acc-side__badge" />}
                         {to.endsWith('/messages') && <ChatUnreadBadge className="acc-side__badge" />}
                       </NavLink>

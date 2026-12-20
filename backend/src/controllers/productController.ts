@@ -25,7 +25,7 @@ import { audit } from '../services/auditLog.ts';
 import { brandPageOf, brandsInShop, resolveProductBrand } from '../services/brands.ts';
 import { loadCategoryTree } from '../services/categoryTree.ts';
 import { activeFlashDeal, listProductPage, liveProduct, productFacets, productFilter, productOrder, productSearch, suggestProducts } from '../services/productListing.ts';
-import { notify } from '../services/notifications.ts';
+import { tell } from '../services/noticeDelivery.ts';
 import { forgetInCarts } from '../services/cart.ts';
 import { productsChanged } from '../services/productEvents.ts';
 import { announceRestock, canBeBought, forgetStockNotifications } from '../services/stockNotifications.ts';
@@ -294,7 +294,7 @@ const offSale = (status: unknown) => status === 'draft' || status === 'archived'
 /** Tells a seller what an admin did to their product. Their own changes are no news to them. */
 const reportToSeller = async (req: Request, product: Doc, change: ProductChange) => {
   if (authUser(req).role !== 'admin' || !product.seller) return;
-  await notify(product.seller, `product:${product._id}:${change}:${Date.now()}`, productNotice({ id: String(product._id), title: String(product.title) }, change));
+  await tell(product.seller, `product:${product._id}:${change}:${Date.now()}`, productNotice({ id: String(product._id), title: String(product.title) }, change));
 };
 
 // PUT /api/products/:id

@@ -8,7 +8,9 @@ import { betweenDays, today } from '../utils/days.ts';
 import { OBJECT_ID_RE, skipFor } from '../validators/commonValidator.ts';
 import type { NotificationFilters } from '../validators/notificationValidator.ts';
 import type { Notice } from '../views/notifications/index.ts';
+import { preferenceOfNotice } from '../views/notifications/preferences.ts';
 import { containing } from './inventory.ts';
+import { wanting, wants } from './notificationPreferences.ts';
 import { isRealtimeOn, pushToUser, REALTIME_EVENTS } from './realtime.ts';
 
 // The notifications of one account. `userId` always comes from the access token: every query has it, so
@@ -62,11 +64,13 @@ const contentsOf = ({ type, title, message, link, order, product, productTitle, 
 
 /**
  * Puts a notification in an account's inbox. `key` names the event: the same one is never added twice.
- * Never throws: what it is about has already happened. Returns false if it wasn't saved.
+ * Never throws: what it is about has already happened. Returns false if it wasn't saved. An account that has
+ * this kind of notification switched off gets none, which is fine (true): there is nothing to try again.
  */
 export const notify = async (userId: unknown, key: string, notice: Notice) => {
   let doc;
   try {
+    if (!(await wants(userId, preferenceOfNotice(notice), 'inApp'))) return true;
     doc = await Notification.create({
       user: new mongoose.Types.ObjectId(String(userId)),
       key,
@@ -86,17 +90,25 @@ export const notify = async (userId: unknown, key: string, notice: Notice) => {
 /**
  * The same notification for many accounts at once (announcements, admins, a price drop): one write for all of them. `key` is
  * unique per account, like in `notify`, so an account that already has it doesn't get it again. Never throws.
+ * Accounts that have this kind switched off are left out.
  * `saved`: how many are new, and pushed to the tabs that are open. `ok`: false only when some couldn't be
  * saved for another reason than being there already, so the caller can try again later.
  */
 export const notifyMany = async (userIds: readonly unknown[], key: string, notice: Notice) => {
   if (!userIds.length) return { saved: 0, ok: true };
   const shared = { key, ...contentsOf(notice) };
+  const preference = preferenceOfNotice(notice);
+  let readers = userIds.map(String);
   let saved: Doc[];
   let ok = true;
   try {
+    if (preference) {
+      const wanted = await wanting(readers, preference, 'inApp');
+      readers = readers.filter((id) => wanted.has(id));
+      if (!readers.length) return { saved: 0, ok: true };
+    }
     saved = (await Notification.insertMany(
-      userIds.map((id) => ({ ...shared, user: new mongoose.Types.ObjectId(String(id)) })),
+      readers.map((id) => ({ ...shared, user: new mongoose.Types.ObjectId(id) })),
       { ordered: false },
     )) as unknown as Doc[];
   } catch (err) {

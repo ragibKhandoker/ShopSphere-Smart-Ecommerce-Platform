@@ -1,4 +1,4 @@
-import type { SaveCartRequest, UpdateNotificationPreferencesRequest } from '@shopsphere/shared';
+import type { SaveCartRequest } from '@shopsphere/shared';
 import * as z from 'zod';
 import { MAX_CART_LINES } from '../models/Cart.ts';
 import { objectId, wholeNumber } from './commonValidator.ts';
@@ -21,13 +21,4 @@ export const saveCartRequest = {
       .max(MAX_CART_LINES, `A cart can have up to ${MAX_CART_LINES} different products`)
       .transform(merge),
   }) satisfies z.ZodType<SaveCartRequest>,
-};
-
-const onOff = (name: string) => z.boolean(`${name} must be true or false`).optional();
-
-// PUT /api/users/notification-preferences
-export const preferencesRequest = {
-  body: z
-    .strictObject({ priceDrop: onOff('priceDrop'), lowStock: onOff('lowStock'), inApp: onOff('inApp'), email: onOff('email') })
-    .refine((b) => Object.values(b).some((v) => v !== undefined), 'Send at least one setting to change') satisfies z.ZodType<UpdateNotificationPreferencesRequest>,
 };

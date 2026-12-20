@@ -973,3 +973,10 @@
     position: static;
   }
 }
+
+.ann-form__who {
+  margin: -6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
