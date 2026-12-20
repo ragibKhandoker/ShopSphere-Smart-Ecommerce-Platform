@@ -13,6 +13,7 @@ import brandRoutes from './routes/brandRoutes.ts';
 import categoryRoutes from './routes/categoryRoutes.ts';
 import couponRoutes from './routes/couponRoutes.ts';
 import newsletterRoutes from './routes/newsletterRoutes.js';
+import guideRoutes from './routes/guideRoutes.ts';
 import notificationRoutes from './routes/notificationRoutes.ts';
 import chatRoutes from './routes/chatRoutes.ts';
 import consentRoutes from './routes/consentRoutes.ts';
@@ -92,6 +93,7 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/coupons', couponRoutes);
 app.use('/api/referrals', referralRoutes);
+app.use('/api/guide', guideRoutes);
 // Product Q&A (docs/PRODUCT_QA.md), before the routers they sit under.
 app.use('/api/products/:productId/questions', productQuestionRoutes);
 app.use('/api/questions', questionRoutes);

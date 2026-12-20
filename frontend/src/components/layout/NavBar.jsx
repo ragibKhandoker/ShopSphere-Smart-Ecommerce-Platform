@@ -74,6 +74,9 @@ export default function NavBar({ menuOpen, onCloseMenu }) {
               </Link>
             </li>
           ))}
+          <li>
+            <Link to="/how-it-works">How It Works</Link>
+          </li>
         </ul>
         <p className="mobile-menu__label">Categories</p>
         <MobileCategoryMenu />

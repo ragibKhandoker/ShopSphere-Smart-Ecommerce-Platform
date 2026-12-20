@@ -179,6 +179,7 @@ const ROUTERS: Record<string, string> = {
   '/api/chat': 'chatRoutes.ts',
   '/api/coupons': 'couponRoutes.ts',
   '/api/referrals': 'referralRoutes.ts',
+  '/api/guide': 'guideRoutes.ts',
   '/api/admin': 'adminRoutes.ts',
   '/api/seller': 'sellerRoutes.ts',
   '/api/stores': 'storeRoutes.ts',
@@ -304,6 +305,8 @@ const NO_BODY = [
   'POST /api/questions/:questionId/helpful',
   // A picture: checked by services/imageStorage.ts.
   'PUT /api/admin/campaigns/:id/banner',
+  // Starts the guide in the URL over.
+  'POST /api/guide/progress/:guideType/reset',
 ];
 
 describe('every route', () => {

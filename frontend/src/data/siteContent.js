@@ -44,6 +44,7 @@ export const footerColumns = [
   {
     title: 'Customer Care',
     links: [
+      { label: 'How It Works', to: '/how-it-works' },
       { label: 'Help Center', to: '#' },
       { label: 'Track Your Order', to: '#' },
       { label: 'Returns & Refunds', to: '#' },
@@ -55,6 +56,7 @@ export const footerColumns = [
     links: [
       { label: 'About Us', to: '#' },
       { label: 'Careers', to: '#' },
+      { label: 'Sell on ShopSphere', to: '/how-it-works/seller' },
       { label: 'Privacy Policy', to: '/privacy-policy' },
       { label: 'Cookie Policy', to: '/cookie-policy' },
       // Opens the cookie preferences panel instead of a page (components/layout/Footer.jsx).

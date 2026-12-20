@@ -1,5 +1,6 @@
 import { ChevronDown } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { announcements, store } from '../../data/siteContent.js';
 import useWelcomeOffer from '../../hooks/useWelcomeOffer.ts';
 import { formatPrice } from '../../utils/format.js';
@@ -33,6 +34,7 @@ export default function TopBar() {
           <a href="#">
             Store Locator
           </a>
+          <Link to="/how-it-works">How It Works</Link>
           <a href="#">
             Help Center
           </a>

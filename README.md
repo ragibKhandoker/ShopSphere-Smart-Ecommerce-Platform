@@ -161,6 +161,11 @@ Customers invite friends by email or with their own link (`/account/refer-a-frie
 the customer one after the friend's first qualifying order. Daily limits, and `/admin/referrals` for the rules and anything
 suspicious. How it works and full API: [docs/REFERRALS.md](docs/REFERRALS.md).
 
+## How It Works guides
+
+`/how-it-works` leads to a step-by-step guide for customers and one for sellers, with a checklist and questions and answers.
+Progress is saved in the account; guests keep it in their tab. Details and API: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
+
 ## Profile setup
 
 The account overview shows how complete the profile is, what is missing, and a form for each missing part.
@@ -265,6 +270,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | GET    | `/api/admin/coupons`     | 🔒 Admin: every coupon; `GET`, `PUT` `/settings` for the welcome coupon rules |
 | GET, POST | `/api/admin/promo-codes`  | 🔒 Admin: promo codes; `/:id` to change or delete one, `/:id/analytics` for its use |
 | GET    | `/api/referrals/dashboard` | 🔒 Own referral link, limit and numbers; `POST /invite`, `GET /history`, `/rewards`; public: `/validate/:code` |
+| GET    | `/api/guide/progress/:guideType` | 🔒 Own progress in the `customer` or `seller` guide; `PATCH` saves, `POST …/reset` starts over |
 | GET    | `/api/admin/referrals`   | 🔒 Admin: every referral; `/stats`, `GET`, `PUT` `/settings`, `PATCH /:id` |
 | GET    | `/api/banners`           | Query: `placement` (`hero`, `side`, `promo`, `wide`)                  |
 | POST   | `/api/banners`           |                                                                       |
@@ -276,6 +282,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 >
 > Product endpoints in detail: [docs/PRODUCTS.md](docs/PRODUCTS.md). Search: [docs/SEARCH.md](docs/SEARCH.md). Stores: [docs/STORES.md](docs/STORES.md). Categories: [docs/CATEGORIES.md](docs/CATEGORIES.md). Brands: [docs/BRANDS.md](docs/BRANDS.md). Wishlist: [docs/WISHLIST.md](docs/WISHLIST.md).
 > Profile: [docs/PROFILE.md](docs/PROFILE.md). Coupons: [docs/COUPONS.md](docs/COUPONS.md). Referrals: [docs/REFERRALS.md](docs/REFERRALS.md).
+> Guides: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 > The banner / testimonial write endpoints are not protected yet.
 
 ## Scripts

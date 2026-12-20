@@ -68,6 +68,8 @@ const SellerQuestions = lazy(() => import('./pages/seller/SellerQuestions.tsx'))
 const SellerInventoryAlerts = lazy(() => import('./pages/seller/SellerInventoryAlerts.tsx'));
 const SellerInventory = lazy(() => import('./pages/seller/SellerInventory.tsx'));
 const SellerShop = lazy(() => import('./pages/seller/SellerShop.tsx'));
+const HowItWorksPage = lazy(() => import('./pages/HowItWorksPage.tsx'));
+const GuidePage = lazy(() => import('./pages/GuidePage.tsx'));
 const CookiePolicyPage = lazy(() => import('./pages/CookiePolicyPage.tsx'));
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage.tsx'));
 const AdminConsentPage = lazy(() => import('./pages/admin/AdminConsentPage.tsx'));
@@ -108,6 +110,9 @@ export default function App() {
           <Route path="product/:id" element={<ProductPage />} />
           <Route path="campaigns" element={<CampaignsPage />} />
           <Route path="campaigns/:slug" element={<CampaignPage />} />
+          <Route path="how-it-works" element={<HowItWorksPage />} />
+          <Route path="how-it-works/customer" element={<GuidePage key="customer" type="customer" />} />
+          <Route path="how-it-works/seller" element={<GuidePage key="seller" type="seller" />} />
           <Route path="cookie-policy" element={<CookiePolicyPage />} />
           <Route path="privacy-policy" element={<PrivacyPolicyPage />} />
           <Route path="account-closed" element={<AccountClosedPage />} />

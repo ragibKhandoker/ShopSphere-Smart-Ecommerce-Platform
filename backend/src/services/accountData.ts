@@ -19,6 +19,7 @@ import Subscriber from '../models/Subscriber.js';
 import User from '../models/User.js';
 import UserDevice from '../models/UserDevice.ts';
 import StockNotification from '../models/StockNotification.ts';
+import UserGuideProgress from '../models/UserGuideProgress.ts';
 import Wishlist from '../models/Wishlist.ts';
 import { readPreferences } from './notificationPreferences.ts';
 import { toCsv, type CsvValue } from '../utils/csv.ts';
@@ -89,7 +90,7 @@ export interface AccountData {
   /** Friends they invited, and how it went. */
   referrals: Record<string, unknown>[];
   security: { twoFactorEnabled: boolean; signInMethods: string[]; devices: Record<string, unknown>[] };
-  privacy: { notificationPreferences: NotificationPreferences; newsletter: { subscribed: boolean; since: string | null }; closureRequests: Record<string, unknown>[] };
+  privacy: { notificationPreferences: NotificationPreferences; newsletter: { subscribed: boolean; since: string | null }; closureRequests: Record<string, unknown>[]; guides: Record<string, unknown>[] };
   shop?: { profile: Record<string, unknown>; products: Record<string, unknown>[] };
 }
 
@@ -107,7 +108,7 @@ export const collectAccountData = async (userId: string | Id, format: DataExport
     return rows;
   };
 
-  const [orders, wishlist, searches, follows, reviews, notifications, coupons, usages, devices, subscriber, closures, interactions, questions, stockRequests, cart, referrals] = await Promise.all([
+  const [orders, wishlist, searches, follows, reviews, notifications, coupons, usages, devices, subscriber, closures, interactions, questions, stockRequests, cart, referrals, guides] = await Promise.all([
     Order.find({ user: id }).sort({ createdAt: -1 }).limit(MAX_ROWS + 1).lean() as unknown as Promise<Doc[]>,
     Wishlist.findOne({ userId: id }).lean() as unknown as Promise<{ items: { productId: Id; addedAt: Date }[] } | null>,
     RecentSearch.find({ userId: id }).sort({ searchedAt: -1 }).lean() as unknown as Promise<Doc[]>,
@@ -124,6 +125,7 @@ export const collectAccountData = async (userId: string | Id, format: DataExport
     StockNotification.find({ user: id }).sort({ createdAt: -1 }).limit(MAX_ROWS + 1).lean() as unknown as Promise<Doc[]>,
     Cart.findOne({ userId: id }).lean() as unknown as Promise<{ items: { productId: Id; quantity: number; addedAt: Date }[] } | null>,
     Referral.find({ referrerId: id }).sort({ createdAt: -1 }).limit(MAX_ROWS + 1).lean() as unknown as Promise<Doc[]>,
+    UserGuideProgress.find({ userId: id }).lean() as unknown as Promise<Doc[]>,
   ]);
 
   // Names of the products and shops mentioned, read once.
@@ -275,6 +277,7 @@ export const collectAccountData = async (userId: string | Id, format: DataExport
     privacy: {
       notificationPreferences: await readPreferences(String(id), user.role as UserRole),
       newsletter: { subscribed: Boolean(subscriber), since: iso(subscriber?.createdAt) },
+      guides: guides.map((g) => ({ guide: str(g.guideType), completedSteps: g.completedSteps, tickedTasks: g.tickedTasks, completedAt: iso(g.completedAt) })),
       closureRequests: closures.map((c) => ({
         status: str(c.status),
         requestedAt: iso(c.requestedAt),

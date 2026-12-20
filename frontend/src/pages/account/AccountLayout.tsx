@@ -5,6 +5,7 @@ import {
   BellRing,
   SlidersHorizontal,
   PackageSearch,
+  BookOpenCheck,
   Boxes,
   ClipboardList,
   FolderTree,
@@ -72,6 +73,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { to: '/account/coupons', label: 'My coupons', icon: TicketPercent },
       { to: '/account/refer-a-friend', label: 'Refer a friend', icon: Gift },
       { to: '/account/questions', label: 'My questions', icon: MessageCircleQuestion },
+      { to: '/how-it-works/customer', label: 'Shopping guide', icon: BookOpenCheck },
     ],
   },
   {
@@ -134,6 +136,7 @@ const SELLER_GROUP: { title: string; items: NavItem[] } = {
     { to: '/seller/notes', label: 'Customer notes', icon: NotebookPen },
     { to: '/seller/inventory', label: 'Stock history', icon: History },
     { to: '/seller/shop', label: 'Shop settings', icon: Settings },
+    { to: '/how-it-works/seller', label: 'Seller guide', icon: BookOpenCheck },
   ],
 };
 
