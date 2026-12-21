@@ -3,6 +3,8 @@ import type {
   CommissionSettingsResponse,
   DashboardRange,
   DashboardStatsResponse,
+  AnalyticsQuery,
+  FailedSearchResponse,
   ReviewSellerRequest,
   SellerApplicationListResponse,
   SellerApplicationQuery,
@@ -11,9 +13,16 @@ import type {
   UpdateCommissionRequest,
   UpdateSellerCommissionRequest,
 } from '@shopsphere/shared';
-import { request, send } from './client.ts';
+import { request, requestFile, send } from './client.ts';
+import { qs, type FailedSearchFilters } from './sellerAnalyticsApi.ts';
 
 export const adminApi = {
+  /** Every failed search on ShopSphere (docs/PRODUCT_DISCOVERY_ANALYTICS.md): for admins only. */
+  failedSearches: (query: AnalyticsQuery, f: FailedSearchFilters) =>
+    request<FailedSearchResponse>(`/admin/analytics/failed-searches?${qs(query, { ...f, page: String(f.page), limit: String(f.limit) })}`),
+  exportFailedSearches: (query: AnalyticsQuery, f: Omit<FailedSearchFilters, 'page' | 'limit'>) =>
+    requestFile(`/admin/analytics/failed-searches/export?${qs(query, { ...f })}`),
+
   /** Every dashboard number for one date range, computed on the server from real orders and users. */
   dashboardStats: (range: DashboardRange) =>
     request<DashboardStatsResponse>(`/admin/dashboard/stats?range=${encodeURIComponent(range)}`),

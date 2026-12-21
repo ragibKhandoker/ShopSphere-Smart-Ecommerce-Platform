@@ -39,7 +39,7 @@ export const addProducts = async (userId: string, productIds: string[]) => {
   const wanted = [...new Set(productIds)];
   const live = new Set((await Product.find({ _id: { $in: wanted }, ...LIVE }).select('_id').lean()).map((p) => String(p._id)));
   const ids = wanted.filter((id) => live.has(id));
-  if (!ids.length) return { added: 0, skipped: wanted.length, full: false };
+  if (!ids.length) return { added: 0, addedIds: [] as string[], skipped: wanted.length, full: false };
 
   // Make sure the wishlist exists. Two first saves at once: one insert loses, which is fine.
   await Wishlist.updateOne({ userId }, { $setOnInsert: { items: [] } }, { upsert: true }).catch((err) => {
@@ -75,14 +75,20 @@ export const addProducts = async (userId: string, productIds: string[]) => {
   const had = new Set((before?.items ?? []).map((i) => String(i.productId)));
   const missing = ids.filter((id) => !had.has(id)).length;
   const added = Math.min(missing, Math.max(0, MAX_WISHLIST_ITEMS - had.size));
-  return { added, skipped: wanted.length - ids.length, full: added < missing };
+  // The new ones are appended in order and the list is cut at the limit: the first `added` of them made it.
+  const addedIds = ids.filter((id) => !had.has(id)).slice(0, added);
+  return { added, addedIds, skipped: wanted.length - ids.length, full: added < missing };
 };
 
 /** Returns whether it was there. */
 export const removeProduct = async (userId: string, productId: string) =>
   (await Wishlist.updateOne({ userId, 'items.productId': productId }, { $pull: { items: { productId } } })).modifiedCount > 0;
 
-export const clearWishlist = (userId: string) => Wishlist.updateOne({ userId }, { $set: { items: [] } });
+/** Returns the ids that were in it. */
+export const clearWishlist = async (userId: string) => {
+  const before = await Wishlist.findOneAndUpdate({ userId }, { $set: { items: [] } }, { returnDocument: 'before' }).select('items.productId').lean();
+  return (before?.items ?? []).map((i) => String(i.productId));
+};
 
 /** A product was deleted: take it out of everyone's wishlist. */
 export const forgetProduct = (productId: mongoose.Types.ObjectId) =>

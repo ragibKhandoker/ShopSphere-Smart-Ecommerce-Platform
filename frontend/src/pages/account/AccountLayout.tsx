@@ -1,5 +1,7 @@
 import {
   BadgeCheck,
+  SearchX,
+  Telescope,
   BarChart3,
   ChartNoAxesCombined,
   ChartScatter,
@@ -103,6 +105,7 @@ const ADMIN_GROUP: { title: string; items: NavItem[] } = {
     { to: '/admin/brands', label: 'Brands', icon: BadgeCheck },
     { to: '/admin/orders', label: 'Manage orders', icon: ClipboardList },
     { to: '/admin/cancellations', label: 'Cancellations', icon: ClipboardX },
+    { to: '/admin/search-insights', label: 'Search insights', icon: SearchX },
     { to: '/admin/users', label: 'Users', icon: Users },
     { to: '/admin/sellers', label: 'Sellers', icon: UserCheck },
     { to: '/admin/questions', label: 'Product Q&A', icon: MessagesSquare },
@@ -136,6 +139,7 @@ const SELLER_GROUP: { title: string; items: NavItem[] } = {
     { to: '/seller/analytics', label: 'Store analytics', icon: ChartNoAxesCombined, end: true },
     { to: '/seller/analytics/advanced', label: 'Advanced analytics', icon: ChartScatter },
     { to: '/seller/analytics/performance', label: 'Product performance', icon: Trophy },
+    { to: '/seller/analytics/product-discovery', label: 'Product discovery', icon: Telescope },
     { to: '/seller/products', label: 'My products', icon: Boxes },
     { to: '/seller/inventory-alerts', label: 'Inventory alerts', icon: TriangleAlert },
     { to: '/seller/orders', label: 'Shop orders', icon: ClipboardCheck },

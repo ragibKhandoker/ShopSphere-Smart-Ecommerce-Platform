@@ -167,6 +167,17 @@ Every section has a CSV export. Details: [docs/SELLER_ADVANCED_ANALYTICS.md](doc
 Every section has its own filters and a CSV export. Details:
 [docs/SELLER_PERFORMANCE_ANALYTICS.md](docs/SELLER_PERFORMANCE_ANALYTICS.md).
 
+`/seller/analytics/product-discovery` shows how shoppers find the shop's products:
+- **Failed searches:** searches related to the shop that found nothing, with frequency, unique searchers, trend and
+  products that could match better. Admins see every failed search on the platform at `/admin/search-insights`.
+- **Most viewed products:** counted views and unique viewers, by source and device, with units sold and an estimated
+  conversion.
+- **Most wishlisted products:** active entries, additions and removals, and wished-for products that are low in stock
+  or don't sell.
+
+Events are anonymised, deduplicated and deleted after a set time. Details:
+[docs/PRODUCT_DISCOVERY_ANALYTICS.md](docs/PRODUCT_DISCOVERY_ANALYTICS.md).
+
 ## Cancelling orders
 
 Customers, sellers and admins can cancel orders or single items, each within their own rules. Stock goes back by itself
@@ -297,6 +308,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | GET    | `/api/seller/analytics/overview` | 🔒 Seller: own shop's figures; also `/sales`, `/orders`, `/financial-breakdown`, `/top-products`, `/recent-orders`; admins set the commission at `/api/admin/commission`: see [docs/SELLER_ANALYTICS.md](docs/SELLER_ANALYTICS.md) |
 | GET    | `/api/seller/analytics/categories` | 🔒 Seller: advanced analytics; also `/busy-hours`, `/locations`, `/customer-growth` and `/export?section=` (CSV): see [docs/SELLER_ADVANCED_ANALYTICS.md](docs/SELLER_ADVANCED_ANALYTICS.md) |
 | GET    | `/api/seller/analytics/best-sellers` | 🔒 Seller: performance analytics; also `/top-sellers`, `/product-trends`, `/cancellations`, `/returns`, `/promotions` and CSV export: see [docs/SELLER_PERFORMANCE_ANALYTICS.md](docs/SELLER_PERFORMANCE_ANALYTICS.md) |
+| GET    | `/api/seller/analytics/product-discovery-overview` | 🔒 Seller: product discovery; also `/failed-searches`, `/product-views`, `/wishlists` and `/product-discovery-export?section=` (CSV); admins: `/api/admin/analytics/failed-searches` (+ `/export`); searches are counted at `POST /api/search/results`: see [docs/PRODUCT_DISCOVERY_ANALYTICS.md](docs/PRODUCT_DISCOVERY_ANALYTICS.md) |
 | GET    | `/api/seller/orders`     | 🔒 Seller: own orders; also `/stats`, `/:id`, `/:id/history`, `PATCH /:id/status`, `POST /:id/cancel`: see [docs/SELLER_ORDERS.md](docs/SELLER_ORDERS.md) |
 | POST   | `/api/orders/:id/cancel` | 🔒 Customer: own order or items; also for sellers (`/api/seller/orders/:id/cancel`) and admins (`/api/admin/orders/:id/cancel`, `GET /api/admin/cancellations`): see [docs/CANCELLATIONS.md](docs/CANCELLATIONS.md) |
 | POST   | `/api/orders/:id/returns` | 🔒 Customer: return delivered items; sellers answer at `PATCH /api/seller/orders/:id/returns/:returnId`, admins at `/api/admin/orders/:id/returns/:returnId` (+ `/refund`, `GET /api/admin/returns`): see [docs/RETURNS.md](docs/RETURNS.md) |

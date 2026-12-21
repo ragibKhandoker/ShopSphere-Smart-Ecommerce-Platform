@@ -39,3 +39,13 @@ export const describeDevice = (userAgent: string): DeviceInfo => {
       : 'desktop';
   return { browser: first(ua, BROWSERS, 'Unknown browser'), os: first(ua, SYSTEMS, 'Unknown system'), type };
 };
+
+// Search engines, link previews, monitors, scripts and headless browsers: never counted in shop analytics
+// (docs/PRODUCT_DISCOVERY_ANALYTICS.md). Best effort; repeats are also limited per visitor and network.
+const BOT_RE =
+  /bot\b|bot\/|crawl|spider|slurp|mediapartners|facebookexternalhit|embedly|quora link|whatsapp|telegram|discord|preview|lighthouse|pagespeed|pingdom|uptime|monitor|headless|phantom|puppeteer|playwright|selenium|curl\/|wget\/|python-|python\/|httpclient|okhttp|go-http|java\/|libwww|scrapy|axios\//i;
+
+export const looksLikeBot = (userAgent: string | undefined) => Boolean(userAgent && BOT_RE.test(userAgent));
+
+/** desktop, mobile or tablet, as describeDevice tells them. */
+export const deviceTypeOf = (userAgent: string | undefined) => describeDevice(userAgent ?? '').type;

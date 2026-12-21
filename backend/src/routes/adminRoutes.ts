@@ -39,7 +39,9 @@ import {
   updatePromoCode,
 } from '../controllers/promoCodeController.ts';
 import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
-import { announcementLimiter, deletionRetryLimiter, emailRetryLimiter, orderCancelLimiter, userStatusLimiter } from '../middleware/rateLimitMiddleware.ts';
+import { exportPlatformFailedSearches, getPlatformFailedSearches } from '../controllers/discoveryAnalyticsController.ts';
+import { failedSearchesRequest } from '../validators/sellerAnalyticsValidator.ts';
+import { analyticsExportLimiter, announcementLimiter, deletionRetryLimiter, emailRetryLimiter, orderCancelLimiter, userStatusLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
 import { blockUserRequest, listUsersRequest, userRequest } from '../validators/adminUserValidator.ts';
 import { listConsentRequest } from '../validators/consentValidator.ts';
@@ -121,6 +123,10 @@ router
   .delete(validateRequest(promoCodeRequest), deletePromoCode);
 router.patch('/promo-codes/:id/status', validateRequest(promoCodeStatusRequest), setPromoCodeStatus);
 router.get('/promo-codes/:id/analytics', validateRequest(promoCodeAnalyticsRequest), getPromoCodeAnalytics);
+
+// Platform-wide failed searches (docs/PRODUCT_DISCOVERY_ANALYTICS.md): admins only; sellers see the ones related to their shop.
+router.get('/analytics/failed-searches', validateRequest(failedSearchesRequest), getPlatformFailedSearches);
+router.get('/analytics/failed-searches/export', analyticsExportLimiter, validateRequest(failedSearchesRequest), exportPlatformFailedSearches);
 
 // Announcements: an offer or a notice about the site, as a notification for many accounts (docs/NOTIFICATIONS.md).
 router

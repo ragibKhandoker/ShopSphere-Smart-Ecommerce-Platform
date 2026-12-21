@@ -26,6 +26,7 @@ export type * from './search.ts';
 export type * from './seller.ts';
 export type * from './analytics.ts';
 export type * from './performance.ts';
+export type * from './discovery.ts';
 export type * from './store.ts';
 export type * from './dashboard.ts';
 export type * from './content.ts';

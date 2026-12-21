@@ -1,5 +1,6 @@
 import { lazy, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { rememberPage } from './utils/viewSource.ts';
 import AdminRoute from './components/auth/AdminRoute.tsx';
 import SellerRoute from './components/auth/SellerRoute.tsx';
 import { GuestRoute, ProtectedRoute, ShopperRoute } from './components/auth/RouteGuards.jsx';
@@ -71,6 +72,8 @@ const SellerShop = lazy(() => import('./pages/seller/SellerShop.tsx'));
 const SellerAnalytics = lazy(() => import('./pages/seller/SellerAnalytics.tsx'));
 const SellerAdvancedAnalytics = lazy(() => import('./pages/seller/SellerAdvancedAnalytics.tsx'));
 const SellerPerformanceAnalytics = lazy(() => import('./pages/seller/SellerPerformanceAnalytics.tsx'));
+const SellerProductDiscovery = lazy(() => import('./pages/seller/SellerProductDiscovery.tsx'));
+const AdminSearchInsightsPage = lazy(() => import('./pages/admin/AdminSearchInsightsPage.tsx'));
 const HowItWorksPage = lazy(() => import('./pages/HowItWorksPage.tsx'));
 const GuidePage = lazy(() => import('./pages/GuidePage.tsx'));
 const CookiePolicyPage = lazy(() => import('./pages/CookiePolicyPage.tsx'));
@@ -88,7 +91,11 @@ const AdminSecurityHeadersPage = lazy(() => import('./pages/admin/AdminSecurityH
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'));
 
 function ScrollToTop() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  // The page a product was opened from, for seller analytics (utils/viewSource.ts).
+  useEffect(() => {
+    rememberPage(pathname + search);
+  }, [pathname, search]);
   // Braces matter: newer browsers return a Promise from scrollTo, and an effect
   // must return nothing or a cleanup function.
   useEffect(() => {
@@ -164,6 +171,7 @@ export default function App() {
                 <Route path="admin/dashboard" element={<AdminDashboardPage />} />
                 <Route path="admin/orders" element={<AdminOrdersPage />} />
                 <Route path="admin/cancellations" element={<AdminCancellationsPage />} />
+                <Route path="admin/search-insights" element={<AdminSearchInsightsPage />} />
                 <Route path="admin/users" element={<AdminUsersPage />} />
                 <Route path="admin/users/:id" element={<AdminUserDetailsPage />} />
                 <Route path="admin/sellers" element={<AdminSellersPage />} />
@@ -199,6 +207,7 @@ export default function App() {
                 <Route path="analytics" element={<SellerAnalytics />} />
                 <Route path="analytics/advanced" element={<SellerAdvancedAnalytics />} />
                 <Route path="analytics/performance" element={<SellerPerformanceAnalytics />} />
+                <Route path="analytics/product-discovery" element={<SellerProductDiscovery />} />
                 <Route path="products" element={<SellerProducts />} />
                 <Route path="products/new" element={<SellerProductForm />} />
                 <Route path="products/:id/edit" element={<SellerProductForm />} />

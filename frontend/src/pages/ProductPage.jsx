@@ -22,6 +22,7 @@ import { categoryUrl } from '../utils/categories.ts';
 import { formatPrice } from '../utils/format.js';
 import { productPath, shorten } from '../utils/productShare.ts';
 import { storeUrl } from '../utils/stores.ts';
+import { viewSource } from '../utils/viewSource.ts';
 import ChatWithSellerButton from '../components/chat/ChatWithSellerButton.tsx';
 
 const MAX_QTY = 10;
@@ -58,11 +59,12 @@ export default function ProductPage() {
     setQty(1);
   }, [ref]);
 
-  // A view, for Trending and For You (only with analytics consent; repeats within half an hour aren't
-  // counted). After the sign-in is restored, so an account's view isn't counted as a guest's.
+  // A view, for Trending, For You and the shop's analytics, with the kind of page it was opened from (only with
+  // analytics consent; repeats within half an hour aren't counted). After the sign-in is restored, so an account's
+  // view isn't counted as a guest's.
   const viewed = product?.id;
   useEffect(() => {
-    if (viewed && !initializing) homepageApi.track(viewed, 'view');
+    if (viewed && !initializing) homepageApi.track(viewed, 'view', viewSource());
   }, [viewed, initializing]);
 
   // Social networks read the same from the server: they don't run this app (docs/PRODUCT_SHARING.md).

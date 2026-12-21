@@ -20,6 +20,7 @@ import {
   savedProductIds,
   wishlistPage,
 } from '../services/wishlist.ts';
+import { recordWishlistActivity } from '../services/wishlistActivity.ts';
 import { fail, type Reply } from '../utils/apiResponse.ts';
 import {
   addToWishlistRequest,
@@ -31,7 +32,8 @@ import {
 // The signed-in user's own wishlist. Every route runs after authMiddleware, and the account always
 // comes from the access token: a user id sent by the client is never read.
 
-const userId = (req: Request) => (req as Request & { user: { id: string } }).user.id;
+const account = (req: Request) => (req as Request & { user: { id: string; role: string } }).user;
+const userId = (req: Request) => account(req).id;
 
 const limitText = `Your wishlist is full (${MAX_WISHLIST_ITEMS} products). Remove some to save new ones.`;
 
@@ -67,7 +69,9 @@ export const checkWishlist = async (req: Request, res: Reply<WishlistCheckRespon
 // POST /api/wishlist/add   { productId }   201 when added, 200 when it was saved already
 export const addToWishlist = async (req: Request, res: Reply<AddToWishlistResponse>) => {
   const { productId } = validated(req, addToWishlistRequest).body;
-  const { added, skipped, full } = await addProducts(userId(req), [productId]);
+  const { added, addedIds, skipped, full } = await addProducts(userId(req), [productId]);
+  // Seller analytics (docs/PRODUCT_DISCOVERY_ANALYTICS.md): only a change that really happened.
+  await recordWishlistActivity(account(req), 'add', addedIds);
   if (skipped) return fail(res, 404, 'PRODUCT_NOT_FOUND', 'This product is no longer available');
   if (full) return fail(res, 409, 'WISHLIST_FULL', limitText);
   res.status(added ? 201 : 200).json({
@@ -82,7 +86,8 @@ export const addToWishlist = async (req: Request, res: Reply<AddToWishlistRespon
 // POST /api/wishlist/merge   { productIds }   Products saved on a device before signing in.
 // Ids that are invalid, already saved or no longer on sale are skipped.
 export const mergeWishlist = async (req: Request, res: Reply<MergeWishlistResponse>) => {
-  const { added } = await addProducts(userId(req), validated(req, mergeWishlistRequest).body.productIds);
+  const { added, addedIds } = await addProducts(userId(req), validated(req, mergeWishlistRequest).body.productIds);
+  await recordWishlistActivity(account(req), 'add', addedIds);
   const productIds = await savedProductIds(userId(req));
   res.json({ success: true, added, productIds, count: productIds.length });
 };
@@ -91,6 +96,7 @@ export const mergeWishlist = async (req: Request, res: Reply<MergeWishlistRespon
 export const removeFromWishlist = async (req: Request, res: Reply<RemoveFromWishlistResponse>) => {
   const { productId } = validated(req, savedProductRequest).params;
   const removed = await removeProduct(userId(req), productId);
+  if (removed) await recordWishlistActivity(account(req), 'remove', [productId]);
   res.json({
     success: true,
     message: removed ? 'Removed from your wishlist' : 'It wasn’t in your wishlist',
@@ -102,6 +108,6 @@ export const removeFromWishlist = async (req: Request, res: Reply<RemoveFromWish
 
 // DELETE /api/wishlist/clear
 export const emptyWishlist = async (req: Request, res: Reply<ClearWishlistResponse>) => {
-  await clearWishlist(userId(req));
+  await recordWishlistActivity(account(req), 'remove', await clearWishlist(userId(req)));
   res.json({ success: true, message: 'Your wishlist is empty now', count: 0 });
 };

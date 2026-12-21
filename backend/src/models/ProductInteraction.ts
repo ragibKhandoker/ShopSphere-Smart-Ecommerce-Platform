@@ -23,6 +23,8 @@ const productInteractionSchema = new mongoose.Schema(
 
 // The latest of one account.
 productInteractionSchema.index({ user: 1, at: -1 });
+// Conversion estimates of seller analytics (services/discoveryAnalytics.ts): a product's viewers in a period.
+productInteractionSchema.index({ product: 1, type: 1, at: 1 });
 productInteractionSchema.index({ at: 1 }, { expireAfterSeconds: INTERACTION_DAYS * 86_400 });
 
 export default mongoose.model('ProductInteraction', productInteractionSchema);

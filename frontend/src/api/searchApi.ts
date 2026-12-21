@@ -5,13 +5,25 @@ import type {
   PopularSearchesResponse,
   RecentSearchesResponse,
   SearchedRequest,
+  SearchResultEventRequest,
 } from '@shopsphere/shared';
+import { hasConsent } from '../utils/consent.ts';
 import { request, send } from './client.ts';
 
 export const searchApi = {
   popular: () => request<PopularSearchesResponse>('/search/popular'),
   /** A guest's search: counted for the popular ones, not kept. */
   countGuest: (keyword: string) => send<ApiOk>('POST', '/search/events', { keyword } satisfies SearchedRequest),
+
+  /**
+   * The first page of a search's results was shown, with these filters: for failed-search analytics
+   * (docs/PRODUCT_DISCOVERY_ANALYTICS.md). The server counts the results itself. Only with analytics consent, and a
+   * failure is nobody's business.
+   */
+  results: (body: SearchResultEventRequest) => {
+    if (!hasConsent('analytics')) return;
+    send<ApiOk>('POST', '/search/results', body).catch(() => {});
+  },
 
   // Signed in. Every change answers with the whole list.
   recent: () => request<RecentSearchesResponse>('/search/recent'),

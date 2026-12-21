@@ -5,12 +5,18 @@ import type {
   CancelInitiator,
   CategoryLevel,
   CategorySort,
+  DiscoveryDevice,
+  DiscoveryExportSection,
+  FailedSearchSort,
   LocationLevel,
   LocationSort,
+  ProductViewSort,
+  ProductViewSource,
   PromotionFilter,
   ReturnStatus,
   TopProductSort,
   TopSellerSort,
+  WishlistAnalyticsSort,
 } from '@shopsphere/shared';
 import * as z from 'zod';
 import { MAX_CUSTOM_DAYS } from '../services/sellerAnalytics.ts';
@@ -165,6 +171,43 @@ export const analyticsExportRequest = {
       by: optionalInUrl(z.enum(CANCEL_INITIATORS, `by must be one of: ${CANCEL_INITIATORS.join(', ')}`).optional()),
       status: optionalInUrl(z.enum(RETURN_STATUSES as unknown as [ReturnStatus, ...ReturnStatus[]], `status must be one of: ${RETURN_STATUSES.join(', ')}`).optional()),
       type: choice('type', PROMOTION_FILTERS, 'all'),
+    }),
+  ),
+};
+
+// ---------- Product discovery analytics (docs/PRODUCT_DISCOVERY_ANALYTICS.md) ----------
+
+export const FAILED_SEARCH_SORTS = ['frequent', 'recent', 'growth'] as const satisfies readonly FailedSearchSort[];
+export const PRODUCT_VIEW_SORTS = ['views', 'unique', 'growth', 'conversion', 'wishlist'] as const satisfies readonly ProductViewSort[];
+export const WISHLIST_SORTS = ['active', 'growth', 'additions', 'sales', 'stock'] as const satisfies readonly WishlistAnalyticsSort[];
+export const DISCOVERY_SECTIONS = ['failed-searches', 'product-views', 'wishlists'] as const satisfies readonly DiscoveryExportSection[];
+const DEVICES = ['desktop', 'mobile', 'tablet'] as const satisfies readonly DiscoveryDevice[];
+const SOURCES = ['search', 'category', 'home', 'recommendation', 'wishlist', 'store', 'campaign', 'direct', 'other'] as const satisfies readonly ProductViewSource[];
+
+const optionalChoice = <T extends readonly [string, ...string[]]>(name: string, options: T) =>
+  optionalInUrl(z.enum(options, `${name} must be one of: ${options.join(', ')}`).optional());
+/** Part of a search, to find rows by. */
+const searchFilter = optionalInUrl(z.string('q must be text').trim().max(80, 'q can be at most 80 characters').optional());
+
+const searchFields = { category: filterFields.category, q: searchFilter, device: optionalChoice('device', DEVICES) };
+const viewFields = { ...filterFields, device: optionalChoice('device', DEVICES), source: optionalChoice('source', SOURCES) };
+
+// product-discovery-overview: the period only (analyticsRequest).
+// failed-searches (also the admins' platform-wide one)
+export const failedSearchesRequest = { query: checked(z.strictObject({ ...fields, sort: choice('sort', FAILED_SEARCH_SORTS, 'frequent'), ...searchFields, ...paging(10, 50) })) };
+// product-views
+export const productViewsRequest = { query: checked(z.strictObject({ ...fields, sort: choice('sort', PRODUCT_VIEW_SORTS, 'views'), ...viewFields, ...paging(10, 50) })) };
+// wishlists
+export const wishlistAnalyticsRequest = { query: checked(z.strictObject({ ...fields, sort: choice('sort', WISHLIST_SORTS, 'active'), ...filterFields, ...paging(10, 50) })) };
+// product-discovery-export: one section as CSV, with that section's filters.
+export const discoveryExportRequest = {
+  query: checked(
+    z.strictObject({
+      ...fields,
+      section: z.enum(DISCOVERY_SECTIONS, `section must be one of: ${DISCOVERY_SECTIONS.join(', ')}`),
+      sort: optionalInUrl(z.enum([...new Set([...FAILED_SEARCH_SORTS, ...PRODUCT_VIEW_SORTS, ...WISHLIST_SORTS])] as [string, ...string[]], 'sort is not one of the choices').optional()),
+      ...viewFields,
+      q: searchFilter,
     }),
   ),
 };

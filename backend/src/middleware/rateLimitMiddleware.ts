@@ -211,6 +211,13 @@ export const searchEventLimiter = limiter(
   'Too many searches from this network. Please wait a few minutes and try again.',
 );
 
+/** POST /api/search/results: 200 search results per IP per 15 minutes. Each search counts once a day anyway. */
+export const searchResultLimiter = limiter(
+  'SEARCH_RESULT_RATE_LIMIT',
+  200,
+  'Too many searches from this network. Please wait a few minutes and try again.',
+);
+
 const byAccount = { keyGenerator: (req: Request) => (req as Request & { user: { id: string } }).user.id };
 
 /**

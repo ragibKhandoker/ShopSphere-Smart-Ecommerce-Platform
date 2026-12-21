@@ -1,4 +1,4 @@
-import { ArrowLeft, Clock, Layers, MapPin, Trophy, Users } from 'lucide-react';
+import { ArrowLeft, Clock, Layers, MapPin, Telescope, Trophy, Users } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import AnalyticsDateFilter from '../../components/seller/analytics/AnalyticsDateFilter.tsx';
@@ -57,6 +57,9 @@ export default function SellerAdvancedAnalytics() {
           </Link>
           <Link to={`/seller/analytics/performance${search ? `?${search}` : ''}`} className="btn btn--ghost btn--sm">
             <Trophy size={15} aria-hidden="true" /> Product performance
+          </Link>
+          <Link to={`/seller/analytics/product-discovery${search ? `?${search}` : ''}`} className="btn btn--ghost btn--sm">
+            <Telescope size={15} aria-hidden="true" /> Product discovery
           </Link>
         </div>
       </header>

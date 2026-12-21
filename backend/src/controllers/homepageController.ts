@@ -5,6 +5,7 @@ import { validated } from '../middleware/validateMiddleware.ts';
 import { recordProductEvent } from '../services/productEngagement.ts';
 import { allShelves, shelfPage } from '../services/homepageShelves.ts';
 import type { Reply } from '../utils/apiResponse.ts';
+import { deviceTypeOf, looksLikeBot } from '../utils/userAgent.ts';
 import { accountVisitor, analyticsAllowed, guestVisitor } from '../utils/visitor.ts';
 import { productEventRequest, shelfPageRequest, shelvesRequest } from '../validators/homepageValidator.ts';
 
@@ -51,14 +52,19 @@ export const getShelfPage = async (req: Request, res: Reply<ShelfPageResponse>) 
 };
 
 // POST /api/homepage/events   A product page was opened, or a product put in the cart. Counted only with
-// analytics consent (docs/COOKIE_CONSENT.md); the answer is the same either way.
+// analytics consent (docs/COOKIE_CONSENT.md), never from bots; the answer is the same either way. The page can't add more
+// than one view per visit: repeats are counted once (services/productEngagement.ts).
 export const recordEvent = async (req: Request, res: Reply<ApiOk>) => {
-  const { productId, type } = validated(req, productEventRequest).body;
-  if (analyticsAllowed(req)) {
+  const { productId, type, source } = validated(req, productEventRequest).body;
+  const agent = req.get('user-agent');
+  if (analyticsAllowed(req) && !looksLikeBot(agent)) {
     const user = signedIn(req);
     // Admins and sellers looking at products aren't shoppers' interest.
     if (!user || user.role === 'customer') {
-      await recordProductEvent(productId, type, user ? accountVisitor('product', user.id) : guestVisitor('product', req, res), user?.id ?? null);
+      await recordProductEvent(productId, type, user ? accountVisitor('product', user.id) : guestVisitor('product', req, res), user?.id ?? null, {
+        source,
+        device: deviceTypeOf(agent),
+      });
     }
   }
   res.status(202).json({ success: true });

@@ -25,7 +25,7 @@ and nothing in those categories is read, written or loaded before then.
 |---|---|---|
 | Necessary | `ss_refresh`, `ss_device` (httpOnly, API), `ss_consent`, `ss_cart`, `ss_session`, checkout and sign-in steps in session storage, Google Sign-In on the sign-in pages; only after the user turns on [push notifications](PUSH_NOTIFICATIONS.md): `ss_push`, the service worker and Firebase's token in IndexedDB | Always on |
 | Functional | `shopsphere-theme` (day/night), `ss_recent_searches` (a guest's recent searches) | Applies to this visit only; the keys are deleted |
-| Analytics | Counting searches and store visits; the `ss_guest` cookie (httpOnly, path `/api`, 30 days) | Nothing is counted; `ss_guest` is deleted |
+| Analytics | Counting searches, failed searches, product views and store visits; the `ss_guest` cookie (httpOnly, path `/api`, 30 days) | Nothing is counted; `ss_guest` is deleted |
 | Marketing | Nothing today. Future advertising scripts go through the script loader | Never loaded |
 
 Every item is listed once in `frontend/src/data/cookieCatalog.ts`, and both the panel and the Cookie Policy read it.
@@ -77,7 +77,8 @@ how many decisions each version has.
 - **Analytics:** enforced on the server, not only in the page. The frontend and the API run on different sites
   (Vercel / Render), so the consent cookie never reaches the API. Instead `api/client.ts` adds
   `X-Analytics-Consent: granted` to API calls while analytics is allowed.
-  - `POST /api/search/events`, `POST /api/search/recent` and `POST /api/stores/:slug/view` count only with that
+  - `POST /api/search/events`, `POST /api/search/recent`, `POST /api/search/results`, `POST /api/homepage/events` and
+    `POST /api/stores/:slug/view` count only with that
     header. Without it, history is still saved and the answer is the same, but nothing is counted and no `ss_guest`
     cookie is set.
   - The frontend also skips those calls without consent.

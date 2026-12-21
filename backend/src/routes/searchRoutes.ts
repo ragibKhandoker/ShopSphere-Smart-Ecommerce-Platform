@@ -3,22 +3,25 @@ import {
   addRecentSearch,
   clearRecentSearches,
   countGuestSearch,
+  countSearchResult,
   getPopularSearches,
   getRecentSearches,
   mergeRecentSearches,
   removeRecentSearch,
 } from '../controllers/searchController.ts';
-import { authMiddleware } from '../middleware/authMiddleware.ts';
+import { authMiddleware, optionalAuth } from '../middleware/authMiddleware.ts';
 import { requireCsrfHeader } from '../middleware/cookieAuthMiddleware.ts';
-import { recentSearchLimiter, searchEventLimiter } from '../middleware/rateLimitMiddleware.ts';
+import { recentSearchLimiter, searchEventLimiter, searchResultLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
-import { mergeSearchesRequest, popularSearchesRequest, recentSearchRequest, searchedRequest } from '../validators/searchValidator.ts';
+import { mergeSearchesRequest, popularSearchesRequest, recentSearchRequest, searchedRequest, searchResultRequest } from '../validators/searchValidator.ts';
 
 const router = Router();
 
 // For everyone. Guests are recognised by a cookie, so other websites may not send events in their name.
 router.get('/popular', validateRequest(popularSearchesRequest), getPopularSearches);
 router.post('/events', searchEventLimiter, requireCsrfHeader, validateRequest(searchedRequest), countGuestSearch);
+// What a search found, for failed-search analytics (docs/PRODUCT_DISCOVERY_ANALYTICS.md). Guests and customers.
+router.post('/results', searchResultLimiter, requireCsrfHeader, optionalAuth, validateRequest(searchResultRequest), countSearchResult);
 
 // The signed-in user's own history.
 const own = [authMiddleware, recentSearchLimiter];

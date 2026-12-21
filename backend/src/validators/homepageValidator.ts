@@ -1,6 +1,7 @@
 import type { HomepageShelvesQuery, ProductEventRequest, ShelfPageQuery, ShelfSlug } from '@shopsphere/shared';
 import * as z from 'zod';
 import { INTERACTION_TYPES } from '../models/ProductInteraction.ts';
+import { VIEW_SOURCES } from '../models/ProductView.ts';
 import { objectId, paging } from './commonValidator.ts';
 
 // The homepage's product shelves (/api/homepage, docs/HOMEPAGE_SHELVES.md).
@@ -23,5 +24,7 @@ export const productEventRequest = {
   body: z.strictObject({
     productId: objectId('Invalid product id'),
     type: z.enum(INTERACTION_TYPES, 'type must be view or cart'),
+    // Views: the page the product was opened from (docs/PRODUCT_DISCOVERY_ANALYTICS.md).
+    source: z.enum(VIEW_SOURCES, `source must be one of: ${VIEW_SOURCES.join(', ')}`).optional(),
   }) satisfies z.ZodType<ProductEventRequest>,
 };

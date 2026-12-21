@@ -48,6 +48,13 @@
   align-items: flex-start;
 }
 
+/* Phones: the buttons go under the title, so the text keeps the full width. */
+@media (max-width: 560px) {
+  .dash-head:has(> .aa-head-actions) {
+    flex-direction: column;
+  }
+}
+
 .aa-section {
   scroll-margin-top: 150px;
 }

@@ -3,6 +3,7 @@
 // deals from the products, popularity from counted views, carts, wishlists and orders, sales from delivered
 // orders. Nothing is made up.
 import type { ApiOk, IsoDate, PaginationMeta } from './common.ts';
+import type { ProductViewSource } from './discovery.ts';
 import type { Product } from './product.ts';
 
 export type ShelfKey = 'flashDeals' | 'newArrivals' | 'trending' | 'bestSellers' | 'under500' | 'forYou';
@@ -57,4 +58,6 @@ export type ProductEventType = 'view' | 'cart';
 export interface ProductEventRequest {
   productId: string;
   type: ProductEventType;
+  /** Views only: the page the product was opened from. Left out: direct. */
+  source?: ProductViewSource;
 }

@@ -5,7 +5,7 @@ import { accessTokenSecret, authConfig } from '../config/authConfig.ts';
 import { verifyAccessToken } from './accessToken.ts';
 
 // Who a search or a visit to a store is counted for, so that one person repeating it isn't many people.
-// Never an account id or an IP address: only keyed hashes, different for searches and stores.
+// Never an account id or an IP address: only keyed hashes, different for searches, stores, products and wishlists.
 //
 // A guest gets a random id in an httpOnly cookie, signed by the server: an id the browser made up is
 // ignored. Deleting the cookie gives a new id, so the counters limit each network as well.
@@ -14,7 +14,7 @@ const GUEST_COOKIE = 'ss_guest';
 const COOKIE_PATH = '/api';
 const COOKIE_MAX_AGE = 30 * 86_400_000;
 
-type Counted = 'search' | 'store' | 'product';
+type Counted = 'search' | 'store' | 'product' | 'wishlist';
 
 export interface Visitor {
   visitor: string;

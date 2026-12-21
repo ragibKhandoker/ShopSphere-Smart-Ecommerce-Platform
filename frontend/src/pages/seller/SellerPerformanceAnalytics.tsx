@@ -1,4 +1,4 @@
-import { ArrowLeft, BadgePercent, ChartScatter, CircleX, Medal, Trophy, Undo2 } from 'lucide-react';
+import { ArrowLeft, BadgePercent, ChartScatter, CircleX, Medal, Telescope, Trophy, Undo2 } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import AnalyticsDateFilter from '../../components/seller/analytics/AnalyticsDateFilter.tsx';
@@ -59,6 +59,9 @@ export default function SellerPerformanceAnalytics() {
           </Link>
           <Link to={`/seller/analytics/advanced${search ? `?${search}` : ''}`} className="btn btn--ghost btn--sm">
             <ChartScatter size={15} aria-hidden="true" /> Advanced analytics
+          </Link>
+          <Link to={`/seller/analytics/product-discovery${search ? `?${search}` : ''}`} className="btn btn--ghost btn--sm">
+            <Telescope size={15} aria-hidden="true" /> Product discovery
           </Link>
         </div>
       </header>
