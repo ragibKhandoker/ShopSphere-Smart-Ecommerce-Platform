@@ -1,11 +1,13 @@
-import type { ProfileCompletion, ProfileFieldKey } from '@shopsphere/shared';
+import type { ProfileCompletion, ProfileFieldKey, SetupProgress } from '@shopsphere/shared';
 import { savedAddress, savedProfile } from '../validators/accountValidator.ts';
+import { setupProgress } from './setupProgress.ts';
 
 // How complete an account's profile is. This file is the only place that knows what counts and how
 // much: the API sends the result, and the frontend shows it without calculating anything itself.
 //
 // To change the policy, edit PROFILE_FIELDS. Weights should add up to 100, but the percentage stays
-// right if they don't.
+// right if they don't. Required is what an order can't be delivered without; the date of birth is on the
+// profile page, but nobody needs it to shop, so it doesn't count.
 
 /** The part of a user document the calculation reads. */
 export interface CompletionUser {
@@ -14,8 +16,9 @@ export interface CompletionUser {
   isEmailVerified?: boolean;
   phone?: string;
   avatar?: string;
-  dateOfBirth?: string;
   addresses?: Iterable<{ isDefault?: boolean }>;
+  /** They saved their own notification settings (hasChosenPreferences). */
+  preferencesChosen?: boolean;
 }
 
 type Errors = Record<string, string>;
@@ -23,6 +26,7 @@ type Errors = Record<string, string>;
 interface ProfileField {
   key: ProfileFieldKey;
   weight: number;
+  required: boolean;
   /** `errors`: what the profile form's own rules say about the saved values. */
   isComplete: (user: CompletionUser, errors: Errors) => boolean;
 }
@@ -33,30 +37,29 @@ const hasValidDefaultAddress = (user: CompletionUser) => {
 };
 
 export const PROFILE_FIELDS: ProfileField[] = [
-  { key: 'fullName', weight: 20, isComplete: (_u, errors) => !errors.name },
+  { key: 'fullName', weight: 15, required: true, isComplete: (_u, errors) => !errors.name },
   // An address nobody has confirmed doesn't count: it may be mistyped or someone else's.
-  { key: 'email', weight: 15, isComplete: (u, errors) => !errors.email && u.isEmailVerified === true },
-  { key: 'profilePicture', weight: 10, isComplete: (u) => Boolean(u.avatar) },
-  { key: 'phoneNumber', weight: 15, isComplete: (u, errors) => Boolean(u.phone) && !errors.phone },
-  { key: 'dateOfBirth', weight: 10, isComplete: (u, errors) => Boolean(u.dateOfBirth) && !errors.dateOfBirth },
-  { key: 'shippingAddress', weight: 30, isComplete: hasValidDefaultAddress },
+  { key: 'email', weight: 20, required: true, isComplete: (u, errors) => !errors.email && u.isEmailVerified === true },
+  { key: 'phoneNumber', weight: 15, required: true, isComplete: (u, errors) => Boolean(u.phone) && !errors.phone },
+  { key: 'shippingAddress', weight: 25, required: true, isComplete: hasValidDefaultAddress },
+  { key: 'profilePicture', weight: 10, required: false, isComplete: (u) => Boolean(u.avatar) },
+  { key: 'notificationPreferences', weight: 15, required: false, isComplete: (u) => u.preferencesChosen === true },
 ];
 
-export const profileCompletion = (user: CompletionUser, policy = PROFILE_FIELDS): ProfileCompletion => {
-  const { name, email, phone, dateOfBirth } = user;
-  const { error } = savedProfile.safeParse({ name, email, phone, dateOfBirth });
+export const profileSetup = (user: CompletionUser, policy = PROFILE_FIELDS): SetupProgress<ProfileFieldKey> => {
+  const { name, email, phone } = user;
+  const { error } = savedProfile.safeParse({ name, email, phone });
   const errors: Errors = Object.fromEntries((error?.issues ?? []).map((issue) => [String(issue.path[0]), issue.message]));
+  return setupProgress(policy.map(({ key, weight, required, isComplete }) => ({ key, weight, required, complete: isComplete(user, errors) })));
+};
 
-  const fields = policy.map(({ key, weight, isComplete }) => ({ key, weight, complete: isComplete(user, errors) }));
-  const done = fields.filter((f) => f.complete);
-  const sum = (list: { weight: number }[]) => list.reduce((total, f) => total + f.weight, 0);
-
+export const profileCompletion = (user: CompletionUser, policy = PROFILE_FIELDS): ProfileCompletion => {
+  const { percentage, isComplete, tasks } = profileSetup(user, policy);
   return {
-    // Rounded down, so 100 always means that nothing is missing.
-    completionPercentage: Math.floor((sum(done) / sum(fields)) * 100),
-    completedFields: done.map((f) => f.key),
-    incompleteFields: fields.filter((f) => !f.complete).map((f) => f.key),
-    isComplete: done.length === fields.length,
-    fields,
+    completionPercentage: percentage,
+    completedFields: tasks.filter((f) => f.complete).map((f) => f.key),
+    incompleteFields: tasks.filter((f) => !f.complete).map((f) => f.key),
+    isComplete,
+    fields: tasks,
   };
 };

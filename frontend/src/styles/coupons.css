@@ -1,6 +1,6 @@
 /* ==========================================================================
    Coupons: the ticket cards on /account/coupons, the field and summary at checkout,
-   the welcome dialog, the note to the seller, and the admin pages.
+   the note to the seller, and the admin pages.
    ========================================================================== */
 
 /* ---------- Status pill ---------- */
@@ -113,7 +113,6 @@
 }
 
 .cpn__code code,
-.cpn-welcome__ticket code,
 .cpn-applied strong,
 .cpn-table code {
   font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
@@ -563,49 +562,6 @@
   font-weight: 600;
   white-space: nowrap;
   color: var(--primary);
-}
-
-/* ---------- Welcome dialog ---------- */
-.cpn-welcome .confirm-dialog__box {
-  position: relative;
-  text-align: center;
-}
-
-.cpn-welcome__icon {
-  display: grid;
-  place-items: center;
-  width: 60px;
-  height: 60px;
-  margin: 4px auto 14px;
-  border-radius: 50%;
-  background: var(--primary-soft);
-  color: var(--primary);
-}
-
-.cpn-welcome__ticket {
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  margin: 18px 0 12px;
-  padding: 18px 14px;
-  border: 1.5px dashed var(--primary);
-  border-radius: var(--radius);
-  background: var(--primary-soft);
-}
-
-.cpn-welcome__ticket strong {
-  font-size: 26px;
-  font-weight: 800;
-  line-height: 1.1;
-  color: var(--primary);
-}
-
-.cpn-welcome__ticket code {
-  font-size: 19px;
-}
-
-.confirm-dialog__box .cpn-welcome__terms {
-  font-size: 13px;
 }
 
 /* ---------- Admin ---------- */

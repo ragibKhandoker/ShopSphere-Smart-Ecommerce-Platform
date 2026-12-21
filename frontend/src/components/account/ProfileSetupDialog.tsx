@@ -15,7 +15,6 @@ import ProfilePhotoPicker from './ProfilePhotoPicker.tsx';
 const FORM_FIELDS: Partial<Record<ProfileFieldKey, keyof ProfileInput>> = {
   fullName: 'name',
   phoneNumber: 'phone',
-  dateOfBirth: 'dateOfBirth',
 };
 
 interface ProfileSetupDialogProps {

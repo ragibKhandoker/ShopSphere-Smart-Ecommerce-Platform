@@ -27,7 +27,8 @@ Nothing is made up: each comes from something that was saved. Order events use t
 | Products | An admin changes, takes off sale, puts on sale or deletes the product | Seller | `productController.ts` |
 | Products | An admin approves or rejects the shop | Seller | `adminSellerController.ts` |
 | Account | Profile changed, email verified, security changes, sign-in from a new device | The owner | `services/accountNotifications.ts`, `userController.ts`, `emailVerificationController.ts` |
-| Marketplace | Welcome, with the coupon | New member | `services/accountNotifications.ts` |
+| Marketplace | Welcome, with the coupon; it starts the site tour ([ONBOARDING.md](ONBOARDING.md)). A new seller is told that the application is in | New member | `services/accountNotifications.ts` |
+| Marketplace | Welcome to the Seller Community, starts the seller tour | Seller, when the shop is approved the first time | `services/welcome.ts` |
 | Marketplace | New review, new follower | Seller | `services/reviews.ts`, `services/stores.ts` |
 | Marketplace | The first chat message the receiver hasn't read (one per unread streak, none while the conversation is open) | Customer or seller | `services/chat.ts` ([CHAT.md](CHAT.md)) |
 | Promotions | Invitation sent, friend joined, referral coupon earned or about to expire ([REFERRALS.md](REFERRALS.md)) | Referrer; the friend for their own coupon | `services/referrals.ts`, `services/referralRewards.ts` |

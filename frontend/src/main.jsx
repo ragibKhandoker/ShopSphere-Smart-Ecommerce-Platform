@@ -7,6 +7,7 @@ import { CategoryProvider } from './context/CategoryContext.tsx';
 import { ChatProvider } from './context/ChatContext.tsx';
 import { ConsentProvider } from './context/ConsentContext.tsx';
 import { NotificationProvider } from './context/NotificationContext.tsx';
+import { OnboardingProvider } from './context/OnboardingContext.tsx';
 import { ShopProvider } from './context/ShopContext.tsx';
 import { StockNotifyProvider } from './context/StockNotifyContext.tsx';
 import { WishlistProvider } from './context/WishlistContext.tsx';
@@ -25,7 +26,9 @@ createRoot(document.getElementById('root')).render(
                   <NotificationProvider>
                     <ChatProvider>
                       <CategoryProvider>
-                        <App />
+                        <OnboardingProvider>
+                          <App />
+                        </OnboardingProvider>
                       </CategoryProvider>
                     </ChatProvider>
                   </NotificationProvider>

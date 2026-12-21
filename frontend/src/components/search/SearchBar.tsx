@@ -203,7 +203,7 @@ export default function SearchBar() {
   };
 
   return (
-    <form ref={form} className="search-bar" role="search" onSubmit={onSubmit} onBlur={onBlur} onKeyDown={onEscape}>
+    <form ref={form} className="search-bar" data-tour="search" role="search" onSubmit={onSubmit} onBlur={onBlur} onKeyDown={onEscape}>
       <label className="search-bar__category">
         <span className="sr-only">Category</span>
         <select value={category} onChange={(e) => setCategory(e.target.value)}>

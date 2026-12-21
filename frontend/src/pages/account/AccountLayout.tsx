@@ -23,6 +23,8 @@ import {
   MapPin,
   MailCheck,
   Cookie,
+  Compass,
+  ListChecks,
   DatabaseBackup,
   UserX,
   ScrollText,
@@ -46,6 +48,7 @@ import { Suspense, useEffect, useRef } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import Avatar from '../../components/account/Avatar.tsx';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { useOnboarding } from '../../context/OnboardingContext.tsx';
 import UnreadCount from '../../components/notifications/UnreadCount.tsx';
 import InventoryAlertBadge from '../../components/seller/inventory/InventoryAlertBadge.tsx';
 import ChatUnreadBadge from '../../components/chat/ChatUnreadBadge.tsx';
@@ -155,6 +158,7 @@ export default function AccountLayout() {
   const onLogout = useSignOut();
   const { pathname } = useLocation();
   const navRef = useRef<HTMLElement>(null);
+  const { status } = useOnboarding();
 
   // On small screens the sections are a sideways-scrolling tab bar: keep the open one in view.
   useEffect(() => {
@@ -194,6 +198,17 @@ export default function AccountLayout() {
   // Sellers see their Seller Center first; they can still shop with the same account.
   const groups =
     isAdmin ? [ADMIN_GROUP, ADMIN_ACCOUNT_GROUP] : user.role === 'seller' ? [SELLER_GROUP, ...SELLER_SHOPPING] : NAV_GROUPS;
+  // The site tour, and the setup checklist after it was put away (docs/ONBOARDING.md). Links, so that they work from
+  // every page: OnboardingContext acts on them.
+  const dashboard = user.role === 'seller' ? '/seller' : '/account';
+  const extras: NavItem[] = isAdmin
+    ? []
+    : [
+        { to: `${dashboard}?tour=start`, label: 'Site tour', icon: Compass },
+        ...(status && !status.showWidget && !status.setup.isComplete && (status.role === 'seller' || status.startedAt)
+          ? [{ to: `${dashboard}?setup=open`, label: 'Setup checklist', icon: ListChecks }]
+          : []),
+      ];
 
   return (
     <div className="container acc">
@@ -236,7 +251,7 @@ export default function AccountLayout() {
                 <ul>
                   {group.items.map(({ to, label, icon: Icon, end }) => (
                     <li key={to}>
-                      <NavLink to={to} end={end} className={({ isActive }) => (isActive ? 'is-active' : '')}>
+                      <NavLink to={to} end={end} data-tour={`nav:${to}`} className={({ isActive }) => (isActive ? 'is-active' : '')}>
                         <Icon size={18} aria-hidden="true" />
                         <span>{label}</span>
                         {to === '/wishlist' && <WishlistCount className="acc-side__badge" />}
@@ -246,6 +261,15 @@ export default function AccountLayout() {
                       </NavLink>
                     </li>
                   ))}
+                  {group === groups[0] &&
+                    extras.map(({ to, label, icon: Icon }) => (
+                      <li key={to}>
+                        <Link to={to} data-tour={`nav:${to}`}>
+                          <Icon size={18} aria-hidden="true" />
+                          <span>{label}</span>
+                        </Link>
+                      </li>
+                    ))}
                 </ul>
               </div>
             ))}

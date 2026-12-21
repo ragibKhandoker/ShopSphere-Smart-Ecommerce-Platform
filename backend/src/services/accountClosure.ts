@@ -38,6 +38,7 @@ import TwoFactorChallenge from '../models/TwoFactorChallenge.ts';
 import User from '../models/User.js';
 import UserDevice from '../models/UserDevice.ts';
 import UserGuideProgress from '../models/UserGuideProgress.ts';
+import UserOnboarding from '../models/UserOnboarding.ts';
 import Wishlist from '../models/Wishlist.ts';
 import type { BeforeJson } from '../utils/apiResponse.ts';
 import { generateTicket, hashTicket } from '../utils/otp.ts';
@@ -185,7 +186,7 @@ const DELETED = [
   'Your profile: name, email address, phone number, date of birth and photo',
   'Saved addresses',
   'Password, two-step sign-in, devices and every session',
-  'Cart, wishlist, recent searches, followed shops, back-in-stock requests and progress in the guides',
+  'Cart, wishlist, recent searches, followed shops, back-in-stock requests and progress in the guides and the site tour',
   'Your reviews (product ratings are recalculated), unanswered product questions and helpful votes',
   'Your referral link, and the email addresses in your invitations',
   'Notifications, unused personal coupons and the newsletter subscription',
@@ -444,6 +445,7 @@ const STEPS: Record<DeletionStep, (ctx: StepContext) => Promise<number>> = {
       Cart.deleteMany({ userId }),
       RecentSearch.deleteMany({ userId }),
       UserGuideProgress.deleteMany({ userId }),
+      UserOnboarding.deleteMany({ userId }),
       ProductInteraction.deleteMany({ user: userId }),
       StoreFollow.deleteMany({ user: userId }),
       // Used coupons stay: their orders point to them.

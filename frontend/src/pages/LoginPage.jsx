@@ -167,7 +167,7 @@ export default function LoginPage() {
     try {
       const { user, challenge, isNewUser, welcomeCoupon, referralCoupon } = await loginWithGoogle(credential);
       if (challenge) return askForCode(challenge);
-      if (welcomeCoupon || referralCoupon) return; // the welcome dialog with their coupon greets them instead
+      if (isNewUser || welcomeCoupon || referralCoupon) return; // the welcome dialog greets them instead
       const first = user.name.split(' ')[0];
       notify(
         isNewUser

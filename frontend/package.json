@@ -13,6 +13,7 @@
     "headers:check": "node scripts/security-headers.mjs check"
   },
   "dependencies": {
+    "driver.js": "^1.14.0",
     "lucide-react": "^1.88.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

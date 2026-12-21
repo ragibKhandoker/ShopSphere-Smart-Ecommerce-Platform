@@ -166,6 +166,10 @@ suspicious. How it works and full API: [docs/REFERRALS.md](docs/REFERRALS.md).
 `/how-it-works` leads to a step-by-step guide for customers and one for sellers, with a checklist and questions and answers.
 Progress is saved in the account; guests keep it in their tab. Details and API: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
+## Welcome and site tour
+
+New customers are welcomed with a notification, an email and a dialog, and can take an 8-step tour of the real pages; new sellers get theirs when the shop is approved. A setup checklist on each dashboard shows how complete the profile or the store is. Details and API: [docs/ONBOARDING.md](docs/ONBOARDING.md).
+
 ## Profile setup
 
 The account overview shows how complete the profile is, what is missing, and a form for each missing part.
@@ -271,6 +275,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | GET, POST | `/api/admin/promo-codes`  | 🔒 Admin: promo codes; `/:id` to change or delete one, `/:id/analytics` for its use |
 | GET    | `/api/referrals/dashboard` | 🔒 Own referral link, limit and numbers; `POST /invite`, `GET /history`, `/rewards`; public: `/validate/:code` |
 | GET    | `/api/guide/progress/:guideType` | 🔒 Own progress in the `customer` or `seller` guide; `PATCH` saves, `POST …/reset` starts over |
+| GET    | `/api/onboarding/status` | 🔒 Customer/seller: welcome dialog, tour and setup checklist; `PATCH /tour`, `POST /tour/restart`, `PATCH /tasks`, `PATCH /welcome`, `PATCH /widget` |
 | GET    | `/api/admin/referrals`   | 🔒 Admin: every referral; `/stats`, `GET`, `PUT` `/settings`, `PATCH /:id` |
 | GET    | `/api/banners`           | Query: `placement` (`hero`, `side`, `promo`, `wide`)                  |
 | POST   | `/api/banners`           |                                                                       |

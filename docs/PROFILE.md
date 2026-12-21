@@ -5,21 +5,29 @@ The profile page (`/account/profile`) shows the same progress bar.
 
 ## What counts
 
-| Field | Weight | Counts when |
-| --- | --- | --- |
-| `fullName` | 20 | The saved name passes the profile form's rules |
-| `email` | 15 | The address is **verified** |
-| `profilePicture` | 10 | There is a photo (uploaded, or from Google sign-in) |
-| `phoneNumber` | 15 | A valid Bangladeshi mobile number |
-| `dateOfBirth` | 10 | A real date, age 13 to 120 |
-| `shippingAddress` | 30 | The **default** saved address passes the address form's rules |
+| Field | Weight | Required | Counts when |
+| --- | --- | --- | --- |
+| `fullName` | 15 | yes | The saved name passes the profile form's rules |
+| `email` | 20 | yes | The address is **verified** |
+| `phoneNumber` | 15 | yes | A valid Bangladeshi mobile number |
+| `shippingAddress` | 25 | yes | The **default** saved address passes the address form's rules |
+| `profilePicture` | 10 | no | There is a photo (uploaded, or from Google sign-in) |
+| `notificationPreferences` | 15 | no | They saved [notification settings](NOTIFICATION_PREFERENCES.md) of their own |
 
-Fields and weights are in one place, `PROFILE_FIELDS` in `backend/src/services/profileCompletion.ts`. The server
-calculates the percentage from the saved data on every request and nothing is stored, so it can't go out of date.
-The frontend only shows the result. A new field also needs a label in
+**100% means everything required is done**, with or without the optional ones. Until then it is the share of the
+weights that are done, rounded down, so it never shows 100 while something required is missing. Each field also has
+`gain`: how many points doing it now would add (an optional field adds nothing once the profile is complete).
+
+Fields and weights are in one place, `PROFILE_FIELDS` in `backend/src/services/profileCompletion.ts`; the rule itself
+is `services/setupProgress.ts`, shared with the store checklist of new sellers ([ONBOARDING.md](ONBOARDING.md)). The
+server calculates the percentage from the saved data on every request and nothing is stored, so it can't go out of
+date. The frontend only shows the result. A new field also needs a label in
 `frontend/src/components/account/ProfileFieldStatus.tsx`.
 
-Nothing here is required to shop: date of birth is optional, only sent to its owner, and gender isn't asked for.
+The date of birth can still be saved on the profile page, but it doesn't count: nobody needs it to shop. Gender isn't
+asked for.
+
+For new customers the card is the welcome card of the onboarding, with the site tour ([ONBOARDING.md](ONBOARDING.md)).
 
 ## API
 
@@ -29,7 +37,7 @@ Every route needs `Authorization: Bearer <access token>` and acts on that user o
 | --- | --- | --- |
 | GET | `/api/users/profile` | `{ user, hasPassword }` |
 | PUT | `/api/users/profile` | `name`, `email`, `phone`, `dateOfBirth` (`YYYY-MM-DD`, `''` removes it, left out = unchanged) |
-| GET | `/api/users/profile/completion` | `completionPercentage`, `completedFields`, `incompleteFields`, `isComplete`, `fields` (with weights) |
+| GET | `/api/users/profile/completion` | `completionPercentage`, `completedFields`, `incompleteFields`, `isComplete`, `fields` (with `weight`, `required`, `gain`) |
 | PATCH | `/api/users/profile/avatar` | The image itself as the body: JPEG, PNG or WebP, at most 300 KB. Same as `PUT /profile/photo` |
 | DELETE | `/api/users/profile/photo` | Removes the photo |
 | POST | `/api/users/profile/email/send-code` | Emails a code to the account's address |

@@ -1,8 +1,11 @@
-import { AlertCircle, ArrowRight, BadgeCheck } from 'lucide-react';
-import { useState } from 'react';
+import { AlertCircle, ArrowRight, BadgeCheck, Compass, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { useOnboarding } from '../../context/OnboardingContext.tsx';
 import useProfileCompletion from '../../hooks/useProfileCompletion.ts';
 import type { Address, ProfileFieldKey } from '../../types/account.ts';
+import { setupMessage, tourVerb } from '../../utils/onboarding.ts';
 import Avatar from './Avatar.tsx';
 import ProfileCompletionChecklist from './ProfileCompletionChecklist.tsx';
 import ProfileProgressBar from './ProfileProgressBar.tsx';
@@ -14,16 +17,35 @@ interface ProfileSetupCardProps {
   onAddressesChange: (addresses: Address[]) => void;
 }
 
-// "Complete your profile" on the account overview: how far along the profile is, what is missing,
-// and a dialog for each missing part. The numbers come from GET /api/users/profile/completion.
+// "Complete your profile" on the account overview: how far along the profile is, what is missing, and a dialog for
+// each missing part. The numbers come from GET /api/users/profile/completion.
+//
+// For a new customer it is the welcome card of the onboarding (docs/ONBOARDING.md), with the site tour, until the
+// profile and the tour are done or the card is put away. Accounts from before keep the plain card.
 export default function ProfileSetupCard({ addresses, onAddressesChange }: ProfileSetupCardProps) {
   const { user } = useAuth();
   const { completion, error, refresh } = useProfileCompletion();
+  const onboarding = useOnboarding();
   const [open, setOpen] = useState<ProfileFieldKey | null>(null);
+  const { hash } = useLocation();
+  const card = useRef<HTMLElement>(null);
 
-  if (!user) return null;
+  const status = user?.role === 'customer' ? onboarding.status : null;
+  const welcome = Boolean(status?.showWidget);
+  // Their onboarding is over, or they put the card away: "Setup checklist" in the menu brings it back.
+  const hidden = Boolean(status?.startedAt && !status.showWidget);
+  const ready = Boolean(completion && !onboarding.loading);
 
-  if (!completion) {
+  // "Set Up Profile" in the welcome dialog, and the menu, lead here.
+  useEffect(() => {
+    if (hash !== '#setup' || !ready || hidden) return;
+    card.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    card.current?.focus({ preventScroll: true });
+  }, [hash, ready, hidden]);
+
+  if (!user || hidden) return null;
+
+  if (!completion || onboarding.loading) {
     return error ? (
       <section className="acc-panel setup-card setup-card--error" role="alert">
         <AlertCircle size={20} aria-hidden="true" />
@@ -51,44 +73,77 @@ export default function ProfileSetupCard({ addresses, onAddressesChange }: Profi
     );
   }
 
-  const { completionPercentage, isComplete, fields, incompleteFields } = completion;
+  const { completionPercentage, isComplete, fields } = completion;
+  const done = fields.filter((f) => f.complete).length;
+  const next = fields.find((f) => f.required && !f.complete) ?? fields.find((f) => !f.complete);
+  const tour = status?.tour;
+  const tourLeft = welcome && tour && !tour.completed;
 
   return (
-    <section className={`acc-panel setup-card ${isComplete ? 'is-complete' : ''}`} aria-labelledby="setup-card-title">
+    <section
+      ref={card}
+      id="setup"
+      tabIndex={-1}
+      className={`acc-panel setup-card ${isComplete ? 'is-complete' : ''} ${welcome ? 'setup-card--welcome' : ''}`}
+      aria-labelledby="setup-card-title"
+    >
+      {welcome && (
+        <button type="button" className="setup-card__dismiss" onClick={onboarding.hideWidget} aria-label="Hide this checklist">
+          <X size={18} />
+        </button>
+      )}
       <div className="setup-card__head">
         <span className="setup-card__avatar">
           <Avatar user={user} size={60} />
           {isComplete && <BadgeCheck size={24} aria-hidden="true" />}
         </span>
         <div className="setup-card__text">
-          <h2 id="setup-card-title">{isComplete ? 'Your profile is complete!' : 'Complete your profile'}</h2>
+          <h2 id="setup-card-title">{welcome ? 'Welcome to ShopSphere!' : isComplete ? 'Your profile is complete!' : 'Complete your profile'}</h2>
           <p role="status">
-            {isComplete
-              ? 'Congratulations! Your profile is 100% complete.'
-              : completionPercentage >= 60
-                ? 'You’re almost there! Complete your profile to improve your shopping experience.'
-                : 'Complete your profile to enjoy a better shopping experience.'}
+            {welcome
+              ? setupMessage(completionPercentage)
+              : isComplete
+                ? 'Congratulations! Everything we need for your deliveries is there.'
+                : completionPercentage >= 60
+                  ? 'You’re almost there! Complete your profile to improve your shopping experience.'
+                  : 'Complete your profile to enjoy a better shopping experience.'}
           </p>
+          {welcome && (
+            <p className="setup-card__counts">
+              {done} of {fields.length} done · {fields.length - done} left{isComplete && fields.length > done ? ' (optional)' : ''}
+            </p>
+          )}
         </div>
-        {!isComplete && (
-          <button type="button" className="btn btn--primary" onClick={() => setOpen(incompleteFields[0])}>
-            Continue setup <ArrowRight size={17} aria-hidden="true" />
-          </button>
-        )}
+        <div className="setup-card__actions">
+          {tourLeft && (
+            <button type="button" className={`btn ${isComplete ? 'btn--primary' : 'btn--ghost'}`} onClick={onboarding.startTour}>
+              <Compass size={17} aria-hidden="true" /> {tourVerb(tour)} Site Tour
+            </button>
+          )}
+          {!isComplete && next && (
+            <button type="button" className="btn btn--primary" onClick={() => setOpen(next.key)}>
+              Complete Profile <ArrowRight size={17} aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </div>
 
       <ProfileProgressBar percentage={completionPercentage} complete={isComplete} />
-      {!isComplete && <ProfileCompletionChecklist fields={fields} onOpen={setOpen} />}
+      {(!isComplete || welcome) && <ProfileCompletionChecklist fields={fields} onOpen={setOpen} />}
 
       {open && (
         <ProfileSetupDialog
           field={open}
           defaultAddress={addresses?.find((a) => a.isDefault)}
-          onAddressesChange={(next) => {
-            onAddressesChange(next);
+          onAddressesChange={(list) => {
+            onAddressesChange(list);
             refresh();
           }}
-          onClose={() => setOpen(null)}
+          onClose={() => {
+            setOpen(null);
+            refresh();
+            onboarding.refresh();
+          }}
         />
       )}
     </section>

@@ -63,7 +63,7 @@ function BellMenu() {
   }, [open]);
 
   return (
-    <div className="ntf-bell" ref={box}>
+    <div className="ntf-bell" ref={box} data-tour="bell">
       <button
         type="button"
         ref={button}

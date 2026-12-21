@@ -7,7 +7,8 @@ ShopSphere sends email over SMTP with Nodemailer. Gmail, Brevo, Mailgun, SES or 
 | Email | When | Template |
 | --- | --- | --- |
 | Sign-up code, email confirmation code, password reset code, [two-step sign-in](TWO_FACTOR.md) code | Right when it is asked for | `views/emails/authEmails.ts` |
-| Welcome, with the member's [coupon](COUPONS.md) | The account is created (code verified, or first Google sign-in) | `welcome` |
+| Welcome, with the member's [coupon](COUPONS.md) and a link to the site tour | The account is created (code verified, or first Google sign-in) | `welcome` |
+| Welcome to the Seller Community, with the seller tour ([ONBOARDING.md](ONBOARDING.md)) | A new seller's shop is approved the first time | `sellerWelcome` |
 | We’ve Received Your Order – Order #… | The order is saved | `orderConfirmation` |
 | New order, to each seller in it, with their own items only | The order is saved ([SELLER_ORDERS.md](SELLER_ORDERS.md)) | `newOrder` |
 | **Your Order Has Been Confirmed** – Order #… (the whole order: items, prices, subtotal, discount, delivery, total, payment, address) | The seller confirms their part | `packageUpdate` → `confirmedEmail` |

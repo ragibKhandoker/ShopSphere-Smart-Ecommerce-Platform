@@ -133,7 +133,7 @@ describe('completion policy', () => {
   it('never rounds up to 100 while something is missing', () => {
     const policy = [
       { ...PROFILE_FIELDS[0], weight: 999 },
-      { ...PROFILE_FIELDS[3], weight: 1 },
+      { ...PROFILE_FIELDS.find((f) => f.key === 'phoneNumber')!, weight: 1 },
     ];
     const result = profileCompletion({ name: 'Rahim Ahmed', email: 'a@example.com' }, policy);
     assert.equal(result.completionPercentage, 99);
@@ -156,7 +156,7 @@ describe('completion policy', () => {
   it('works for accounts saved before these fields existed', async () => {
     await User.collection.updateOne({ email: 'a@example.com' }, { $unset: { dateOfBirth: 1, addresses: 1, phone: 1, avatar: 1, isEmailVerified: 1 } });
     const body = await completion();
-    assert.equal(body.completionPercentage, 20);
+    assert.equal(body.completionPercentage, 15);
     assert.deepEqual(body.completedFields, ['fullName']);
   });
 });
@@ -166,7 +166,7 @@ describe('completion over the API', () => {
     const body = await completion();
     assert.equal(body.completionPercentage, 35);
     assert.deepEqual(body.completedFields, ['fullName', 'email']);
-    assert.deepEqual(body.incompleteFields, ['profilePicture', 'phoneNumber', 'dateOfBirth', 'shippingAddress']);
+    assert.deepEqual(body.incompleteFields, ['phoneNumber', 'shippingAddress', 'profilePicture', 'notificationPreferences']);
     assert.equal(body.isComplete, false);
   });
 
@@ -175,15 +175,18 @@ describe('completion over the API', () => {
     assert.equal(await percent(), 45);
     assert.equal((await save({ phone: '01712345678' })).status, 200);
     assert.equal(await percent(), 60);
+    // Can be saved, but doesn't count.
     assert.equal((await save({ phone: '01712345678', dateOfBirth: '1998-04-21' })).status, 200);
-    assert.equal(await percent(), 70);
+    assert.equal(await percent(), 60);
+    assert.equal((await completion()).fields.find((f: { key: string }) => f.key === 'shippingAddress').gain, 40);
     const added = await call('post', '/addresses').send(ADDRESS);
     assert.equal(added.status, 201);
 
     const full = await completion();
     assert.equal(full.completionPercentage, 100);
     assert.equal(full.isComplete, true);
-    assert.deepEqual(full.incompleteFields, []);
+    // Optional: 100 without it.
+    assert.deepEqual(full.incompleteFields, ['notificationPreferences']);
 
     // Still there after signing in again.
     await login('a');
@@ -191,7 +194,7 @@ describe('completion over the API', () => {
     assert.equal((await call('get', '/profile')).body.user.dateOfBirth, '1998-04-21');
 
     await call('delete', `/addresses/${added.body.address.id}`);
-    assert.equal(await percent(), 70);
+    assert.equal(await percent(), 60);
     await save({ phone: '', dateOfBirth: '' });
     assert.equal(await percent(), 45);
     await call('delete', '/profile/photo');
@@ -275,7 +278,7 @@ describe('confirming a changed email address', () => {
   it('stops counting the email until the new address is confirmed', async () => {
     await change();
     const body = await completion();
-    assert.equal(body.completionPercentage, 20);
+    assert.equal(body.completionPercentage, 15);
     assert.ok(body.incompleteFields.includes('email'));
 
     const sent = await sendCode();
@@ -303,7 +306,7 @@ describe('confirming a changed email address', () => {
     }
     assert.equal((await verify(wrong(code))).body.code, 'OTP_LOCKED');
     assert.equal((await verify(code)).body.code, 'OTP_LOCKED');
-    assert.equal(await percent(), 20);
+    assert.equal(await percent(), 15);
   });
 
   it('refuses expired codes, bad input and someone else’s code', async () => {

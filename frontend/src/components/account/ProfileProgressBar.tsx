@@ -3,10 +3,11 @@ import { useEffect, useState } from 'react';
 interface ProfileProgressBarProps {
   percentage: number;
   complete: boolean;
+  label?: string;
 }
 
 // "Profile completion  60%" over a bar that slides to its new length whenever the value changes.
-export default function ProfileProgressBar({ percentage, complete }: ProfileProgressBarProps) {
+export default function ProfileProgressBar({ percentage, complete, label = 'Profile completion' }: ProfileProgressBarProps) {
   // Drawn empty first, so the bar also slides in when the page opens.
   const [width, setWidth] = useState(0);
   useEffect(() => {
@@ -17,13 +18,13 @@ export default function ProfileProgressBar({ percentage, complete }: ProfileProg
   return (
     <div className={`setup-bar ${complete ? 'is-complete' : ''}`}>
       <div className="setup-bar__label">
-        <span>Profile completion</span>
+        <span>{label}</span>
         <strong>{percentage}%</strong>
       </div>
       <div
         className="setup-bar__track"
         role="progressbar"
-        aria-label="Profile completion"
+        aria-label={label}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percentage}

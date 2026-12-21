@@ -16,6 +16,7 @@ import { sendSecurityAlert } from '../services/accountNotifications.ts';
 import { audit, recordAudit } from '../services/auditLog.ts';
 import { maskEmail } from '../services/emailService.ts';
 import { notify } from '../services/notifications.ts';
+import { hasChosenPreferences } from '../services/notificationPreferences.ts';
 import { profileCompletion, type CompletionUser } from '../services/profileCompletion.ts';
 import { revokeAllSessions } from '../services/sessionService.ts';
 import { clearAttempts } from '../services/signInLock.ts';
@@ -100,8 +101,10 @@ export const getProfile = async (req: Request, res: Reply<ProfileResponse>) => {
 export const getProfileCompletion = async (req: Request, res: Reply<ProfileCompletionResponse>) => {
   const user = await loadUser(req);
   if (!user) return userNotFound(res);
+  const { name, email, isEmailVerified, phone, avatar, addresses } = user as unknown as CompletionUser;
+  const account = { name, email, isEmailVerified, phone, avatar, addresses };
 
-  res.json({ success: true, ...profileCompletion(user as unknown as CompletionUser) });
+  res.json({ success: true, ...profileCompletion({ ...account, preferencesChosen: await hasChosenPreferences(currentUserId(req)) }) });
 };
 
 // PUT /api/users/profile   body: { name, email, phone, dateOfBirth? }

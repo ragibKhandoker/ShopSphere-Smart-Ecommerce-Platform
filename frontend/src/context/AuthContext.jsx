@@ -20,7 +20,7 @@ export function AuthProvider({ children }) {
   const [initializing, setInitializing] = useState(() => sessionHint.has());
   // Why the user was signed out without asking ('expired' | 'revoked'), shown on the login page.
   const [sessionNotice, setSessionNotice] = useState(null);
-  // Set right after a customer signs up: WelcomeCouponNotification shows it once.
+  // Set right after a customer signs up: the welcome dialog (WelcomeModal) shows it once.
   const [welcomeCoupon, setWelcomeCoupon] = useState(null);
   // The same, for those who joined through a friend's link.
   const [referralCoupon, setReferralCoupon] = useState(null);

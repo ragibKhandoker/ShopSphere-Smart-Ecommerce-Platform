@@ -1,5 +1,5 @@
 import type { EmailType } from '@shopsphere/shared';
-import { securityAlertEmail, welcomeEmail } from './accountEmails.ts';
+import { securityAlertEmail, sellerWelcomeEmail, welcomeEmail } from './accountEmails.ts';
 import { cancellationEmail } from './cancellationEmails.ts';
 import {
   closureCancelledEmail,
@@ -21,6 +21,7 @@ import { newOrderEmail, orderConfirmationEmail, orderShippedEmail, orderStatusEm
 // { subject, html, text }. Renaming one leaves jobs that are still waiting without a template.
 export const EMAIL_TEMPLATES = {
   welcome: welcomeEmail,
+  sellerWelcome: sellerWelcomeEmail,
   securityAlert: securityAlertEmail,
   orderConfirmation: orderConfirmationEmail,
   newOrder: newOrderEmail,
@@ -59,6 +60,7 @@ export const renderEmail = <T extends EmailTemplate>(template: T, data: EmailDat
 /** What a template is about when its data is gone (an old job): the type it is most often. */
 const TEMPLATE_TYPES: Record<EmailTemplate, EmailType> = {
   welcome: 'welcome',
+  sellerWelcome: 'welcome',
   securityAlert: 'security',
   orderConfirmation: 'order_received',
   newOrder: 'seller_new_order',

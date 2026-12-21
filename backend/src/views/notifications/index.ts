@@ -1,4 +1,5 @@
 import type { AnnouncementCategory, FulfillmentStatus, NotificationDetails, NotificationPreferenceCategory, NotificationType } from '@shopsphere/shared';
+import { TOUR_LINK } from '../../config/onboardingConfig.ts';
 import { describeDevice } from '../../utils/userAgent.ts';
 import { isMandatorySecurityEvent, type SecurityEvent } from '../emails/accountEmails.ts';
 import type { CancellationEmailData } from '../emails/cancellationEmails.ts';
@@ -324,12 +325,23 @@ export const messageNotice = ({ from, text, link, toSeller }: { from: string; te
 
 export const welcomeNotice = ({ shopName, coupon }: { shopName: string; coupon: { code: string; percent: number } | null }): Notice => ({
   type: 'welcome',
-  title: `Welcome to ${BRAND}`,
+  title: shopName ? 'Your seller application is in' : `Welcome to ${BRAND}! 🎉`,
   message: [
-    shopName ? `${shopName} is waiting for approval. You can already add your products.` : 'Good to have you here.',
+    shopName
+      ? `${shopName} is waiting for approval. Complete your store profile meanwhile: you can add products once the shop is approved.`
+      : 'Welcome aboard! We’re excited to have you here. Discover amazing products, save your favourites, and enjoy a smooth shopping experience.',
     ...(coupon ? [`Your welcome coupon ${coupon.code} takes ${coupon.percent}% off your order.`] : []),
   ].join(' '),
-  link: shopName ? '/seller' : coupon ? '/account/coupons' : '/shop',
+  // A seller's tour is offered with the approval.
+  link: shopName ? '/seller' : TOUR_LINK.customer,
+});
+
+/** When the shop is approved for the first time. */
+export const sellerWelcomeNotice = (): Notice => ({
+  type: 'welcome',
+  title: `Welcome to ${BRAND} Seller Community! 🎉`,
+  message: `Congratulations on joining ${BRAND} as a seller! Let’s set up your store, add your first product, and get your business ready to welcome customers.`,
+  link: TOUR_LINK.seller,
 });
 
 export const profileNotice = (): Notice => ({

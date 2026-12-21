@@ -146,34 +146,6 @@
   gap: 10px;
 }
 
-.setup-item.is-done,
-.setup-item button {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 62px;
-  padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  text-align: left;
-}
-
-.setup-item.is-done {
-  border-color: transparent;
-  background: var(--surface-2);
-}
-
-.setup-item button {
-  background: var(--surface);
-  transition: border-color 0.2s, background 0.2s;
-}
-
-.setup-item button:hover {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-}
-
 .setup-item__icon {
   display: grid;
   place-items: center;

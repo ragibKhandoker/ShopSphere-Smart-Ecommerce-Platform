@@ -6,6 +6,7 @@ import Product from '../models/Product.js';
 import User from '../models/User.js';
 import { recordAudit } from '../services/auditLog.ts';
 import { notify } from '../services/notifications.ts';
+import { welcomeApprovedSeller } from '../services/welcome.ts';
 import { fail, type Reply } from '../utils/apiResponse.ts';
 import { shopNotice } from '../views/notifications/index.ts';
 import { sellerResponse } from './authController.ts';
@@ -108,6 +109,7 @@ export const reviewSeller = async (req: Request, res: Reply<SellerInfoResponse>)
   // Saving the same decision again is no news.
   if (before?.seller?.status !== data.status) {
     await notify(user._id, `shop:${data.status}:${reviewedAt.getTime()}`, shopNotice(user.seller.shopName, data.status, data.reason));
+    if (data.status === 'approved') await welcomeApprovedSeller(params.id);
   }
 
   res.json({

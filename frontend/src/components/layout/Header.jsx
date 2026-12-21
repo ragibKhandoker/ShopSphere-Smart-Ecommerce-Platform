@@ -33,12 +33,12 @@ export default function Header({ onOpenMenu }) {
           <NotificationBell />
 
           {/* Signed out: the sign-in page opens first, then the wishlist. */}
-          <Link to="/wishlist" className="header__circle header__icon-btn" aria-label={`Wishlist, ${saved} ${saved === 1 ? 'item' : 'items'}`}>
+          <Link to="/wishlist" data-tour="wishlist" className="header__circle header__icon-btn" aria-label={`Wishlist, ${saved} ${saved === 1 ? 'item' : 'items'}`}>
             <Heart size={20} />
             <WishlistCount />
           </Link>
 
-          <button className="header__cart" onClick={() => setCartOpen(true)} aria-label={`Open cart, ${cartCount} items`}>
+          <button className="header__cart" data-tour="cart" onClick={() => setCartOpen(true)} aria-label={`Open cart, ${cartCount} items`}>
             <span className="header__cart-icon">
               <ShoppingBag size={20} />
               {cartCount > 0 && <span className="badge">{cartCount > 99 ? '99+' : cartCount}</span>}

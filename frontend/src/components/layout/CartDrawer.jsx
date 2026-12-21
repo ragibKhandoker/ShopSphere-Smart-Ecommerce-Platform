@@ -52,7 +52,7 @@ export default function CartDrawer() {
         </div>
 
         {cart.length === 0 ? (
-          <div className="cart-drawer__empty">
+          <div className="cart-drawer__empty" data-tour="cart-empty">
             <p>Your cart is empty</p>
             <small>Items you add will show up here.</small>
             <button className="btn btn--primary" onClick={() => setCartOpen(false)}>
@@ -130,6 +130,7 @@ export default function CartDrawer() {
               <p className="cart-drawer__note">Shipping and discounts calculated at checkout.</p>
               <button
                 className="btn btn--primary btn--block"
+                data-tour="checkout"
                 onClick={() => {
                   // Signed-out shoppers are sent to log in first, then come back to checkout.
                   setCartOpen(false);

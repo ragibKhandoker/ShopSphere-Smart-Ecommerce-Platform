@@ -446,7 +446,7 @@ describe('products, the shop and the account', () => {
     await welcomeNewMember(user);
     await welcomeNewMember(user);
     const { notifications } = await list('karim');
-    assert.deepEqual(notifications.map((n) => [n.type, n.category, n.link]), [['welcome', 'marketplace', '/account/coupons']]);
+    assert.deepEqual(notifications.map((n) => [n.type, n.category, n.link]), [['welcome', 'marketplace', '/account?tour=start']]);
   });
 
   it('a new device is told, without its IP address', async () => {

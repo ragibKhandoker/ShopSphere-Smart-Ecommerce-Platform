@@ -423,14 +423,6 @@
   color: var(--muted);
 }
 
-/* Two coupons in the welcome dialog */
-.confirm-dialog__box .cpn-welcome__for {
-  margin: 16px 0 -8px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink);
-}
-
 /* ---------- Admin ---------- */
 .ref-person {
   min-width: 145px;

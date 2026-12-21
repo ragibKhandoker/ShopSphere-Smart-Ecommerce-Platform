@@ -1,4 +1,5 @@
-import { BRAND, VIOLET, button, day, escapeHtml, firstName, heading, layout, money, paragraph, signOff, textFooter, textLink } from './layout.ts';
+import { TOUR_LINK } from '../../config/onboardingConfig.ts';
+import { BRAND, VIOLET, button, day, escapeHtml, firstName, heading, layout, money, paragraph, secondaryButton, signOff, textFooter, textLink } from './layout.ts';
 
 // Emails about the account itself: the welcome, and security alerts.
 
@@ -53,7 +54,7 @@ const couponText = (c: WelcomeCoupon) => [
 export const welcomeEmail = ({ name, shopName, coupon }: WelcomeData) => {
   const intro = `Thank you for joining ${BRAND}. Your account is ready: save products to your wishlist, check out faster and follow every order from one place.`;
   const shop = shopName
-    ? `Our team is reviewing ${shopName}. You can set up your products in the Seller Center now; they go on sale once the shop is approved.`
+    ? `Our team is reviewing ${shopName}. You can complete your store profile in the Seller Center meanwhile, and add products as soon as the shop is approved.`
     : '';
   const gift = coupon ? `As a special welcome gift, here is an exclusive ${coupon.percent}% discount to start shopping with.` : '';
   const [label, path] = shopName ? ['Open Seller Center', '/seller'] : [coupon ? 'Shop Now' : 'Start Shopping', '/shop'];
@@ -72,6 +73,7 @@ export const welcomeEmail = ({ name, shopName, coupon }: WelcomeData) => {
         gift && paragraph(escapeHtml(gift)),
         coupon ? couponBlock(coupon) : '',
         button(label, path),
+        shopName ? '' : secondaryButton('Take the site tour', TOUR_LINK.customer),
         signOff,
       ].join('\n'),
     }),
@@ -83,6 +85,45 @@ export const welcomeEmail = ({ name, shopName, coupon }: WelcomeData) => {
       ...(shop ? [shop, ''] : []),
       ...(coupon ? [gift, '', ...couponText(coupon)] : []),
       ...textLink(label, path),
+      ...(shopName ? [] : textLink('Take the site tour', TOUR_LINK.customer)),
+      ...textFooter(),
+    ].join('\n'),
+  };
+};
+
+const SELLER_STEPS = [
+  'Complete your store profile: logo, description and contact details',
+  'Add your first product with photos, a price and stock',
+  'Watch for new orders in the Seller Center',
+];
+
+/** Sent when the shop is approved for the first time, not at sign-up. */
+export const sellerWelcomeEmail = ({ name, shopName }: { name: string; shopName: string }) => {
+  const intro = `Congratulations on joining ${BRAND} as a seller! ${shopName} is approved and open. Let’s get it ready to welcome customers:`;
+  return {
+    subject: `Welcome to ${BRAND} Seller Community! 🎉`,
+    html: layout({
+      preheader: `${shopName} is approved. Here is how to start.`,
+      hasCode: false,
+      reason: `your shop on ${BRAND} was approved`,
+      body: [
+        heading(`Welcome to the Seller Community, ${firstName(name)}!`),
+        paragraph(escapeHtml(intro)),
+        `<ol style="margin:0 0 22px;padding-left:22px;font-size:15px;line-height:25px;">${SELLER_STEPS.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ol>`,
+        button('Start the seller tour', TOUR_LINK.seller),
+        secondaryButton('Complete your store profile', '/seller/shop'),
+        signOff,
+      ].join('\n'),
+    }),
+    text: [
+      `Hello ${firstName(name)},`,
+      '',
+      intro,
+      '',
+      ...SELLER_STEPS.map((s, i) => `${i + 1}. ${s}`),
+      '',
+      ...textLink('Start the seller tour', TOUR_LINK.seller),
+      ...textLink('Complete your store profile', '/seller/shop'),
       ...textFooter(),
     ].join('\n'),
   };

@@ -19,6 +19,8 @@ import StatisticsCard from '../../components/admin/StatisticsCard.tsx';
 import FulfillmentBadge from '../../components/orders/FulfillmentBadge.tsx';
 import StoreLogo from '../../components/store/StoreLogo.tsx';
 import SellerStatusBanner, { SellerStatusPill } from '../../components/seller/SellerStatusBanner.tsx';
+import StoreSetupCard from '../../components/seller/StoreSetupCard.tsx';
+import { useNotifications } from '../../context/NotificationContext.tsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import type { SellerOverview as Overview } from '../../types/seller.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
@@ -33,6 +35,8 @@ export default function SellerOverview() {
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  // An approval arriving live changes the page: asked again.
+  const { arrivals } = useNotifications();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -49,8 +53,10 @@ export default function SellerOverview() {
 
   useEffect(() => {
     document.title = 'Seller Center | ShopSphere';
+  }, []);
+  useEffect(() => {
     load();
-  }, [load]);
+  }, [load, arrivals]);
 
   // An admin may have approved / rejected the shop since sign-in: show the latest status everywhere.
   useEffect(() => {
@@ -83,7 +89,7 @@ export default function SellerOverview() {
 
   return (
     <div className="seller-page">
-      <header className="seller-hero">
+      <header className="seller-hero" data-tour="seller-hero">
         <StoreLogo name={seller?.shopName ?? ''} logo={seller?.logo ?? ''} size={64} />
         <div className="seller-hero__text">
           <p className="dash-head__eyebrow">Seller Center</p>
@@ -113,7 +119,9 @@ export default function SellerOverview() {
 
       {seller && <SellerStatusBanner seller={seller} />}
 
-      <div className="dash-stats">
+      <StoreSetupCard products={s ? { listed: s.products, live: s.liveProducts } : null} />
+
+      <div className="dash-stats" data-tour="seller-stats">
         <StatisticsCard
           loading={!s}
           title="Revenue"

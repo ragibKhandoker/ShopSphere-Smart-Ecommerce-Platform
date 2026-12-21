@@ -43,7 +43,7 @@ Signed-in users can download a copy of their data and close their account from
 - notifications and coupons
 - referrals: the addresses the account invited, and what became of each
 - two-step sign-in and devices
-- notification settings, the newsletter, closure requests and progress in the [guides](HOW_IT_WORKS.md)
+- notification settings, the newsletter, closure requests and progress in the [guides](HOW_IT_WORKS.md) and the [site tour](ONBOARDING.md)
 - for sellers: the shop and its products
 
 `exportInfo.notIncluded` says what is deliberately left out, and why:
@@ -116,7 +116,7 @@ The deletion runs these steps in order. Each step is recorded on the request and
 | --- | --- |
 | `sessions` | refresh tokens and devices deleted |
 | `security` | two-step codes, password resets, email verifications, unfinished sign-ups deleted |
-| `shopping` | wishlist, recent searches, followed shops, back-in-stock requests, progress in the guides, unused personal coupons, newsletter subscription deleted; open [referrals](REFERRALS.md) ended and the addresses removed from all of them |
+| `shopping` | wishlist, recent searches, followed shops, back-in-stock requests, progress in the guides and the site tour, unused personal coupons, newsletter subscription deleted; open [referrals](REFERRALS.md) ended and the addresses removed from all of them |
 | `reviews` | the user's reviews deleted one by one, so product ratings are recalculated |
 | `messages` | open conversations closed; the shop keeps its messages, shown from "Deleted user" |
 | `notifications` | deleted |

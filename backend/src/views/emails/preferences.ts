@@ -6,6 +6,7 @@ import type { EmailTemplate } from './index.ts';
 
 const OF_TEMPLATE: Record<EmailTemplate, NotificationPreferenceCategory | null> = {
   welcome: 'accountUpdates',
+  sellerWelcome: 'accountUpdates',
   securityAlert: 'securityAlerts',
   orderConfirmation: 'orderUpdates',
   newOrder: 'sellerOrders',

@@ -87,6 +87,7 @@ export const relativeTime = (iso: string) => {
 /** The words of the button that opens what a notification is about. null when there is nothing to open. */
 export const actionLabel = ({ type, category, link, details }: Notification): string | null => {
   if (!link) return null;
+  if (link.includes('tour=start')) return 'Start the tour';
   if (link.startsWith('/admin/orders')) return 'Manage order';
   if (link.startsWith('/admin/cancellations')) return 'Review request';
   if (type === 'order_shipped' && details?.trackingNumber) return 'Track order';

@@ -1,6 +1,7 @@
 // /api/users: the signed-in user's profile, photo, addresses and password.
 import type { EmailCodeInfo } from './auth.ts';
 import type { ApiOk, IsoDate } from './common.ts';
+import type { SetupTask } from './onboarding.ts';
 
 export type UserRole = 'customer' | 'seller' | 'admin';
 export type SellerStatus = 'pending' | 'approved' | 'rejected';
@@ -67,16 +68,13 @@ export interface UpdateUserRequest {
 /** Every change to the profile or its photo answers with the user as saved. */
 export type UserResponse = ApiOk<{ message: string; user: User }>;
 
-export type ProfileFieldKey = 'fullName' | 'email' | 'profilePicture' | 'phoneNumber' | 'dateOfBirth' | 'shippingAddress';
+export type ProfileFieldKey = 'fullName' | 'email' | 'profilePicture' | 'phoneNumber' | 'shippingAddress' | 'notificationPreferences';
 
-export interface ProfileFieldState {
-  key: ProfileFieldKey;
-  /** What it adds to the percentage. */
-  weight: number;
-  complete: boolean;
-}
+/** See SetupTask: `required`, `weight`, `complete` and how many points it would add now. */
+export type ProfileFieldState = SetupTask<ProfileFieldKey>;
 
 export interface ProfileCompletion {
+  /** 100 when everything required is there, also without the optional fields. */
   completionPercentage: number;
   completedFields: ProfileFieldKey[];
   incompleteFields: ProfileFieldKey[];

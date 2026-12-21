@@ -61,6 +61,12 @@ export const readPreferences = async (userId: string, role: UserRole) => {
   return visibleTo(role, chosen, old);
 };
 
+/** Whether they ever saved settings of their own, here or before there was a collection for it. */
+export const hasChosenPreferences = async (userId: string) => {
+  const [now, before] = await Promise.all([NotificationPreference.exists({ userId }), User.exists({ _id: userId, notificationPreferences: { $exists: true } })]);
+  return Boolean(now ?? before);
+};
+
 /** Only what is given. Each switch is written by itself, so two tabs can't undo each other's change. */
 export const changePreferences = async (userId: string, role: UserRole, changes: UpdateNotificationPreferencesRequest) => {
   const $set: Record<string, boolean> = {};

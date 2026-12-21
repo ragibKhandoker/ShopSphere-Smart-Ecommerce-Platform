@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { describeDevice } from '../utils/userAgent.ts';
 import type { SecurityEvent } from '../views/emails/accountEmails.ts';
-import { securityNotice, welcomeNotice } from '../views/notifications/index.ts';
+import { securityNotice, sellerWelcomeNotice, welcomeNotice } from '../views/notifications/index.ts';
 import type { CouponDoc } from './coupons.ts';
 import { maskEmail, queueEmail } from './emailService.ts';
 import { plainIp } from './ipLocation.ts';
@@ -43,6 +43,19 @@ export const sendWelcome = async (user: AccountUser, coupon: CouponDoc | null) =
         },
       }),
     },
+  });
+  return notified && queued;
+};
+
+/** Once per seller, when the shop is approved for the first time (services/welcome.ts). */
+export const sendSellerWelcome = async (user: AccountUser) => {
+  const notified = await notify(user._id, 'welcome_seller', sellerWelcomeNotice());
+  const queued = await queueEmail({
+    key: `welcome_seller:${user._id}`,
+    to: text(user.email),
+    user: String(user._id),
+    template: 'sellerWelcome',
+    data: { name: text(user.name), shopName: text((user.seller as { shopName?: unknown } | null)?.shopName) },
   });
   return notified && queued;
 };

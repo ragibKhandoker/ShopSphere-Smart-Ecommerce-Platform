@@ -206,13 +206,13 @@ const recognizedDevice = {
   current: bool,
 };
 const verification = obj<VerificationInfo>({ email: str, ticket: str, codeLength: num, expiresIn: num, resendIn: num, maxAttempts: num });
-const fieldKey = oneOf('fullName', 'email', 'profilePicture', 'phoneNumber', 'dateOfBirth', 'shippingAddress');
+const fieldKey = oneOf('fullName', 'email', 'profilePicture', 'phoneNumber', 'shippingAddress', 'notificationPreferences');
 const completion = obj<ProfileCompletion>({
   completionPercentage: num,
   completedFields: list(fieldKey),
   incompleteFields: list(fieldKey),
   isComplete: bool,
-  fields: list(obj({ key: fieldKey, weight: num, complete: bool })),
+  fields: list(obj({ key: fieldKey, weight: num, required: bool, complete: bool, gain: num })),
 });
 
 const image = obj<ProductImage>({

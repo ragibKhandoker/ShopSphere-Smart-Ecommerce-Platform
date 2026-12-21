@@ -85,7 +85,7 @@ export default function AccountOverview() {
 
   return (
     <div className="acc-stack">
-      <section className="acc-hero">
+      <section className="acc-hero" data-tour="account-hero">
         <div>
           <p className="acc-hero__hello">{greeting()},</p>
           <h1>{user.name.split(' ')[0]}</h1>

@@ -218,7 +218,7 @@ export default function RegisterPage() {
         return;
       }
       const { user, isNewUser, welcomeCoupon, referralCoupon } = result;
-      if (welcomeCoupon || referralCoupon) return; // the welcome dialog with their coupon greets them instead
+      if (isNewUser || welcomeCoupon || referralCoupon) return; // the welcome dialog greets them instead
       const first = user.name.split(' ')[0];
       notify(
         isNewUser
