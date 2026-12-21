@@ -1,8 +1,9 @@
-import { AlertCircle, BadgePercent, Banknote, Info, Receipt, RefreshCw, ShoppingBag } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AlertCircle, BadgePercent, Banknote, ChartScatter, Info, Receipt, RefreshCw, ShoppingBag } from 'lucide-react';
+import { useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { sellerAnalyticsApi } from '../../api/sellerAnalyticsApi.ts';
 import { EmptyState } from '../../components/account/AccountPanel.tsx';
+import { SectionBody, SectionOr, useSection } from '../../components/seller/analytics/Section.tsx';
 import ChartCard, { Figure } from '../../components/admin/ChartCard.tsx';
 import SalesChart, { SalesTable } from '../../components/admin/SalesChart.tsx';
 import StatisticsCard from '../../components/admin/StatisticsCard.tsx';
@@ -24,45 +25,11 @@ import type {
   TopProductSort,
   TopProducts,
 } from '../../types/analytics.ts';
-import { readApiError } from '../../utils/accountValidation.ts';
 import { formatCount } from '../../utils/dashboard.ts';
 import { formatPrice } from '../../utils/format.js';
 import { ANALYTICS_RANGES, TOP_PRODUCT_SORTS, formatDayRange, formatPercent, queryFromParams } from '../../utils/sellerAnalytics.ts';
 
 const UNIT_WORD = { day: 'day', week: 'week', month: 'month' } as const;
-
-interface Section<T> {
-  data: T | null;
-  error: string;
-  loading: boolean;
-  reload: () => void;
-}
-
-/** One part of the page: loads on its own, so one failing call never blanks the others. */
-function useSection<T>(load: () => Promise<T>, key: string): Section<T> {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
-  const latest = useRef(0);
-  const run = useCallback(async () => {
-    const ticket = ++latest.current;
-    setLoading(true);
-    setError('');
-    try {
-      const res = await load();
-      if (ticket === latest.current) setData(res);
-    } catch (err) {
-      if (ticket === latest.current) setError(readApiError(err).message);
-    } finally {
-      if (ticket === latest.current) setLoading(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  useEffect(() => {
-    run();
-  }, [run]);
-  return { data, error, loading, reload: run };
-}
 
 // /seller/analytics: the shop's sales, orders, average order value, platform fees and earnings for a period,
 // compared with the period before. Every number is worked out on the server from the shop's own orders.
@@ -122,9 +89,14 @@ export default function SellerAnalytics() {
             {period && query.range !== 'custom' && <> ({formatDayRange(period.firstDay, period.lastDay)})</>}, worked out from your real orders. Bangladesh time.
           </p>
         </div>
-        <button type="button" className="btn btn--ghost btn--sm" onClick={() => all.forEach((s) => s.reload())} disabled={anyLoading}>
-          <RefreshCw size={15} className={anyLoading ? 'spin' : ''} aria-hidden="true" /> Refresh
-        </button>
+        <div className="aa-head-actions">
+          <Link to={`/seller/analytics/advanced${params.toString() ? `?${params.toString()}` : ''}`} className="btn btn--primary btn--sm">
+            <ChartScatter size={15} aria-hidden="true" /> Advanced analytics
+          </Link>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => all.forEach((s) => s.reload())} disabled={anyLoading}>
+            <RefreshCw size={15} className={anyLoading ? 'spin' : ''} aria-hidden="true" /> Refresh
+          </button>
+        </div>
       </header>
 
       <AnalyticsDateFilter value={query} onChange={setQuery} />
@@ -406,53 +378,4 @@ function ChangeText({ change, vs }: { change: number | null; vs: string }) {
       {change > 0 ? 'Up' : 'Down'} {formatPercent(Math.abs(change))} {vs}
     </small>
   );
-}
-
-function Retry({ title, section }: { title: string; section: Section<unknown> }) {
-  return (
-    <EmptyState
-      icon={<AlertCircle size={24} />}
-      title={`Couldn’t load ${title.toLowerCase()}`}
-      action={
-        <button type="button" className="btn btn--ghost btn--sm" onClick={section.reload}>
-          <RefreshCw size={15} aria-hidden="true" /> Try again
-        </button>
-      }
-    >
-      {section.error}
-    </EmptyState>
-  );
-}
-
-/** A whole card: a skeleton the first time, a retry when it fails, else the card. */
-function SectionOr<T>({ section, title, height, quiet, children }: { section: Section<T>; title: string; height: number; quiet?: boolean; children: (data: T) => ReactNode }) {
-  if (section.data) return <>{children(section.data)}</>;
-  if (section.error) {
-    if (quiet) return null;
-    return (
-      <div className="dash-card">
-        <Retry title={title} section={section as Section<unknown>} />
-      </div>
-    );
-  }
-  return (
-    <div className="dash-card dash-card--loading" aria-busy="true" aria-label={`Loading ${title.toLowerCase()}`}>
-      <span className="skeleton" style={{ width: 180, height: 18, borderRadius: 6 }} />
-      <span className="skeleton" style={{ width: '100%', height, borderRadius: 12 }} />
-    </div>
-  );
-}
-
-/** The inside of a card: skeleton rows, a retry, or the content. */
-function SectionBody<T>({ section, children }: { section: Section<T>; children: (data: T) => ReactNode }) {
-  if (section.error && !section.data) return <Retry title="this list" section={section as Section<unknown>} />;
-  if (!section.data)
-    return (
-      <div className="acc-skeleton-lines" aria-hidden="true">
-        <span className="skeleton" />
-        <span className="skeleton" />
-        <span className="skeleton" />
-      </div>
-    );
-  return <>{children(section.data)}</>;
 }

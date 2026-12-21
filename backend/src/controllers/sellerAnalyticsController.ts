@@ -1,5 +1,9 @@
 import type {
   AnalyticsOrderGroup,
+  BusyHoursResponse,
+  CategoryAnalyticsResponse,
+  CustomerGrowthResponse,
+  LocationAnalyticsResponse,
   AnalyticsOverviewResponse,
   FinancialBreakdownResponse,
   FulfillmentStatus,
@@ -8,7 +12,8 @@ import type {
   SalesTrendResponse,
   TopProductsResponse,
 } from '@shopsphere/shared';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
+import { busyHoursOf, categoriesOf, customerGrowthOf, locationsOf } from '../services/advancedAnalytics.ts';
 import { validated } from '../middleware/validateMiddleware.ts';
 import { sellerCommission } from '../services/commission.ts';
 import {
@@ -25,7 +30,16 @@ import {
   topProductsOf,
 } from '../services/sellerAnalytics.ts';
 import type { Reply } from '../utils/apiResponse.ts';
-import { analyticsRequest, topProductsRequest } from '../validators/sellerAnalyticsValidator.ts';
+import {
+  analyticsExportRequest,
+  analyticsRequest,
+  CATEGORY_SORTS,
+  categoryAnalyticsRequest,
+  LOCATION_SORTS,
+  locationAnalyticsRequest,
+  topProductsRequest,
+} from '../validators/sellerAnalyticsValidator.ts';
+import { busyHoursCsv, categoriesCsv, customersCsv, locationsCsv } from '../views/analytics/exports.ts';
 
 // Seller Store Analytics (docs/SELLER_ANALYTICS.md). The seller is always the signed-in account (sellerRoutes:
 // authMiddleware + authorize('seller')): there is no way to ask for another shop's numbers.
@@ -121,4 +135,57 @@ export const getAnalyticsTopProducts = async (req: Request, res: Reply<TopProduc
 export const getAnalyticsRecentOrders = async (req: Request, res: Reply<RecentOrdersResponse>) => {
   const w = windowOf(req);
   res.json({ success: true, analytics: { period: periodOf(w), orders: await recentOrdersOf(me(req), w) } });
+};
+
+// ---------- Advanced analytics (/seller/analytics/advanced) ----------
+
+// GET /api/seller/analytics/categories?sort=&level=
+export const getAnalyticsCategories = async (req: Request, res: Reply<CategoryAnalyticsResponse>) => {
+  const { range, from, to, sort, level } = validated(req, categoryAnalyticsRequest).query;
+  const w = analyticsWindow(range, { from, to });
+  res.json({ success: true, analytics: { period: periodOf(w), sort, level, ...(await categoriesOf(me(req), w, sort, level)) } });
+};
+
+// GET /api/seller/analytics/busy-hours
+export const getAnalyticsBusyHours = async (req: Request, res: Reply<BusyHoursResponse>) => {
+  const w = windowOf(req);
+  res.json({ success: true, analytics: { period: periodOf(w), ...(await busyHoursOf(me(req), w)) } });
+};
+
+// GET /api/seller/analytics/locations?groupBy=&sort=&division=&district=&city=&page=&limit=
+export const getAnalyticsLocations = async (req: Request, res: Reply<LocationAnalyticsResponse>) => {
+  const { range, from, to, ...q } = validated(req, locationAnalyticsRequest).query;
+  const w = analyticsWindow(range, { from, to });
+  res.json({ success: true, analytics: { period: periodOf(w), ...(await locationsOf(me(req), w, q)) } });
+};
+
+// GET /api/seller/analytics/customer-growth
+export const getAnalyticsCustomerGrowth = async (req: Request, res: Reply<CustomerGrowthResponse>) => {
+  const w = windowOf(req);
+  res.json({ success: true, analytics: { period: periodOf(w), ...(await customerGrowthOf(me(req), w)) } });
+};
+
+const pick = <T extends string>(value: string | undefined, options: readonly T[], fallback: T) => (options.includes(value as T) ? (value as T) : fallback);
+
+// GET /api/seller/analytics/export?section=categories|busy-hours|locations|customers (CSV)
+export const exportAnalytics = async (req: Request, res: Response) => {
+  const { range, from, to, section, sort, level, groupBy, division, district, city } = validated(req, analyticsExportRequest).query;
+  const w = analyticsWindow(range, { from, to });
+  const seller = me(req);
+  let csv: string;
+  if (section === 'categories') csv = categoriesCsv(await categoriesOf(seller, w, pick(sort, CATEGORY_SORTS, 'revenue'), level));
+  else if (section === 'busy-hours') csv = busyHoursCsv(await busyHoursOf(seller, w));
+  else if (section === 'locations')
+    csv = locationsCsv(await locationsOf(seller, w, { groupBy, sort: pick(sort, LOCATION_SORTS, 'orders'), division, district, city, page: 1, limit: 100_000 }));
+  else csv = customersCsv(await customerGrowthOf(seller, w));
+  const p = periodOf(w);
+  const data = Buffer.from(csv, 'utf8');
+  res.set({
+    'Content-Type': 'text/csv; charset=utf-8',
+    'Content-Length': String(data.length),
+    'Content-Disposition': `attachment; filename="shopsphere-${section}-${p.firstDay}-to-${p.lastDay}.csv"`,
+    'Cache-Control': 'no-store, private',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  res.end(data);
 };

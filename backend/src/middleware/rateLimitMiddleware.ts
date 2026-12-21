@@ -294,6 +294,17 @@ export const sellerOrderLimiter = limiter(
   byAccount,
 );
 
+/** /api/seller/analytics: 300 reads per account per 15 minutes (a page load is about 10). Goes after authMiddleware. */
+export const sellerAnalyticsLimiter = limiter(
+  'SELLER_ANALYTICS_RATE_LIMIT',
+  300,
+  'Too many analytics requests in a short time. Please wait a few minutes and try again.',
+  byAccount,
+);
+
+/** /api/seller/analytics/export: 30 CSV downloads per account per 15 minutes. */
+export const analyticsExportLimiter = limiter('ANALYTICS_EXPORT_RATE_LIMIT', 30, 'Too many downloads in a short time. Please wait a few minutes and try again.', byAccount);
+
 /** /api/search/recent: 300 per account per 15 minutes. Goes after authMiddleware. */
 export const recentSearchLimiter = limiter(
   'RECENT_SEARCH_RATE_LIMIT',

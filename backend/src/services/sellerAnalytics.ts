@@ -34,9 +34,9 @@ import { DAY_MS, dayOf } from '../utils/days.ts';
 
 type Id = mongoose.Types.ObjectId;
 
-const TZ = 'Asia/Dhaka';
+export const TZ = 'Asia/Dhaka';
 const DHAKA_MS = 6 * 3_600_000;
-const round2 = (n: number) => Math.round(n * 100) / 100;
+export const round2 = (n: number) => Math.round(n * 100) / 100;
 
 // ---------- The period ----------
 
@@ -164,23 +164,24 @@ export const periodOf = (w: Window): BeforeJson<AnalyticsPeriod> => ({
 
 // ---------- One order part's money, in an aggregation ----------
 
-const mine = (me: Id, input: string) => ({ $filter: { input, cond: { $eq: ['$$this.seller', me] } } });
+export const mine = (me: Id, input: string) => ({ $filter: { input, cond: { $eq: ['$$this.seller', me] } } });
 const valueOf = (lines: unknown) => ({ $sum: { $map: { input: lines, in: { $multiply: ['$$this.price', '$$this.quantity'] } } } });
 
 /** When the money came: paidAt, or for older paid orders without it, when they were placed. */
-const PAID_ON = { $ifNull: ['$paidAt', '$createdAt'] };
+export const PAID_ON = { $ifNull: ['$paidAt', '$createdAt'] };
 
 /** The seller's paid orders since the start of the comparison period. */
-const paidMatch = (me: Id, w: Window) => ({
+export const paidMatch = (me: Id, w: Window) => ({
   'items.seller': me,
   paymentStatus: { $in: ['paid', 'refunded'] satisfies PaymentStatus[] },
   $or: [{ paidAt: { $gte: w.prevStart, $lt: w.end } }, { paidAt: null, createdAt: { $gte: w.prevStart, $lt: w.end } }],
 });
 
-/** Adds part, gross, discount, refunds, revenue, fee, hasRate. */
-const moneyStages = (me: Id) => [
+/** Adds part, gross, discount, refunds, revenue, fee, hasRate; `extra` keeps more fields of the order. */
+export const moneyStages = (me: Id, extra: Record<string, unknown> = {}) => [
   {
     $project: {
+      ...extra,
       orderNumber: 1,
       paidOn: PAID_ON,
       lines: mine(me, '$items'),
@@ -297,20 +298,23 @@ export const moneyOf = async (me: Id, w: Window) => {
   return { current: figuresOf(rows.find((r) => r._id === 'cur')), previous: figuresOf(rows.find((r) => r._id === 'prev')) };
 };
 
+/** Which of the period's buckets (w.buckets) a date falls in, as an aggregation expression. */
+export const bucketIndex = (w: Window, date: unknown) =>
+  w.unit === 'month'
+    ? {
+        $subtract: [
+          { $add: [{ $multiply: [{ $year: { date, timezone: TZ } }, 12] }, { $month: { date, timezone: TZ } }] },
+          (() => {
+            const { y, m } = ym(w.start.getTime());
+            return y * 12 + m + 1;
+          })(),
+        ],
+      }
+    : { $floor: { $divide: [{ $subtract: [date, w.start] }, w.unit === 'week' ? 7 * DAY_MS : DAY_MS] } };
+
 /** Seller revenue and paid orders per day, week or month of the period. */
 export const salesTrendOf = async (me: Id, w: Window): Promise<BeforeJson<SalesPoint>[]> => {
-  const index =
-    w.unit === 'month'
-      ? {
-          $subtract: [
-            { $add: [{ $multiply: [{ $year: { date: '$paidOn', timezone: TZ } }, 12] }, { $month: { date: '$paidOn', timezone: TZ } }] },
-            (() => {
-              const { y, m } = ym(w.start.getTime());
-              return y * 12 + m + 1;
-            })(),
-          ],
-        }
-      : { $floor: { $divide: [{ $subtract: ['$paidOn', w.start] }, w.unit === 'week' ? 7 * DAY_MS : DAY_MS] } };
+  const index = bucketIndex(w, '$paidOn');
   const rows = await Order.aggregate<{ _id: number; revenue: number; orders: number }>([
     { $match: { ...paidMatch(me, w), $or: [{ paidAt: { $gte: w.start, $lt: w.end } }, { paidAt: null, createdAt: { $gte: w.start, $lt: w.end } }] } },
     ...moneyStages(me),

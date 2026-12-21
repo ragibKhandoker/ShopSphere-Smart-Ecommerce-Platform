@@ -1,8 +1,8 @@
-import type { AnalyticsRange, TopProductSort } from '@shopsphere/shared';
+import type { AnalyticsExportSection, AnalyticsRange, CategoryLevel, CategorySort, LocationLevel, LocationSort, TopProductSort } from '@shopsphere/shared';
 import * as z from 'zod';
 import { MAX_CUSTOM_DAYS } from '../services/sellerAnalytics.ts';
 import { dayOf, DAY_MS } from '../utils/days.ts';
-import { choice, optionalInUrl } from './commonValidator.ts';
+import { choice, optionalInUrl, paging } from './commonValidator.ts';
 
 // GET /api/seller/analytics/* (docs/SELLER_ANALYTICS.md). Whose analytics they are comes only from the access token:
 // there is no seller id to send. Strict: a filter the page doesn't know is refused.
@@ -50,3 +50,53 @@ export type AnalyticsFilters = z.output<typeof analyticsRequest.query>;
 
 // top-products
 export const topProductsRequest = { query: checked(z.strictObject({ ...fields, sort: choice('sort', TOP_PRODUCT_SORTS, 'revenue') })) };
+
+// ---------- Advanced analytics ----------
+
+export const CATEGORY_SORTS = ['revenue', 'units', 'orders', 'average'] as const satisfies readonly CategorySort[];
+export const CATEGORY_LEVELS = ['main', 'exact'] as const satisfies readonly CategoryLevel[];
+export const LOCATION_LEVELS = ['division', 'district', 'city'] as const satisfies readonly LocationLevel[];
+export const LOCATION_SORTS = ['orders', 'revenue', 'customers'] as const satisfies readonly LocationSort[];
+export const EXPORT_SECTIONS = ['categories', 'busy-hours', 'locations', 'customers'] as const satisfies readonly AnalyticsExportSection[];
+
+/** A place name to filter by: letters, digits, spaces and a little punctuation. */
+const place = (name: string) =>
+  optionalInUrl(
+    z
+      .string(`${name} must be text`)
+      .trim()
+      .max(60, `${name} is too long`)
+      .regex(/^[\p{L}\p{M}\p{N} .,'’()-]+$/u, `${name} has characters a place name can't have`)
+      .optional(),
+  );
+
+const categoryFields = { sort: choice('sort', CATEGORY_SORTS, 'revenue'), level: choice('level', CATEGORY_LEVELS, 'main') };
+const locationFields = {
+  groupBy: choice('groupBy', LOCATION_LEVELS, 'district'),
+  sort: choice('sort', LOCATION_SORTS, 'orders'),
+  division: place('division'),
+  district: place('district'),
+  city: place('city'),
+};
+
+// categories
+export const categoryAnalyticsRequest = { query: checked(z.strictObject({ ...fields, ...categoryFields })) };
+// locations
+export const locationAnalyticsRequest = { query: checked(z.strictObject({ ...fields, ...locationFields, ...paging(10, 50) })) };
+// busy-hours, customer-growth: the period only (analyticsRequest).
+
+// export: one section as CSV, with that section's own filters.
+export const analyticsExportRequest = {
+  query: checked(
+    z.strictObject({
+      ...fields,
+      section: optionalInUrl(z.enum(EXPORT_SECTIONS, `section must be one of: ${EXPORT_SECTIONS.join(', ')}`)),
+      sort: optionalInUrl(z.enum([...new Set([...CATEGORY_SORTS, ...LOCATION_SORTS])] as [string, ...string[]], 'sort is not one of the choices').optional()),
+      level: categoryFields.level,
+      groupBy: locationFields.groupBy,
+      division: locationFields.division,
+      district: locationFields.district,
+      city: locationFields.city,
+    }),
+  ),
+};

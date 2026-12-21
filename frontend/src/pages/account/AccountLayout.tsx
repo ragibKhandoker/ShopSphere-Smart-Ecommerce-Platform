@@ -2,6 +2,7 @@ import {
   BadgeCheck,
   BarChart3,
   ChartNoAxesCombined,
+  ChartScatter,
   Bell,
   BellRing,
   SlidersHorizontal,
@@ -131,7 +132,8 @@ const SELLER_GROUP: { title: string; items: NavItem[] } = {
   title: 'Seller Center',
   items: [
     { to: '/seller', label: 'Shop overview', icon: Store, end: true },
-    { to: '/seller/analytics', label: 'Store analytics', icon: ChartNoAxesCombined },
+    { to: '/seller/analytics', label: 'Store analytics', icon: ChartNoAxesCombined, end: true },
+    { to: '/seller/analytics/advanced', label: 'Advanced analytics', icon: ChartScatter },
     { to: '/seller/products', label: 'My products', icon: Boxes },
     { to: '/seller/inventory-alerts', label: 'Inventory alerts', icon: TriangleAlert },
     { to: '/seller/orders', label: 'Shop orders', icon: ClipboardCheck },

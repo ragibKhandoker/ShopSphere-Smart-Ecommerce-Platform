@@ -69,6 +69,7 @@ const SellerInventoryAlerts = lazy(() => import('./pages/seller/SellerInventoryA
 const SellerInventory = lazy(() => import('./pages/seller/SellerInventory.tsx'));
 const SellerShop = lazy(() => import('./pages/seller/SellerShop.tsx'));
 const SellerAnalytics = lazy(() => import('./pages/seller/SellerAnalytics.tsx'));
+const SellerAdvancedAnalytics = lazy(() => import('./pages/seller/SellerAdvancedAnalytics.tsx'));
 const HowItWorksPage = lazy(() => import('./pages/HowItWorksPage.tsx'));
 const GuidePage = lazy(() => import('./pages/GuidePage.tsx'));
 const CookiePolicyPage = lazy(() => import('./pages/CookiePolicyPage.tsx'));
@@ -195,6 +196,7 @@ export default function App() {
               <Route path="seller" element={<SellerRoute />}>
                 <Route index element={<SellerOverview />} />
                 <Route path="analytics" element={<SellerAnalytics />} />
+                <Route path="analytics/advanced" element={<SellerAdvancedAnalytics />} />
                 <Route path="products" element={<SellerProducts />} />
                 <Route path="products/new" element={<SellerProductForm />} />
                 <Route path="products/:id/edit" element={<SellerProductForm />} />

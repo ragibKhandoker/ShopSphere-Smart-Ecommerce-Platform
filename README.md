@@ -148,6 +148,15 @@ Everything is counted on the server from the shop's own part of real orders. The
 `/admin/sellers` (0% until set), and each order keeps the rate it was placed with. Formulas, refunds and API:
 [docs/SELLER_ANALYTICS.md](docs/SELLER_ANALYTICS.md).
 
+`/seller/analytics/advanced` goes deeper:
+- **Category performance:** sales, units, orders and share for each category.
+- **Busy hours:** a Saturday-to-Friday grid of 3-hour slots, in Bangladesh time.
+- **Order locations:** orders by division, district and city, on a map with one marker per district. Customers'
+  addresses are never shown.
+- **Customer growth:** new, returning and repeat customers.
+
+Every section has a CSV export. Details: [docs/SELLER_ADVANCED_ANALYTICS.md](docs/SELLER_ADVANCED_ANALYTICS.md).
+
 ## Cancelling orders
 
 Customers, sellers and admins can cancel orders or single items, each within their own rules. Stock goes back by itself
@@ -270,6 +279,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | GET    | `/api/stores/:slug`      | A seller's public store; also `/stats`, `/products`, `/reviews`, `/follow` 🔒 and `/view`: see [docs/STORES.md](docs/STORES.md) |
 | PUT    | `/api/reviews`           | 🔒 Review a delivered product of a seller; `GET /mine`, `DELETE /:productId` |
 | GET    | `/api/seller/analytics/overview` | 🔒 Seller: own shop's figures; also `/sales`, `/orders`, `/financial-breakdown`, `/top-products`, `/recent-orders`; admins set the commission at `/api/admin/commission`: see [docs/SELLER_ANALYTICS.md](docs/SELLER_ANALYTICS.md) |
+| GET    | `/api/seller/analytics/categories` | 🔒 Seller: advanced analytics; also `/busy-hours`, `/locations`, `/customer-growth` and `/export?section=` (CSV): see [docs/SELLER_ADVANCED_ANALYTICS.md](docs/SELLER_ADVANCED_ANALYTICS.md) |
 | GET    | `/api/seller/orders`     | 🔒 Seller: own orders; also `/stats`, `/:id`, `/:id/history`, `PATCH /:id/status`, `POST /:id/cancel`: see [docs/SELLER_ORDERS.md](docs/SELLER_ORDERS.md) |
 | POST   | `/api/orders/:id/cancel` | 🔒 Customer: own order or items; also for sellers (`/api/seller/orders/:id/cancel`) and admins (`/api/admin/orders/:id/cancel`, `GET /api/admin/cancellations`): see [docs/CANCELLATIONS.md](docs/CANCELLATIONS.md) |
 | PATCH  | `/api/orders/:id/payment` | 🔒 Admin: the cash of a delivered order arrived                      |

@@ -20,6 +20,9 @@ The code:
   `utils/sellerAnalytics.ts` and `styles/seller-analytics.css`.
 - Tests: `backend/test/sellerAnalytics.test.ts`.
 
+Categories, busy hours, order locations and customer growth are on a second page, `/seller/analytics/advanced`. See
+[SELLER_ADVANCED_ANALYTICS.md](SELLER_ADVANCED_ANALYTICS.md).
+
 ## Platform commission
 
 ShopSphere had no commission before this feature, so there was no rate to read. Now:

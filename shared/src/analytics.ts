@@ -187,3 +187,163 @@ export interface UpdateSellerCommissionRequest {
 }
 
 export type SellerCommissionResponse = ApiOk<{ message: string; sellerId: string; rate: number | null; effectiveRate: number }>;
+
+// ---------- Advanced analytics (/seller/analytics/advanced) ----------
+
+export type CategorySort = 'revenue' | 'units' | 'orders' | 'average';
+/** main: each product counted under its top-level category; exact: under the category it is listed in. */
+export type CategoryLevel = 'main' | 'exact';
+
+export interface CategoryPerformance {
+  /** null: products that are no longer in the shop, or have no category. */
+  categoryId: string | null;
+  name: string;
+  /** From the top-level category down to this one. */
+  path: string[];
+  /** The shop's products in this category now (archived ones left out). */
+  products: number;
+  /** Of them (or of products since removed), how many sold in the period. */
+  productsSold: number;
+  unitsSold: number;
+  /** Orders with at least one of these products: an order with two products of the category counts once. */
+  orders: number;
+  /** Paid for and kept, at the price sold, before coupons. */
+  revenue: number;
+  /** % of the shop's product sales in the period. */
+  share: number;
+  /** revenue / products; null with no products listed. */
+  averagePerProduct: number | null;
+}
+
+export interface CategoryAnalytics {
+  period: AnalyticsPeriod;
+  sort: CategorySort;
+  level: CategoryLevel;
+  categories: CategoryPerformance[];
+  totals: { revenue: number; unitsSold: number; orders: number; products: number };
+}
+
+/** Rows Saturday → Friday, columns 3-hour slots from 12 AM. */
+export interface BusyHourCell {
+  orders: number;
+  /** Seller revenue of those orders that have been paid. */
+  sales: number;
+}
+
+export interface BusyHours {
+  period: AnalyticsPeriod;
+  timezone: string;
+  /** Saturday first, as the week is laid out in Bangladesh. */
+  days: string[];
+  /** Start hour of each slot: 0, 3, … 21. */
+  slots: number[];
+  /** cells[day][slot] */
+  cells: BusyHourCell[][];
+  totals: BusyHourCell;
+  insights: {
+    /** Index into days; null without orders. */
+    busiestDay: number | null;
+    quietestDay: number | null;
+    /** Index into slots. */
+    busiestSlot: number | null;
+    peak: { day: number; slot: number; orders: number } | null;
+    /** Orders / hours in the period. */
+    averagePerHour: number;
+  };
+}
+
+export type LocationLevel = 'division' | 'district' | 'city';
+export type LocationSort = 'orders' | 'revenue' | 'customers';
+
+export interface LocationRow {
+  key: string;
+  label: string;
+  division: string | null;
+  district: string | null;
+  city: string | null;
+  country: string;
+  orders: number;
+  customers: number;
+  revenue: number;
+  share: number;
+}
+
+/** One district on the map: at its headquarters town, never a customer's address. */
+export interface LocationPoint {
+  district: string;
+  division: string;
+  lat: number;
+  lng: number;
+  orders: number;
+  customers: number;
+  revenue: number;
+}
+
+export interface LocationAnalytics {
+  period: AnalyticsPeriod;
+  groupBy: LocationLevel;
+  sort: LocationSort;
+  filters: { division: string | null; district: string | null; city: string | null };
+  summary: {
+    orders: number;
+    revenue: number;
+    customers: number;
+    locations: number;
+    mostActiveCity: string | null;
+    mostActiveDistrict: string | null;
+    /** Orders whose address names no recognised Bangladesh district: in the table, not on the map. */
+    unmappedOrders: number;
+  };
+  rows: LocationRow[];
+  page: number;
+  pages: number;
+  total: number;
+  points: LocationPoint[];
+  options: { divisions: string[]; districts: { name: string; division: string }[]; cities: string[] };
+}
+
+export interface CustomerGrowthPoint {
+  start: IsoDate;
+  end: IsoDate;
+  newCustomers: number;
+  returningCustomers: number;
+  /** All the shop's customers so far, at the end of the bucket. */
+  totalCustomers: number;
+}
+
+export interface RepeatCustomer {
+  /** "Customer 4F2A9C": the same customer always gets the same label in this shop, and it names nobody. */
+  label: string;
+  orders: number;
+  revenue: number;
+}
+
+export interface CustomerGrowth {
+  period: AnalyticsPeriod;
+  unit: BucketUnit;
+  summary: {
+    /** Customers who have ever bought from the shop, up to the end of the period. */
+    totalCustomers: number;
+    /** Who bought in the period. */
+    activeCustomers: number;
+    newCustomers: number;
+    returningCustomers: number;
+    previousCustomers: number;
+    /** Change in active customers against the previous period; null when it had none. */
+    growthRate: Change;
+    /** % of active customers with 2+ orders in the period; null without customers. */
+    repeatPurchaseRate: number | null;
+    multiOrderCustomers: number;
+    averageOrdersPerCustomer: number;
+    averageRevenuePerCustomer: number;
+  };
+  points: CustomerGrowthPoint[];
+  topRepeatCustomers: RepeatCustomer[];
+}
+
+export type AnalyticsExportSection = 'categories' | 'busy-hours' | 'locations' | 'customers';
+
+export type CategoryAnalyticsResponse = ApiOk<{ analytics: CategoryAnalytics }>;
+export type BusyHoursResponse = ApiOk<{ analytics: BusyHours }>;
+export type LocationAnalyticsResponse = ApiOk<{ analytics: LocationAnalytics }>;
+export type CustomerGrowthResponse = ApiOk<{ analytics: CustomerGrowth }>;

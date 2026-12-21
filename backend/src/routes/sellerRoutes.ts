@@ -27,7 +27,7 @@ import {
   updateSellerOrder,
 } from '../controllers/sellerOrderController.ts';
 import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
-import { sellerOrderLimiter, shopWriteLimiter, stockThresholdLimiter } from '../middleware/rateLimitMiddleware.ts';
+import { analyticsExportLimiter, sellerAnalyticsLimiter, sellerOrderLimiter, shopWriteLimiter, stockThresholdLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { requireApprovedSeller } from '../middleware/sellerMiddleware.ts';
 import { shopPhotoUpload } from '../middleware/uploadMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
@@ -54,10 +54,21 @@ import {
   getAnalyticsOrders,
   getAnalyticsOverview,
   getAnalyticsRecentOrders,
+  getAnalyticsBusyHours,
+  getAnalyticsCategories,
+  getAnalyticsCustomerGrowth,
+  getAnalyticsLocations,
+  exportAnalytics,
   getAnalyticsSales,
   getAnalyticsTopProducts,
 } from '../controllers/sellerAnalyticsController.ts';
-import { analyticsRequest, topProductsRequest } from '../validators/sellerAnalyticsValidator.ts';
+import {
+  analyticsExportRequest,
+  analyticsRequest,
+  categoryAnalyticsRequest,
+  locationAnalyticsRequest,
+  topProductsRequest,
+} from '../validators/sellerAnalyticsValidator.ts';
 
 // Seller Center API: signed-in sellers only (pending ones too, so they can see their status).
 // Adding / editing products goes through /api/products, which also requires an approved shop.
@@ -98,12 +109,19 @@ router.patch('/orders/:id/status', sellerOrderLimiter, validateRequest(updateSel
 router.post('/orders/:id/cancel', sellerOrderLimiter, validateRequest(cancelSellerOrderRequest), cancelMyPart);
 router.post('/orders/:id/cancellation-request', sellerOrderLimiter, validateRequest(answerCancelRequestRequest), answerMyCancelRequest);
 // Store analytics (docs/SELLER_ANALYTICS.md): always the signed-in seller's own shop.
+router.use('/analytics', sellerAnalyticsLimiter);
 router.get('/analytics/overview', validateRequest(analyticsRequest), getAnalyticsOverview);
 router.get('/analytics/sales', validateRequest(analyticsRequest), getAnalyticsSales);
 router.get('/analytics/orders', validateRequest(analyticsRequest), getAnalyticsOrders);
 router.get('/analytics/financial-breakdown', validateRequest(analyticsRequest), getAnalyticsFinancials);
 router.get('/analytics/top-products', validateRequest(topProductsRequest), getAnalyticsTopProducts);
 router.get('/analytics/recent-orders', validateRequest(analyticsRequest), getAnalyticsRecentOrders);
+// Advanced analytics: categories, busy hours, order locations, customer growth, and CSV downloads of them.
+router.get('/analytics/categories', validateRequest(categoryAnalyticsRequest), getAnalyticsCategories);
+router.get('/analytics/busy-hours', validateRequest(analyticsRequest), getAnalyticsBusyHours);
+router.get('/analytics/locations', validateRequest(locationAnalyticsRequest), getAnalyticsLocations);
+router.get('/analytics/customer-growth', validateRequest(analyticsRequest), getAnalyticsCustomerGrowth);
+router.get('/analytics/export', analyticsExportLimiter, validateRequest(analyticsExportRequest), exportAnalytics);
 router.get('/order-notes', validateRequest(listSellerNotesRequest), getSellerOrderNotes);
 router.get('/inventory/transactions', validateRequest(listInventoryTransactionsRequest), getMyInventoryTransactions);
 
