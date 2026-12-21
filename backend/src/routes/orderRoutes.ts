@@ -8,10 +8,12 @@ import {
   placeOrder,
   updateOrderStatus,
 } from '../controllers/orderController.ts';
+import { createReturn } from '../controllers/returnController.ts';
 import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
 import { orderCancelLimiter, orderPlaceLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
 import { askToCancelRequest, cancelOrderRequest, myCancellationsRequest } from '../validators/cancellationValidator.ts';
+import { requestReturnRequest } from '../validators/returnValidator.ts';
 import {
   confirmPaymentRequest,
   listOrdersRequest,
@@ -38,6 +40,8 @@ router.get('/:id', validateRequest(orderRequest), getOrderById);
 router.post('/:id/cancel', orderCancelLimiter, validateRequest(cancelOrderRequest), cancelOrder);
 router.post('/:id/cancellation-requests', orderCancelLimiter, validateRequest(askToCancelRequest), requestCancellation);
 router.get('/:id/cancellation-history', validateRequest(orderRequest), getCancellationHistory);
+// Returning delivered items (docs/RETURNS.md): the customer's own orders only.
+router.post('/:id/returns', orderCancelLimiter, validateRequest(requestReturnRequest), createReturn);
 router.patch('/:id/status', authorize('admin'), validateRequest(updateOrderStatusRequest), updateOrderStatus);
 router.patch('/:id/payment', authorize('admin'), validateRequest(confirmPaymentRequest), confirmPayment);
 

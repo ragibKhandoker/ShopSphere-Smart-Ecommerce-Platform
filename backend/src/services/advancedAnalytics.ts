@@ -14,7 +14,7 @@ import type {
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import Category from '../models/Category.js';
-import Order from '../models/Order.ts';
+import Order, { unitsLeft } from '../models/Order.ts';
 import Product from '../models/Product.js';
 import type { BeforeJson } from '../utils/apiResponse.ts';
 import { BD_DISTRICTS, districtOf, isBangladesh, placeKey, type District } from '../utils/bdGeography.ts';
@@ -67,7 +67,7 @@ export const categoriesOf = async (me: Id, w: Window, sort: CategorySort, level:
         { $match: { paidOn: inWindow(w), 'part.status': { $nin: UNDONE } } },
         { $unwind: '$items' },
         { $match: { 'items.seller': me } },
-        { $addFields: { kept: { $max: [0, { $subtract: ['$items.quantity', { $ifNull: ['$items.cancelledQuantity', 0] }] }] } } },
+        { $addFields: { kept: { $max: [0, unitsLeft('$items')] } } },
         { $match: { kept: { $gt: 0 } } },
         // One row per product, with the orders it was in.
         { $group: { _id: '$items.product', unitsSold: { $sum: '$kept' }, revenue: { $sum: { $multiply: ['$items.price', '$kept'] } }, orderIds: { $addToSet: '$_id' } } },
@@ -145,7 +145,7 @@ export const categoriesOf = async (me: Id, w: Window, sort: CategorySort, level:
     { $match: currentPaid(me, w) },
     { $project: { paidOn: PAID_ON, part: { $first: mine(me, '$fulfillments') }, lines: mine(me, '$items') } },
     { $match: { paidOn: inWindow(w), 'part.status': { $nin: UNDONE } } },
-    { $match: { $expr: { $anyElementTrue: [{ $map: { input: '$lines', in: { $gt: ['$$this.quantity', { $ifNull: ['$$this.cancelledQuantity', 0] }] } } }] } } },
+    { $match: { $expr: { $anyElementTrue: [{ $map: { input: '$lines', in: { $gt: [unitsLeft('$$this'), 0] } } }] } } },
     { $count: 'n' },
   ]);
   return {

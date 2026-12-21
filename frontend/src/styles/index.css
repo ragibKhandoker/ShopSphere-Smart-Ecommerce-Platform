@@ -14,6 +14,7 @@
 @import './seller.css';
 @import './seller-orders.css';
 @import './cancellations.css';
+@import './returns.css';
 @import './admin-products.css';
 @import './product-page.css';
 @import './recommendations.css';
@@ -29,6 +30,7 @@
 @import './push-notifications.css';
 @import './seller-analytics.css';
 @import './advanced-analytics.css';
+@import './performance-analytics.css';
 @import './coupons.css';
 @import './referrals.css';
 @import './guides.css';

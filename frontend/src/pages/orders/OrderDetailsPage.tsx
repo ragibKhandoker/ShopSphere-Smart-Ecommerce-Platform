@@ -7,6 +7,7 @@ import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.
 import CancelOutcome from '../../components/orders/CancelOutcome.tsx';
 import CancellationHistory from '../../components/orders/CancellationHistory.tsx';
 import CustomerCancel from '../../components/orders/CustomerCancel.tsx';
+import CustomerReturn from '../../components/orders/CustomerReturn.tsx';
 import FulfillmentBadge from '../../components/orders/FulfillmentBadge.tsx';
 import FulfillmentTimeline from '../../components/orders/FulfillmentTimeline.tsx';
 import ItemReview from '../../components/orders/ItemReview.tsx';
@@ -15,6 +16,7 @@ import OrderPackages from '../../components/orders/OrderPackages.tsx';
 import OrderStatusBadge from '../../components/orders/OrderStatusBadge.tsx';
 import OrderTimeline from '../../components/orders/OrderTimeline.tsx';
 import PartlyCancelled from '../../components/orders/PartlyCancelled.tsx';
+import ReturnHistory from '../../components/orders/ReturnHistory.tsx';
 import ShipmentInfo from '../../components/orders/ShipmentInfo.tsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useNotifications } from '../../context/NotificationContext.tsx';
@@ -244,6 +246,7 @@ export default function OrderDetailsPage() {
           )}
           {shipment && <ShipmentInfo shipment={shipment} showEstimate={onlyPart ? isOnTheWay(onlyPart.status) : !final} />}
           {isMine && <CustomerCancel key={order.id} order={order} startOpen={startCancel} onSaved={setOrder} onStale={() => load(true)} />}
+          {isMine && <CustomerReturn key={`return-${order.id}`} order={order} onSaved={setOrder} onStale={() => load(true)} />}
           {error && (
             <p className="form-alert" role="alert">
               <AlertCircle size={18} /> Couldn’t check for updates: {error}
@@ -254,6 +257,7 @@ export default function OrderDetailsPage() {
 
       {parts.length > 1 && <OrderPackages order={order} />}
       <CancellationHistory cancellations={order.cancellations} viewer={isMine ? 'customer' : 'admin'} />
+      <ReturnHistory returns={order.returns ?? []} viewer={isMine ? 'customer' : 'admin'} />
 
       <div className="order-detail-grid">
         <AccountPanel id="items" title={`Items (${count})`}>
@@ -276,6 +280,9 @@ export default function OrderDetailsPage() {
                   )}
                   {item.cancelledQuantity > 0 && (
                     <em className="cancelled-note">{item.cancelledQuantity === item.quantity ? 'Cancelled' : `${item.cancelledQuantity} of ${item.quantity} cancelled`}</em>
+                  )}
+                  {item.returnedQuantity > 0 && (
+                    <em className="cancelled-note returned-note">{item.returnedQuantity === item.quantity - item.cancelledQuantity ? 'Returned' : `${item.returnedQuantity} returned`}</em>
                   )}
                   {reviews && canReview(item) && <ItemReview item={item} review={reviews.get(item.product)} onChange={changeReview} />}
                 </div>
@@ -319,7 +326,13 @@ export default function OrderDetailsPage() {
               </div>
               {order.refundAmount > 0 && (
                 <div>
-                  <dt>Refund for cancelled items</dt>
+                  <dt>
+                    {order.returns?.some((r) => r.refund)
+                      ? order.cancellations.some((c) => c.refund)
+                        ? 'Refund for cancelled and returned items'
+                        : 'Refund for returned items'
+                      : 'Refund for cancelled items'}
+                  </dt>
                   <dd>−{formatPrice(order.refundAmount)}</dd>
                 </div>
               )}

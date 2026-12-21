@@ -341,7 +341,16 @@ export interface CustomerGrowth {
   topRepeatCustomers: RepeatCustomer[];
 }
 
-export type AnalyticsExportSection = 'categories' | 'busy-hours' | 'locations' | 'customers';
+export type AnalyticsExportSection =
+  | 'categories'
+  | 'busy-hours'
+  | 'locations'
+  | 'customers'
+  | 'best-sellers'
+  | 'top-sellers'
+  | 'cancellations'
+  | 'returns'
+  | 'promotions';
 
 export type CategoryAnalyticsResponse = ApiOk<{ analytics: CategoryAnalytics }>;
 export type BusyHoursResponse = ApiOk<{ analytics: BusyHours }>;

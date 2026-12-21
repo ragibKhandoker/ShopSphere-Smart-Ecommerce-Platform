@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import { answerMyCancelRequest, cancelMyPart, getMyInventoryTransactions } from '../controllers/cancellationController.ts';
+import { answerMyReturn } from '../controllers/returnController.ts';
+import { answerReturnRequest } from '../validators/returnValidator.ts';
 import {
   getAlertProducts,
   getInventoryAlert,
@@ -59,13 +61,25 @@ import {
   getAnalyticsCustomerGrowth,
   getAnalyticsLocations,
   exportAnalytics,
+  getBestSellers,
+  getCancellationAnalytics,
+  getProductTrends,
+  getPromotionAnalytics,
+  getReturnAnalytics,
+  getTopSellers,
   getAnalyticsSales,
   getAnalyticsTopProducts,
 } from '../controllers/sellerAnalyticsController.ts';
 import {
   analyticsExportRequest,
   analyticsRequest,
+  bestSellersRequest,
+  cancellationAnalyticsRequest,
   categoryAnalyticsRequest,
+  productTrendsRequest,
+  promotionAnalyticsRequest,
+  returnAnalyticsRequest,
+  topSellersRequest,
   locationAnalyticsRequest,
   topProductsRequest,
 } from '../validators/sellerAnalyticsValidator.ts';
@@ -108,6 +122,8 @@ router.get('/orders/:id/history', validateRequest(sellerOrderRequest), getSeller
 router.patch('/orders/:id/status', sellerOrderLimiter, validateRequest(updateSellerOrderRequest), updateSellerOrder);
 router.post('/orders/:id/cancel', sellerOrderLimiter, validateRequest(cancelSellerOrderRequest), cancelMyPart);
 router.post('/orders/:id/cancellation-request', sellerOrderLimiter, validateRequest(answerCancelRequestRequest), answerMyCancelRequest);
+// Returns of their own package only (docs/RETURNS.md).
+router.patch('/orders/:id/returns/:returnId', sellerOrderLimiter, validateRequest(answerReturnRequest), answerMyReturn);
 // Store analytics (docs/SELLER_ANALYTICS.md): always the signed-in seller's own shop.
 router.use('/analytics', sellerAnalyticsLimiter);
 router.get('/analytics/overview', validateRequest(analyticsRequest), getAnalyticsOverview);
@@ -121,6 +137,13 @@ router.get('/analytics/categories', validateRequest(categoryAnalyticsRequest), g
 router.get('/analytics/busy-hours', validateRequest(analyticsRequest), getAnalyticsBusyHours);
 router.get('/analytics/locations', validateRequest(locationAnalyticsRequest), getAnalyticsLocations);
 router.get('/analytics/customer-growth', validateRequest(analyticsRequest), getAnalyticsCustomerGrowth);
+// Performance (docs/SELLER_PERFORMANCE_ANALYTICS.md): best and top sellers, cancellations, returns, promotions.
+router.get('/analytics/best-sellers', validateRequest(bestSellersRequest), getBestSellers);
+router.get('/analytics/top-sellers', validateRequest(topSellersRequest), getTopSellers);
+router.get('/analytics/product-trends', validateRequest(productTrendsRequest), getProductTrends);
+router.get('/analytics/cancellations', validateRequest(cancellationAnalyticsRequest), getCancellationAnalytics);
+router.get('/analytics/returns', validateRequest(returnAnalyticsRequest), getReturnAnalytics);
+router.get('/analytics/promotions', validateRequest(promotionAnalyticsRequest), getPromotionAnalytics);
 router.get('/analytics/export', analyticsExportLimiter, validateRequest(analyticsExportRequest), exportAnalytics);
 router.get('/order-notes', validateRequest(listSellerNotesRequest), getSellerOrderNotes);
 router.get('/inventory/transactions', validateRequest(listInventoryTransactionsRequest), getMyInventoryTransactions);

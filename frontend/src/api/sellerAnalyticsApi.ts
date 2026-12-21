@@ -3,6 +3,17 @@
 import type {
   AnalyticsExportSection,
   AnalyticsOverviewResponse,
+  BestSellerSort,
+  BestSellersResponse,
+  CancelInitiator,
+  CancellationAnalyticsResponse,
+  ProductTrendsResponse,
+  PromotionAnalyticsResponse,
+  PromotionFilter,
+  ReturnAnalyticsResponse,
+  ReturnStatus,
+  TopSellerSort,
+  TopSellersResponse,
   BusyHoursResponse,
   CategoryAnalyticsResponse,
   CategoryLevel,
@@ -47,6 +58,19 @@ export const sellerAnalyticsApi = {
   locations: (query: AnalyticsQuery, f: LocationFilters) =>
     request<LocationAnalyticsResponse>(`/seller/analytics/locations?${qs(query, { ...f, page: String(f.page) })}`),
   customerGrowth: (query: AnalyticsQuery) => request<CustomerGrowthResponse>(`/seller/analytics/customer-growth?${qs(query)}`),
+
+  // Performance analytics (/seller/analytics/performance)
+  bestSellers: (query: AnalyticsQuery, f: RankingFilters<BestSellerSort>) =>
+    request<BestSellersResponse>(`/seller/analytics/best-sellers?${qs(query, { ...f, page: String(f.page), limit: String(f.limit) })}`),
+  topSellers: (query: AnalyticsQuery, f: RankingFilters<TopSellerSort>) =>
+    request<TopSellersResponse>(`/seller/analytics/top-sellers?${qs(query, { ...f, page: String(f.page), limit: String(f.limit) })}`),
+  /** Up to five of the shop's own products, bucket by bucket. */
+  productTrends: (query: AnalyticsQuery, products: string[]) =>
+    request<ProductTrendsResponse>(`/seller/analytics/product-trends?${qs(query, { products: products.join(',') })}`),
+  cancellations: (query: AnalyticsQuery, f: CancellationFilters) => request<CancellationAnalyticsResponse>(`/seller/analytics/cancellations?${qs(query, { ...f })}`),
+  returns: (query: AnalyticsQuery, f: ReturnFilters) => request<ReturnAnalyticsResponse>(`/seller/analytics/returns?${qs(query, { ...f })}`),
+  promotions: (query: AnalyticsQuery, type: PromotionFilter) => request<PromotionAnalyticsResponse>(`/seller/analytics/promotions?${qs(query, { type })}`),
+
   /** One section as a CSV file, with that section's own filters. */
   export: (query: AnalyticsQuery, section: AnalyticsExportSection, extra: Record<string, string | undefined> = {}) =>
     requestFile(`/seller/analytics/export?${qs(query, { section, ...extra })}`),
@@ -59,4 +83,21 @@ export interface LocationFilters {
   district?: string;
   city?: string;
   page: number;
+}
+
+export interface RankingFilters<S extends string> {
+  sort: S;
+  category?: string;
+  page: number;
+  limit: number;
+}
+export interface CancellationFilters {
+  by?: CancelInitiator;
+  product?: string;
+  category?: string;
+}
+export interface ReturnFilters {
+  status?: ReturnStatus;
+  product?: string;
+  category?: string;
 }

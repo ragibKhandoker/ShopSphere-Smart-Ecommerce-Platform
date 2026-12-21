@@ -7,6 +7,9 @@ import Order, {
   type CancelRequestRecord,
   type FulfillmentEvent,
   type OrderEvent,
+  RETURN_REASON_LABELS,
+  type ReturnDoc,
+  type ReturnNoticeEvent,
 } from '../models/Order.ts';
 import User from '../models/User.js';
 import type { EmailData, EmailTemplate } from '../views/emails/index.ts';
@@ -17,6 +20,11 @@ import {
   adminDeliveryFailedNotice,
   adminNewOrderNotice,
   adminPaidNotice,
+  adminReturnRefundNotice,
+  returnAnswerNotice,
+  returnRequestedNotice,
+  returnSentNotice,
+  type ReturnNoticeData,
   cancellationNotice,
   cancelRequestSentNotice,
   newOrderNotice,
@@ -83,7 +91,8 @@ interface OrderDoc {
     cancelRequest?: CancelRequestRecord;
   }[];
   cancellations?: CancellationDoc[];
-  pendingEmails?: (OrderEvent | FulfillmentEvent | CancellationEvent)[];
+  returns?: ReturnDoc[];
+  pendingEmails?: (OrderEvent | FulfillmentEvent | CancellationEvent | ReturnNoticeEvent)[];
 }
 
 const TEMPLATES: Record<OrderEvent, EmailTemplate> = {
@@ -256,6 +265,44 @@ const cancellationMails = (order: OrderDoc, kind: string, id: string): Cancellat
 
 const CANCELLATION_EVENTS = ['cancellation', 'refunded', 'cancel_asked', 'cancel_declined'];
 
+// ---------- Returns ----------
+
+const RETURN_EVENTS = ['return_requested', 'return_approved', 'return_rejected', 'return_completed', 'return_refunded'];
+
+const returnReasonText = (r: ReturnDoc) => {
+  const label = RETURN_REASON_LABELS[r.reason] ?? r.reason;
+  if (!r.description) return label;
+  return r.reason === 'other' ? r.description : `${label}: ${r.description}`;
+};
+
+/**
+ * In-app notifications about a return: the seller of the package (or the admins, for ShopSphere's own products)
+ * hears about a request, the customer about every answer, the admins about a refund to send.
+ * false when one couldn't be saved: the event is tried again.
+ */
+const returnNotices = async (order: OrderDoc, kind: string, id: string, key: string) => {
+  const r = order.returns?.find((x) => String(x._id) === id);
+  if (!r) return true;
+  const part = order.fulfillments.find((f) => f._id.equals(r.fulfillment));
+  const data: ReturnNoticeData = {
+    orderId: String(order._id),
+    orderNumber: order.orderNumber,
+    items: r.items.map(({ title, image = '', price, quantity }) => ({ title, image, price, quantity })),
+    shopName: part?.shopName ?? '',
+    reason: returnReasonText(r),
+    note: r.history.at(-1)?.note ?? '',
+    refund: r.refund?.amount ?? r.amount ?? 0,
+  };
+  if (kind === 'return_requested') {
+    const toShop = r.seller ? await notify(r.seller, key, returnRequestedNotice(data, 'seller')) : await toAdmins(key, returnRequestedNotice(data, 'admin'));
+    return (await notify(order.user, key, returnSentNotice(data))) && toShop;
+  }
+  const status = kind.slice('return_'.length) as 'approved' | 'rejected' | 'completed' | 'refunded';
+  const customer = await notify(order.user, key, returnAnswerNotice(data, status));
+  if (status === 'completed' && r.refund) return (await toAdmins(key, adminReturnRefundNotice(data))) && customer;
+  return customer;
+};
+
 // ---------- Admins, and the customer's copy of a request ----------
 
 /** Every admin account that can sign in. */
@@ -326,7 +373,10 @@ export const queueOrderEmails = async (orderId: mongoose.Types.ObjectId | string
       const [kind, id] = event.split(':');
       // Not reviewed: the events stay, so it is tried again with them.
       let done = true;
-      if (CANCELLATION_EVENTS.includes(kind)) {
+      if (RETURN_EVENTS.includes(kind)) {
+        // A deleted account has nobody to tell.
+        if (user) done = await returnNotices(order, kind, id, key);
+      } else if (CANCELLATION_EVENTS.includes(kind)) {
         for (const { seller, data } of cancellationMails(order, kind, id)) {
           const person = seller ? await accountOf(seller) : user;
           const saved =

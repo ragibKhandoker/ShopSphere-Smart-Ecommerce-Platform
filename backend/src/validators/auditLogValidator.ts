@@ -45,6 +45,7 @@ const ACTIONS: Record<AuditAction, true> = {
   'order.status_updated': true,
   'order.cancelled': true,
   'order.payment_updated': true,
+  'order.return_updated': true,
   'seller.applied': true,
   'seller.reviewed': true,
   'seller.shop_updated': true,

@@ -3,14 +3,18 @@
 import type {
   AdminAnswerCancelRequest,
   AdminCancelOrderRequest,
+  AnswerReturnRequest,
   CancellationListResponse,
   CancellationQuery,
   CancelRequestListResponse,
   CancelRequestQuery,
   InventoryTransactionListResponse,
   InventoryTransactionQuery,
+  ReturnListResponse,
+  ReturnQuery,
   SaveOrderResponse,
   UpdateRefundRequest,
+  UpdateReturnRefundRequest,
 } from '@shopsphere/shared';
 import { request, send } from './client.ts';
 
@@ -33,6 +37,13 @@ export const cancellationApi = {
 
   updateRefund: (id: string, cancellationId: string, data: UpdateRefundRequest) =>
     send<SaveOrderResponse>('PATCH', `${order(id)}/cancellations/${encodeURIComponent(cancellationId)}/refund`, data),
+
+  // Returns of delivered items (docs/RETURNS.md): for ShopSphere's own packages, or to step in for a shop.
+  answerReturn: (id: string, returnId: string, data: AnswerReturnRequest) =>
+    send<SaveOrderResponse>('PATCH', `${order(id)}/returns/${encodeURIComponent(returnId)}`, data),
+  updateReturnRefund: (id: string, returnId: string, data: UpdateReturnRefundRequest) =>
+    send<SaveOrderResponse>('PATCH', `${order(id)}/returns/${encodeURIComponent(returnId)}/refund`, data),
+  returns: (params: ReturnQuery) => request<ReturnListResponse>(`/admin/returns${query(params)}`),
 
   list: (params: CancellationQuery) => request<CancellationListResponse>(`/admin/cancellations${query(params)}`),
 

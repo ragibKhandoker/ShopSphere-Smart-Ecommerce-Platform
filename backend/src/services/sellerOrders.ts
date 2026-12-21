@@ -12,7 +12,7 @@ import type {
   UpdateSellerOrderRequest,
 } from '@shopsphere/shared';
 import mongoose from 'mongoose';
-import Order, { publicCancellation, publicCancelRequest, SELLER_CAN_CANCEL, SELLER_NEXT, unitsLeft, type CancellationDoc } from '../models/Order.ts';
+import Order, { publicCancellation, publicCancelRequest, publicReturn, SELLER_CAN_CANCEL, SELLER_NEXT, unitsLeft, type CancellationDoc, type ReturnDoc } from '../models/Order.ts';
 import Product from '../models/Product.js';
 import User from '../models/User.js';
 import type { BeforeJson } from '../utils/apiResponse.ts';
@@ -43,9 +43,10 @@ interface OrderDoc {
   paidAt?: Date;
   user?: { name?: string; avatar?: string; email?: string } | null;
   shippingAddress: { fullName: string; phone: string; street: string; city: string; state: string; postalCode: string; country: string };
-  items: { product: Id; title: string; image: string; price: number; quantity: number; cancelledQuantity?: number; seller?: Id }[];
+  items: { product: Id; title: string; image: string; price: number; quantity: number; cancelledQuantity?: number; returnedQuantity?: number; seller?: Id }[];
   fulfillments: FulfillmentRecord[];
   cancellations?: CancellationDoc[];
+  returns?: ReturnDoc[];
   sellerNote?: string | null;
 }
 
@@ -86,6 +87,7 @@ const sellerOrder = (order: OrderDoc, part: FulfillmentRecord, me: Id): BeforeJs
       price: i.price,
       quantity: i.quantity,
       cancelledQuantity: part.status === 'cancelled' ? i.quantity : (i.cancelledQuantity ?? 0),
+      returnedQuantity: i.returnedQuantity ?? 0,
     })),
   subtotal: part.subtotal,
 });
@@ -127,6 +129,13 @@ const sellerOrderDetails = async (order: OrderDoc, part: FulfillmentRecord, me: 
     cancellation: cancelled ? { reason: part.cancelReason ?? '', by: cancelled.role, at: cancelled.at } : null,
     cancellations: cancellationsOf(order, me),
     cancelRequest: part.cancelRequest ? publicCancelRequest(part.cancelRequest) : null,
+    // Only their own package's returns; what ShopSphere sends back is shown as a status only.
+    returns: (order.returns ?? [])
+      .filter((r) => r.fulfillment.equals(part._id))
+      .map((r) => {
+        const { refund, ...rest } = publicReturn(r, part.shopName);
+        return { ...rest, refundStatus: refund?.status ?? null };
+      }),
     history: historyOf(part),
   };
 };

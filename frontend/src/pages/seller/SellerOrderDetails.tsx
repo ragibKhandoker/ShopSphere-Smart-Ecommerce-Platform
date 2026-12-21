@@ -11,7 +11,10 @@ import FulfillmentTimeline from '../../components/orders/FulfillmentTimeline.tsx
 import ItemPhoto from '../../components/orders/ItemPhoto.tsx';
 import OrderNote from '../../components/orders/OrderNote.tsx';
 import PaymentPill from '../../components/orders/PaymentPill.tsx';
+import ReturnActions from '../../components/orders/ReturnActions.tsx';
+import ReturnHistory from '../../components/orders/ReturnHistory.tsx';
 import ShipmentInfo from '../../components/orders/ShipmentInfo.tsx';
+import { useShop } from '../../context/ShopContext.tsx';
 import useSellerOrderActions from '../../hooks/useSellerOrderActions.tsx';
 import type { SellerOrderDetails as Details, SellerOrderEvent } from '../../types/seller.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
@@ -84,6 +87,7 @@ export default function SellerOrderDetails() {
   }, [order]);
 
   const { startUpdate, startCancel, startAnswer, dialogs } = useSellerOrderActions(setOrder, load);
+  const { notify } = useShop();
 
   // Back to the list as it was filtered, when the visitor came from there.
   const goBack = (e: React.MouseEvent) => {
@@ -225,6 +229,7 @@ export default function SellerOrderDetails() {
                     {item.cancelledQuantity > 0 && (
                       <em className="cancelled-note">{item.cancelledQuantity === item.quantity ? 'Cancelled' : `${item.cancelledQuantity} of ${item.quantity} cancelled`}</em>
                     )}
+                    {item.returnedQuantity > 0 && <em className="cancelled-note returned-note">{item.returnedQuantity} returned</em>}
                   </div>
                   <strong className="order-item__total">{formatPrice(item.price * unitsOf(item))}</strong>
                 </li>
@@ -236,6 +241,20 @@ export default function SellerOrderDetails() {
             </p>
           </AccountPanel>
           <CancellationHistory cancellations={order.cancellations} viewer="seller" />
+          <ReturnHistory
+            returns={order.returns ?? []}
+            viewer="seller"
+            actions={(r) => (
+              <ReturnActions
+                r={r}
+                answer={async (input) => {
+                  const res = await sellerApi.answerReturn(order.id, r.id, input);
+                  setOrder(res.order);
+                  notify(res.message, { title: 'Return updated' });
+                }}
+              />
+            )}
+          />
           <AccountPanel title="Status history" description="Every change, newest first.">
             <History history={order.history} />
           </AccountPanel>

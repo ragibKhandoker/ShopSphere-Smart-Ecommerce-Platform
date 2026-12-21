@@ -1,6 +1,7 @@
 // The Seller Center (/api/seller) and the admin's seller review (/api/admin/sellers).
 import type { ApiOk, FilterOptions, IsoDate, PageOptions, PaginatedResponse } from './common.ts';
 import type { CancelRequest, Cancellation, RefundStatus } from './cancellation.ts';
+import type { SellerReturn } from './returns.ts';
 import type { FulfillmentStatus, PaymentMethod, PaymentStatus, Shipment } from './order.ts';
 import type { SellerProduct } from './product.ts';
 import type { StoreStats } from './store.ts';
@@ -17,6 +18,8 @@ export interface SellerOrderItem {
   quantity: number;
   /** How many of those were cancelled; all of them when the order is. */
   cancelledQuantity: number;
+  /** How many came back in completed returns. */
+  returnedQuantity: number;
 }
 
 /** A cancellation as a seller sees it: only their own items. What the customer gets back is ShopSphere's affair. */
@@ -87,6 +90,8 @@ export interface SellerOrderDetails extends SellerOrder {
   /** Everything that was cancelled, oldest first. */
   cancellations: SellerCancellation[];
   cancelRequest: CancelRequest | null;
+  /** Returns of this seller's package, oldest first (docs/RETURNS.md). */
+  returns: SellerReturn[];
   /** Oldest first. */
   history: SellerOrderEvent[];
 }

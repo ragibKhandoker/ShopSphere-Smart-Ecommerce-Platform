@@ -11,8 +11,8 @@ const CHOICES: Record<RefundInput['status'], { label: string; explain: string }>
 };
 
 interface RefundDialogProps {
-  /** null keeps it closed. Give it a new `key` each time it opens. */
-  record: CancellationRecord | null;
+  /** A cancellation or a return with its refund. null keeps it closed. Give it a new `key` each time it opens. */
+  record: (Pick<CancellationRecord, 'refund' | 'customerName'> & { order: { orderNumber: string } }) | null;
   errors: Record<string, string | undefined>;
   busy: boolean;
   onConfirm: (input: RefundInput) => void;

@@ -112,3 +112,7 @@ reason but have no cancellation record, and the stock history starts with the fi
 ## Tests
 
 `backend/test/cancellations.test.ts` runs everything twice: with and without transactions.
+
+## Returns
+
+Delivered items are not cancelled: customers return them instead, with their own steps, refund and stock movement. An admin can't cancel items that are in an open return. See [RETURNS.md](RETURNS.md).

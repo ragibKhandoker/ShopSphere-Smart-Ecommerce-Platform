@@ -1,4 +1,4 @@
-import { ArrowLeft, Clock, Layers, MapPin, Users } from 'lucide-react';
+import { ArrowLeft, Clock, Layers, MapPin, Trophy, Users } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import AnalyticsDateFilter from '../../components/seller/analytics/AnalyticsDateFilter.tsx';
@@ -51,9 +51,14 @@ export default function SellerAdvancedAnalytics() {
             time.
           </p>
         </div>
-        <Link to={`/seller/analytics${search ? `?${search}` : ''}`} className="btn btn--ghost btn--sm">
-          <ArrowLeft size={15} aria-hidden="true" /> Sales overview
-        </Link>
+        <div className="aa-head-actions">
+          <Link to={`/seller/analytics${search ? `?${search}` : ''}`} className="btn btn--ghost btn--sm">
+            <ArrowLeft size={15} aria-hidden="true" /> Sales overview
+          </Link>
+          <Link to={`/seller/analytics/performance${search ? `?${search}` : ''}`} className="btn btn--ghost btn--sm">
+            <Trophy size={15} aria-hidden="true" /> Product performance
+          </Link>
+        </div>
       </header>
 
       <AnalyticsDateFilter value={query} onChange={setQuery} />

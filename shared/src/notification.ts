@@ -19,6 +19,11 @@ export type NotificationType =
   | 'cancel_requested'
   | 'cancel_approved'
   | 'cancel_declined'
+  // returns (docs/RETURNS.md)
+  | 'return_requested'
+  | 'return_approved'
+  | 'return_rejected'
+  | 'return_completed'
   // payments
   | 'payment_received'
   | 'payment_refunded'

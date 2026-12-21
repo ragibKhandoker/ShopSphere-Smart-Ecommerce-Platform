@@ -39,7 +39,7 @@ function Row({ t, orderPath }: { t: InventoryTransaction; orderPath: StockMoveme
       <td data-label="Stock" className="stock-numbers">{t.previousStock === null || t.newStock === null ? '—' : `${t.previousStock} → ${t.newStock}`}</td>
       <td data-label="Why">
         <div>
-          {back ? 'Order cancelled' : 'Order placed'}
+          {t.reason === 'ORDER_RETURNED' ? 'Returned' : back ? 'Order cancelled' : 'Order placed'}
           <br />
           <Link to={orderPath(t.order)} className="admin-table__order">
             #{t.orderNumber}

@@ -21,6 +21,7 @@ import { together } from '../utils/transaction.ts';
 import { releaseCoupon } from './coupons.ts';
 import { asItWas, CHANGED_MEANWHILE, MAX_TRIES, orderStatusOf, sellerKey, stepsTo, type FulfillmentRecord, type OrderRecord } from './fulfillments.ts';
 import { restock, type Restocked } from './inventory.ts';
+import { allRefunded, returnableOf } from './returns.ts';
 import { queueOrderEmails, reasonText } from './orderNotifications.ts';
 import { productsChanged } from './productEvents.ts';
 import { announceRestock } from './stockNotifications.ts';
@@ -51,7 +52,10 @@ interface Line {
 const linesOf = (order: OrderRecord): Line[] =>
   order.items.flatMap((item) => {
     const part = order.fulfillments.find((f) => sellerKey(f.seller) === sellerKey(item.seller));
-    return part ? [{ item, part, left: part.status === 'cancelled' ? 0 : item.quantity - (item.cancelledQuantity ?? 0) }] : [];
+    if (!part) return [];
+    // Of a delivered package, what came back or is on its way back can't be cancelled too.
+    const left = part.status === 'cancelled' || part.status === 'returned' ? 0 : part.status === 'delivered' ? returnableOf(order, item) : item.quantity - (item.cancelledQuantity ?? 0);
+    return [{ item, part, left }];
   });
 
 interface Chosen {
@@ -400,7 +404,7 @@ export const updateRefund = async (adminId: string, orderId: string, cancellatio
     if (!REFUND_NEXT[refund.status].includes(status)) return refused(`This refund is already ${refund.status}`);
 
     const path = `cancellations.${index}.refund`;
-    const settled = status === 'refunded' && order.status === 'cancelled' && order.cancellations.every((c, i) => i === index || !c.refund || c.refund.status === 'refunded');
+    const settled = status === 'refunded' && allRefunded(order, { cancellation: cancellationId });
     const { modifiedCount } = await Order.updateOne(asItWas(order), {
       $set: {
         [`${path}.status`]: status,

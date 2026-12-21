@@ -10,6 +10,8 @@ import type {
   PaymentMethod,
   PaymentStatus,
   RefundStatus,
+  ReturnReason,
+  ReturnStatus,
   SellerCancelReason,
   SellerSettableStatus,
 } from '@shopsphere/shared';
@@ -128,6 +130,24 @@ export const CANCEL_ROLES = ['customer', 'seller', 'admin'] as const satisfies r
 export const REFUND_STATUSES = ['pending', 'processing', 'refunded', 'failed'] as const satisfies readonly RefundStatus[];
 export const CANCEL_REQUEST_STATUSES = ['open', 'accepted', 'declined'] as const satisfies readonly CancelRequest['status'][];
 
+// Returns of delivered items (docs/RETURNS.md, services/returns.ts).
+export const RETURN_REASONS = ['damaged', 'defective', 'wrong_item', 'not_as_described', 'size_fit', 'changed_mind', 'other'] as const satisfies readonly ReturnReason[];
+export const RETURN_REASON_LABELS: Record<ReturnReason, string> = {
+  damaged: 'Arrived damaged',
+  defective: 'Defective or not working',
+  wrong_item: 'Wrong item delivered',
+  not_as_described: 'Not as described',
+  size_fit: 'Size or fit issue',
+  changed_mind: 'Changed my mind',
+  other: 'Other',
+};
+export const RETURN_STATUSES = ['requested', 'approved', 'rejected', 'completed'] as const satisfies readonly ReturnStatus[];
+/** Days after delivery in which a return can be asked for: the shop's 7-day return policy. RETURN_WINDOW_DAYS changes it (1–60). */
+export const returnWindowDays = () => {
+  const days = Number(process.env.RETURN_WINDOW_DAYS);
+  return Number.isInteger(days) && days >= 1 && days <= 60 ? days : 7;
+};
+
 /** Only cash on delivery for now: card / bKash / Nagad need a payment gateway first. */
 export const PAYMENT_METHODS = ['cod'] as const satisfies readonly PaymentMethod[];
 const PAYMENT_STATUSES = ['pending', 'paid', 'failed', 'refunded'] as const satisfies readonly PaymentStatus[];
@@ -138,6 +158,8 @@ export type OrderEvent = OrderStatus | 'paid';
 export type FulfillmentEvent = `${FulfillmentStatus}:${string}`;
 /** A cancellation or its refund, by the id of the cancellation; or a request, by the id of the part. */
 export type CancellationEvent = `${'cancellation' | 'refunded' | 'cancel_asked' | 'cancel_declined'}:${string}`;
+/** A return, by its id: asked for, answered, the items came back, or the money was sent. */
+export type ReturnNoticeEvent = `${'return_requested' | 'return_approved' | 'return_rejected' | 'return_completed' | 'return_refunded'}:${string}`;
 
 export const FREE_SHIPPING_MIN = 999;
 export const SHIPPING_FEE = 60;
@@ -168,6 +190,8 @@ const orderItemSchema = new mongoose.Schema(
     quantity: { type: Number, required: true, min: 1, max: MAX_ITEM_QTY },
     // How many of them were cancelled (services/cancellations.ts).
     cancelledQuantity: { type: Number, min: 0 },
+    // How many came back in completed returns (services/returns.ts).
+    returnedQuantity: { type: Number, min: 0 },
     // The coupon took nothing off this line: it is only for other products.
     fullPrice: { type: Boolean },
     // Who sells it (empty for ShopSphere's own products), so sellers can see their orders.
@@ -284,6 +308,49 @@ const cancellationSchema = new mongoose.Schema({
   requestId: { type: String },
 });
 
+// Delivered items that the customer sends back. Items and quantities never change; the status moves on.
+const returnSchema = new mongoose.Schema({
+  at: { type: Date, required: true },
+  by: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  // The part the items were delivered in, and its seller (empty for ShopSphere's own products).
+  fulfillment: { type: mongoose.Schema.Types.ObjectId, required: true },
+  seller: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  reason: { type: String, enum: RETURN_REASONS, required: true },
+  description: { type: String, default: '' },
+  items: [
+    new mongoose.Schema(
+      {
+        product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true },
+        title: { type: String, required: true },
+        image: { type: String, default: '' },
+        price: { type: Number, required: true, min: 0 },
+        seller: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        quantity: { type: Number, required: true, min: 1 },
+      },
+      { _id: false },
+    ),
+  ],
+  status: { type: String, enum: RETURN_STATUSES, required: true },
+  history: [
+    new mongoose.Schema(
+      {
+        status: { type: String, enum: RETURN_STATUSES, required: true },
+        at: { type: Date, required: true },
+        by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        role: { type: String, enum: CANCEL_ROLES, required: true },
+        note: { type: String, default: '' },
+      },
+      { _id: false },
+    ),
+  ],
+  // Set when the items came back: what the customer gets back.
+  amount: { type: Number, min: 0, default: 0 },
+  refund: { type: refundSchema },
+  restock: { type: Boolean, default: false },
+  stockRestoredAt: { type: Date, default: null },
+  requestId: { type: String },
+});
+
 // One seller's part of the order: which lines those are follows from the seller of each line.
 const fulfillmentSchema = new mongoose.Schema({
   // Empty for ShopSphere's own products.
@@ -302,8 +369,10 @@ const fulfillmentSchema = new mongoose.Schema({
   cancelRequest: { type: cancelRequestSchema },
 });
 
-/** In an aggregation: how many of a line weren't cancelled. `line` is the path of the line. */
-export const unitsLeft = (line: string) => ({ $subtract: [`${line}.quantity`, { $ifNull: [`${line}.cancelledQuantity`, 0] }] });
+/** In an aggregation: how many of a line weren't cancelled or returned. `line` is the path of the line. */
+export const unitsLeft = (line: string) => ({
+  $subtract: [`${line}.quantity`, { $add: [{ $ifNull: [`${line}.cancelledQuantity`, 0] }, { $ifNull: [`${line}.returnedQuantity`, 0] }] }],
+});
 
 /** What the customer can do about a part. */
 export const customerOption = (status: FulfillmentStatus, asked: boolean): CustomerCancelOption => {
@@ -353,6 +422,47 @@ export interface CancellationDoc {
   requestId?: string;
 }
 
+export interface ReturnDoc {
+  _id: mongoose.Types.ObjectId;
+  at: Date;
+  by: mongoose.Types.ObjectId;
+  fulfillment: mongoose.Types.ObjectId;
+  seller?: mongoose.Types.ObjectId;
+  reason: ReturnReason;
+  description?: string;
+  items: { product: mongoose.Types.ObjectId; title: string; image?: string; price: number; seller?: mongoose.Types.ObjectId; quantity: number }[];
+  status: ReturnStatus;
+  history: { status: ReturnStatus; at: Date; by?: mongoose.Types.ObjectId; role: CancelRole; note?: string }[];
+  amount?: number;
+  refund?: { status: RefundStatus; amount: number; updatedAt: Date; reference?: string };
+  restock?: boolean;
+  stockRestoredAt?: Date | null;
+  requestId?: string;
+}
+
+/** Without the accounts behind it. `shopName` comes from its part. */
+export const publicReturn = (r: ReturnDoc, shopName = '') => ({
+  id: String(r._id),
+  fulfillmentId: String(r.fulfillment),
+  shopName,
+  at: r.at,
+  reason: r.reason,
+  description: r.description ?? '',
+  items: r.items.map(({ product, title, image, price, quantity }) => ({ product: String(product), title, image: image ?? '', price, quantity })),
+  status: r.status,
+  history: r.history.map(({ status, at, role, note }) => ({ status, at, by: role, note: note ?? '' })),
+  amount: r.amount ?? 0,
+  refund: r.refund ? { status: r.refund.status, amount: r.refund.amount, updatedAt: r.refund.updatedAt, reference: r.refund.reference ?? '' } : null,
+  restocked: Boolean(r.restock && r.stockRestoredAt),
+});
+
+/** Delivered: until when the customer can ask to return items of the part. */
+export const returnUntilOf = (part: { status: string; statusHistory?: { status: string; at: Date }[] }) => {
+  if (part.status !== 'delivered') return null;
+  const delivered = [...(part.statusHistory ?? [])].reverse().find((e) => e.status === 'delivered');
+  return delivered ? new Date(new Date(delivered.at).getTime() + returnWindowDays() * 86_400_000) : null;
+};
+
 /** Without the accounts behind it. */
 export const publicCancellation = (c: CancellationDoc) => ({
   id: String(c._id),
@@ -391,6 +501,7 @@ const publicFulfillment = ({ _id, seller, shopName, status, statusHistory, subto
   ...(cancelReason ? { cancelReason } : {}),
   customerCancel: customerOption(status as FulfillmentStatus, Boolean(cancelRequest)),
   ...(cancelRequest ? { cancelRequest: publicCancelRequest(cancelRequest as CancelRequestRecord) } : {}),
+  returnUntil: returnUntilOf({ status: status as string, statusHistory: statusHistory as { status: string; at: Date }[] }),
 });
 
 // (Immutable one by one as well: on the whole, it doesn't stop an update of a single field.)
@@ -441,7 +552,8 @@ const orderSchema = new mongoose.Schema(
     shipment: { type: shipmentSchema },
     fulfillments: { type: [fulfillmentSchema], default: [] },
     cancellations: { type: [cancellationSchema], default: [] },
-    // Cancellations whose items still have to be put back in stock (services/inventory.ts).
+    returns: { type: [returnSchema], default: [] },
+    // Cancellations (their id) and returns ('return:<id>') whose items still have to be put back in stock (services/inventory.ts).
     pendingRestocks: { type: [String], default: undefined, select: false },
     // Goes up with every change of a part, so that two people never work from the same old state.
     revision: { type: Number },
@@ -469,11 +581,14 @@ const orderSchema = new mongoose.Schema(
           ...i,
           ...(campaign && { campaign: { id: String(campaign.campaignId), name: campaign.name, regularPrice: campaign.regularPrice } }),
           cancelledQuantity: gone.has(key(i.seller)) ? i.quantity : (i.cancelledQuantity ?? 0),
+          returnedQuantity: (i as { returnedQuantity?: number }).returnedQuantity ?? 0,
         }));
         ret.items = items;
         ret.partiallyCancelled = ret.status !== 'cancelled' && items.some((i) => i.cancelledQuantity > 0);
+        const shops = new Map((parts as { _id?: unknown; shopName?: string }[]).map((p) => [String(p._id), p.shopName ?? '']));
         ret.fulfillments = parts.map(publicFulfillment);
         ret.cancellations = ((ret.cancellations as CancellationDoc[]) ?? []).map(publicCancellation);
+        ret.returns = ((ret.returns as ReturnDoc[]) ?? []).map((r) => publicReturn(r, shops.get(String(r.fulfillment)) ?? ''));
         return ret;
       },
     },
@@ -505,6 +620,8 @@ orderSchema.index(
 // Admin: the latest cancellations, and the requests that wait for an answer.
 orderSchema.index({ 'cancellations.at': -1 });
 orderSchema.index({ 'fulfillments.cancelRequest.status': 1 }, { sparse: true });
+// Admin: returns by status, newest first (GET /admin/returns).
+orderSchema.index({ 'returns.status': 1, 'returns.at': -1 }, { sparse: true });
 // Only the orders, hopefully none, with stock still to be put back.
 orderSchema.index({ createdAt: 1 }, { partialFilterExpression: { 'pendingRestocks.0': { $exists: true } } });
 // Only the few orders with an email still to be queued.

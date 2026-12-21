@@ -198,7 +198,7 @@ export type InventoryTransactionType = 'STOCK_DEDUCTED' | 'STOCK_RESTORED';
 export interface InventoryTransaction {
   id: string;
   type: InventoryTransactionType;
-  reason: 'ORDER_PLACED' | 'ORDER_CANCELLED';
+  reason: 'ORDER_PLACED' | 'ORDER_CANCELLED' | 'ORDER_RETURNED';
   product: string;
   title: string;
   order: string;

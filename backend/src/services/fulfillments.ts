@@ -1,6 +1,6 @@
 import type { FulfillmentStatus, OrderStatus, PaymentStatus, Shipment } from '@shopsphere/shared';
 import mongoose from 'mongoose';
-import Order, { type CancellationDoc, type CancelRequestRecord, type FulfillmentEvent, type OrderEvent } from '../models/Order.ts';
+import Order, { type CancellationDoc, type CancelRequestRecord, type FulfillmentEvent, type OrderEvent, type ReturnDoc } from '../models/Order.ts';
 import User from '../models/User.js';
 import { queueOrderEmails } from './orderNotifications.ts';
 
@@ -152,7 +152,7 @@ export interface FulfillmentRecord {
 export interface OrderRecord {
   _id: Id;
   user: Id;
-  items: (Line & { title: string; image?: string; cancelledQuantity?: number })[];
+  items: (Line & { title: string; image?: string; cancelledQuantity?: number; returnedQuantity?: number })[];
   status: OrderStatus;
   statusHistory: { status: OrderStatus; at: Date }[];
   paymentMethod: string;
@@ -164,6 +164,7 @@ export interface OrderRecord {
   shipment?: Shipment;
   fulfillments: FulfillmentRecord[];
   cancellations?: CancellationDoc[];
+  returns?: ReturnDoc[];
   revision?: number;
 }
 

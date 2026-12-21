@@ -9,6 +9,7 @@ import type {
   MyCancellationsResponse,
   OrderListResponse,
   OrderResponse,
+  RequestReturnRequest,
   SaveOrderResponse,
   UpdateOrderStatusRequest,
 } from '@shopsphere/shared';
@@ -40,6 +41,9 @@ export const ordersApi = {
   /** For a part that the seller is already preparing. */
   askToCancel: (id: string, data: AskToCancelRequest) =>
     send<SaveOrderResponse>('POST', `/orders/${encodeURIComponent(id)}/cancellation-requests`, data),
+
+  /** Send delivered items of one package back (docs/RETURNS.md). */
+  requestReturn: (id: string, data: RequestReturnRequest) => send<SaveOrderResponse>('POST', `/orders/${encodeURIComponent(id)}/returns`, data),
 
   // ---------- Admin ----------
   all: (params: AdminOrderQuery = {}) => request<AdminOrderListResponse>(`/orders${query(params)}`),

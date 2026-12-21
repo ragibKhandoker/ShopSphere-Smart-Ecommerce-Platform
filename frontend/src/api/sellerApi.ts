@@ -2,6 +2,7 @@
 // lets a seller touch only their own products, and only once their shop is approved.
 import type {
   AnswerCancelRequest,
+  AnswerReturnRequest,
   ApiMessage,
   CancelSellerOrderRequest,
   InventoryAlertListResponse,
@@ -86,6 +87,10 @@ export const sellerApi = {
   /** The customer asked to cancel what is already being prepared. */
   answerCancelRequest: (id: string, data: AnswerCancelRequest) =>
     send<SaveSellerOrderResponse>('POST', `/seller/orders/${encodeURIComponent(id)}/cancellation-request`, data),
+
+  /** Approve, reject or complete a customer's return of items from the shop's package. */
+  answerReturn: (id: string, returnId: string, data: AnswerReturnRequest) =>
+    send<SaveSellerOrderResponse>('PATCH', `/seller/orders/${encodeURIComponent(id)}/returns/${encodeURIComponent(returnId)}`, data),
 
   stockMovements: (params: InventoryTransactionQuery = {}) =>
     request<InventoryTransactionListResponse>(`/seller/inventory/transactions${query(params)}`),

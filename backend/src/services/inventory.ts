@@ -126,12 +126,69 @@ export const restock = async (orderId: Id, cancellationId: Id, session?: mongoos
   return { back, changed };
 };
 
-/** Cancellations whose stock was never given back because the server stopped in between (only without transactions). */
+/**
+ * Puts the items of a completed return back in stock, as restock() does for a cancellation. Units bought at a
+ * campaign price stay sold in the campaign: the sale happened.
+ */
+export const restockReturn = async (orderId: Id, returnId: Id, session?: mongoose.ClientSession): Promise<Restocked> => {
+  const ref = `return:${returnId}`;
+  const order = await Order.findOne({ _id: orderId, 'returns._id': returnId })
+    .select('orderNumber returns +pendingRestocks')
+    .session(session ?? null)
+    .lean();
+  const ret = order?.returns.find((r) => r._id.equals(returnId));
+  if (!order || !ret || !order.pendingRestocks?.includes(ref)) return { back: [], changed: [] };
+
+  const at = new Date();
+  const back: Id[] = [];
+  const changed: Id[] = [];
+  for (const { product, title, seller, quantity } of ret.items) {
+    const referenceId = `${ref}:${product}`;
+    const before = (await Product.findOneAndUpdate(
+      { _id: product, restockRefs: { $ne: referenceId } },
+      { $inc: { stock: quantity, sold: -quantity }, $push: { restockRefs: { $each: [referenceId], $slice: -REFS_KEPT } } },
+      { returnDocument: 'before', session },
+    ).lean()) as { stock: number } | null;
+    if (before) changed.push(product);
+    if (before && before.stock <= 0 && before.stock + quantity > 0) back.push(product);
+    if (!before && !(await Product.exists({ _id: product }).session(session ?? null))) continue;
+    await InventoryTransaction.updateOne(
+      { referenceId },
+      {
+        $setOnInsert: {
+          type: 'STOCK_RESTORED',
+          reason: 'ORDER_RETURNED',
+          product,
+          title,
+          ...(seller && { seller }),
+          order: order._id,
+          orderNumber: order.orderNumber,
+          return: returnId,
+          quantity,
+          previousStock: before?.stock ?? null,
+          newStock: before ? before.stock + quantity : null,
+          at,
+        },
+      },
+      { upsert: true, session },
+    );
+  }
+  await Order.updateOne(
+    { _id: orderId, 'returns._id': returnId },
+    { $set: { 'returns.$.stockRestoredAt': at }, $pull: { pendingRestocks: ref } },
+    { session, timestamps: false },
+  );
+  return { back, changed };
+};
+
+/** Cancellations and returns whose stock was never given back because the server stopped in between (only without transactions). */
 export const finishRestocks = async () => {
   const orders = await Order.find({ 'pendingRestocks.0': { $exists: true } }).select('+pendingRestocks').limit(50).lean();
   for (const { _id, pendingRestocks } of orders) {
     for (const id of pendingRestocks ?? []) {
-      const { changed } = await restock(_id, new mongoose.Types.ObjectId(id));
+      const { changed } = id.startsWith('return:')
+        ? await restockReturn(_id, new mongoose.Types.ObjectId(id.slice('return:'.length)))
+        : await restock(_id, new mongoose.Types.ObjectId(id));
       void productsChanged(changed);
     }
   }

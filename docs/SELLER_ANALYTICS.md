@@ -52,7 +52,7 @@ The **money** figures cover a seller's part of every **paid** order. Paid means 
 | --- | --- |
 | Gross sales | Σ price × quantity of the seller's own lines, less the value of their items cancelled **before** payment (a cancellation with no refund) |
 | Discounts | The part's share of the coupon (`fulfillments[].discount`, split at checkout). It is 0 once the part is cancelled, because the coupon went back with the refund. |
-| Refunds | The value of the seller's items in cancellations **with** a refund (cancelled after the customer had paid) |
+| Refunds | The value of the seller's items in cancellations **with** a refund (cancelled after the customer had paid), plus completed returns ([RETURNS.md](RETURNS.md)) |
 | Seller revenue (**Total sales**) | max(0, gross − discounts − refunds) |
 | Platform fee | seller revenue × the part's recorded `commissionRate` ÷ 100. With no recorded rate, the fee is 0. |
 | Other deductions | 0. ShopSphere has no other charges today. The line is there so the sum is complete. |

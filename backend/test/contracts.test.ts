@@ -82,6 +82,12 @@ import type {
   Fulfillment,
   OrderItemCampaign,
   ProductCampaign,
+  OrderReturn,
+  ReturnEvent,
+  ReturnReason,
+  ReturnStatus,
+  ReturnedItem,
+  SellerReturn,
 } from '@shopsphere/shared';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -428,6 +434,23 @@ const cancellationFields = {
   refund: orNull(obj<Refund>({ status: refundStatus, amount: num, updatedAt: iso, reference: str })),
 };
 const cancellation = obj<Cancellation>(cancellationFields);
+const returnStatus = oneOf<ReturnStatus>('requested', 'approved', 'rejected', 'completed');
+const orderReturnFields = {
+  id: str,
+  fulfillmentId: str,
+  shopName: str,
+  at: iso,
+  reason: oneOf<ReturnReason>('damaged', 'defective', 'wrong_item', 'not_as_described', 'size_fit', 'changed_mind', 'other'),
+  description: str,
+  items: list(obj<ReturnedItem>({ product: str, title: str, image: str, price: num, quantity: num })),
+  status: returnStatus,
+  history: list(obj<ReturnEvent>({ status: returnStatus, at: iso, by, note: str })),
+  amount: num,
+  refund: orNull(obj<Refund>({ status: refundStatus, amount: num, updatedAt: iso, reference: str })),
+  restocked: bool,
+};
+const orderReturn = obj<OrderReturn>(orderReturnFields);
+const { refund: _refund, ...withoutRefund } = orderReturnFields;
 const fulfillment = obj<Fulfillment>({
   id: str,
   seller: opt(str),
@@ -439,13 +462,14 @@ const fulfillment = obj<Fulfillment>({
   cancelReason: opt(str),
   customerCancel: oneOf('cancel', 'request', 'none'),
   cancelRequest: opt(cancelRequest),
+  returnUntil: orNull(iso),
 });
 const order = (customer: Check<Order['user']>) =>
   obj<Order>({
     id: str,
     orderNumber: str,
     user: customer,
-    items: list(obj<OrderItem>({ product: str, title: str, brand: str, image: str, price: num, quantity: num, cancelledQuantity: num, seller: opt(str), campaign: opt(obj<OrderItemCampaign>({ id: str, name: str, regularPrice: num })) })),
+    items: list(obj<OrderItem>({ product: str, title: str, brand: str, image: str, price: num, quantity: num, cancelledQuantity: num, returnedQuantity: num, seller: opt(str), campaign: opt(obj<OrderItemCampaign>({ id: str, name: str, regularPrice: num })) })),
     shippingAddress: obj(shippingAddress),
     paymentMethod: oneOf('cod'),
     paymentStatus,
@@ -466,13 +490,14 @@ const order = (customer: Check<Order['user']>) =>
     fulfillments: list(fulfillment),
     partiallyCancelled: bool,
     cancellations: list(cancellation),
+    returns: list(orderReturn),
     createdAt: iso,
     updatedAt: iso,
   });
 const ownOrder = order(str);
 const adminOrder = order(orNull(obj<Exclude<Order['user'], string | null>>({ id: str, name: str, email: str })));
 const settable = oneOf('confirmed', 'processing', 'packed', 'shipped', 'out_for_delivery', 'delivered', 'delivery_failed');
-const sellerOrderItem = { productId: str, title: str, image: str, price: num, quantity: num, cancelledQuantity: num };
+const sellerOrderItem = { productId: str, title: str, image: str, price: num, quantity: num, cancelledQuantity: num, returnedQuantity: num };
 const sellerOrderFields = {
   id: str,
   orderNumber: str,
@@ -503,6 +528,7 @@ const sellerOrderDetails = obj<SellerOrderDetails>({
   shipment: orNull(shipment),
   cancellation: orNull(obj({ reason: str, by: updatedByRole, at: iso })),
   cancellations: list(obj<SellerCancellation>({ ...sellerCancellationFields, refundStatus: orNull(refundStatus) })),
+  returns: list(obj<SellerReturn>({ ...withoutRefund, refundStatus: orNull(refundStatus) })),
   cancelRequest: orNull(cancelRequest),
   history: list(sellerOrderEvent),
 });
@@ -542,7 +568,7 @@ const cancelRequestRecord = obj<CancelRequestRecord>({
 const inventoryTransaction = obj<InventoryTransaction>({
   id: str,
   type: oneOf('STOCK_DEDUCTED', 'STOCK_RESTORED'),
-  reason: oneOf('ORDER_PLACED', 'ORDER_CANCELLED'),
+  reason: oneOf('ORDER_PLACED', 'ORDER_CANCELLED', 'ORDER_RETURNED'),
   product: str,
   title: str,
   order: str,

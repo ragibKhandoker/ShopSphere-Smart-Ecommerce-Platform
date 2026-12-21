@@ -157,11 +157,27 @@ Everything is counted on the server from the shop's own part of real orders. The
 
 Every section has a CSV export. Details: [docs/SELLER_ADVANCED_ANALYTICS.md](docs/SELLER_ADVANCED_ANALYTICS.md).
 
+`/seller/analytics/performance` shows how each product does:
+- **Best sellers and top performers:** units, orders, revenue, share, return rate and growth, plus a chart that
+  compares up to five products.
+- **Cancellation rate:** of the orders placed in the period, broken down by who cancelled, why, product and status.
+- **Return rate:** units and orders that came back (completed returns only), requests by status, and refunds.
+- **Promotions:** orders with a ShopSphere coupon or campaign price against the rest, and what each promotion took off.
+
+Every section has its own filters and a CSV export. Details:
+[docs/SELLER_PERFORMANCE_ANALYTICS.md](docs/SELLER_PERFORMANCE_ANALYTICS.md).
+
 ## Cancelling orders
 
 Customers, sellers and admins can cancel orders or single items, each within their own rules. Stock goes back by itself
 exactly once, refunds are tracked separately, and everything stays in a history:
 [docs/CANCELLATIONS.md](docs/CANCELLATIONS.md).
+
+## Returns
+
+Customers can ask to return delivered items within `RETURN_WINDOW_DAYS` (7 by default) from the order page. The shop
+approves or rejects the request and marks the items received. The stock goes back, and ShopSphere refunds the price
+less the coupon share: [docs/RETURNS.md](docs/RETURNS.md).
 
 ## Notifications
 
@@ -280,8 +296,10 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | PUT    | `/api/reviews`           | 🔒 Review a delivered product of a seller; `GET /mine`, `DELETE /:productId` |
 | GET    | `/api/seller/analytics/overview` | 🔒 Seller: own shop's figures; also `/sales`, `/orders`, `/financial-breakdown`, `/top-products`, `/recent-orders`; admins set the commission at `/api/admin/commission`: see [docs/SELLER_ANALYTICS.md](docs/SELLER_ANALYTICS.md) |
 | GET    | `/api/seller/analytics/categories` | 🔒 Seller: advanced analytics; also `/busy-hours`, `/locations`, `/customer-growth` and `/export?section=` (CSV): see [docs/SELLER_ADVANCED_ANALYTICS.md](docs/SELLER_ADVANCED_ANALYTICS.md) |
+| GET    | `/api/seller/analytics/best-sellers` | 🔒 Seller: performance analytics; also `/top-sellers`, `/product-trends`, `/cancellations`, `/returns`, `/promotions` and CSV export: see [docs/SELLER_PERFORMANCE_ANALYTICS.md](docs/SELLER_PERFORMANCE_ANALYTICS.md) |
 | GET    | `/api/seller/orders`     | 🔒 Seller: own orders; also `/stats`, `/:id`, `/:id/history`, `PATCH /:id/status`, `POST /:id/cancel`: see [docs/SELLER_ORDERS.md](docs/SELLER_ORDERS.md) |
 | POST   | `/api/orders/:id/cancel` | 🔒 Customer: own order or items; also for sellers (`/api/seller/orders/:id/cancel`) and admins (`/api/admin/orders/:id/cancel`, `GET /api/admin/cancellations`): see [docs/CANCELLATIONS.md](docs/CANCELLATIONS.md) |
+| POST   | `/api/orders/:id/returns` | 🔒 Customer: return delivered items; sellers answer at `PATCH /api/seller/orders/:id/returns/:returnId`, admins at `/api/admin/orders/:id/returns/:returnId` (+ `/refund`, `GET /api/admin/returns`): see [docs/RETURNS.md](docs/RETURNS.md) |
 | PATCH  | `/api/orders/:id/payment` | 🔒 Admin: the cash of a delivered order arrived                      |
 | GET    | `/api/categories`, `/api/categories/tree` | Active categories with live `productCount` (flat / nested) |
 | GET    | `/api/categories/slug/:slug` | One category, its breadcrumb and sub-categories                  |

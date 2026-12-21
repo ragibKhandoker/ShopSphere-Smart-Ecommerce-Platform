@@ -1,0 +1,312 @@
+/* ==========================================================================
+   Seller Performance Analytics (/seller/analytics/performance). Builds on dashboard.css, seller-analytics.css and
+   advanced-analytics.css (the page also carries .advanced-analytics for its validated categorical palette).
+   Series colours always sit beside their names and numbers in text, and every chart has a table view.
+   ========================================================================== */
+
+.aa-controls--inline {
+  margin: 0;
+}
+
+.performance-analytics .aa-section-head {
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.performance-analytics .aa-section-head .aa-head-actions {
+  align-items: flex-end;
+}
+
+.pa-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin: 4px 0 16px;
+}
+
+.pa-split {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) minmax(0, 2.2fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.pa-split > .sa-table-wrap {
+  margin-top: 0;
+}
+
+.pa-table td,
+.pa-table th[scope='row'] {
+  vertical-align: middle;
+}
+
+.pa-product {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 200px;
+  font-weight: 400;
+}
+
+.pa-product > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+
+.pa-product a {
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.pa-product a:hover,
+.pa-product a:focus-visible {
+  color: var(--primary);
+}
+
+.pa-product small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.pa-rank {
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.pa-low {
+  color: var(--danger-ink, var(--danger));
+  font-weight: 600;
+}
+
+.pa-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.pa-rating svg {
+  color: #f2a600;
+  fill: currentColor;
+}
+
+.pa-rating small {
+  color: var(--muted);
+}
+
+.pa-growth {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pa-growth--up {
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+}
+
+.pa-growth--down {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+}
+
+.pa-growth--flat {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+:root[data-theme='dark'] .pa-growth--up {
+  color: #4ade80;
+}
+
+.pa-check {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.pa-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.pa-check i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.pa-table tr.is-compared {
+  background: var(--surface-2);
+}
+
+.pa-share {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.pa-share__bar {
+  display: inline-block;
+  width: 56px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.pa-share__bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--cat-1);
+}
+
+.pa-compare__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  width: 100%;
+}
+
+.pa-compare .aa-keys {
+  flex-wrap: wrap;
+}
+
+.pa-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.pa-dot {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.pa-insights {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.pa-insights:has(> :nth-child(5)) {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.pa-insights .aa-insight strong {
+  overflow-wrap: anywhere;
+}
+
+.pa-promo {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: 400;
+}
+
+.pa-promo svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--primary);
+}
+
+.pa-promo > span {
+  display: grid;
+}
+
+.pa-promo strong {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--ink);
+}
+
+.pa-promo small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.pa-status {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.pa-status--active {
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+}
+
+:root[data-theme='dark'] .pa-status--active {
+  color: #4ade80;
+}
+
+.pa-versus th .aa-key {
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+
+.pa-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 12px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.pa-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.performance-analytics .dash-card .aa-panel + .aa-panel {
+  margin-top: 12px;
+}
+
+@media (max-width: 1100px) {
+  .pa-split {
+    grid-template-columns: 1fr;
+  }
+
+  .pa-insights,
+  .pa-insights:has(> :nth-child(5)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .performance-analytics .aa-section-head .aa-head-actions,
+  .aa-controls--inline {
+    width: 100%;
+  }
+
+  .aa-controls--inline .aa-select {
+    flex: 1 1 140px;
+  }
+
+  .aa-controls--inline .aa-select select {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .pa-insights,
+  .pa-insights:has(> :nth-child(5)) {
+    grid-template-columns: 1fr;
+  }
+}

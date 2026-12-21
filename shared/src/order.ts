@@ -2,6 +2,7 @@
 import type { CancelRequest, Cancellation, CustomerCancelOption } from './cancellation.ts';
 import type { ApiOk, FilterOptions, IsoDate, PaginatedResponse } from './common.ts';
 import type { PromoCodeType } from './promoCode.ts';
+import type { OrderReturn } from './returns.ts';
 import type { ShippingAddress } from './user.ts';
 
 export type OrderStatus = 'placed' | 'shipped' | 'delivered' | 'cancelled';
@@ -10,7 +11,7 @@ export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded';
 
 /**
  * How far one seller's part of an order is. Payment is separate: it belongs to the whole order.
- * Nothing leads to 'returned' yet: it is there for a future return flow.
+ * 'returned': every delivered item of the part came back (docs/RETURNS.md).
  */
 export type FulfillmentStatus =
   | 'pending'
@@ -47,6 +48,8 @@ export interface OrderItem {
   quantity: number;
   /** How many of those were cancelled; all of them when its part is cancelled. */
   cancelledQuantity: number;
+  /** How many came back in completed returns. */
+  returnedQuantity: number;
   /** The seller's user id; missing on ShopSphere's own products. */
   seller?: string;
   /** Bought at a campaign price: which campaign, and the regular price at that moment. */
@@ -92,6 +95,8 @@ export interface Fulfillment {
   /** What the customer can do about it now. */
   customerCancel: CustomerCancelOption;
   cancelRequest?: CancelRequest;
+  /** Delivered: the last moment items can be asked to be returned. null otherwise. */
+  returnUntil: IsoDate | null;
 }
 
 /**
@@ -132,7 +137,7 @@ export interface Order {
   sellerNote: string | null;
   /** Taken off the total because a part of the order was cancelled before it was paid. */
   cancelledAmount: number;
-  /** To be given back, or given back already: the refunds of `cancellations` together. */
+  /** To be given back, or given back already: the refunds of `cancellations` and `returns` together. */
   refundAmount: number;
   total: number;
   status: OrderStatus;
@@ -143,6 +148,8 @@ export interface Order {
   partiallyCancelled: boolean;
   /** Oldest first. Orders cancelled before this was kept have none. */
   cancellations: Cancellation[];
+  /** Oldest first. */
+  returns: OrderReturn[];
   createdAt: IsoDate;
   updatedAt: IsoDate;
 }

@@ -18,6 +18,10 @@ const OF_TYPE: Record<NotificationType, NotificationPreferenceCategory | null> =
   cancel_requested: 'orderUpdates',
   cancel_approved: 'orderUpdates',
   cancel_declined: 'orderUpdates',
+  return_requested: 'orderUpdates',
+  return_approved: 'orderUpdates',
+  return_rejected: 'orderUpdates',
+  return_completed: 'orderUpdates',
   payment_received: 'paymentUpdates',
   payment_refunded: 'paymentUpdates',
   // Whether the shop may sell at all: every seller has to know.

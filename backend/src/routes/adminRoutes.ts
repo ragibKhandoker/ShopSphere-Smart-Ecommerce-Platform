@@ -13,6 +13,8 @@ import {
   getCancelRequests,
   getInventoryTransactions,
 } from '../controllers/cancellationController.ts';
+import { adminAnswerReturn, adminUpdateReturnRefund, getReturns } from '../controllers/returnController.ts';
+import { answerReturnRequest, listReturnsRequest, updateReturnRefundRequest } from '../validators/returnValidator.ts';
 import { createAnnouncement, getAnnouncements } from '../controllers/announcementController.ts';
 import { getConsentRecords, getConsentStats } from '../controllers/consentController.ts';
 import { getAdminCategory, listAdminCategories } from '../controllers/categoryController.ts';
@@ -146,6 +148,10 @@ router.post('/orders/:id/cancellation-request', validateRequest(adminAnswerCance
 router.patch('/orders/:id/cancellations/:cancellationId/refund', validateRequest(updateRefundRequest), adminUpdateRefund);
 router.get('/cancellations', validateRequest(listCancellationsRequest), getCancellations);
 router.get('/cancellation-requests', validateRequest(listCancelRequestsRequest), getCancelRequests);
+// Returns (docs/RETURNS.md): ShopSphere decides for its own products and can step in for any; it sends every refund.
+router.patch('/orders/:id/returns/:returnId', validateRequest(answerReturnRequest), adminAnswerReturn);
+router.patch('/orders/:id/returns/:returnId/refund', validateRequest(updateReturnRefundRequest), adminUpdateReturnRefund);
+router.get('/returns', validateRequest(listReturnsRequest), getReturns);
 router.get('/inventory/transactions', validateRequest(listInventoryTransactionsRequest), getInventoryTransactions);
 
 export default router;

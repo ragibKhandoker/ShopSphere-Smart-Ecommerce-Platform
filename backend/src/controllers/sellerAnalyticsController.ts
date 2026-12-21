@@ -1,6 +1,12 @@
 import type {
   AnalyticsOrderGroup,
+  BestSellersResponse,
   BusyHoursResponse,
+  CancellationAnalyticsResponse,
+  ProductTrendsResponse,
+  PromotionAnalyticsResponse,
+  ReturnAnalyticsResponse,
+  TopSellersResponse,
   CategoryAnalyticsResponse,
   CustomerGrowthResponse,
   LocationAnalyticsResponse,
@@ -15,6 +21,7 @@ import type {
 import type { Request, Response } from 'express';
 import { busyHoursOf, categoriesOf, customerGrowthOf, locationsOf } from '../services/advancedAnalytics.ts';
 import { validated } from '../middleware/validateMiddleware.ts';
+import { cancellationsOf, productRankingOf, productTrendsOf, promotionsOf, returnsOf } from '../services/performanceAnalytics.ts';
 import { sellerCommission } from '../services/commission.ts';
 import {
   analyticsWindow,
@@ -33,13 +40,22 @@ import type { Reply } from '../utils/apiResponse.ts';
 import {
   analyticsExportRequest,
   analyticsRequest,
+  BEST_SELLER_SORTS,
+  bestSellersRequest,
+  cancellationAnalyticsRequest,
   CATEGORY_SORTS,
+  productTrendsRequest,
+  promotionAnalyticsRequest,
+  returnAnalyticsRequest,
+  TOP_SELLER_SORTS,
+  topSellersRequest,
   categoryAnalyticsRequest,
   LOCATION_SORTS,
   locationAnalyticsRequest,
   topProductsRequest,
 } from '../validators/sellerAnalyticsValidator.ts';
 import { busyHoursCsv, categoriesCsv, customersCsv, locationsCsv } from '../views/analytics/exports.ts';
+import { cancellationsCsv, productsCsv, promotionsCsv, returnsCsv } from '../views/analytics/performanceExports.ts';
 
 // Seller Store Analytics (docs/SELLER_ANALYTICS.md). The seller is always the signed-in account (sellerRoutes:
 // authMiddleware + authorize('seller')): there is no way to ask for another shop's numbers.
@@ -165,11 +181,49 @@ export const getAnalyticsCustomerGrowth = async (req: Request, res: Reply<Custom
   res.json({ success: true, analytics: { period: periodOf(w), ...(await customerGrowthOf(me(req), w)) } });
 };
 
+// ---------- Performance analytics (docs/SELLER_PERFORMANCE_ANALYTICS.md) ----------
+
+// GET /api/seller/analytics/best-sellers?range=&sort=units|revenue|orders|growth&category=&page=&limit=
+export const getBestSellers = async (req: Request, res: Reply<BestSellersResponse>) => {
+  const { range, from, to, ...q } = validated(req, bestSellersRequest).query;
+  res.json({ success: true, analytics: await productRankingOf(me(req), analyticsWindow(range, { from, to }), 'best', q) });
+};
+
+// GET /api/seller/analytics/top-sellers?range=&sort=revenue|units|orders|return_rate|growth&category=&page=&limit=
+export const getTopSellers = async (req: Request, res: Reply<TopSellersResponse>) => {
+  const { range, from, to, ...q } = validated(req, topSellersRequest).query;
+  res.json({ success: true, analytics: await productRankingOf(me(req), analyticsWindow(range, { from, to }), 'top', q) });
+};
+
+// GET /api/seller/analytics/product-trends?range=&products=id,id (up to 5 of the shop's own products)
+export const getProductTrends = async (req: Request, res: Reply<ProductTrendsResponse>) => {
+  const { range, from, to, products } = validated(req, productTrendsRequest).query;
+  res.json({ success: true, analytics: await productTrendsOf(me(req), analyticsWindow(range, { from, to }), products) });
+};
+
+// GET /api/seller/analytics/cancellations?range=&by=&product=&category=
+export const getCancellationAnalytics = async (req: Request, res: Reply<CancellationAnalyticsResponse>) => {
+  const { range, from, to, ...filters } = validated(req, cancellationAnalyticsRequest).query;
+  res.json({ success: true, analytics: await cancellationsOf(me(req), analyticsWindow(range, { from, to }), filters) });
+};
+
+// GET /api/seller/analytics/returns?range=&status=&product=&category=
+export const getReturnAnalytics = async (req: Request, res: Reply<ReturnAnalyticsResponse>) => {
+  const { range, from, to, ...filters } = validated(req, returnAnalyticsRequest).query;
+  res.json({ success: true, analytics: await returnsOf(me(req), analyticsWindow(range, { from, to }), filters) });
+};
+
+// GET /api/seller/analytics/promotions?range=&type=all|coupon|campaign
+export const getPromotionAnalytics = async (req: Request, res: Reply<PromotionAnalyticsResponse>) => {
+  const { range, from, to, type } = validated(req, promotionAnalyticsRequest).query;
+  res.json({ success: true, analytics: await promotionsOf(me(req), analyticsWindow(range, { from, to }), type) });
+};
+
 const pick = <T extends string>(value: string | undefined, options: readonly T[], fallback: T) => (options.includes(value as T) ? (value as T) : fallback);
 
 // GET /api/seller/analytics/export?section=categories|busy-hours|locations|customers (CSV)
 export const exportAnalytics = async (req: Request, res: Response) => {
-  const { range, from, to, section, sort, level, groupBy, division, district, city } = validated(req, analyticsExportRequest).query;
+  const { range, from, to, section, sort, level, groupBy, division, district, city, product, category, by, status, type } = validated(req, analyticsExportRequest).query;
   const w = analyticsWindow(range, { from, to });
   const seller = me(req);
   let csv: string;
@@ -177,7 +231,12 @@ export const exportAnalytics = async (req: Request, res: Response) => {
   else if (section === 'busy-hours') csv = busyHoursCsv(await busyHoursOf(seller, w));
   else if (section === 'locations')
     csv = locationsCsv(await locationsOf(seller, w, { groupBy, sort: pick(sort, LOCATION_SORTS, 'orders'), division, district, city, page: 1, limit: 100_000 }));
-  else csv = customersCsv(await customerGrowthOf(seller, w));
+  else if (section === 'customers') csv = customersCsv(await customerGrowthOf(seller, w));
+  else if (section === 'best-sellers') csv = productsCsv(await productRankingOf(seller, w, 'best', { sort: pick(sort, BEST_SELLER_SORTS, 'units'), category, page: 1, limit: 100_000 }));
+  else if (section === 'top-sellers') csv = productsCsv(await productRankingOf(seller, w, 'top', { sort: pick(sort, TOP_SELLER_SORTS, 'revenue'), category, page: 1, limit: 100_000 }));
+  else if (section === 'cancellations') csv = cancellationsCsv(await cancellationsOf(seller, w, { by, product, category }));
+  else if (section === 'returns') csv = returnsCsv(await returnsOf(seller, w, { status, product, category }));
+  else csv = promotionsCsv(await promotionsOf(seller, w, type));
   const p = periodOf(w);
   const data = Buffer.from(csv, 'utf8');
   res.set({

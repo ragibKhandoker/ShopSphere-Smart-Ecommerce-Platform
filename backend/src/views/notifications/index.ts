@@ -203,6 +203,70 @@ export const cancelRequestSentNotice = (d: AboutOrder & { items: EmailItem[]; re
   details: { status: 'requested', reason: d.reason },
 });
 
+// ---------- Returns (docs/RETURNS.md) ----------
+
+export interface ReturnNoticeData extends AboutOrder {
+  items: EmailItem[];
+  shopName: string;
+  reason: string;
+  /** What the seller or ShopSphere said. */
+  note: string;
+  /** Completed: what is sent back. */
+  refund: number;
+}
+
+/** The customer asked: the seller of the package hears about it. */
+export const returnRequestedNotice = (d: ReturnNoticeData, to: 'seller' | 'admin'): Notice => ({
+  type: 'return_requested',
+  ...(to === 'seller' ? { preference: 'sellerOrders' as const } : { preference: null }),
+  title: 'Return requested',
+  message: `The customer of order #${d.orderNumber} wants to return ${what(d.items)}: ${d.reason}. Please approve or reject the request.`,
+  ...(to === 'seller' ? forSeller(d) : forAdmin(d)),
+  details: { status: 'requested', reason: d.reason },
+});
+
+/** The customer's own copy of their request. */
+export const returnSentNotice = (d: ReturnNoticeData): Notice => ({
+  type: 'return_requested',
+  title: 'Return request sent',
+  message: `We’ve sent your request to return ${what(d.items)} from order #${d.orderNumber} to ${d.shopName || BRAND}. You’ll be notified when they answer.`,
+  ...forCustomer(d),
+  details: { status: 'requested', reason: d.reason },
+});
+
+export const returnAnswerNotice = (d: ReturnNoticeData, status: 'approved' | 'rejected' | 'completed' | 'refunded'): Notice => {
+  const number = `#${d.orderNumber}`;
+  const texts = {
+    approved: {
+      type: 'return_approved' as const,
+      title: 'Return approved',
+      message: `Your return of ${what(d.items)} from order ${number} was approved. Please send the items back unused and in their original box.${d.note ? ` ${d.shopName || BRAND}: “${short(d.note, 120)}”` : ''}`,
+    },
+    rejected: {
+      type: 'return_rejected' as const,
+      title: 'Return not accepted',
+      message: `Your return of ${what(d.items)} from order ${number} wasn’t accepted.`,
+    },
+    completed: {
+      type: 'return_completed' as const,
+      title: 'Returned items received',
+      message: `${d.shopName || BRAND} received ${what(d.items)} from order ${number}.${d.refund ? ` A refund of ${money(d.refund)} will follow.` : ''}`,
+    },
+    refunded: { type: 'payment_refunded' as const, title: 'Refund sent', message: `We’ve sent back ${money(d.refund)} for your return from order ${number}.` },
+  };
+  return { ...texts[status], ...forCustomer(d), details: { status: `return_${status}`, ...(status === 'rejected' && d.note && { reason: d.note }) } };
+};
+
+/** Admins: the items came back and the money has to be sent. */
+export const adminReturnRefundNotice = (d: ReturnNoticeData): Notice => ({
+  type: 'return_completed',
+  preference: null,
+  title: 'Refund to send for a return',
+  message: `Returned items of order #${d.orderNumber} (${d.shopName || BRAND}) came back. ${money(d.refund)} has to be refunded to the customer.`,
+  ...forAdmin(d),
+  details: { status: 'return_completed' },
+});
+
 // ---------- For admins ----------
 // Every active admin gets these, whatever their settings: it is their work. No customer name, address or phone:
 // those are on the order's page.

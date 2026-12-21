@@ -31,3 +31,33 @@ export type {
   TopProductSort,
   TopProducts,
 } from '@shopsphere/shared';
+
+// Seller Performance Analytics (/seller/analytics/performance): from shared/src/performance.ts.
+export type {
+  BestSellers,
+  BestSellerSort,
+  Breakdown,
+  CancelInitiator,
+  CancellationAnalytics,
+  CancellationFigures,
+  CancellationPoint,
+  CancellationProduct,
+  FilterCategory,
+  FilterProduct,
+  ProductPerformance,
+  ProductRanking,
+  ProductTrendPoint,
+  ProductTrends,
+  PromotionAnalytics,
+  PromotionFilter,
+  PromotionKind,
+  PromotionPoint,
+  PromotionRow,
+  PromotionSide,
+  ReturnAnalytics,
+  ReturnFigures,
+  ReturnPoint,
+  ReturnProduct,
+  TopSellers,
+  TopSellerSort,
+} from '@shopsphere/shared';

@@ -1,4 +1,4 @@
-import { AlertCircle, BadgePercent, Banknote, ChartScatter, Info, Receipt, RefreshCw, ShoppingBag } from 'lucide-react';
+import { AlertCircle, BadgePercent, Banknote, ChartScatter, Info, Receipt, RefreshCw, ShoppingBag, Trophy } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { sellerAnalyticsApi } from '../../api/sellerAnalyticsApi.ts';
@@ -92,6 +92,9 @@ export default function SellerAnalytics() {
         <div className="aa-head-actions">
           <Link to={`/seller/analytics/advanced${params.toString() ? `?${params.toString()}` : ''}`} className="btn btn--primary btn--sm">
             <ChartScatter size={15} aria-hidden="true" /> Advanced analytics
+          </Link>
+          <Link to={`/seller/analytics/performance${params.toString() ? `?${params.toString()}` : ''}`} className="btn btn--ghost btn--sm">
+            <Trophy size={15} aria-hidden="true" /> Product performance
           </Link>
           <button type="button" className="btn btn--ghost btn--sm" onClick={() => all.forEach((s) => s.reload())} disabled={anyLoading}>
             <RefreshCw size={15} className={anyLoading ? 'spin' : ''} aria-hidden="true" /> Refresh

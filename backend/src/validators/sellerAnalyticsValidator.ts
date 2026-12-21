@@ -1,8 +1,22 @@
-import type { AnalyticsExportSection, AnalyticsRange, CategoryLevel, CategorySort, LocationLevel, LocationSort, TopProductSort } from '@shopsphere/shared';
+import type {
+  AnalyticsExportSection,
+  AnalyticsRange,
+  BestSellerSort,
+  CancelInitiator,
+  CategoryLevel,
+  CategorySort,
+  LocationLevel,
+  LocationSort,
+  PromotionFilter,
+  ReturnStatus,
+  TopProductSort,
+  TopSellerSort,
+} from '@shopsphere/shared';
 import * as z from 'zod';
 import { MAX_CUSTOM_DAYS } from '../services/sellerAnalytics.ts';
 import { dayOf, DAY_MS } from '../utils/days.ts';
-import { choice, optionalInUrl, paging } from './commonValidator.ts';
+import { RETURN_STATUSES } from '../models/Order.ts';
+import { choice, listInUrl, OBJECT_ID_RE, objectId, optionalInUrl, paging } from './commonValidator.ts';
 
 // GET /api/seller/analytics/* (docs/SELLER_ANALYTICS.md). Whose analytics they are comes only from the access token:
 // there is no seller id to send. Strict: a filter the page doesn't know is refused.
@@ -57,7 +71,17 @@ export const CATEGORY_SORTS = ['revenue', 'units', 'orders', 'average'] as const
 export const CATEGORY_LEVELS = ['main', 'exact'] as const satisfies readonly CategoryLevel[];
 export const LOCATION_LEVELS = ['division', 'district', 'city'] as const satisfies readonly LocationLevel[];
 export const LOCATION_SORTS = ['orders', 'revenue', 'customers'] as const satisfies readonly LocationSort[];
-export const EXPORT_SECTIONS = ['categories', 'busy-hours', 'locations', 'customers'] as const satisfies readonly AnalyticsExportSection[];
+export const EXPORT_SECTIONS = [
+  'categories',
+  'busy-hours',
+  'locations',
+  'customers',
+  'best-sellers',
+  'top-sellers',
+  'cancellations',
+  'returns',
+  'promotions',
+] as const satisfies readonly AnalyticsExportSection[];
 
 /** A place name to filter by: letters, digits, spaces and a little punctuation. */
 const place = (name: string) =>
@@ -85,18 +109,62 @@ export const categoryAnalyticsRequest = { query: checked(z.strictObject({ ...fie
 export const locationAnalyticsRequest = { query: checked(z.strictObject({ ...fields, ...locationFields, ...paging(10, 50) })) };
 // busy-hours, customer-growth: the period only (analyticsRequest).
 
+// ---------- Performance analytics (docs/SELLER_PERFORMANCE_ANALYTICS.md) ----------
+
+export const BEST_SELLER_SORTS = ['units', 'revenue', 'orders', 'growth'] as const satisfies readonly BestSellerSort[];
+export const TOP_SELLER_SORTS = ['revenue', 'units', 'orders', 'return_rate', 'growth'] as const satisfies readonly TopSellerSort[];
+export const CANCEL_INITIATORS = ['customer', 'seller', 'admin'] as const satisfies readonly CancelInitiator[];
+export const PROMOTION_FILTERS = ['all', 'coupon', 'campaign'] as const satisfies readonly PromotionFilter[];
+
+const idFilter = (name: string) => optionalInUrl(objectId(`${name} must be an id`).optional());
+const filterFields = { product: idFilter('product'), category: idFilter('category') };
+
+// best-sellers, top-sellers
+export const bestSellersRequest = { query: checked(z.strictObject({ ...fields, sort: choice('sort', BEST_SELLER_SORTS, 'units'), category: filterFields.category, ...paging(10, 50) })) };
+export const topSellersRequest = { query: checked(z.strictObject({ ...fields, sort: choice('sort', TOP_SELLER_SORTS, 'revenue'), category: filterFields.category, ...paging(10, 50) })) };
+// product-trends: up to 5 of the shop's products.
+export const productTrendsRequest = {
+  query: checked(
+    z.strictObject({
+      ...fields,
+      products: listInUrl('products must be product ids', 5)
+        .refine((list) => list.length > 0, 'Choose at least one product')
+        .refine((list) => list.every((id) => OBJECT_ID_RE.test(id)), 'products must be product ids')
+        .transform((list) => list.map((id) => id.toLowerCase())),
+    }),
+  ),
+};
+// cancellations
+export const cancellationAnalyticsRequest = {
+  query: checked(z.strictObject({ ...fields, ...filterFields, by: optionalInUrl(z.enum(CANCEL_INITIATORS, `by must be one of: ${CANCEL_INITIATORS.join(', ')}`).optional()) })),
+};
+// returns
+export const returnAnalyticsRequest = {
+  query: checked(
+    z.strictObject({ ...fields, ...filterFields, status: optionalInUrl(z.enum(RETURN_STATUSES as unknown as [ReturnStatus, ...ReturnStatus[]], `status must be one of: ${RETURN_STATUSES.join(', ')}`).optional()) }),
+  ),
+};
+// promotions
+export const promotionAnalyticsRequest = { query: checked(z.strictObject({ ...fields, type: choice('type', PROMOTION_FILTERS, 'all') })) };
+
 // export: one section as CSV, with that section's own filters.
 export const analyticsExportRequest = {
   query: checked(
     z.strictObject({
       ...fields,
       section: optionalInUrl(z.enum(EXPORT_SECTIONS, `section must be one of: ${EXPORT_SECTIONS.join(', ')}`)),
-      sort: optionalInUrl(z.enum([...new Set([...CATEGORY_SORTS, ...LOCATION_SORTS])] as [string, ...string[]], 'sort is not one of the choices').optional()),
+      sort: optionalInUrl(
+        z.enum([...new Set([...CATEGORY_SORTS, ...LOCATION_SORTS, ...BEST_SELLER_SORTS, ...TOP_SELLER_SORTS])] as [string, ...string[]], 'sort is not one of the choices').optional(),
+      ),
       level: categoryFields.level,
       groupBy: locationFields.groupBy,
       division: locationFields.division,
       district: locationFields.district,
       city: locationFields.city,
+      ...filterFields,
+      by: optionalInUrl(z.enum(CANCEL_INITIATORS, `by must be one of: ${CANCEL_INITIATORS.join(', ')}`).optional()),
+      status: optionalInUrl(z.enum(RETURN_STATUSES as unknown as [ReturnStatus, ...ReturnStatus[]], `status must be one of: ${RETURN_STATUSES.join(', ')}`).optional()),
+      type: choice('type', PROMOTION_FILTERS, 'all'),
     }),
   ),
 };

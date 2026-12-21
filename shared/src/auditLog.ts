@@ -49,6 +49,7 @@ export type AuditAction =
   | 'order.status_updated'
   | 'order.cancelled'
   | 'order.payment_updated'
+  | 'order.return_updated'
   | 'seller.applied'
   | 'seller.reviewed'
   | 'seller.shop_updated'

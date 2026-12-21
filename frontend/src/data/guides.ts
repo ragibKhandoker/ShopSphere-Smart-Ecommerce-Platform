@@ -220,7 +220,7 @@ const customer: GuideContent<CustomerGuideStep, CustomerGuideTask> = {
     { question: 'How can I contact customer support?', answer: `You can ${SUPPORT}. For a question about a product, use Chat with seller on its page.` },
     {
       question: 'How can I return or cancel an order?',
-      answer: `To cancel, open the order under My orders. Until the shop starts preparing it you can cancel at once; after that you can ask the shop, until the parcel is shipped. Returns can’t be requested on the website yet: ${SUPPORT} within 7 days, and keep the item unused and in its original box.`,
+      answer: `To cancel, open the order under My orders. Until the shop starts preparing it you can cancel at once; after that you can ask the shop, until the parcel is shipped. To return delivered items, open the order and choose Return items within 7 days of delivery. Keep them unused and in their original box: the shop approves the request, you send them back, and ShopSphere refunds you once they arrive.`,
     },
   ],
   done: { title: 'You’re ready to shop!', text: 'You know the way from finding a product to reviewing it. Enjoy ShopSphere.' },

@@ -1,0 +1,90 @@
+/* ==========================================================================
+   Returns of delivered items (docs/RETURNS.md): builds on cancellations.css (entries, dialogs, actions).
+   ========================================================================== */
+
+.returned-note {
+  color: var(--warning-ink, #b45309);
+}
+
+:root[data-theme='dark'] .returned-note {
+  color: #fbbf24;
+}
+
+.return-entry__pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.return-entry__steps {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0 0 0 14px;
+  border-left: 2px solid var(--border);
+  list-style: none;
+  font-size: 13.5px;
+}
+
+.return-entry__steps li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  color: var(--text);
+}
+
+.return-entry__steps q {
+  flex-basis: 100%;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.return-entry__next {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--primary-soft, var(--surface-2));
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.return-buttons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.cancel-entry footer .return-buttons .btn {
+  box-shadow: none;
+}
+
+.return-actions {
+  margin-top: 10px;
+}
+
+.return-restock {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.return-restock input {
+  margin-top: 3px;
+  accent-color: var(--primary);
+}
+
+.return-restock span {
+  display: grid;
+  gap: 2px;
+}
+
+.return-restock small {
+  font-size: 12.5px;
+  color: var(--muted);
+}

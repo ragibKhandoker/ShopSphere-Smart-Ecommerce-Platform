@@ -38,6 +38,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'order.status_updated': 'Order status changed',
   'order.cancelled': 'Order cancelled',
   'order.payment_updated': 'Payment updated',
+  'order.return_updated': 'Return updated',
   'seller.applied': 'Seller application',
   'seller.reviewed': 'Seller reviewed',
   'seller.shop_updated': 'Shop updated',

@@ -13,7 +13,7 @@ import type {
   TopProductSort,
 } from '@shopsphere/shared';
 import mongoose from 'mongoose';
-import Order from '../models/Order.ts';
+import Order, { unitsLeft } from '../models/Order.ts';
 import type { BeforeJson } from '../utils/apiResponse.ts';
 import { DAY_MS, dayOf } from '../utils/days.ts';
 
@@ -25,7 +25,8 @@ import { DAY_MS, dayOf } from '../utils/days.ts';
 // counted on the day they were paid:
 //   gross sales      = value of the seller's lines (price × quantity) less what was cancelled BEFORE payment
 //   discounts        = the part's share of the coupon (0 once the part is cancelled: it went back with the refund)
-//   refunds          = value of the seller's items cancelled AFTER payment (a cancellation with a refund)
+//   refunds          = value of the seller's items cancelled AFTER payment (a cancellation with a refund), and of
+//                      their items that came back in completed returns (docs/RETURNS.md)
 //   seller revenue   = gross − discounts − refunds        (= what the customer paid for these items and kept)
 //   platform fee     = seller revenue × the part's recorded commission rate (no rate recorded: no fee)
 //   net earnings     = seller revenue − platform fee − other deductions (none exist on ShopSphere)
@@ -186,13 +187,25 @@ export const moneyStages = (me: Id, extra: Record<string, unknown> = {}) => [
       paidOn: PAID_ON,
       lines: mine(me, '$items'),
       part: { $first: mine(me, '$fulfillments') },
-      // Each cancellation: the value of the seller's items in it, and whether the money had to go back.
+      // Each cancellation and completed return: the value of the seller's items in it, and whether the money had
+      // to go back. A completed return always has its refund (Cash on Delivery: the money changed hands at the door).
       mineCancelled: {
-        $map: {
-          input: { $ifNull: ['$cancellations', []] },
-          as: 'c',
-          in: { refund: { $gt: ['$$c.refund', null] }, value: valueOf(mine(me, '$$c.items')) },
-        },
+        $concatArrays: [
+          {
+            $map: {
+              input: { $ifNull: ['$cancellations', []] },
+              as: 'c',
+              in: { refund: { $gt: ['$$c.refund', null] }, value: valueOf(mine(me, '$$c.items')) },
+            },
+          },
+          {
+            $map: {
+              input: { $filter: { input: { $ifNull: ['$returns', []] }, as: 'r', cond: { $eq: ['$$r.status', 'completed'] } } },
+              as: 'r',
+              in: { refund: true, value: valueOf(mine(me, '$$r.items')) },
+            },
+          },
+        ],
       },
     },
   },
@@ -208,7 +221,7 @@ export const moneyStages = (me: Id, extra: Record<string, unknown> = {}) => [
     $addFields: {
       gross: { $max: [0, { $subtract: ['$ordered', '$before'] }] },
       discount: { $cond: ['$undone', 0, { $ifNull: ['$part.discount', 0] }] },
-      // A part sent back without a recorded refund (not done on ShopSphere today) has given everything back.
+      // A part sent back without a recorded return (from before returns were kept) has given everything back.
       refunds: { $cond: [{ $and: [{ $eq: ['$part.status', 'returned'] }, { $eq: ['$refunded', 0] }] }, { $max: [0, { $subtract: ['$ordered', '$before'] }] }, '$refunded'] },
       rate: { $ifNull: ['$part.commissionRate', 0] },
       hasRate: { $isNumber: '$part.commissionRate' },
@@ -230,7 +243,7 @@ interface MoneyRow {
   withoutRate: number;
 }
 
-const periodSwitch = (w: Window, date: unknown) => ({
+export const periodSwitch = (w: Window, date: unknown) => ({
   $switch: {
     branches: [
       { case: { $and: [{ $gte: [date, w.start] }, { $lt: [date, w.end] }] }, then: 'cur' },
@@ -391,7 +404,7 @@ export const topProductsOf = async (me: Id, w: Window, sort: TopProductSort, lim
     { $match: { paidOn: { $gte: w.start, $lt: w.end }, 'part.status': { $nin: ['cancelled', 'returned'] } } },
     { $unwind: '$items' },
     { $match: { 'items.seller': me } },
-    { $addFields: { kept: { $max: [0, { $subtract: ['$items.quantity', { $ifNull: ['$items.cancelledQuantity', 0] }] }] } } },
+    { $addFields: { kept: { $max: [0, unitsLeft('$items')] } } },
     { $match: { kept: { $gt: 0 } } },
     {
       $group: {
