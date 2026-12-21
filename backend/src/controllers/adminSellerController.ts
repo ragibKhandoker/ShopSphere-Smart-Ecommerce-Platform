@@ -26,6 +26,12 @@ interface SellerUser {
   seller: Parameters<typeof sellerResponse>[0];
 }
 
+/** The shop's own commission (services/commission.ts), or null for the platform's. */
+const ownRate = (seller: unknown) => {
+  const rate = (seller as { commissionRate?: unknown }).commissionRate;
+  return typeof rate === 'number' ? rate : null;
+};
+
 // GET /api/admin/sellers?status=pending|approved|rejected&search=&page=&limit=
 export const listSellers = async (req: Request, res: Reply<SellerApplicationListResponse>) => {
   const { status, search, page, limit } = validated(req, listSellersRequest).query;
@@ -65,6 +71,7 @@ export const listSellers = async (req: Request, res: Reply<SellerApplicationList
       createdAt: u.createdAt,
       products: productsBy.get(String(u._id)) ?? 0,
       seller: { ...sellerResponse(u.seller), statusReason: u.seller.statusReason ?? '' },
+      commissionRate: ownRate(u.seller),
     })),
     total,
     page,

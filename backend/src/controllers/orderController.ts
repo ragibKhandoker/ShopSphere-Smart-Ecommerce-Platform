@@ -9,6 +9,7 @@ import User from '../models/User.js';
 import { clearRecommendationCache } from '../services/recommendations.ts';
 import { audit } from '../services/auditLog.ts';
 import { couponSnapshot, redeemCoupon, releaseCoupon } from '../services/coupons.ts';
+import { commissionRatesFor } from '../services/commission.ts';
 import { changeFulfillments, newFulfillments, shopNamesOf } from '../services/fulfillments.ts';
 import { recordSale, releaseStock as releaseProductStock } from '../services/inventory.ts';
 import { campaignPriceOf, clearCampaignPrices, holdCampaignUnits, liveCampaignLines, releaseCampaignUnits } from '../services/campaignPricing.ts';
@@ -161,7 +162,7 @@ export const placeOrder = async (req: Request, res: Reply<SaveOrderResponse>) =>
   // Known before the order is saved, so the coupon can note which order it was used for.
   const orderId = new mongoose.Types.ObjectId();
   const { couponCode } = data;
-  const shopNames = await shopNamesOf(reserved.map((i) => i.seller));
+  const [shopNames, commissionRates] = await Promise.all([shopNamesOf(reserved.map((i) => i.seller)), commissionRatesFor(reserved.map((i) => i.seller))]);
 
   // The coupon is used and the order saved together, or neither. Without a transaction the coupon goes first
   // and is given back when the rest fails.
@@ -198,7 +199,7 @@ export const placeOrder = async (req: Request, res: Reply<SaveOrderResponse>) =>
         sellerNote: data.sellerNote ?? null,
         status: 'placed' as const,
         statusHistory: [{ status: 'placed' as const, at: now }],
-        fulfillments: newFulfillments({ items, discount: totals.discount, customer: userId, shopNames }),
+        fulfillments: newFulfillments({ items, discount: totals.discount, customer: userId, shopNames, commissionRates }),
         ...(data.requestId && { requestId: data.requestId }),
         pendingEmails: ['placed'],
       };

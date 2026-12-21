@@ -49,6 +49,8 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'campaign.cancelled': 'Campaign cancelled',
   'campaign.deleted': 'Campaign deleted',
   'referral.settings_updated': 'Referral settings saved',
+  'seller.commission_updated': 'Seller commission changed',
+  'commission.updated': 'Platform commission changed',
   'referral.reviewed': 'Referral reviewed',
   'security.token_invalid': 'Invalid token',
   'security.unauthorized': 'Unauthorized request',

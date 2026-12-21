@@ -92,6 +92,7 @@ addresses and order notes are not recorded.
 | business | `product.created` / `updated` / `deleted` | Admin or seller. Changed field names only. |
 | | `order.placed`, `order.status_updated`, `order.cancelled`, `order.payment_updated` | Order number, amounts and status only |
 | | `seller.applied`, `seller.reviewed`, `seller.shop_updated` | Seller sign-up, admin approval or rejection, shop details |
+| | `commission.updated`, `seller.commission_updated` | An admin changed the platform commission, or one shop's own rate (old and new rate) |
 | security | `auth.multiple_failed_logins` | 3 wrong passwords in a row (WARNING, medium) |
 | | `auth.account_locked` | Sign-in paused after 5 (WARNING, high) |
 | | `auth.two_factor_enabled` / `disabled`, `auth.google_linked` | Security settings changed |

@@ -49,6 +49,16 @@ import {
   updateShopRequest,
 } from '../validators/sellerValidator.ts';
 
+import {
+  getAnalyticsFinancials,
+  getAnalyticsOrders,
+  getAnalyticsOverview,
+  getAnalyticsRecentOrders,
+  getAnalyticsSales,
+  getAnalyticsTopProducts,
+} from '../controllers/sellerAnalyticsController.ts';
+import { analyticsRequest, topProductsRequest } from '../validators/sellerAnalyticsValidator.ts';
+
 // Seller Center API: signed-in sellers only (pending ones too, so they can see their status).
 // Adding / editing products goes through /api/products, which also requires an approved shop.
 const router = Router();
@@ -87,6 +97,13 @@ router.get('/orders/:id/history', validateRequest(sellerOrderRequest), getSeller
 router.patch('/orders/:id/status', sellerOrderLimiter, validateRequest(updateSellerOrderRequest), updateSellerOrder);
 router.post('/orders/:id/cancel', sellerOrderLimiter, validateRequest(cancelSellerOrderRequest), cancelMyPart);
 router.post('/orders/:id/cancellation-request', sellerOrderLimiter, validateRequest(answerCancelRequestRequest), answerMyCancelRequest);
+// Store analytics (docs/SELLER_ANALYTICS.md): always the signed-in seller's own shop.
+router.get('/analytics/overview', validateRequest(analyticsRequest), getAnalyticsOverview);
+router.get('/analytics/sales', validateRequest(analyticsRequest), getAnalyticsSales);
+router.get('/analytics/orders', validateRequest(analyticsRequest), getAnalyticsOrders);
+router.get('/analytics/financial-breakdown', validateRequest(analyticsRequest), getAnalyticsFinancials);
+router.get('/analytics/top-products', validateRequest(topProductsRequest), getAnalyticsTopProducts);
+router.get('/analytics/recent-orders', validateRequest(analyticsRequest), getAnalyticsRecentOrders);
 router.get('/order-notes', validateRequest(listSellerNotesRequest), getSellerOrderNotes);
 router.get('/inventory/transactions', validateRequest(listInventoryTransactionsRequest), getMyInventoryTransactions);
 

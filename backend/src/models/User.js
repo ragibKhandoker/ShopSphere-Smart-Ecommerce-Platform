@@ -72,6 +72,9 @@ const sellerSchema = new mongoose.Schema(
     statusReason: { type: String, trim: true, maxlength: 300, default: '' },
     appliedAt: { type: Date, default: Date.now },
     reviewedAt: { type: Date },
+    // The shop's own platform commission in %, set by an admin. Missing or null: the platform's rate
+    // (services/commission.ts). Only new orders are affected.
+    commissionRate: { type: Number, min: 0, max: 50, default: undefined },
   },
   { _id: false },
 );

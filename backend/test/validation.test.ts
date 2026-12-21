@@ -225,6 +225,7 @@ for (const [prefix, file] of Object.entries(ROUTERS)) {
 // These read nothing from the URL, the query or the body. Sign-in routes use the refresh cookie, whose
 // format is checked in utils/refreshCookie.ts.
 const NO_INPUT = [
+  'GET /api/admin/commission',
   'GET /api/onboarding/status',
   'GET /api/referrals/dashboard',
   'GET /api/referrals/rewards',

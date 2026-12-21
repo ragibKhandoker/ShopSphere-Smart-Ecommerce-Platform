@@ -23,6 +23,7 @@ export type * from './chat.ts';
 export type * from './email.ts';
 export type * from './search.ts';
 export type * from './seller.ts';
+export type * from './analytics.ts';
 export type * from './store.ts';
 export type * from './dashboard.ts';
 export type * from './content.ts';

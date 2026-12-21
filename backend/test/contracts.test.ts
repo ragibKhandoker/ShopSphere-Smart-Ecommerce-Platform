@@ -612,7 +612,7 @@ const promoUsage = obj<PromoCodeUsage>({
   order: orNull(obj({ id: str, orderNumber: str, total: num, status: orderStatus })),
 });
 
-const sellerApplication = obj<SellerApplication>({ id: str, name: str, email: str, phone: str, avatar: str, createdAt: iso, products: num, seller: sellerInfo });
+const sellerApplication = obj<SellerApplication>({ id: str, name: str, email: str, phone: str, avatar: str, createdAt: iso, products: num, seller: sellerInfo, commissionRate: orNull(num) });
 const banner = obj<Banner>({
   _id: str,
   placement: oneOf('hero', 'side', 'promo', 'wide'),

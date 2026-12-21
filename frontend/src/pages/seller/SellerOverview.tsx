@@ -2,6 +2,7 @@ import {
   AlertCircle,
   ArrowRight,
   Banknote,
+  ChartNoAxesCombined,
   Boxes,
   ClipboardList,
   PackageOpen,
@@ -107,6 +108,9 @@ export default function SellerOverview() {
         {/* Until approved, the banner below carries the next step instead. */}
         {approved && (
           <div className="seller-hero__actions">
+            <Link to="/seller/analytics" className="btn btn--ghost">
+              <ChartNoAxesCombined size={17} aria-hidden="true" /> Analytics
+            </Link>
             <Link to={storeUrl(seller.slug)} className="btn btn--ghost">
               <Store size={17} aria-hidden="true" /> View store
             </Link>

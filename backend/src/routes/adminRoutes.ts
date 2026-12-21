@@ -3,6 +3,8 @@ import { getProduct, getProductSettings, listProducts } from '../controllers/adm
 import { block, getUserById, getUsers, getUserStats, unblock } from '../controllers/adminUserController.ts';
 import { getAdminBrands, getBrandForAdmin } from '../controllers/adminBrandController.ts';
 import { listSellers, reviewSeller } from '../controllers/adminSellerController.ts';
+import { getCommission, updateCommission, updateSellerCommission } from '../controllers/commissionController.ts';
+import { updateCommissionRequest, updateSellerCommissionRequest } from '../validators/commissionValidator.ts';
 import {
   adminAnswerCancelRequest,
   adminCancelOrder,
@@ -84,6 +86,9 @@ router.patch('/users/:id/block', userStatusLimiter, validateRequest(blockUserReq
 router.patch('/users/:id/unblock', userStatusLimiter, validateRequest(userRequest), unblock);
 router.get('/sellers', validateRequest(listSellersRequest), listSellers);
 router.patch('/sellers/:id/status', validateRequest(reviewSellerRequest), reviewSeller);
+// Platform commission (docs/SELLER_ANALYTICS.md): new orders record the rate that applies.
+router.route('/commission').get(getCommission).put(validateRequest(updateCommissionRequest), updateCommission);
+router.patch('/sellers/:id/commission', validateRequest(updateSellerCommissionRequest), updateSellerCommission);
 router.get('/product-settings', getProductSettings);
 router.get('/products', validateRequest(listAdminProductsRequest), listProducts);
 router.get('/products/:id', validateRequest(productRequest), getProduct);

@@ -294,6 +294,9 @@ const fulfillmentSchema = new mongoose.Schema({
   subtotal: { type: Number, required: true, min: 0 },
   // This part's share of the coupon: what the customer saves less when the part is cancelled.
   discount: { type: Number, min: 0, default: 0 },
+  // The platform commission in % that applied when the order was placed (services/commission.ts). Missing on
+  // ShopSphere's own part and on orders placed before commissions were recorded: no fee on those.
+  commissionRate: { type: Number, min: 0, max: 100, immutable: true },
   shipment: { type: shipmentSchema },
   cancelReason: { type: String },
   cancelRequest: { type: cancelRequestSchema },
@@ -492,6 +495,8 @@ orderSchema.index({ 'items.seller': 1, createdAt: -1 });
 orderSchema.index({ 'items.campaign.campaignId': 1 }, { sparse: true });
 // The same with one status.
 orderSchema.index({ 'fulfillments.seller': 1, 'fulfillments.status': 1, createdAt: -1 });
+// Seller analytics: a seller's paid orders by the day they were paid (services/sellerAnalytics.ts).
+orderSchema.index({ 'items.seller': 1, paidAt: -1 });
 
 orderSchema.index(
   { user: 1, requestId: 1 },

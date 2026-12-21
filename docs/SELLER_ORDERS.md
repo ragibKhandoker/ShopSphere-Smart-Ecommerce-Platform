@@ -24,6 +24,8 @@ shipped or out for delivery → delivery failed → out for delivery again
 - A seller can cancel their part, or some of its items, until the parcel is shipped. Reasons, stock, refunds and requests
   from customers: [CANCELLATIONS.md](CANCELLATIONS.md).
 - `returned` exists for a future return flow. Nothing leads to it yet, and nothing is refunded automatically.
+- Each seller's part records the platform commission rate that applied when the order was placed (`commissionRate`).
+  Customers don't see it. Sellers see the fee in their store analytics: [SELLER_ANALYTICS.md](SELLER_ANALYTICS.md).
 - `Order.status` (placed, shipped, delivered, cancelled) follows from the parts: the slowest one that isn't cancelled.
 - Each change is one write that only succeeds if the parts still have the status that was checked. Two changes at the
   same moment can't both happen.

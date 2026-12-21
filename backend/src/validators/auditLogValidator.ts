@@ -48,6 +48,8 @@ const ACTIONS: Record<AuditAction, true> = {
   'seller.applied': true,
   'seller.reviewed': true,
   'seller.shop_updated': true,
+  'seller.commission_updated': true,
+  'commission.updated': true,
   'question.moderated': true,
   'campaign.created': true,
   'campaign.updated': true,

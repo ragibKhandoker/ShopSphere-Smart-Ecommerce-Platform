@@ -229,6 +229,8 @@ export interface SellerApplication {
   createdAt: IsoDate;
   products: number;
   seller: SellerInfo;
+  /** The shop's own commission in %, or null when the platform's rate applies (docs/SELLER_ANALYTICS.md). */
+  commissionRate: number | null;
 }
 
 export type SellerCounts = Record<SellerStatus, number>;

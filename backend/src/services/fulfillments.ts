@@ -47,6 +47,8 @@ interface NewParts {
   discount?: number;
   customer: Id | string;
   shopNames?: Map<string, string>;
+  /** The commission rate of each seller's part, by seller id (services/commission.ts). New orders only. */
+  commissionRates?: Map<string, number>;
   /** For an order that is already further: its history. */
   statusHistory?: { status: OrderStatus; at: Date }[];
   status?: OrderStatus;
@@ -54,7 +56,7 @@ interface NewParts {
 }
 
 /** The parts of an order, in the order their first lines have. */
-export const newFulfillments = ({ items, discount = 0, customer, shopNames, status = 'placed', statusHistory, shipment }: NewParts) => {
+export const newFulfillments = ({ items, discount = 0, customer, shopNames, commissionRates, status = 'placed', statusHistory, shipment }: NewParts) => {
   const groups = new Map<string, { seller?: Id; subtotal: number; reduced: number }>();
   for (const { seller, price, quantity, fullPrice } of items) {
     const group = groups.get(sellerKey(seller)) ?? { ...(seller && { seller }), subtotal: 0, reduced: 0 };
@@ -81,6 +83,7 @@ export const newFulfillments = ({ items, discount = 0, customer, shopNames, stat
       status: FIRST_STATUS[status],
       statusHistory: events,
       discount: Math.min(share, group.subtotal),
+      ...(group.seller && commissionRates?.has(key) && { commissionRate: commissionRates.get(key) }),
       ...(shipment && { shipment }),
     };
   });

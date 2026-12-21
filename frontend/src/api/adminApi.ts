@@ -1,11 +1,15 @@
 // Admin-only calls (/api/admin). The server checks the admin role on every request.
 import type {
+  CommissionSettingsResponse,
   DashboardRange,
   DashboardStatsResponse,
   ReviewSellerRequest,
   SellerApplicationListResponse,
   SellerApplicationQuery,
+  SellerCommissionResponse,
   SellerInfoResponse,
+  UpdateCommissionRequest,
+  UpdateSellerCommissionRequest,
 } from '@shopsphere/shared';
 import { request, send } from './client.ts';
 
@@ -27,4 +31,12 @@ export const adminApi = {
       status,
       reason,
     } satisfies ReviewSellerRequest),
+
+  /** The platform commission new orders record on each seller's part (docs/SELLER_ANALYTICS.md). */
+  commission: () => request<CommissionSettingsResponse>('/admin/commission'),
+  updateCommission: (platformRate: number) =>
+    send<CommissionSettingsResponse>('PUT', '/admin/commission', { platformRate } satisfies UpdateCommissionRequest),
+  /** A shop's own rate; null puts it back on the platform rate. Orders already placed keep theirs. */
+  setSellerCommission: (id: string, rate: number | null) =>
+    send<SellerCommissionResponse>('PATCH', `/admin/sellers/${encodeURIComponent(id)}/commission`, { rate } satisfies UpdateSellerCommissionRequest),
 };
