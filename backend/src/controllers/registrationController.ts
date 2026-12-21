@@ -7,6 +7,7 @@ import { sendMail } from '../config/mailer.ts';
 import { validated } from '../middleware/validateMiddleware.ts';
 import PendingRegistration from '../models/PendingRegistration.ts';
 import User from '../models/User.js';
+import { tellAdminsSellerApplied } from '../services/accountNotifications.ts';
 import { audit } from '../services/auditLog.ts';
 import { couponView } from '../services/coupons.ts';
 import { joinReferral } from '../services/referralRewards.ts';
@@ -303,6 +304,7 @@ export const verifyOtp = async (req: Request, res: Reply<VerifyEmailResponse>) =
   audit(req, { action: 'user.registered', category: 'user', description: claimed.role === 'seller' ? 'Seller account created: email verified, waiting for approval' : 'Account created: email verified', actor: user, resourceType: 'user', resourceId: user._id, metadata: { method: 'email', role: claimed.role } });
   if (claimed.role === 'seller') {
     audit(req, { action: 'seller.applied', category: 'business', description: 'Applied to sell on ShopSphere', actor: user, resourceType: 'seller', resourceId: user._id, metadata: { shopName: String(claimed.seller?.shopName ?? '') } });
+    void tellAdminsSellerApplied(user._id, String(claimed.seller?.shopName ?? ''));
   }
   const coupon = await welcomeNewMember(user);
   const referralCoupon = await joinReferral(user, req.ip);

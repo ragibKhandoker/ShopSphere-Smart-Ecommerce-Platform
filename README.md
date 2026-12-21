@@ -117,6 +117,12 @@ Customers and sellers choose for every kind of news whether it comes in the app,
 (`/settings/notifications`). Offers are off until somebody asks for them; changes to a password or email address are
 always reported. How it works and full API: [docs/NOTIFICATION_PREFERENCES.md](docs/NOTIFICATION_PREFERENCES.md).
 
+## Push notifications
+
+Customers, sellers and admins can get their notifications as browser push notifications through Firebase Cloud
+Messaging, even when the site is closed: **Notification settings → Push notifications** (admins: the notifications
+page). Firebase project setup, environment variables, API and Android notes: [docs/PUSH_NOTIFICATIONS.md](docs/PUSH_NOTIFICATIONS.md).
+
 ## Search
 
 Product suggestions while typing, recent searches (in the account, or in the browser for guests) and popular searches

@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import app from './src/app.js';
 import connectDB from './src/config/db.js';
 import { isCloudinaryConfigured } from './src/config/cloudinary.ts';
+import { describePush } from './src/config/firebase.ts';
 import { verifyMailer } from './src/config/mailer.ts';
 import { attachRealtime } from './src/config/socket.ts';
 import { uploadConfig } from './src/config/uploadConfig.ts';
@@ -97,6 +98,7 @@ const start = async () => {
       console.log('======================================================\n');
       // Sign-up codes go out by email: say right away if SMTP isn't usable.
       verifyMailer();
+      describePush();
       // Retries failed emails and sends the ones a restart left waiting. Also puts back in stock what a
       // cancellation couldn't, if the server stopped halfway, and emails the customers waiting for a product
       // that came back without anybody noticing (docs/STOCK_NOTIFICATIONS.md), and tells sellers about low

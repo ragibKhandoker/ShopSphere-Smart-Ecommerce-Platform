@@ -4,7 +4,7 @@
 import type { ConsentCategory } from '@shopsphere/shared';
 import { CONSENT_MAX_AGE_DAYS } from '../config/consent.ts';
 
-export type StorageKind = 'Cookie' | 'Local storage' | 'Session storage' | 'Third-party';
+export type StorageKind = 'Cookie' | 'Local storage' | 'Session storage' | 'IndexedDB' | 'Service worker' | 'Third-party';
 
 export interface StorageItem {
   name: string;
@@ -89,6 +89,21 @@ export const COOKIE_CATEGORIES: CookieCategory[] = [
         kind: 'Session storage',
         purpose: 'Where you are in signing up, resetting a password, a two-step sign-in or keeping a closed account, and the item to save after you sign in.',
         duration: 'Until you close the tab',
+        party: 'First-party',
+      },
+      {
+        name: 'ss_push',
+        kind: 'Local storage',
+        purpose: 'Only if you turn on push notifications: which account turned them on in this browser and its device id, so they keep working after the push token is renewed.',
+        duration: 'Until you turn them off',
+        party: 'First-party',
+      },
+      {
+        name: 'firebase-messaging-sw.js, firebase-messaging-database, firebase-installations-database',
+        kind: 'Service worker',
+        purpose:
+          'Only if you turn on push notifications: the shop’s own service worker that shows them, and the push token Firebase Cloud Messaging (Google) gives this browser, kept by Firebase’s script in IndexedDB.',
+        duration: 'Until you turn push notifications off',
         party: 'First-party',
       },
       {

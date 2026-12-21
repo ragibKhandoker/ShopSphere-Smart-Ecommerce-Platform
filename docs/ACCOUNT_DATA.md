@@ -43,6 +43,7 @@ Signed-in users can download a copy of their data and close their account from
 - notifications and coupons
 - referrals: the addresses the account invited, and what became of each
 - two-step sign-in and devices
+- the devices that get [push notifications](PUSH_NOTIFICATIONS.md) (name, platform, dates; never the push token)
 - notification settings, the newsletter, closure requests and progress in the [guides](HOW_IT_WORKS.md) and the [site tour](ONBOARDING.md)
 - for sellers: the shop and its products
 
@@ -114,7 +115,7 @@ The deletion runs these steps in order. Each step is recorded on the request and
 
 | Step | What happens |
 | --- | --- |
-| `sessions` | refresh tokens and devices deleted |
+| `sessions` | refresh tokens, devices and [push notification devices](PUSH_NOTIFICATIONS.md) deleted |
 | `security` | two-step codes, password resets, email verifications, unfinished sign-ups deleted |
 | `shopping` | wishlist, recent searches, followed shops, back-in-stock requests, progress in the guides and the site tour, unused personal coupons, newsletter subscription deleted; open [referrals](REFERRALS.md) ended and the addresses removed from all of them |
 | `reviews` | the user's reviews deleted one by one, so product ratings are recalculated |

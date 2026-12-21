@@ -20,9 +20,10 @@ script-src  'self';
 style-src   'self' https://fonts.googleapis.com;
 font-src    'self' https://fonts.gstatic.com;
 img-src     'self' blob: https:;
-connect-src 'self' https://api.example.com wss://api.example.com;
+connect-src 'self' https://api.example.com wss://api.example.com
+            https://firebaseinstallations.googleapis.com https://fcmregistrations.googleapis.com;
 frame-src   'self';
-worker-src 'none'; manifest-src 'self'; media-src 'none'; object-src 'none';
+worker-src 'self'; manifest-src 'self'; media-src 'none'; object-src 'none';
 frame-ancestors 'none'; base-uri 'self'; form-action 'self';
 upgrade-insecure-requests;                       (enforced mode on HTTPS only)
 report-uri https://api.example.com/api/security/csp-report
@@ -35,9 +36,10 @@ report-uri https://api.example.com/api/security/csp-report
 | `style-src` | The bundle's CSS and the Google Fonts stylesheet. No `'unsafe-inline'`: the app has no `<style>` elements and no `style="…"` in HTML. React's `style={…}` props are set through the DOM (CSSOM), which CSP doesn't restrict. |
 | `font-src` | Self and Google Fonts' files. `data:` is gone: no font uses it. |
 | `img-src 'self' blob: https:` | `blob:` = previews of photos picked for upload (`URL.createObjectURL`). `https:` is a **documented exception** to "no wildcards": admins add product photos by link from any HTTPS site (product form → image link), and banners and avatars come from Unsplash, Cloudinary and Google. Images can't run code or read the page. `data:` is gone: the favicon is now `public/favicon.svg`. |
-| `connect-src` | The shop itself and the API's exact origin over HTTPS and WSS (fetch and Socket.IO). |
+| `connect-src` | The shop itself and the API's exact origin over HTTPS and WSS (fetch and Socket.IO), and Firebase's two push token endpoints, which the Firebase web SDK calls only when a user turns on [push notifications](PUSH_NOTIFICATIONS.md). Also in the earlier policy kept during the roll-out. |
 | `frame-src 'self'` | Only the shop's own Google sign-in frame page. |
-| `object-src 'none'`, `worker-src 'none'`, `media-src 'none'` | No plugins, workers, audio or video in the shop. |
+| `worker-src 'self'` | The shop's own push service worker, `public/firebase-messaging-sw.js`. It imports no script, Firebase's included. |
+| `object-src 'none'`, `media-src 'none'` | No plugins, audio or video in the shop. |
 | `frame-ancestors 'none'` | No site may frame the shop (clickjacking). Same as `X-Frame-Options: DENY`, for modern browsers. |
 | `base-uri 'self'` | An injected `<base>` can't redirect relative URLs. |
 | `form-action 'self'` | Forms can only post to the shop. All forms are sent with `fetch`; none posts away. |

@@ -5,6 +5,7 @@ import { notificationApi } from '../api/notificationApi.ts';
 import { connectLive } from '../api/socket.ts';
 import type { Notification } from '../types/notification.ts';
 import { readApiError } from '../utils/accountValidation.ts';
+import { listenToPushWorker, syncPush } from '../utils/pushNotifications.ts';
 import { useAuth } from './AuthContext.jsx';
 import { useShop } from './ShopContext.tsx';
 
@@ -17,6 +18,10 @@ import { useShop } from './ShopContext.tsx';
 // On every (re)connect the count is asked again, so what came while the tab was offline is there too.
 // Only while the live connection is down (e.g. a proxy without WebSockets) is the server asked every half
 // minute instead.
+//
+// Push notifications (docs/PUSH_NOTIFICATIONS.md) come through the same door: when one arrives while this tab is
+// visible, the service worker shows nothing and tells the tab, which asks for the count like above (so a
+// notification that also came live is still announced once). A click on a system notification opens its page here.
 interface NotificationContextValue {
   unread: number;
   version: number;
@@ -172,6 +177,13 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('focus', soon);
     };
   }, [userId, check, keep, arrived, counted]);
+
+  // Push notifications: the service worker's messages, and this browser's token kept fresh.
+  useEffect(() => {
+    if (!userId) return;
+    void syncPush(userId);
+    return listenToPushWorker({ received: () => void check(), open: (path) => navigate(path) });
+  }, [userId, check, navigate]);
 
   // Without a live connection: what the user just did (an order, a new password) often has one.
   useEffect(() => {

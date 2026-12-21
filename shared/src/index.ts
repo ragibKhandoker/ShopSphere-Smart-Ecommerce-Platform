@@ -15,6 +15,7 @@ export type * from './promoCode.ts';
 export type * from './referral.ts';
 export type * from './guide.ts';
 export type * from './onboarding.ts';
+export type * from './push.ts';
 export type * from './wishlist.ts';
 export type * from './notification.ts';
 export type * from './notificationPreference.ts';

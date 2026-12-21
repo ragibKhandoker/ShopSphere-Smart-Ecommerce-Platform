@@ -150,6 +150,11 @@ type ReferralCode =
   | 'REFERRAL_DAILY_LIMIT' // 429, with `retryAfter`
   | 'REFERRAL_EMAIL_LIMIT'; // 429: the address was sent enough invitations
 
+/** Push notifications (docs/PUSH_NOTIFICATIONS.md). */
+type PushCode =
+  | 'PUSH_NOT_CONFIGURED' // 503: the server has no Firebase credentials
+  | 'PUSH_NO_DEVICES'; // 409: nothing to send a test to
+
 /** Every reason the API can give for refusing a request. */
 export type ApiErrorCode =
   | GeneralCode
@@ -161,7 +166,8 @@ export type ApiErrorCode =
   | CouponCode
   | AccountDataCode
   | CampaignCode
-  | ReferralCode;
+  | ReferralCode
+  | PushCode;
 
 /** Facts that come with certain codes. */
 export interface ApiErrorDetails {

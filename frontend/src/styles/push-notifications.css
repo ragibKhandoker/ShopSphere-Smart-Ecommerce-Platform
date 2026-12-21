@@ -1,0 +1,264 @@
+/* Push notifications on the notification settings page (components/notifications/PushNotificationSettings.tsx) */
+
+.pushset {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.pushset__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.pushset__head h3 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.pushset__head p {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.pushset__icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.pushset__icon.is-on {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.pushset__state {
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.pushset__state.is-on {
+  background: rgba(22, 163, 74, 0.12);
+  color: var(--success);
+}
+
+.pushset__state.is-warn {
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+}
+
+.pushset__state.is-bad {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+}
+
+.pushset__skeleton {
+  display: grid;
+  gap: 10px;
+}
+
+.pushset__skeleton .skeleton {
+  height: 40px;
+  border-radius: 10px;
+}
+
+.pushset__skeleton .skeleton:last-child {
+  width: 60%;
+}
+
+.pushset__note {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.pushset__note > svg {
+  margin-top: 2px;
+  color: var(--muted);
+}
+
+.pushset__note p {
+  margin: 0;
+}
+
+.pushset__note strong {
+  display: block;
+  color: var(--ink);
+}
+
+.pushset__note .btn {
+  align-self: center;
+}
+
+.pushset__note.is-warn {
+  background: rgba(245, 158, 11, 0.1);
+}
+
+.pushset__note.is-warn > svg {
+  color: #d97706;
+}
+
+.pushset__note.is-bad {
+  border: 1px solid var(--danger-border);
+  background: var(--danger-soft);
+}
+
+.pushset__note.is-bad > svg {
+  color: var(--danger);
+}
+
+.pushset__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.pushset__last {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.pushset__last svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.pushset__last.is-ok svg {
+  color: var(--success);
+}
+
+.pushset__last.is-bad svg {
+  color: var(--danger);
+}
+
+.pushset__devices h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.pushset__devices ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pushset__devices li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.pushset__devices li > svg {
+  color: var(--muted);
+}
+
+.pushset__devices strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.pushset__devices small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.pushset__here {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.pushset__remove:hover:not(:disabled) {
+  color: var(--danger);
+}
+
+.pushset__hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+:root[data-theme='dark'] .pushset__state.is-warn {
+  color: #fbbf24;
+}
+
+@media (max-width: 560px) {
+  .pushset {
+    padding: 14px;
+  }
+
+  .pushset__head {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .pushset__state {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .pushset__note {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .pushset__note .btn {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .pushset__actions .btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+
+  .pushset__remove span {
+    display: none;
+  }
+}

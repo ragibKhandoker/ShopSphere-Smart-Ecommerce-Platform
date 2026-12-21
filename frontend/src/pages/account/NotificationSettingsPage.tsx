@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { notificationPreferencesApi } from '../../api/notificationPreferencesApi.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
+import PushNotificationSettings from '../../components/notifications/PushNotificationSettings.tsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useShop } from '../../context/ShopContext.tsx';
 import type { NotificationChannel, NotificationPreferenceCategory, NotificationPreferences, UpdateNotificationPreferencesRequest } from '../../types/notification.ts';
@@ -90,6 +91,8 @@ export default function NotificationSettingsPage() {
         )
       }
     >
+      <PushNotificationSettings />
+
       {error ? (
         <EmptyState
           icon={<AlertCircle size={26} />}

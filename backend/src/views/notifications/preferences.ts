@@ -38,6 +38,8 @@ const OF_TYPE: Record<NotificationType, NotificationPreferenceCategory | null> =
   // They asked for the copy and are waiting for it.
   data_export: null,
   welcome: 'accountUpdates',
+  // Admins' work: always delivered.
+  seller_applied: null,
   new_review: 'sellerCustomers',
   new_follower: 'sellerCustomers',
   new_question: 'sellerCustomers',

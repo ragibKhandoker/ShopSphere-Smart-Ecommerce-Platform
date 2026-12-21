@@ -1,11 +1,12 @@
 import crypto from 'node:crypto';
 import { describeDevice } from '../utils/userAgent.ts';
 import type { SecurityEvent } from '../views/emails/accountEmails.ts';
-import { securityNotice, sellerWelcomeNotice, welcomeNotice } from '../views/notifications/index.ts';
+import { securityNotice, sellerAppliedNotice, sellerWelcomeNotice, welcomeNotice } from '../views/notifications/index.ts';
 import type { CouponDoc } from './coupons.ts';
 import { maskEmail, queueEmail } from './emailService.ts';
 import { plainIp } from './ipLocation.ts';
-import { notify } from './notifications.ts';
+import { notify, notifyMany } from './notifications.ts';
+import { admins } from './orderNotifications.ts';
 import { signInLockConfig } from './signInLock.ts';
 
 // Emails and notifications about an account. None of these throws or waits for the mail server.
@@ -58,6 +59,16 @@ export const sendSellerWelcome = async (user: AccountUser) => {
     data: { name: text(user.name), shopName: text((user.seller as { shopName?: unknown } | null)?.shopName) },
   });
   return notified && queued;
+};
+
+/** Every admin is told that a new seller waits for approval (in the inbox, and pushed). Never throws. */
+export const tellAdminsSellerApplied = async (sellerId: unknown, shopName: string, round = '') => {
+  try {
+    return (await notifyMany(await admins(), `seller_applied:${String(sellerId)}${round && `:${round}`}`, sellerAppliedNotice(shopName))).ok;
+  } catch (err) {
+    console.error('[notifications] seller application not reported:', (err as Error).message);
+    return false;
+  }
 };
 
 /**

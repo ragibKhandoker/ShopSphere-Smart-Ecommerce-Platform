@@ -9,6 +9,8 @@ import { OBJECT_ID_RE, skipFor } from '../validators/commonValidator.ts';
 import type { NotificationFilters } from '../validators/notificationValidator.ts';
 import type { Notice } from '../views/notifications/index.ts';
 import { preferenceOfNotice } from '../views/notifications/preferences.ts';
+import { pushPayloadOf } from '../views/notifications/push.ts';
+import { pushInBackground } from './pushNotifications.ts';
 import { containing } from './inventory.ts';
 import { wanting, wants } from './notificationPreferences.ts';
 import { isRealtimeOn, pushToUser, REALTIME_EVENTS } from './realtime.ts';
@@ -82,8 +84,10 @@ export const notify = async (userId: unknown, key: string, notice: Notice) => {
     console.error(`[notifications] ${notice.type} not saved:`, (err as Error).message);
     return false;
   }
-  // Saved first, so it is there also for tabs that are closed now. Then to the open ones, live.
+  // Saved first, so it is there also for tabs that are closed now. Then to the open ones, live, and to the
+  // devices with push notifications.
   await pushNew(String(doc.user), doc.toObject() as unknown as Doc);
+  pushInBackground([doc.user], pushPayloadOf(doc.toObject() as unknown as Doc));
   return true;
 };
 
@@ -118,7 +122,10 @@ export const notifyMany = async (userIds: readonly unknown[], key: string, notic
     if (!ok) console.error(`[notifications] ${notice.type} not saved for everyone:`, (err as Error).message);
     saved = insertedDocs;
   }
-  await pushMany(saved.map((d) => ((d as unknown as { toObject?: () => Doc }).toObject?.() ?? d) as Doc & { user: Id }));
+  const docs = saved.map((d) => ((d as unknown as { toObject?: () => Doc }).toObject?.() ?? d) as Doc & { user: Id });
+  await pushMany(docs);
+  // The same message for everyone. The id is one copy's: enough to name the notification on the device.
+  if (docs.length) pushInBackground(docs.map((d) => d.user), pushPayloadOf(docs[0]));
   return { saved: saved.length, ok };
 };
 

@@ -2,6 +2,7 @@ import { CheckCheck, Loader2, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import AccountPanel from '../components/account/AccountPanel.tsx';
+import PushNotificationSettings from '../components/notifications/PushNotificationSettings.tsx';
 import ClearAllConfirmationModal from '../components/notifications/ClearAllConfirmationModal.tsx';
 import NotificationEmptyState from '../components/notifications/NotificationEmptyState.tsx';
 import NotificationFilters from '../components/notifications/NotificationFilters.tsx';
@@ -112,6 +113,9 @@ export default function NotificationHistoryPage() {
         </div>
       }
     >
+      {/* Admins have no settings page (their notifications are their work): push notifications are turned on here. */}
+      {user?.role === 'admin' && <PushNotificationSettings compact />}
+
       <NotificationStatCards stats={stats} />
 
       <NotificationFilters filters={filters} stats={stats} showAllCategories={user?.role === 'seller'} onChange={go} onClear={clearFilters} />

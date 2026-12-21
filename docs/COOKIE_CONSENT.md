@@ -23,7 +23,7 @@ and nothing in those categories is read, written or loaded before then.
 
 | Category | What it controls | When off |
 |---|---|---|
-| Necessary | `ss_refresh`, `ss_device` (httpOnly, API), `ss_consent`, `ss_cart`, `ss_session`, checkout and sign-in steps in session storage, Google Sign-In on the sign-in pages | Always on |
+| Necessary | `ss_refresh`, `ss_device` (httpOnly, API), `ss_consent`, `ss_cart`, `ss_session`, checkout and sign-in steps in session storage, Google Sign-In on the sign-in pages; only after the user turns on [push notifications](PUSH_NOTIFICATIONS.md): `ss_push`, the service worker and Firebase's token in IndexedDB | Always on |
 | Functional | `shopsphere-theme` (day/night), `ss_recent_searches` (a guest's recent searches) | Applies to this visit only; the keys are deleted |
 | Analytics | Counting searches and store visits; the `ss_guest` cookie (httpOnly, path `/api`, 30 days) | Nothing is counted; `ss_guest` is deleted |
 | Marketing | Nothing today. Future advertising scripts go through the script loader | Never loaded |

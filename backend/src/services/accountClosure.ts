@@ -39,6 +39,7 @@ import User from '../models/User.js';
 import UserDevice from '../models/UserDevice.ts';
 import UserGuideProgress from '../models/UserGuideProgress.ts';
 import UserOnboarding from '../models/UserOnboarding.ts';
+import PushDevice from '../models/PushDevice.ts';
 import Wishlist from '../models/Wishlist.ts';
 import type { BeforeJson } from '../utils/apiResponse.ts';
 import { generateTicket, hashTicket } from '../utils/otp.ts';
@@ -425,7 +426,8 @@ const changed = (r: { modifiedCount?: number }) => r.modifiedCount ?? 0;
 
 /** Every step can run again: it only finds what is still there. */
 const STEPS: Record<DeletionStep, (ctx: StepContext) => Promise<number>> = {
-  sessions: async ({ userId }) => deleted(await RefreshToken.deleteMany({ user: userId })) + deleted(await UserDevice.deleteMany({ user: userId })),
+  sessions: async ({ userId }) =>
+    deleted(await RefreshToken.deleteMany({ user: userId })) + deleted(await UserDevice.deleteMany({ user: userId })) + deleted(await PushDevice.deleteMany({ userId })),
 
   security: async ({ userId, email }) => {
     const results = await Promise.all([

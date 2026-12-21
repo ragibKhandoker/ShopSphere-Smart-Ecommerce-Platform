@@ -30,6 +30,7 @@ Nothing is made up: each comes from something that was saved. Order events use t
 | Marketplace | Welcome, with the coupon; it starts the site tour ([ONBOARDING.md](ONBOARDING.md)). A new seller is told that the application is in | New member | `services/accountNotifications.ts` |
 | Marketplace | Welcome to the Seller Community, starts the seller tour | Seller, when the shop is approved the first time | `services/welcome.ts` |
 | Marketplace | New review, new follower | Seller | `services/reviews.ts`, `services/stores.ts` |
+| Marketplace | New seller application (`seller_applied`), also when a rejected seller applies again; links to `/admin/sellers` | Admins | `services/accountNotifications.ts` (from `registrationController.ts`, `sellerController.ts`) |
 | Marketplace | The first chat message the receiver hasn't read (one per unread streak, none while the conversation is open) | Customer or seller | `services/chat.ts` ([CHAT.md](CHAT.md)) |
 | Promotions | Invitation sent, friend joined, referral coupon earned or about to expire ([REFERRALS.md](REFERRALS.md)) | Referrer; the friend for their own coupon | `services/referrals.ts`, `services/referralRewards.ts` |
 | Promotions | An admin sends an offer from `/admin/announcements` | Everyone, customers or sellers (active accounts) who switched on *Promotional offers* | `services/announcements.ts` |
@@ -148,6 +149,13 @@ event reaches only the browsers connected to the instance that saved it. The hos
 upgrades (Render does). The frontend connects to `VITE_API_URL` when that is set, otherwise to its own origin;
 in development Vite forwards `/socket.io` to the API. Allowed origins are those in `CLIENT_URL`.
 
+## Push notifications
+
+Every notification saved by `notify` or `notifyMany` is also pushed, in the background, to the browsers and phones on
+which the account turned push notifications on (Firebase Cloud Messaging). Saving comes first, so Firebase being down
+loses nothing; the key keeps a push from going out twice; the account's in-app settings decide about pushes too.
+Setup, API and rules: [PUSH_NOTIFICATIONS.md](PUSH_NOTIFICATIONS.md).
+
 ## Not there
 
 - Payments are cash on delivery only, so there are no "payment failed" or "payment pending" events. A payment gateway
@@ -157,4 +165,4 @@ in development Vite forwards `/socket.io` to the API. Allowed origins are those 
 
 Optional settings: `NOTIFICATION_WRITE_RATE_LIMIT` (600 changes per account per 15 minutes), `ANNOUNCEMENT_RATE_LIMIT`
 (20 announcements per admin per hour).
-Tests: `backend/test/notifications.test.ts`, `backend/test/realtime.test.ts` (live).
+Tests: `backend/test/notifications.test.ts`, `backend/test/realtime.test.ts` (live), `backend/test/push.test.ts` (push).

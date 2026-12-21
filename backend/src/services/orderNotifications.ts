@@ -259,7 +259,7 @@ const CANCELLATION_EVENTS = ['cancellation', 'refunded', 'cancel_asked', 'cancel
 // ---------- Admins, and the customer's copy of a request ----------
 
 /** Every admin account that can sign in. */
-const admins = async () => (await User.find({ role: 'admin', isActive: { $ne: false } }).select('_id').lean()).map((u) => u._id);
+export const admins = async () => (await User.find({ role: 'admin', isActive: { $ne: false } }).select('_id').lean()).map((u) => u._id);
 
 /** false when it couldn't be saved for every admin: the event is tried again later. */
 const toAdmins = async (key: string, notice: Notice | null) => (notice ? (await notifyMany(await admins(), `${key}:admin`, notice)).ok : true);

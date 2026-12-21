@@ -310,6 +310,20 @@ export const notificationWriteLimiter = limiter(
   byAccount,
 );
 
+/**
+ * Push notification devices (POST/DELETE /api/notifications/push/devices): 30 per account per 15 minutes. A browser
+ * registers once per sign-in and again when its token is renewed, so this only stops a script filling the table.
+ */
+export const pushDeviceLimiter = limiter(
+  'PUSH_DEVICE_RATE_LIMIT',
+  30,
+  'Too many changes to push notifications in a short time. Please wait a few minutes and try again.',
+  byAccount,
+);
+
+/** POST /api/notifications/push/test: 5 per account per 15 minutes. */
+export const pushTestLimiter = limiter('PUSH_TEST_RATE_LIMIT', 5, 'Too many test notifications. Please wait a few minutes and try again.', byAccount);
+
 /** POST /api/admin/announcements: 20 per admin per hour, so a slip can't flood every inbox. */
 export const announcementLimiter = limiter(
   'ANNOUNCEMENT_RATE_LIMIT',

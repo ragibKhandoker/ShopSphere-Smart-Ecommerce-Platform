@@ -12,6 +12,7 @@ import { uploadedImages } from '../middleware/uploadMiddleware.ts';
 import { validated } from '../middleware/validateMiddleware.ts';
 import Product from '../models/Product.js';
 import User from '../models/User.js';
+import { tellAdminsSellerApplied } from '../services/accountNotifications.ts';
 import { audit } from '../services/auditLog.ts';
 import { cleanupUploadedImages, ImageError, uploadImage, validateImageFiles, type StoredImage } from '../services/imageStorage.ts';
 import { ABOVE_LIMIT, needsRestocking } from '../services/inventoryAlerts.ts';
@@ -188,6 +189,8 @@ export const updateShop = async (req: Request, res: Reply<SellerInfoResponse>) =
       resourceId: me,
       metadata: { shopName: user.seller.shopName, fields: Object.keys(fields).slice(0, 15), storeUrlChanged: moves, reapplied: reapply },
     });
+    // Applied again: admins are told, like for a new application.
+    if (reapply) void tellAdminsSellerApplied(me, user.seller.shopName, String(Date.now()));
     res.json({
       success: true,
       message: reapply ? 'Shop details saved and sent for review again' : 'Shop details saved',

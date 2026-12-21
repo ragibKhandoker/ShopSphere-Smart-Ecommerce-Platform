@@ -231,6 +231,9 @@ const NO_INPUT = [
   'GET /api/admin/referrals/stats',
   'GET /api/admin/referrals/settings',
   'GET /api/notifications/preferences',
+  'GET /api/notifications/push',
+  // Sends a test to the signed-in account's own devices.
+  'POST /api/notifications/push/test',
   'POST /api/auth/refresh',
   'POST /api/auth/logout',
   'GET /api/auth/me',

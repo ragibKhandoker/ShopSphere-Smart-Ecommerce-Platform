@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { api } from '../api/client.ts';
 import { onSessionEnded, refreshAccessToken } from '../api/session.ts';
 import { twoFactorApi } from '../api/twoFactorApi.ts';
+import { pushBeforeSignOut } from '../utils/pushNotifications.ts';
 import { referralAttribution } from '../utils/referralAttribution.ts';
 import { accessToken, sessionHint } from '../utils/accessToken.ts';
 
@@ -145,21 +146,24 @@ export function AuthProvider({ children }) {
   );
 
   // Revokes this device's session on the server (the refresh cookie), then forgets it here.
-  // Signed out locally even if the server can't be reached.
+  // Signed out locally even if the server can't be reached. Push notifications stop first, while the
+  // session can still say which device is this one.
   const logout = useCallback(async () => {
+    await pushBeforeSignOut(user?.id);
     try {
       await api.auth.logout();
     } catch {
       // The cookie expires on its own; nothing else to do.
     }
     endLocalSession();
-  }, [endLocalSession]);
+  }, [endLocalSession, user]);
 
   // Every device, this one included. Throws if the server refuses, so the page can say so.
   const logoutAll = useCallback(async () => {
+    await pushBeforeSignOut(user?.id);
     await api.auth.logoutAll();
     endLocalSession();
-  }, [endLocalSession]);
+  }, [endLocalSession, user]);
 
   // After the profile is edited on the account page: show the saved details everywhere at once.
   const updateUser = useCallback((next) => setUser(next), []);

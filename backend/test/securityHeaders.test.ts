@@ -321,7 +321,10 @@ describe("the frontend's policy (frontend/security-headers.mjs)", () => {
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
-      `connect-src 'self' ${API} wss://shopsphere-api.onrender.com;`,
+      // The API, and Firebase's two push token endpoints (docs/PUSH_NOTIFICATIONS.md).
+      `connect-src 'self' ${API} wss://shopsphere-api.onrender.com https://firebaseinstallations.googleapis.com https://fcmregistrations.googleapis.com;`,
+      // The shop's own push service worker only.
+      "worker-src 'self';",
       'upgrade-insecure-requests',
       `report-uri ${API}/api/security/csp-report`,
     ]) {

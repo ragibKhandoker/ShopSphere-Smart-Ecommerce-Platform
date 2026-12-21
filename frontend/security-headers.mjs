@@ -28,6 +28,13 @@
 /** Google sign-in: its script, its styles, its iframe and its calls. Only on the frame page. */
 const GOOGLE_SIGN_IN = 'https://accounts.google.com/gsi/';
 
+/**
+ * Push notifications (docs/PUSH_NOTIFICATIONS.md): Firebase's web SDK asks these two for the browser's push
+ * token, only when the user turns push notifications on. Nothing else of Google's is loaded: the service
+ * worker (public/firebase-messaging-sw.js) is the shop's own file and imports no script.
+ */
+const FIREBASE_PUSH = ['https://firebaseinstallations.googleapis.com', 'https://fcmregistrations.googleapis.com'];
+
 /** The frame page for Google's button (public/google-signin.html). */
 export const GOOGLE_FRAME_PATH = '/google-signin.html';
 
@@ -76,8 +83,9 @@ const join = (directives) =>
  *                   and banners and avatars come from Unsplash, Cloudinary and Google. Pictures can't run
  *                   code; the only thing an image could do is be a beacon, and it can't read anything.
  *   img-src blob:   previews of photos picked for upload (URL.createObjectURL).
- *   connect-src     the API, over HTTPS and WSS (Socket.IO).
+ *   connect-src     the API, over HTTPS and WSS (Socket.IO), and Firebase's two push token endpoints.
  *   frame-src       the shop's own Google sign-in frame.
+ *   worker-src      the shop's own push service worker (public/firebase-messaging-sw.js).
  */
 export const strictPolicy = ({ apiUrl = '', reportUri = null, upgrade = false } = {}) => {
   const api = apiOrigins(apiUrl);
@@ -87,9 +95,9 @@ export const strictPolicy = ({ apiUrl = '', reportUri = null, upgrade = false } 
     'style-src': ["'self'", 'https://fonts.googleapis.com'],
     'font-src': ["'self'", 'https://fonts.gstatic.com'],
     'img-src': ["'self'", 'blob:', 'https:'],
-    'connect-src': ["'self'", ...(api ? [api.http, api.ws] : ANY_RENDER_API)],
+    'connect-src': ["'self'", ...(api ? [api.http, api.ws] : ANY_RENDER_API), ...FIREBASE_PUSH],
     'frame-src': ["'self'"],
-    'worker-src': ["'none'"],
+    'worker-src': ["'self'"],
     'manifest-src': ["'self'"],
     'media-src': ["'none'"],
     'object-src': ["'none'"],
@@ -114,7 +122,7 @@ export const previousPolicy = ({ apiUrl = '' } = {}) => {
     'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', `${GOOGLE_SIGN_IN}style`],
     'font-src': ["'self'", 'https://fonts.gstatic.com', 'data:'],
     'img-src': ["'self'", 'data:', 'blob:', 'https:'],
-    'connect-src': ["'self'", ...(api ? [api.http, api.ws] : ANY_RENDER_API), GOOGLE_SIGN_IN],
+    'connect-src': ["'self'", ...(api ? [api.http, api.ws] : ANY_RENDER_API), GOOGLE_SIGN_IN, ...FIREBASE_PUSH],
     // 'self' added for the Google sign-in frame, which now holds Google's button.
     'frame-src': ["'self'", GOOGLE_SIGN_IN],
     'frame-ancestors': ["'none'"],

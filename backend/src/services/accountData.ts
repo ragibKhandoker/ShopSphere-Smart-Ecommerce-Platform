@@ -21,6 +21,7 @@ import UserDevice from '../models/UserDevice.ts';
 import StockNotification from '../models/StockNotification.ts';
 import UserGuideProgress from '../models/UserGuideProgress.ts';
 import UserOnboarding from '../models/UserOnboarding.ts';
+import PushDevice from '../models/PushDevice.ts';
 import Wishlist from '../models/Wishlist.ts';
 import { readPreferences } from './notificationPreferences.ts';
 import { toCsv, type CsvValue } from '../utils/csv.ts';
@@ -91,7 +92,7 @@ export interface AccountData {
   /** Friends they invited, and how it went. */
   referrals: Record<string, unknown>[];
   security: { twoFactorEnabled: boolean; signInMethods: string[]; devices: Record<string, unknown>[] };
-  privacy: { notificationPreferences: NotificationPreferences; newsletter: { subscribed: boolean; since: string | null }; closureRequests: Record<string, unknown>[]; guides: Record<string, unknown>[]; siteTour: Record<string, unknown>[] };
+  privacy: { notificationPreferences: NotificationPreferences; newsletter: { subscribed: boolean; since: string | null }; closureRequests: Record<string, unknown>[]; guides: Record<string, unknown>[]; siteTour: Record<string, unknown>[]; pushDevices: Record<string, unknown>[] };
   shop?: { profile: Record<string, unknown>; products: Record<string, unknown>[] };
 }
 
@@ -109,7 +110,7 @@ export const collectAccountData = async (userId: string | Id, format: DataExport
     return rows;
   };
 
-  const [orders, wishlist, searches, follows, reviews, notifications, coupons, usages, devices, subscriber, closures, interactions, questions, stockRequests, cart, referrals, guides, onboarding] = await Promise.all([
+  const [orders, wishlist, searches, follows, reviews, notifications, coupons, usages, devices, subscriber, closures, interactions, questions, stockRequests, cart, referrals, guides, onboarding, pushDevices] = await Promise.all([
     Order.find({ user: id }).sort({ createdAt: -1 }).limit(MAX_ROWS + 1).lean() as unknown as Promise<Doc[]>,
     Wishlist.findOne({ userId: id }).lean() as unknown as Promise<{ items: { productId: Id; addedAt: Date }[] } | null>,
     RecentSearch.find({ userId: id }).sort({ searchedAt: -1 }).lean() as unknown as Promise<Doc[]>,
@@ -128,6 +129,7 @@ export const collectAccountData = async (userId: string | Id, format: DataExport
     Referral.find({ referrerId: id }).sort({ createdAt: -1 }).limit(MAX_ROWS + 1).lean() as unknown as Promise<Doc[]>,
     UserGuideProgress.find({ userId: id }).lean() as unknown as Promise<Doc[]>,
     UserOnboarding.find({ userId: id }).lean() as unknown as Promise<Doc[]>,
+    PushDevice.find({ userId: id }).sort({ lastUsedAt: -1 }).lean() as unknown as Promise<Doc[]>,
   ]);
 
   // Names of the products and shops mentioned, read once.
@@ -281,6 +283,8 @@ export const collectAccountData = async (userId: string | Id, format: DataExport
       newsletter: { subscribed: Boolean(subscriber), since: iso(subscriber?.createdAt) },
       guides: guides.map((g) => ({ guide: str(g.guideType), completedSteps: g.completedSteps, tickedTasks: g.tickedTasks, completedAt: iso(g.completedAt) })),
       siteTour: onboarding.map((o) => ({ for: str(o.role), step: o.currentTourStep, started: o.tourStarted, completed: o.tourCompleted, skipped: o.skippedTour, since: iso(o.createdAt) })),
+      // Where push notifications go. Not the token itself: it is only an address for Firebase.
+      pushDevices: pushDevices.map((d) => ({ device: str(d.deviceName), platform: str(d.platform), active: d.isActive === true, since: iso(d.createdAt), lastUsedAt: iso(d.lastUsedAt) })),
       closureRequests: closures.map((c) => ({
         status: str(c.status),
         requestedAt: iso(c.requestedAt),

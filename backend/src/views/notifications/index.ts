@@ -228,6 +228,15 @@ export const adminCancelRequestNotice = (d: AboutOrder & { items: EmailItem[]; r
   details: { status: 'requested', reason: d.reason },
 });
 
+/** A new seller account waits for approval. Only the shop's name: the rest is on the sellers page. */
+export const sellerAppliedNotice = (shopName: string): Notice => ({
+  type: 'seller_applied',
+  preference: null,
+  title: 'New seller application',
+  message: `${short(shopName || 'A new shop', 60)} has applied to sell on ${BRAND} and is waiting for your review.`,
+  link: '/admin/sellers',
+});
+
 export const adminPaidNotice = (d: AboutOrder & { total: number }): Notice => ({
   type: 'payment_received',
   preference: null,
