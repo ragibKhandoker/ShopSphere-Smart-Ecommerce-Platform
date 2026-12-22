@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { chatHome } from '../../context/ChatContext.tsx';
 import { notificationsHome } from '../../context/NotificationContext.tsx';
 import ChatUnreadBadge from '../chat/ChatUnreadBadge.tsx';
+import InstallAppButton from '../pwa/InstallAppButton.tsx';
 import { useShop } from '../../context/ShopContext.tsx';
 import { initials } from '../../utils/format.js';
 
@@ -175,6 +176,7 @@ export default function AccountMenu() {
               Seller Center
             </Link>
           )}
+          <InstallAppButton variant="menu" onDone={() => setOpen(false)} />
           <button role="menuitem" className="account-menu__logout" onClick={onLogout}>
             Sign out
           </button>

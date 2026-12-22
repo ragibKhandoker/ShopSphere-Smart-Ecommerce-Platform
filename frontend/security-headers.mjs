@@ -87,7 +87,9 @@ const join = (directives) =>
  *   img-src blob:   previews of photos picked for upload (URL.createObjectURL).
  *   connect-src     the API, over HTTPS and WSS (Socket.IO), and Firebase's two push token endpoints.
  *   frame-src       the shop's own Google sign-in frame.
- *   worker-src      the shop's own push service worker (public/firebase-messaging-sw.js).
+ *   worker-src      the shop's own service workers: push (public/firebase-messaging-sw.js) and the app's offline
+ *                   shell (sw.js, built from pwa/sw.js; docs/PWA.md).
+ *   manifest-src    the installable app's manifest (public/manifest.webmanifest).
  */
 export const strictPolicy = ({ apiUrl = '', reportUri = null, upgrade = false } = {}) => {
   const api = apiOrigins(apiUrl);

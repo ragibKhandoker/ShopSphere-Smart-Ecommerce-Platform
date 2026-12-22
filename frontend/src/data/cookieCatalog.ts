@@ -107,6 +107,21 @@ export const COOKIE_CATEGORIES: CookieCategory[] = [
         party: 'First-party',
       },
       {
+        name: 'sw.js, shopsphere-shell-*, shopsphere-assets, shopsphere-fonts, shopsphere-catalog',
+        kind: 'Service worker',
+        purpose:
+          'Lets the shop open quickly and offline, and installs it as an app: the shop’s own files, its fonts, and public product and category lists for up to an hour, used only when you’re offline. Never your account, cart, orders or anything you type.',
+        duration: 'Until a new version replaces it, or you clear the site’s data',
+        party: 'First-party',
+      },
+      {
+        name: 'ss_chunk_reload',
+        kind: 'Session storage',
+        purpose: 'After a new version of the shop goes live, loads the page once more to get its new files, and only once.',
+        duration: 'Until you close the tab',
+        party: 'First-party',
+      },
+      {
         name: 'Google Sign-In (accounts.google.com)',
         kind: 'Third-party',
         purpose: 'Loaded only on the sign-in and sign-up pages for “Continue with Google”. Google may set its own cookies under its privacy policy.',
@@ -127,6 +142,13 @@ export const COOKIE_CATEGORIES: CookieCategory[] = [
         kind: 'Local storage',
         purpose: 'Your last searches when you’re not signed in (signed-in searches are kept in your account).',
         duration: 'Until you clear them or withdraw consent',
+        party: 'First-party',
+      },
+      {
+        name: 'ss_install_dismissed',
+        kind: 'Local storage',
+        purpose: 'When you chose “Not now” on the offer to install the app, so it isn’t shown again for 30 days. Without consent it lasts for this tab only.',
+        duration: '30 days, or until you withdraw consent',
         party: 'First-party',
       },
     ],

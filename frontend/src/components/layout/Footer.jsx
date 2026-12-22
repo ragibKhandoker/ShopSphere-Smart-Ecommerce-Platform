@@ -3,6 +3,7 @@ import { useConsent } from '../../context/ConsentContext.tsx';
 import { footerColumns, paymentMethods, store } from '../../data/siteContent.js';
 import Logo from '../common/Logo.jsx';
 import SocialIcons from '../common/SocialIcons.jsx';
+import InstallAppButton from '../pwa/InstallAppButton.tsx';
 
 export default function Footer() {
   const { openPreferences } = useConsent();
@@ -25,6 +26,9 @@ export default function Footer() {
             </li>
           </ul>
           <SocialIcons />
+          <div className="footer__app">
+            <InstallAppButton variant="footer" showInstalled />
+          </div>
         </div>
 
         {footerColumns.map((col) => (

@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 import { API_PREFIX } from './api-version.mjs';
 import { productPreview } from './link-preview.mjs';
+import { pwa } from './pwa/vite-plugin.mjs';
 import { headersFor, settingsFrom } from './security-headers.mjs';
 
 // Security headers (docs/SECURITY_HEADERS.md), per path (the Google sign-in frame page has its own):
@@ -44,7 +45,7 @@ export default defineConfig(({ mode }) => {
   const settings = settingsFrom(loadEnv(mode, import.meta.dirname, ''));
   const reportUri = settings.reportUri ?? (settings.apiUrl ? null : `${API_PREFIX}/security/csp-report`);
   return {
-    plugins: [react(), securityHeaders({ ...settings, reportUri, https: false }), linkPreviews(settings.apiUrl || 'http://localhost:3000')],
+    plugins: [react(), pwa(), securityHeaders({ ...settings, reportUri, https: false }), linkPreviews(settings.apiUrl || 'http://localhost:3000')],
     server: {
       port: 5173,
       // Listen on IPv4 too: on Windows "localhost" resolves to ::1 only, which the

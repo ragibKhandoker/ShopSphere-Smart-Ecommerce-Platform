@@ -1,0 +1,324 @@
+/* Installable app (docs/PWA.md): install banner and button, update offer, connection notice, offline screen.
+   The shop's colours through its variables, so day and night both work. Under dialogs; above the cookie banner's
+   layer only for the short update and connection notices. */
+
+/* ---------- Install app ---------- */
+.pwa-install {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.account-menu__panel .pwa-install--menu {
+  color: var(--primary);
+}
+.account-menu__panel .pwa-install--menu:hover {
+  background: var(--primary-soft);
+}
+.pwa-install--footer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pwa-installed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.pwa-installed svg {
+  color: #22c55e;
+}
+
+.pwa-banner {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 85;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px 14px;
+  width: min(420px, calc(100% - 32px));
+  padding: 16px 40px 16px 16px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.18);
+  animation: pwa-rise 0.35s ease both;
+}
+.pwa-banner__icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+}
+.pwa-banner__text {
+  display: grid;
+  gap: 3px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.pwa-banner__text span {
+  color: var(--muted);
+}
+.pwa-banner__actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+.pwa-banner__close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.pwa-help .confirm-dialog__box {
+  position: relative;
+  text-align: left;
+}
+.pwa-help__close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+.pwa-help__icon {
+  display: block;
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  margin-bottom: 12px;
+}
+.pwa-help__steps {
+  list-style: none;
+  margin: 16px 0 4px;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.pwa-help__steps li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.pwa-help__steps svg {
+  vertical-align: -3px;
+  color: var(--primary);
+}
+.pwa-help__num {
+  flex: 0 0 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+
+/* ---------- Update available ---------- */
+.pwa-update {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 110;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(480px, calc(100% - 32px));
+  padding: 12px 12px 12px 16px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  border-radius: 14px;
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.2);
+  animation: pwa-rise 0.35s ease both;
+}
+.pwa-update > svg {
+  flex: 0 0 auto;
+  color: var(--primary);
+}
+.pwa-update p {
+  margin: 0;
+  flex: 1;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.pwa-update .btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* ---------- Connection ---------- */
+.pwa-net {
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  z-index: 105;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(560px, calc(100% - 32px));
+  padding: 10px 12px 10px 14px;
+  border-radius: 12px;
+  background: #1f2937;
+  color: #f9fafb;
+  font-size: 13px;
+  line-height: 1.45;
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.3);
+  animation: pwa-rise 0.3s ease both;
+}
+:root[data-theme='dark'] .pwa-net {
+  background: #26314a;
+}
+.pwa-net > svg {
+  flex: 0 0 auto;
+  color: #fbbf24;
+}
+.pwa-net--ok > svg {
+  color: #4ade80;
+}
+.pwa-net__retry {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+.pwa-net__retry:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+.pwa-net__retry:focus-visible,
+.pwa-banner button:focus-visible,
+.pwa-update button:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  outline-offset: 2px;
+}
+
+/* ---------- Offline screen (a page that can't load offline) ---------- */
+.pwa-offline {
+  display: grid;
+  place-items: center;
+  padding: 56px 16px;
+}
+.pwa-offline__card {
+  width: 100%;
+  max-width: 460px;
+  padding: 36px 28px 28px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+}
+.pwa-offline__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+.pwa-offline h1 {
+  font-size: 22px;
+  margin: 16px 0 8px;
+}
+.pwa-offline p {
+  color: var(--muted);
+  margin: 0 0 18px;
+}
+.pwa-offline .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.pwa-offline__status {
+  min-height: 1.4em;
+  margin: 10px 0 0 !important;
+  font-size: 14px;
+}
+.pwa-offline__note {
+  margin-top: 14px;
+  padding: 14px;
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  font-size: 14px;
+  color: var(--muted);
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+}
+.pwa-offline__note strong {
+  color: var(--text);
+}
+
+.pwa-spin {
+  animation: pwa-spin 0.9s linear infinite;
+}
+@keyframes pwa-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes pwa-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pwa-banner,
+  .pwa-update,
+  .pwa-net,
+  .pwa-spin {
+    animation: none;
+  }
+}
+
+/* ---------- Phones: full width; the connection notice at the top so it never covers the update offer ---------- */
+@media (max-width: 640px) {
+  .pwa-banner,
+  .pwa-update {
+    right: 12px;
+    left: 12px;
+    bottom: 12px;
+    width: auto;
+  }
+  .pwa-update {
+    flex-wrap: wrap;
+  }
+  .pwa-update p {
+    flex-basis: calc(100% - 70px);
+  }
+  .pwa-update .btn {
+    margin-left: 30px;
+  }
+  .pwa-net {
+    left: 12px;
+    right: 12px;
+    top: 12px;
+    bottom: auto;
+    width: auto;
+  }
+}
+
+/* The installed app has no browser bar: leave room for the phone's notch and home indicator. */
+@media (display-mode: standalone) {
+  .pwa-banner,
+  .pwa-update {
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+}
+
+.footer__app {
+  margin-top: 14px;
+}

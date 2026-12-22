@@ -1,0 +1,91 @@
+/* The offline page (offline.html): the shop's colours and font, day and night (theme-init.js sets data-theme). */
+:root {
+  --primary: #5b3df5;
+  --bg: #eef1f6;
+  --surface: #ffffff;
+  --text: #111827;
+  --muted: #5b6475;
+  --border: #dfe3ec;
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  --primary: #7c66ff;
+  --bg: #070b14;
+  --surface: #121b2d;
+  --text: #e8ecf5;
+  --muted: #9aa4b8;
+  --border: #24304a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: Ubuntu, 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+.off {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 32px 16px;
+}
+.off__logo {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: none;
+}
+.off__logo span { color: var(--primary); }
+.off__card {
+  width: 100%;
+  max-width: 440px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 36px 28px 28px;
+  text-align: center;
+  box-shadow: 0 18px 40px rgba(17, 24, 39, 0.08);
+}
+.off__icon {
+  width: 64px;
+  height: 64px;
+  padding: 14px;
+  border-radius: 50%;
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+}
+h1 { font-size: 22px; margin: 18px 0 8px; }
+p { margin: 0; color: var(--muted); line-height: 1.55; }
+.off__retry {
+  margin-top: 22px;
+  min-height: 46px;
+  padding: 0 26px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--primary);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.off__retry:hover { filter: brightness(1.08); }
+.off__retry:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary) 45%, transparent); outline-offset: 3px; }
+.off__retry:disabled { opacity: 0.7; cursor: progress; }
+.off__status { min-height: 1.5em; margin-top: 10px; font-size: 14px; }
+.off__note {
+  margin-top: 18px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px dashed var(--border);
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  text-align: left;
+  color: var(--muted);
+}
+.off__note strong { color: var(--text); }

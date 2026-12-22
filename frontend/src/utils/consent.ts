@@ -32,7 +32,7 @@ const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 const CLOCK_SKEW_MS = 10 * 60_000;
 
 /** Storage that is optional: removed when functional consent is refused or withdrawn. */
-export const FUNCTIONAL_STORAGE_KEYS = ['shopsphere-theme', 'ss_recent_searches'] as const;
+export const FUNCTIONAL_STORAGE_KEYS = ['shopsphere-theme', 'ss_recent_searches', 'ss_install_dismissed'] as const;
 
 // ---------- The cookie ----------
 

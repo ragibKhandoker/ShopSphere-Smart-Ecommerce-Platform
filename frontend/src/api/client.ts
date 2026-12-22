@@ -34,6 +34,7 @@ import type {
 } from '@shopsphere/shared';
 import { accessToken, sessionHint } from '../utils/accessToken.ts';
 import { hasConsent } from '../utils/consent.ts';
+import { reportReachable, reportUnreachable } from '../pwa/network.ts';
 import { API_BASE_URL } from '../config/api.ts';
 import { CSRF_HEADER, endSession, refreshAccessToken, sessionEndReason } from './session.ts';
 
@@ -65,9 +66,23 @@ const SESSION_GONE: ApiErrorCode[] = ['SESSION_REVOKED', 'ACCOUNT_DISABLED', 'US
 export const isRenewable = (code?: ApiErrorCode) => code !== undefined && RENEWABLE.includes(code);
 export const isSessionGone = (code?: ApiErrorCode) => code !== undefined && SESSION_GONE.includes(code);
 
-const fetchOnce = (path: string, options: RequestInit) => {
+const fetchOnce = async (path: string, options: RequestInit) => {
   const token = accessToken.get();
-  return fetch(`${API_BASE_URL}${path}`, {
+  let res: Response;
+  try {
+    res = await fetchRaw(path, options, token);
+  } catch {
+    // No answer at all (offline, server down, blocked): the network indicator is told (pwa/network.ts), and the
+    // caller gets an error it can show. Nothing is ever reported as done when the server didn't answer.
+    reportUnreachable();
+    throw unreachable();
+  }
+  reportReachable();
+  return res;
+};
+
+const fetchRaw = (path: string, options: RequestInit, token: string | null) =>
+  fetch(`${API_BASE_URL}${path}`, {
     ...options,
     // Sends the refresh cookie where needed (also when the API is on another origin).
     credentials: 'include',
@@ -81,9 +96,14 @@ const fetchOnce = (path: string, options: RequestInit) => {
       ...(options.headers as Record<string, string> | undefined),
     },
   });
-};
 
-export const unreachable = () => new ApiError('Can’t reach the server. Check your connection and try again.', 0);
+export const unreachable = () =>
+  new ApiError(
+    typeof navigator !== 'undefined' && navigator.onLine === false
+      ? 'You’re offline. This needs an Internet connection: please reconnect and try again.'
+      : 'Can’t reach the server. Check your connection and try again.',
+    0,
+  );
 
 const errorBody = (res: Response): Promise<Partial<ApiErrorBody>> => res.json().catch(() => ({}));
 

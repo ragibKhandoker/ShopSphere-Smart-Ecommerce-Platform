@@ -236,6 +236,13 @@ New customers are welcomed with a notification, an email and a dialog, and can t
 The account overview shows how complete the profile is, what is missing, and a form for each missing part.
 What counts, and the API: [docs/PROFILE.md](docs/PROFILE.md).
 
+## Installable app (PWA)
+
+ShopSphere installs from the browser as an app (home-screen icon, its own window) and opens offline once visited:
+a service worker built at `npm run build` saves the app's shell, never account data; an update waits for the
+customer's **Update now**. Install button on the homepage, in the account menu and the footer (instructions on
+iPhone / iPad). No new dependency or setting. Details, caching rules and how to check it: [docs/PWA.md](docs/PWA.md).
+
 ## API contracts (shared types)
 
 The request and response types of the API live in `shared/` and are used by both the backend and the frontend, so the

@@ -4,6 +4,10 @@ import Toast from '../common/Toast.jsx';
 import CookieBanner from '../consent/CookieBanner.tsx';
 import CookiePreferences from '../consent/CookiePreferences.tsx';
 import WelcomeModal from '../onboarding/WelcomeModal.tsx';
+import InstallBanner from '../pwa/InstallBanner.tsx';
+import NetworkStatus from '../pwa/NetworkStatus.tsx';
+import RouteErrorBoundary from '../pwa/RouteErrorBoundary.tsx';
+import UpdateBanner from '../pwa/UpdateBanner.tsx';
 import { useOnboarding } from '../../context/OnboardingContext.tsx';
 import CartDrawer from './CartDrawer.jsx';
 import Footer from './Footer.jsx';
@@ -36,9 +40,12 @@ export default function Layout() {
       )}
       <main>
         {/* Pages other than home are loaded on demand; keep header and footer up meanwhile. */}
-        <Suspense fallback={<div className="page-loading" aria-busy="true" />}>
-          <Outlet />
-        </Suspense>
+        {/* A page whose code can't be downloaded (offline) shows the offline screen, not a blank app (docs/PWA.md). */}
+        <RouteErrorBoundary resetKey={pathname}>
+          <Suspense fallback={<div className="page-loading" aria-busy="true" />}>
+            <Outlet />
+          </Suspense>
+        </RouteErrorBoundary>
       </main>
       {!isAuthPage && <Footer />}
       <CartDrawer />
@@ -52,6 +59,10 @@ export default function Layout() {
       {/* On every page, the sign-in pages too: nothing optional runs before the visitor decides. */}
       <CookieBanner />
       <CookiePreferences />
+      {/* Installable app (docs/PWA.md): the connection notice and the update offer everywhere, the app offer on the homepage. */}
+      <NetworkStatus />
+      <UpdateBanner />
+      {pathname === '/' && <InstallBanner />}
     </div>
   );
 }

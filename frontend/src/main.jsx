@@ -1,3 +1,5 @@
+// First: catches the browser's install offer even if it comes before React has drawn anything (docs/PWA.md).
+import './pwa/install.ts';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
@@ -12,7 +14,11 @@ import { ShopProvider } from './context/ShopContext.tsx';
 import { StockNotifyProvider } from './context/StockNotifyContext.tsx';
 import { WishlistProvider } from './context/WishlistContext.tsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
+import { registerServiceWorker } from './pwa/serviceWorker.ts';
 import './styles/index.css';
+
+// Offline shell and updates (production builds over HTTPS only).
+registerServiceWorker();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
