@@ -270,6 +270,13 @@ const NO_INPUT = [
   'GET /api/v1/cart',
   // Only a bearer secret, compared in the controller.
   'POST /api/v1/campaigns/schedule/run',
+  // Database maintenance: overviews, lists and settings with nothing to choose; nothing to choose.
+  'GET /api/v1/admin/database/overview',
+  'GET /api/v1/admin/database/cleanup/tasks',
+  'GET /api/v1/admin/database/cleanup/settings',
+  'GET /api/v1/admin/database/collections',
+  'GET /api/v1/admin/database/retention/preview',
+  'GET /api/v1/admin/database/schedules',
 ];
 // They change something, but everything they need is in the URL.
 const NO_BODY = [
@@ -297,6 +304,8 @@ const NO_BODY = [
   'POST /api/v1/questions/:questionId/helpful',
   // A picture: checked by services/imageStorage.ts.
   'PUT /api/v1/admin/campaigns/:id/banner',
+  // Verifies the backup in the URL again.
+  'POST /api/v1/admin/database/backups/:id/verify',
   // Starts the guide in the URL over.
   'POST /api/v1/guide/progress/:guideType/reset',
 ];

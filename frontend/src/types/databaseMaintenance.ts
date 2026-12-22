@@ -1,0 +1,22 @@
+// Database maintenance (clean-up, backups, restores): from the API contract (shared/src/databaseMaintenance.ts).
+export type {
+  Backup,
+  BackupDestination,
+  BackupFrequency,
+  BackupListQuery,
+  BackupSchedule,
+  BackupStatus,
+  BackupTrigger,
+  BackupType,
+  CleanupReport,
+  CleanupTask,
+  CleanupTaskId,
+  CleanupTaskSettings,
+  DatabaseCollectionOption,
+  MaintenanceOverview,
+  MaintenanceRun,
+  MaintenanceRunKind,
+  MaintenanceRunStatus,
+  RetentionReport,
+  SaveBackupScheduleRequest,
+} from '@shopsphere/shared';

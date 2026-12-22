@@ -480,3 +480,17 @@ export const cartWriteLimiter = limiter('CART_WRITE_RATE_LIMIT', 600, 'Too many 
 
 /** PATCH /api/v1/notifications/preferences: 120 per account per 15 minutes. Goes after authMiddleware. */
 export const notificationPreferencesLimiter = limiter('NOTIFICATION_PREFERENCES_RATE_LIMIT', 120, 'Too many changes to your notification settings. Please wait a few minutes and try again.', byAccount);
+
+// ---------- Database maintenance (docs/DATABASE_MAINTENANCE.md), per admin ----------
+
+/** Previews, settings, schedules, verifications, protecting and deleting backups: 120 per 15 minutes. */
+export const maintenanceWriteLimiter = limiter('MAINTENANCE_WRITE_RATE_LIMIT', 120, 'Too many maintenance changes in a short time. Please wait a few minutes.', byAccount);
+
+/** Starting backups and clean-ups: 20 per hour (each is a heavy job, and only one runs at a time anyway). */
+export const maintenanceJobLimiter = limiter('MAINTENANCE_JOB_RATE_LIMIT', 20, 'Too many backups or clean-ups started in a short time. Please wait a while.', { ...byAccount, windowMs: 60 * 60_000 });
+
+/** Restores: 5 per hour. Wrong passwords count too. */
+export const databaseRestoreLimiter = limiter('DATABASE_RESTORE_RATE_LIMIT', 5, 'Too many restore attempts. Please wait an hour before trying again.', { ...byAccount, windowMs: 60 * 60_000 });
+
+/** Backup downloads: 20 per hour. */
+export const backupDownloadLimiter = limiter('BACKUP_DOWNLOAD_RATE_LIMIT', 20, 'Too many backup downloads in a short time. Please wait a while.', { ...byAccount, windowMs: 60 * 60_000 });

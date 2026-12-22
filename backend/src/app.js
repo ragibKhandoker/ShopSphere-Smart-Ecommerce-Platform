@@ -5,6 +5,7 @@ import { API_BASE } from './config/apiVersion.ts';
 import { corsOptions } from './config/cors.ts';
 import { errorHandler, notFound } from './middleware/errorMiddleware.ts';
 import { generalApiLimiter } from './middleware/rateLimitMiddleware.ts';
+import { maintenanceGuard } from './middleware/maintenanceModeMiddleware.ts';
 import { requestId } from './middleware/requestIdMiddleware.ts';
 import { rejectUnsafeInput } from './middleware/sanitizeMiddleware.ts';
 import { securityHeaders } from './middleware/securityHeaders.ts';
@@ -34,6 +35,8 @@ if (!['production', 'test'].includes(process.env.NODE_ENV)) app.use(morgan('dev'
 app.use(API_BASE, generalApiLimiter);
 app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || '100kb', strict: true }));
 app.use(rejectUnsafeInput);
+// During a database restore, changes are refused (503 MAINTENANCE_MODE); reading goes on (docs/DATABASE_MAINTENANCE.md).
+app.use(API_BASE, maintenanceGuard);
 
 // Every API path, by version (routes/index.ts, docs/API_VERSIONING.md): /api/v1/... is version 1; the old
 // unversioned /api/v1/... paths answer with the same routers while API_LEGACY_ROUTES allows; saved picture URLs

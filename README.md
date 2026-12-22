@@ -253,6 +253,22 @@ role, never email, name, address, tokens, cookies or form contents; expected ans
 offline) are never reported. Performance traces for a share of visits, releases per deploy, source maps uploaded
 from CI only. Setup, dashboard and alerts: [docs/MONITORING.md](docs/MONITORING.md).
 
+## Database maintenance (clean-up and backups)
+
+Admins open **Database maintenance** (`/admin/database`). It has two tabs:
+
+- **Data clean-up**: each task (expired sessions and codes, old read notifications, orphaned wishlist and cart
+  entries, abandoned photo uploads, expired coupons as a report only) is previewed first. A preview only counts. The
+  task then runs from that preview after a confirmation; retention and automatic runs are set per task.
+- **Database backup**: full or selective backups, compressed and encrypted (AES-256-GCM with
+  `BACKUP_ENCRYPTION_KEY`). They are stored in a private server folder or as private Cloudinary files, and verified as
+  soon as they are written. Backups can be scheduled daily, weekly or monthly in any time zone. Retention is shown as
+  a preview before anything is removed. Backups can be downloaded, protected and deleted with safeguards. A restore
+  needs the typed backup id, takes a backup of the current data first, uses maintenance mode and runs a health check.
+
+Every action is recorded in the audit log, and only admins can use any of it. Command line: `npm run db:maintenance`.
+Details, restore procedure and deployment: [docs/DATABASE_MAINTENANCE.md](docs/DATABASE_MAINTENANCE.md).
+
 ## API contracts (shared types)
 
 The request and response types of the API live in `shared/` and are used by both the backend and the frontend, so the
@@ -398,6 +414,7 @@ to add a version: [docs/API_VERSIONING.md](docs/API_VERSIONING.md). Every endpoi
 | `backend`  | `npm run add-product-slugs` | Give products from before slugs one, for readable links (`-- --dry-run` only shows them) |
 | `backend`  | `npm run create-brands` | Add a brand for every brand name products already have, and link them |
 | `backend`  | `npm run organize-categories` | Group the flat demo categories under Electronics and Fashion |
+| `backend`  | `npm run db:maintenance -- <command>` | Database clean-up, backups, verify, restore, retention ([docs/DATABASE_MAINTENANCE.md](docs/DATABASE_MAINTENANCE.md)) |
 | `backend`  | `npm test`             | Backend tests (in-memory MongoDB, never touches Atlas; temporary files go to `.tmp/`) |
 | `frontend` | `npm run dev`          | Start React dev server                     |
 | `frontend` | `npm run build`        | Production build into `frontend/dist`      |

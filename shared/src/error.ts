@@ -163,6 +163,24 @@ type MessageCode =
   | 'MESSAGE_NO_RECIPIENTS' // 422: nobody in the audience can receive it
   | 'MESSAGE_CONFIRM_REQUIRED'; // 400: sending needs { confirm: true }
 
+/** Database maintenance (docs/DATABASE_MAINTENANCE.md). */
+type MaintenanceCode =
+  | 'BACKUP_NOT_FOUND' // 404
+  | 'SCHEDULE_NOT_FOUND' // 404
+  | 'RUN_NOT_FOUND' // 404
+  | 'MAINTENANCE_BUSY' // 409: a backup, restore, clean-up or retention run is already going on
+  | 'BACKUP_NOT_RESTORABLE' // 409: not completed and verified, or being restored
+  | 'BACKUP_PROTECTED' // 409: protected backups can't be deleted
+  | 'BACKUP_FILE_MISSING' // 410: the record is there, the file isn't
+  | 'BACKUP_STORAGE_UNAVAILABLE' // 503: the chosen destination isn't set up
+  | 'INSUFFICIENT_STORAGE' // 507: not enough free disk space for the backup
+  | 'RESTORE_DISABLED' // 403: restores from the dashboard are off in production (DATABASE_RESTORE_ENABLED)
+  | 'RESTORE_CONFIRMATION_FAILED' // 400: the typed id or the password didn't match
+  | 'PREVIEW_REQUIRED' // 409: a clean-up needs a recent finished preview of the same task
+  | 'TASK_REPORT_ONLY' // 409: this task only reports
+  | 'TASK_DISABLED' // 409
+  | 'MAINTENANCE_MODE'; // 503: the database is being restored; changes are paused
+
 /** Every reason the API can give for refusing a request. */
 export type ApiErrorCode =
   | GeneralCode
@@ -176,7 +194,8 @@ export type ApiErrorCode =
   | CampaignCode
   | ReferralCode
   | PushCode
-  | MessageCode;
+  | MessageCode
+  | MaintenanceCode;
 
 /** Facts that come with certain codes. */
 export interface ApiErrorDetails {

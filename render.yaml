@@ -71,3 +71,14 @@ services:
         sync: false
       - key: SENTRY_TRACES_SAMPLE_RATE
         value: "0.1"
+      # Database backups (docs/DATABASE_MAINTENANCE.md). The free plan has no persistent disk, so local
+      # backups would vanish on the next deploy: store them in Cloudinary (private, encrypted) instead, or
+      # mount a Render Disk and set BACKUP_DESTINATION=local with BACKUP_DIR=/var/data/backups.
+      # The encryption key is entered by hand and also kept safely outside Render: without it, backups can't be restored.
+      - key: BACKUP_ENCRYPTION_KEY
+        sync: false
+      - key: BACKUP_DESTINATION
+        value: cloudinary
+      # Restores from the admin page are off in production until this is set to "true" on purpose.
+      - key: DATABASE_RESTORE_ENABLED
+        value: "false"

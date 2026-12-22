@@ -43,3 +43,4 @@ export type * from './campaign.ts';
 export type * from './stockNotification.ts';
 export type * from './inventoryAlert.ts';
 export type * from './customerAlert.ts';
+export type * from './databaseMaintenance.ts';

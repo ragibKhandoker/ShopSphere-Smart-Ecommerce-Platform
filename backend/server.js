@@ -25,6 +25,8 @@ import { resumeWelcomes } from './src/services/welcome.ts';
 import { ensureAdminAccount } from './src/services/adminAccount.ts';
 import { backfillLastLogins } from './src/services/adminUsers.ts';
 import { flushMonitoring } from './src/services/monitoring.ts';
+import { startMaintenanceScheduler } from './src/services/maintenance/scheduler.ts';
+import { maintenanceConfig } from './src/config/databaseMaintenance.ts';
 
 const PORT = process.env.PORT || 3000;
 
@@ -118,7 +120,11 @@ const start = async () => {
       const stopCampaigns = process.env.CAMPAIGN_SCHEDULER === 'off' ? async () => {} : startCampaignScheduler();
       // Admin messages: sends scheduled ones when due, and goes on with any a restart stopped (docs/ADMIN_MESSAGES.md).
       const stopMessages = process.env.MESSAGE_SCHEDULER === 'off' ? async () => {} : startMessageScheduler();
+      // Database maintenance: scheduled backups and automatic clean-ups, and tidying up after a stopped backup or
+      // restore (docs/DATABASE_MAINTENANCE.md). MAINTENANCE_SCHEDULER=off on all but one server if you like.
+      const stopMaintenance = maintenanceConfig().schedulerOn ? startMaintenanceScheduler() : async () => {};
       stopGracefully(server, async () => {
+        await stopMaintenance();
         await stopMessages();
         await stopCampaigns();
         await stopAccountJobs();

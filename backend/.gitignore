@@ -3,3 +3,5 @@ dist
 .env
 # Product photos saved on the local disk: never commit them (in production keep them on a persistent disk)
 uploads/
+# Database backups: never commit them (docs/DATABASE_MAINTENANCE.md)
+backups/

@@ -12,6 +12,9 @@ dist/
 # Product photos saved on the local disk
 backend/uploads/
 
+# Database backups (docs/DATABASE_MAINTENANCE.md): never commit them
+backend/backups/
+
 # Temporary files of the backend tests
 /.tmp/
 

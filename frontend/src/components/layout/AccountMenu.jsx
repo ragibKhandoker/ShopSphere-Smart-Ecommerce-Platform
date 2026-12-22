@@ -169,6 +169,9 @@ export default function AccountMenu() {
               <Link to="/admin/security" role="menuitem">
                 Security headers
               </Link>
+              <Link to="/admin/database" role="menuitem">
+                Database maintenance
+              </Link>
             </>
           )}
           {user.role === 'seller' && (

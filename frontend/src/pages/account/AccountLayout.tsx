@@ -31,6 +31,7 @@ import {
   Compass,
   ListChecks,
   DatabaseBackup,
+  HardDrive,
   UserX,
   ScrollText,
   Megaphone,
@@ -118,6 +119,7 @@ const ADMIN_GROUP: { title: string; items: NavItem[] } = {
     { to: '/admin/account-deletions', label: 'Account deletions', icon: UserX },
     { to: '/admin/audit-logs', label: 'Audit logs', icon: ScrollText },
     { to: '/admin/security', label: 'Security headers', icon: ShieldHalf },
+    { to: '/admin/database', label: 'Database maintenance', icon: HardDrive },
   ],
 };
 

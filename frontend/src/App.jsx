@@ -95,6 +95,7 @@ const AdminCampaignDetailsPage = lazy(() => import('./pages/admin/AdminCampaignD
 const CampaignsPage = lazy(() => import('./pages/CampaignsPage.tsx'));
 const CampaignPage = lazy(() => import('./pages/CampaignPage.tsx'));
 const AdminSecurityHeadersPage = lazy(() => import('./pages/admin/AdminSecurityHeadersPage.tsx'));
+const AdminDatabaseMaintenancePage = lazy(() => import('./pages/admin/AdminDatabaseMaintenancePage.tsx'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'));
 
 function ScrollToTop() {
@@ -210,6 +211,7 @@ export default function App() {
                 <Route path="admin/account-deletions" element={<AdminAccountDeletionsPage />} />
                 <Route path="admin/audit-logs" element={<AdminAuditLogsPage />} />
                 <Route path="admin/security" element={<AdminSecurityHeadersPage />} />
+                <Route path="admin/database" element={<AdminDatabaseMaintenancePage />} />
                 <Route path="admin/categories" element={<AdminCategoriesPage />} />
                 <Route path="admin/categories/new" element={<AdminCategoryFormPage />} />
                 <Route path="admin/categories/:id/edit" element={<AdminCategoryFormPage />} />

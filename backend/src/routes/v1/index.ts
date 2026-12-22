@@ -3,6 +3,7 @@ import { apiHealth, apiVersion } from '../../controllers/apiVersionController.ts
 import { campaignPricesMiddleware } from '../../services/campaignPricing.ts';
 import accountRoutes from '../accountRoutes.ts';
 import adminCampaignRoutes from '../adminCampaignRoutes.ts';
+import adminDatabaseRoutes from '../adminDatabaseRoutes.ts';
 import adminQuestionRoutes from '../adminQuestionRoutes.ts';
 import adminRoutes from '../adminRoutes.ts';
 import auditLogRoutes from '../auditLogRoutes.ts';
@@ -65,6 +66,8 @@ export const V1_MOUNTS: [string, Router][] = [
   ['/seller/questions', sellerQuestionRoutes],
   ['/admin/questions', adminQuestionRoutes],
   ['/admin/campaigns', adminCampaignRoutes],
+  // Database maintenance (docs/DATABASE_MAINTENANCE.md).
+  ['/admin/database', adminDatabaseRoutes],
   ['/campaigns', campaignRoutes],
   ['/cart', cartRoutes],
   ['/admin', adminRoutes],

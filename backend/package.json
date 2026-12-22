@@ -19,6 +19,7 @@
     "email:preview": "node src/scripts/emailPreview.ts",
     "email:worker": "node src/workers/emailWorker.ts",
     "api:routes": "node src/scripts/apiRoutes.ts",
+    "db:maintenance": "node src/scripts/databaseMaintenance.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
