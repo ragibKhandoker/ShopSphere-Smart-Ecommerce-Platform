@@ -4,7 +4,11 @@ import type { ApiOk, IsoDate } from './common.ts';
 import type { BucketUnit, Change, SalesPoint } from './dashboard.ts';
 import type { FulfillmentStatus, PaymentStatus } from './order.ts';
 
-export type AnalyticsRange = 'today' | 'yesterday' | '7d' | '30d' | '90d' | 'this_month' | 'last_month' | 'this_year' | 'custom';
+/**
+ * 'all' (all time) is only offered by Product Discovery Analytics: from the first event still kept, with no period to
+ * compare against.
+ */
+export type AnalyticsRange = 'today' | 'yesterday' | '7d' | '30d' | '90d' | 'this_month' | 'last_month' | 'this_year' | 'all' | 'custom';
 
 /** Query of every /api/seller/analytics endpoint. `from`/`to` (YYYY-MM-DD, Bangladesh days) only with range=custom. */
 export interface AnalyticsQuery {

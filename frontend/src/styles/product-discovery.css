@@ -244,3 +244,24 @@
   min-width: 150px;
   max-width: 200px;
 }
+
+/* Admin product analytics: the three section tabs (pages/admin/AdminProductAnalyticsPage.tsx), on the admin filter pills
+   of orders.css. They scroll sideways on narrow screens rather than wrap. */
+.product-discovery .pa-tabs {
+  margin: 8px 0 4px;
+  padding-bottom: 2px;
+}
+
+.product-discovery .pa-tabs button {
+  min-height: 40px;
+  font-weight: 600;
+}
+
+.product-discovery .pa-tabs button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.product-discovery [role='tabpanel'] > .aa-section {
+  margin-top: 0;
+}

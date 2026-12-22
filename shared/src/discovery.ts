@@ -1,7 +1,7 @@
 // Product Discovery Analytics (docs/PRODUCT_DISCOVERY_ANALYTICS.md): failed searches, most viewed and most wishlisted
-// products. GET /api/seller/analytics/{product-discovery-overview,failed-searches,product-views,wishlists} and the
-// admins' platform-wide GET /api/admin/analytics/failed-searches. Aggregated figures only: no customer, account or
-// address is ever part of an answer.
+// products. GET /api/seller/analytics/{product-discovery-overview,failed-searches,product-views,wishlists} for one shop,
+// and the admins' platform-wide GET /api/admin/analytics/{product-overview,failed-searches,product-views,wishlists}.
+// Aggregated figures only: no customer, account or address is ever part of an answer.
 import type { AnalyticsPeriod } from './analytics.ts';
 import type { ApiOk, IsoDate } from './common.ts';
 import type { BucketUnit, Change } from './dashboard.ts';
@@ -58,8 +58,10 @@ export interface DiscoveryProduct {
   /** null when the product is no longer the shop's. */
   slug: string | null;
   category: string | null;
-  /** null when the product is no longer the shop's. */
+  /** null when the product is no longer the shop's (or, for admins, was deleted). */
   stock: number | null;
+  /** The product's own price now (campaign prices aside); null when it is gone. */
+  price: number | null;
   /** false: taken off sale (draft, archived, hidden) since; its past figures stay. */
   listed: boolean;
 }
@@ -70,6 +72,11 @@ interface Paged {
   limit: number;
   pages: number;
 }
+
+/**
+ * Whose figures: one shop (a seller's own products, and the searches related to it) or the whole platform (admins).
+ */
+export type DiscoveryScope = 'shop' | 'platform';
 
 interface Retention {
   /** Days the events behind these figures are kept. */
@@ -126,10 +133,14 @@ export interface FailedSearchAnalytics extends Retention, Paged {
     previousFailedRate: number | null;
     searchesChange: Change;
     failedChange: Change;
+    previousUniqueFailedQueries: number;
+    uniqueFailedQueriesChange: Change;
   };
   mostFrequent: { query: string; frequency: number } | null;
   unit: BucketUnit;
   trend: FailedSearchPoint[];
+  /** The categories failed searches of the period belong to, most failed first (up to 8). */
+  byCategory: { category: string; failed: number; queries: number }[];
   rows: FailedSearchRow[];
   insights: DiscoveryInsight[];
   /** Categories to filter by. */
@@ -138,7 +149,8 @@ export interface FailedSearchAnalytics extends Retention, Paged {
 
 // ---------- Product views ----------
 
-export type ProductViewSort = 'views' | 'unique' | 'growth' | 'conversion' | 'wishlist';
+/** least: the fewest views first, among the products viewed in the period. */
+export type ProductViewSort = 'views' | 'least' | 'unique' | 'growth' | 'conversion' | 'wishlist';
 
 /**
  * Estimated: signed-in customers (with analytics consent) who viewed the product in the period, and of them those who
@@ -176,6 +188,7 @@ export interface ViewPoint {
 
 export interface ProductViewAnalytics extends Retention, Paged {
   period: AnalyticsPeriod;
+  scope: DiscoveryScope;
   totals: {
     views: number;
     uniqueViews: number;
@@ -195,12 +208,14 @@ export interface ProductViewAnalytics extends Retention, Paged {
   insights: DiscoveryInsight[];
   settings: { sessionMinutes: number; attributionDays: number; minConversionSample: number };
   categories: FilterCategory[];
+  /** The shop's products to filter by; empty for the platform (too many to list). */
   products: FilterProduct[];
 }
 
 // ---------- Wishlists ----------
 
-export type WishlistAnalyticsSort = 'active' | 'growth' | 'additions' | 'sales' | 'stock';
+/** least: the fewest entries in wishlists now first. */
+export type WishlistAnalyticsSort = 'active' | 'least' | 'growth' | 'additions' | 'sales' | 'stock';
 
 export interface WishlistRow extends DiscoveryProduct {
   /** In wishlists right now, whenever it was added. */
@@ -224,6 +239,7 @@ export interface WishlistPoint {
 
 export interface WishlistAnalytics extends Retention, Paged {
   period: AnalyticsPeriod;
+  scope: DiscoveryScope;
   totals: {
     additions: number;
     removals: number;
@@ -250,7 +266,17 @@ export interface WishlistAnalytics extends Retention, Paged {
 
 export interface DiscoveryOverview {
   period: AnalyticsPeriod;
-  searches: { total: number; failed: number; failedRate: number | null; previousFailedRate: number | null; change: Change };
+  scope: DiscoveryScope;
+  searches: {
+    total: number;
+    failed: number;
+    failedRate: number | null;
+    previousFailedRate: number | null;
+    /** Change in failed searches. */
+    change: Change;
+    uniqueFailedQueries: number;
+    uniqueFailedQueriesChange: Change;
+  };
   views: { total: number; unique: number; previous: number; change: Change };
   wishlists: { activeEntries: number; additions: number; previousAdditions: number; change: Change };
   insights: DiscoveryInsight[];

@@ -6,7 +6,7 @@ import type { AnalyticsQuery } from '../../../../types/analytics.ts';
 import type { DiscoveryDevice, FailedSearchAnalytics, FailedSearchSort, SearchScope } from '../../../../types/discovery.ts';
 import { bucketLabel, formatCount } from '../../../../utils/dashboard.ts';
 import { rateText } from '../../../../utils/performanceAnalytics.ts';
-import { DEVICES, dhakaDateTime, FAILED_SEARCH_SORTS } from '../../../../utils/productDiscovery.ts';
+import { comparable, DEVICES, dhakaDateTime, FAILED_SEARCH_SORTS, sortsFor } from '../../../../utils/productDiscovery.ts';
 import { timeAgo } from '../../../../utils/relativeTime.ts';
 import { formatDayRange } from '../../../../utils/sellerAnalytics.ts';
 import ChartCard from '../../../admin/ChartCard.tsx';
@@ -15,7 +15,7 @@ import MetricHelp from '../MetricHelp.tsx';
 import { Retry, useSection } from '../Section.tsx';
 import Sparkline from '../Sparkline.tsx';
 import { GrowthCell } from '../performance/BestSellersSection.tsx';
-import { Delta, Kpi, KpiSkeletons, TrendLines } from '../performance/PerformanceCharts.tsx';
+import { Delta, Kpi, KpiSkeletons, RankBars, TrendLines } from '../performance/PerformanceCharts.tsx';
 import { categoryChoices, Choice, Optional } from '../performance/RankingControls.tsx';
 import CsvButton from './CsvButton.tsx';
 import DiscoveryInsights from './DiscoveryInsights.tsx';
@@ -35,7 +35,11 @@ function useDebounced(value: string, ms = 400) {
 // Section B: searches that found nothing. For a shop, only the searches related to it (its products, categories or
 // brands); the platform-wide list is the admins' (scope 'platform'). Queries only: never who searched.
 export default function FailedSearchesSection({ query, queryKey, scope = 'shop' }: { query: AnalyticsQuery; queryKey: string; scope?: SearchScope }) {
+  const compare = comparable(query);
   const [sort, setSort] = useState<FailedSearchSort>('frequent');
+  useEffect(() => {
+    if (!compare && sort === 'growth') setSort('frequent');
+  }, [compare, sort]);
   const [category, setCategory] = useState('');
   const [device, setDevice] = useState('');
   const [text, setText] = useState('');
@@ -52,6 +56,7 @@ export default function FailedSearchesSection({ query, queryKey, scope = 'shop' 
   const { page: _p, limit: _l, ...csvFilters } = filters;
   const download = () =>
     scope === 'platform' ? adminApi.exportFailedSearches(query, csvFilters) : sellerAnalyticsApi.exportDiscovery(query, 'failed-searches', { ...csvFilters });
+  const delta = (value: number | null, unit: '%' | 'pt' = '%') => (compare ? <Delta value={value} unit={unit} good="down" label={vs} /> : undefined);
   const reset = <T,>(set: (v: T) => void) => (v: T) => {
     set(v);
     setPage(1);
@@ -69,7 +74,7 @@ export default function FailedSearchesSection({ query, queryKey, scope = 'shop' 
               <span>Search for</span>
               <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. charger" maxLength={80} />
             </label>
-            <Choice label="Sort by" value={sort} options={FAILED_SEARCH_SORTS} onChange={reset(setSort)} />
+            <Choice label="Sort by" value={sort} options={sortsFor(FAILED_SEARCH_SORTS, query)} onChange={reset(setSort)} />
             <Optional label="Category" all="All categories" value={category} options={categoryChoices(a?.categories)} onChange={reset(setCategory)} />
             <Optional label="Device" all="All devices" value={device} options={DEVICES} onChange={reset(setDevice)} />
           </div>
@@ -105,7 +110,7 @@ export default function FailedSearchesSection({ query, queryKey, scope = 'shop' 
                   icon={Search}
                   tone="primary"
                   value={formatCount(a.totals.searches)}
-                  delta={<Delta value={a.totals.searchesChange} unit="%" good="up" label={vs} />}
+                  delta={compare ? <Delta value={a.totals.searchesChange} unit="%" good="up" label={vs} /> : undefined}
                   hint={<span>one per person, search and filters per day</span>}
                 />
                 <Kpi
@@ -113,7 +118,7 @@ export default function FailedSearchesSection({ query, queryKey, scope = 'shop' 
                   icon={SearchX}
                   tone="danger"
                   value={formatCount(a.totals.failed)}
-                  delta={<Delta value={a.totals.failedChange} unit="%" good="down" label={vs} />}
+                  delta={delta(a.totals.failedChange)}
                   hint={
                     <span>
                       found no products
@@ -128,7 +133,7 @@ export default function FailedSearchesSection({ query, queryKey, scope = 'shop' 
                   icon={Sigma}
                   tone="warning"
                   value={rateText(a.totals.failedRate)}
-                  delta={<Delta value={rateChange} unit="pt" good="down" label={vs} />}
+                  delta={delta(rateChange, 'pt')}
                   hint={<span>failed ÷ all searches × 100</span>}
                 />
                 <Kpi
@@ -136,6 +141,7 @@ export default function FailedSearchesSection({ query, queryKey, scope = 'shop' 
                   icon={Clock}
                   tone="info"
                   value={formatCount(a.totals.uniqueFailedQueries)}
+                  delta={delta(a.totals.uniqueFailedQueriesChange)}
                   hint={<span>{a.mostFrequent ? `Most frequent: “${a.mostFrequent.query}” (${formatCount(a.mostFrequent.frequency)})` : 'none in this period'}</span>}
                 />
               </>
@@ -212,6 +218,25 @@ export default function FailedSearchesSection({ query, queryKey, scope = 'shop' 
                   />
                 </ChartCard>
 
+                {a.byCategory.length > 0 && (
+                  <section className="dash-card" aria-labelledby={`pd-fs-cats-${scope}`}>
+                    <header className="dash-card__head">
+                      <div>
+                        <h3 id={`pd-fs-cats-${scope}`}>Categories where searches fail</h3>
+                        <p>Failed searches of this period by the category they were filtered by or are about: where products may be missing.</p>
+                      </div>
+                    </header>
+                    <div className="aa-panel">
+                      <RankBars
+                        rows={a.byCategory.map((c) => ({ key: c.category, label: c.category, value: c.failed, note: `${formatCount(c.queries)} ${c.queries === 1 ? 'query' : 'queries'}` }))}
+                        format={formatCount}
+                        label="Failed searches by category"
+                        empty="No failed searches with a category."
+                      />
+                    </div>
+                  </section>
+                )}
+
                 <section className={`dash-card ${section.loading ? 'is-busy' : ''}`} aria-labelledby="pd-fs-table">
                   <header className="dash-card__head">
                     <div>
@@ -233,10 +258,12 @@ export default function FailedSearchesSection({ query, queryKey, scope = 'shop' 
                             <th scope="col">Last searched</th>
                             <th scope="col">Related category</th>
                             <th scope="col">Trend</th>
-                            <th scope="col">
-                              Growth
-                              <MetricHelp label="Growth">Against the same length of time just before. “New” means nobody made this search then.</MetricHelp>
-                            </th>
+                            {compare && (
+                              <th scope="col">
+                                Growth
+                                <MetricHelp label="Growth">Against the same length of time just before. “New” means nobody made this search then.</MetricHelp>
+                              </th>
+                            )}
                           </tr>
                         </thead>
                         <tbody>
@@ -257,9 +284,11 @@ export default function FailedSearchesSection({ query, queryKey, scope = 'shop' 
                               <td className="pd-spark" aria-label={`Trend: ${r.trend.join(', ')}`}>
                                 <Sparkline values={r.trend} />
                               </td>
-                              <td>
-                                <GrowthCell value={r.growth} current={r.frequency} />
-                              </td>
+                              {compare && (
+                                <td>
+                                  <GrowthCell value={r.growth} current={r.frequency} />
+                                </td>
+                              )}
                             </tr>
                           ))}
                         </tbody>
@@ -276,10 +305,11 @@ export default function FailedSearchesSection({ query, queryKey, scope = 'shop' 
                 </section>
 
                 <DiscoveryInsights insights={a.insights} id={`pd-fs-insights-${scope}`} title="Search insights" />
-                {a.rows.length > 0 && scope === 'shop' && (
+                {a.rows.length > 0 && (
                   <p className="pd-note">
-                    Products are never made for you from these searches. If you sell what shoppers look for, check that its name, brand, tags and category use the words they
-                    type.
+                    {scope === 'shop'
+                      ? 'Products are never made for you from these searches. If you sell what shoppers look for, check that its name, brand, tags and category use the words they type.'
+                      : 'Nothing is ever created from these searches. Frequent ones point to products shoppers want but can’t find: missing from the catalogue, or listed under titles, tags or categories that don’t use the words shoppers type.'}
                   </p>
                 )}
               </>

@@ -73,7 +73,7 @@ const SellerAnalytics = lazy(() => import('./pages/seller/SellerAnalytics.tsx'))
 const SellerAdvancedAnalytics = lazy(() => import('./pages/seller/SellerAdvancedAnalytics.tsx'));
 const SellerPerformanceAnalytics = lazy(() => import('./pages/seller/SellerPerformanceAnalytics.tsx'));
 const SellerProductDiscovery = lazy(() => import('./pages/seller/SellerProductDiscovery.tsx'));
-const AdminSearchInsightsPage = lazy(() => import('./pages/admin/AdminSearchInsightsPage.tsx'));
+const AdminProductAnalyticsPage = lazy(() => import('./pages/admin/AdminProductAnalyticsPage.tsx'));
 const HowItWorksPage = lazy(() => import('./pages/HowItWorksPage.tsx'));
 const GuidePage = lazy(() => import('./pages/GuidePage.tsx'));
 const CookiePolicyPage = lazy(() => import('./pages/CookiePolicyPage.tsx'));
@@ -171,7 +171,9 @@ export default function App() {
                 <Route path="admin/dashboard" element={<AdminDashboardPage />} />
                 <Route path="admin/orders" element={<AdminOrdersPage />} />
                 <Route path="admin/cancellations" element={<AdminCancellationsPage />} />
-                <Route path="admin/search-insights" element={<AdminSearchInsightsPage />} />
+                <Route path="admin/product-analytics" element={<AdminProductAnalyticsPage />} />
+                {/* Failed searches are the first tab of Product analytics now; old links still work. */}
+                <Route path="admin/search-insights" element={<Navigate to="/admin/product-analytics" replace />} />
                 <Route path="admin/users" element={<AdminUsersPage />} />
                 <Route path="admin/users/:id" element={<AdminUserDetailsPage />} />
                 <Route path="admin/sellers" element={<AdminSellersPage />} />

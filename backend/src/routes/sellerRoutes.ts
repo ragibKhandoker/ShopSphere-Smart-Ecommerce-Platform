@@ -84,7 +84,7 @@ import {
   locationAnalyticsRequest,
   topProductsRequest,
 } from '../validators/sellerAnalyticsValidator.ts';
-import { discoveryExportRequest, failedSearchesRequest, productViewsRequest, wishlistAnalyticsRequest } from '../validators/sellerAnalyticsValidator.ts';
+import { discoveryExportRequest, discoveryOverviewRequest, failedSearchesRequest, productViewsRequest, wishlistAnalyticsRequest } from '../validators/sellerAnalyticsValidator.ts';
 
 // Seller Center API: signed-in sellers only (pending ones too, so they can see their status).
 // Adding / editing products goes through /api/products, which also requires an approved shop.
@@ -148,7 +148,7 @@ router.get('/analytics/returns', validateRequest(returnAnalyticsRequest), getRet
 router.get('/analytics/promotions', validateRequest(promotionAnalyticsRequest), getPromotionAnalytics);
 router.get('/analytics/export', analyticsExportLimiter, validateRequest(analyticsExportRequest), exportAnalytics);
 // Product discovery (docs/PRODUCT_DISCOVERY_ANALYTICS.md): failed searches related to the shop, product views, wishlists.
-router.get('/analytics/product-discovery-overview', validateRequest(analyticsRequest), getDiscoveryOverview);
+router.get('/analytics/product-discovery-overview', validateRequest(discoveryOverviewRequest), getDiscoveryOverview);
 router.get('/analytics/failed-searches', validateRequest(failedSearchesRequest), getFailedSearches);
 router.get('/analytics/product-views', validateRequest(productViewsRequest), getProductViews);
 router.get('/analytics/wishlists', validateRequest(wishlistAnalyticsRequest), getWishlistAnalytics);

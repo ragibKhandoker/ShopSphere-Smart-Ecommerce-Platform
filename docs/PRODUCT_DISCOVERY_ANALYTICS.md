@@ -10,7 +10,15 @@ and each figure is compared with the period before. The page has four sections:
 - **C. Most viewed products**: product page views, unique viewers, wishlists, units sold and an estimated conversion.
 - **D. Most wishlisted products**: what customers save, what they add right now, and how it sells.
 
-Admins get the platform-wide failed searches at `/admin/search-insights` (**Admin → Search insights**).
+Admins get the same analytics for the whole platform at `/admin/product-analytics` (**Store admin → Product
+analytics**). Four summary cards come first: total failed searches, unique failed queries, total product views and
+wishlist additions, each with its change against the period before. Below them are three tabs: **Failed searches**,
+**Most viewed** and **Most wishlisted**. The period and the open tab are kept in the URL, and only the open tab loads.
+The old `/admin/search-insights` link redirects there.
+
+Both pages offer **All time** as well as the usual periods (today, 7, 30 and 90 days, months, this year, custom). All
+time starts on the day of the oldest search, view or wishlist event still kept. Nothing comes before it, so no change,
+growth column or trending sort is shown for it.
 
 Every figure is computed on the server, by MongoDB aggregation over real events. Nothing is cached, there is no sample
 data, and no search query or product figure is hardcoded. Each section loads, fails and retries on its own, has its own
@@ -29,8 +37,9 @@ The code:
   - routes: `routes/sellerRoutes.ts`, `routes/adminRoutes.ts` and `routes/searchRoutes.ts`.
 - Shared types: `shared/src/discovery.ts`.
 - Frontend:
-  - pages: `pages/seller/SellerProductDiscovery.tsx` and `pages/admin/AdminSearchInsightsPage.tsx`;
-  - components: `components/seller/analytics/discovery/*`;
+  - pages: `pages/seller/SellerProductDiscovery.tsx` and `pages/admin/AdminProductAnalyticsPage.tsx`;
+  - components: `components/seller/analytics/discovery/*`. Each section takes a `scope` (`shop` or `platform`) and
+    calls the seller or the admin endpoints;
   - helpers: `utils/productDiscovery.ts` and `utils/viewSource.ts` (where a product page was opened from);
   - styles: `styles/product-discovery.css`.
 - Tests: `backend/test/productDiscoveryAnalytics.test.ts`.
@@ -45,6 +54,8 @@ search, per counted product view, and per wishlist addition or removal.
 
 ## Privacy and access
 
+- **Admins** see every shop's figures, only under `/api/admin/analytics/*`, which needs the admin role. The service
+  functions take a scope (`{ seller }` or `'platform'`), so seller and admin figures come from the same code.
 - **Whose shop it is** comes only from the access token (`req.user.id`). A `sellerId` or any other unknown parameter
   is refused with **400**. Customers and admins get **403** on seller routes, and requests without a token get
   **401**. Product and category filters only match the shop's own products.
@@ -122,7 +133,8 @@ One customer's additions (or removals) of one product count once per 30 minutes,
 growth. Recording never blocks or breaks the wishlist itself: if it fails, the wishlist answer is the same.
 
 **Three wishlist figures:**
-- **Additions**: add events in the period. Adding a product again after removing it counts again.
+- **Additions**: add events in the period. Adding a product again after removing it counts again. With **All time**
+  this is the historical total of additions; removals never lower it.
 - **Active entries**: in wishlists right now, read from the `Wishlist` collection, whenever they were added.
 - **Unique customers**: different customers who added the product in the period.
 
@@ -152,12 +164,20 @@ page says when tracking started (`trackingSince`).
 - It never claims that the view caused the purchase.
 
 Sorts:
-- **Failed searches:** most frequent, most recent, fastest growing.
-- **Views:** most views, unique viewers, growth, conversion, wishlists.
-- **Wishlists:** active entries, growth, additions, sales, lowest stock.
+- **Failed searches:** most frequent, most recent, trending (fastest growing).
+- **Views:** most viewed, least viewed, unique viewers, trending, conversion, wishlists.
+- **Wishlists:** most wishlisted (active entries), least wishlisted, trending, additions, sales, lowest stock.
+
+"Least" ranks the products that had any activity in the period, fewest first. "Trending" isn't offered for all time.
+A product only gets a "rising" insight with real history behind it: something in the previous period, and at least 3
+(searches, additions) or 10 (views) in this one.
+
+Tables show each product's current **price** and **stock**. For admins, a product that was deleted since keeps its
+past figures and is shown as "Deleted product", with no price, stock or wishlist entries.
 
 Insights are worked out from the same figures, and each names its numbers:
-- **B:** most frequent failed query; high failed rate (3 or more failed searches and at least 20%); rising queries. A
+- **B:** the category with the most failed searches (3 or more), with a "Categories where searches fail" panel;
+  most frequent failed query; high failed rate (3 or more failed searches and at least 20%); rising queries. A
   search's suggestions are up to 3 of the shop's listed products that share a word with it, as candidates for better
   titles or tags. **Nothing is ever created automatically.**
 - **C:** most viewed; views without sales; many views and few sales; rising views; viewed and wished for.
@@ -182,8 +202,9 @@ A changed setting applies to new events. When a chosen period starts before the 
 Seller routes run after the seller check (token + role `seller`) and the analytics rate limit
 (`SELLER_ANALYTICS_RATE_LIMIT`). Exports also pass `ANALYTICS_EXPORT_RATE_LIMIT`.
 
-The period is set the same way on every route: `range=today|7d|30d|90d|12m|custom`, and for `custom` also
-`from=YYYY-MM-DD&to=YYYY-MM-DD`.
+The period is set the same way on every route: `range=today|yesterday|7d|30d|90d|this_month|last_month|this_year|all|custom`,
+and for `custom` also `from=YYYY-MM-DD&to=YYYY-MM-DD`. Admin routes have the same analytics rate limit as the seller
+routes, per account.
 
 | Method | Path | Parameters |
 | --- | --- | --- |
@@ -192,8 +213,12 @@ The period is set the same way on every route: `range=today|7d|30d|90d|12m|custo
 | GET | `/api/seller/analytics/product-views` | period, `sort=views\|unique\|growth\|conversion\|wishlist`, `product`, `category`, `device`, `source`, `page`, `limit` |
 | GET | `/api/seller/analytics/wishlists` | period, `sort=active\|growth\|additions\|sales\|stock`, `product`, `category`, `page`, `limit` |
 | GET | `/api/seller/analytics/product-discovery-export` | `section=failed-searches\|product-views\|wishlists`, plus that section's filters. Returns CSV. |
+| GET | `/api/admin/analytics/product-overview` | Admins: the four summary figures and top insights for the platform. Period only. |
 | GET | `/api/admin/analytics/failed-searches` | Admins: every failed search on the platform. Same parameters as the seller route. |
 | GET | `/api/admin/analytics/failed-searches/export` | Admins: CSV |
+| GET | `/api/admin/analytics/most-viewed` | Admins: every shop's products. Same parameters as `product-views`. |
+| GET | `/api/admin/analytics/most-wishlisted` | Admins: every shop's products. Same parameters as `wishlists`. |
+| GET | `/api/admin/analytics/product-export` | Admins: CSV of one section. Same parameters as `product-discovery-export`. |
 | POST | `/api/search/results` | `{ keyword, filters? }`. Returns 202 whether or not the search was counted. |
 
 The CSV files have one row per query or product, with no customer identifiers: no names, emails, hashes or ids of
@@ -290,16 +315,19 @@ customers.
   loaded into the API's memory.
 - Paging happens in the database for failed searches. For views and wishlists, it happens after grouping per product,
   which is at most the shop's product count.
+- For admins, the catalogue is never loaded whole: only the products of the rows are read, and the product filter is
+  left out (the category filter stays).
 - Indexes:
   - `searchevents`: `{at, status}`, `{status, normalizedQuery, at}`, `{category, at}`, `{sellers, at}`.
-  - `productviews`: `{seller, at}` and `{viewer, product, at}`, the second for the session check.
+  - `productviews`: `{seller, at}`, `{at}` (platform figures and the start of all time) and `{viewer, product, at}`,
+    the last for the session check.
   - `wishlistevents`: `{seller, at}` and `{at}`.
   - `productinteractions`: a new `{product, type, at}` index for conversion.
   - Every event collection also has a TTL index on `expiresAt`.
 
 ## Tests
 
-`backend/test/productDiscoveryAnalytics.test.ts` (16 tests). Run it with the other backend tests (`npm test` in
+`backend/test/productDiscoveryAnalytics.test.ts` (23 tests). Run it with the other backend tests (`npm test` in
 `backend`). It covers:
 - failed and successful classification;
 - zero results caused by the filters;
@@ -315,7 +343,10 @@ customers.
 - active entries against additions;
 - low-stock and out-of-stock insights;
 - growth with an empty previous period;
-- CSV files without identifiers.
+- CSV files without identifiers;
+- admins: views and wishlists of every shop, least-viewed sort, paging and the category filter, current entries
+  against historical additions, the four summary figures, all time with nothing compared, a deleted product keeping
+  its figures, platform CSV, and 401/403/400 for guests, customers, sellers and bad parameters.
 
 The page itself was checked end to end in a browser (seeded through the real endpoints), in light and dark mode, and
 on a phone.

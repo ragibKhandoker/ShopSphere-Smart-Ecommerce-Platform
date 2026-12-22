@@ -6,6 +6,7 @@ export type {
   DiscoveryInsight,
   DiscoveryOverview,
   DiscoveryProduct,
+  DiscoveryScope,
   FailedSearchAnalytics,
   FailedSearchPoint,
   FailedSearchRow,

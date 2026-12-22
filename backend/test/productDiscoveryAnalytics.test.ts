@@ -528,7 +528,7 @@ describe('wishlists', () => {
 
     const csv = await call('get', `/seller/analytics/product-discovery-export?section=wishlists&${WEEK}`, 'gadget');
     assert.equal(csv.status, 200);
-    assert.match(csv.text, /Galaxy Phone,Electronics › Phones,3,1,0,1,2,-50,0,500/);
+    assert.match(csv.text, /Galaxy Phone,Electronics › Phones,3,1,0,1,2,-50,0,1000,500/);
     assert.ok(!csv.text.includes('@') && !csv.text.includes(ids.rahim));
   });
 });
@@ -543,7 +543,7 @@ describe('overview and access', () => {
     await view(customer('karim'), 'phone');
     await ok('post', '/wishlist/add', 'rahim', { productId: products.phone });
     const o = await get('product-discovery-overview?range=30d');
-    assert.deepEqual(o.searches, { total: 2, failed: 1, failedRate: 50, previousFailedRate: null, change: null });
+    assert.deepEqual(o.searches, { total: 2, failed: 1, failedRate: 50, previousFailedRate: null, change: null, uniqueFailedQueries: 1, uniqueFailedQueriesChange: null });
     assert.deepEqual([o.views.total, o.views.unique], [2, 2]);
     assert.deepEqual([o.wishlists.activeEntries, o.wishlists.additions], [1, 1]);
     assert.ok(o.insights.length > 0 && o.insights.length <= 6);
@@ -573,5 +573,136 @@ describe('overview and access', () => {
     assert.equal((await call('get', '/seller/analytics/product-views?device=fridge', 'gadget')).status, 400);
     assert.equal((await call('get', '/seller/analytics/product-discovery-export?section=customers', 'gadget')).status, 400);
     assert.equal((await call('get', '/seller/analytics/failed-searches?range=custom&from=2026-01-02&to=2026-01-01', 'gadget')).status, 400);
+  });
+});
+
+// ---------- Admins: platform-wide product analytics ----------
+
+describe('platform product analytics (admins)', () => {
+  const admin = async (path: string) => (await ok('get', `/admin/analytics/${path}`, 'admin')).analytics;
+
+  it('count every shop’s views, unique views apart, refreshes once, ranked both ways and paged', async () => {
+    await view(customer('rahim'), 'phone');
+    await view(customer('rahim'), 'phone'); // a refresh within the session window: not counted again
+    await view(customer('karim'), 'phone');
+    await view(customer('salma'), 'phone');
+    await view(customer('rahim'), 'novel');
+    await view(customer('karim'), 'novel');
+    await view(customer('rahim'), 'watch');
+    await view(customer('rahim'), 'draft'); // not listed: never counted
+
+    const a = await admin('most-viewed?range=7d');
+    assert.equal(a.scope, 'platform');
+    assert.deepEqual([a.totals.views, a.totals.uniqueViews, a.total], [6, 3, 3]);
+    assert.deepEqual(
+      a.rows.map((r: { title: string; views: number }) => [r.title, r.views]),
+      [['Galaxy Phone', 3], ['Bengali Novel', 2], ['Smart Watch', 1]],
+    );
+    assert.equal(a.rows[0].price, 1000);
+    assert.equal(a.rows[0].stock, 500);
+    assert.deepEqual(a.products, [], 'the platform never lists the whole catalogue as a filter');
+    assert.ok(a.categories.some((c: { name: string }) => c.name === 'Books'), 'every category to filter by');
+
+    const least = await admin('most-viewed?range=7d&sort=least');
+    assert.deepEqual(least.rows.map((r: { title: string }) => r.title), ['Smart Watch', 'Bengali Novel', 'Galaxy Phone']);
+
+    const page2 = await admin('most-viewed?range=7d&limit=2&page=2');
+    assert.deepEqual([page2.pages, page2.rows.length, page2.rows[0].title], [2, 1, 'Smart Watch']);
+
+    const books = await admin(`most-viewed?range=7d&category=${categories.books}`);
+    assert.deepEqual([books.totals.views, books.rows.map((r: { title: string }) => r.title)], [2, ['Bengali Novel']]);
+
+    // A seller still sees only their own shop.
+    assert.equal((await get('product-views?range=7d')).totals.views, 4);
+    assert.equal((await get('product-views?range=7d', 'books')).totals.views, 2);
+  });
+
+  it('keep current wishlist counts apart from historical additions, across shops', async () => {
+    await ok('post', '/wishlist/add', 'rahim', { productId: products.phone });
+    await ok('post', '/wishlist/add', 'karim', { productId: products.phone });
+    await ok('post', '/wishlist/add', 'salma', { productId: products.novel });
+    await ok('delete', `/wishlist/remove/${products.phone}`, 'karim'); // removed: no longer active, its addition stays
+    await ok('post', '/wishlist/add', 'rahim', { productId: products.phone }); // already there: nothing new
+
+    const a = await admin('most-wishlisted?range=7d');
+    assert.equal(a.scope, 'platform');
+    assert.deepEqual([a.totals.additions, a.totals.removals, a.totals.activeEntries], [3, 1, 2]);
+    const phone = a.rows.find((r: { title: string }) => r.title === 'Galaxy Phone');
+    assert.deepEqual([phone.activeEntries, phone.additions, phone.removals, phone.price], [1, 2, 1, 1000]);
+
+    const least = await admin('most-wishlisted?range=7d&sort=least');
+    assert.equal(least.rows.length, 2);
+
+    // A seller can't see the other shop's product.
+    const mine = await get('wishlists?range=7d');
+    assert.deepEqual(mine.rows.map((r: { title: string }) => r.title), ['Galaxy Phone']);
+  });
+
+  it('sum up the dashboard: failed searches, different failed queries, views and wishlist additions', async () => {
+    await search(customer('rahim'), 'galaxy');
+    await search(customer('rahim'), 'iphone 17 pro max');
+    await search(customer('karim'), 'iphone 17 pro max');
+    await search(customer('salma'), 'gaming laptop rtx');
+    await view(customer('rahim'), 'novel');
+    await ok('post', '/wishlist/add', 'rahim', { productId: products.novel });
+
+    const o = await admin('product-overview?range=30d');
+    assert.equal(o.scope, 'platform');
+    assert.deepEqual([o.searches.total, o.searches.failed, o.searches.uniqueFailedQueries], [4, 3, 2]);
+    assert.deepEqual([o.views.total, o.wishlists.additions], [1, 1]);
+
+    const f = await admin('failed-searches?range=30d&sort=frequent');
+    assert.deepEqual(queries(f.rows), ['iphone 17 pro max', 'gaming laptop rtx']);
+    assert.deepEqual(f.rows.map((r: { frequency: number }) => r.frequency), [2, 1]);
+    assert.ok(Array.isArray(f.byCategory));
+  });
+
+  it('show all time from the first kept event, with nothing to compare against', async () => {
+    await view(customer('rahim'), 'phone');
+    await view(customer('karim'), 'phone');
+    await moveAll(ProductView as unknown as mongoose.Model<unknown>, at(0));
+    await view(customer('salma'), 'phone');
+
+    const a = await admin('most-viewed?range=all');
+    assert.equal(a.period.range, 'all');
+    assert.equal(a.period.firstDay, SAT, 'starts on the day of the oldest view');
+    assert.deepEqual([a.totals.views, a.totals.previousViews, a.totals.viewsChange], [3, 0, null]);
+    assert.equal((await admin('most-viewed?range=7d')).totals.views, 1);
+    assert.equal((await get('product-views?range=all')).totals.views, 3, 'sellers get all time too');
+  });
+
+  it('keep the figures of a deleted product, without inventing its details', async () => {
+    await view(customer('rahim'), 'watch');
+    await view(customer('karim'), 'watch');
+    await ok('post', '/wishlist/add', 'rahim', { productId: products.watch });
+    await Product.deleteOne({ _id: products.watch });
+
+    const v = await admin('most-viewed?range=7d');
+    const row = v.rows.find((r: { productId: string }) => r.productId === products.watch);
+    assert.deepEqual([row.title, row.views, row.price, row.stock, row.listed], ['Deleted product', 2, null, null, false]);
+    const w = await admin('most-wishlisted?range=7d');
+    const wrow = w.rows.find((r: { productId: string }) => r.productId === products.watch);
+    assert.deepEqual([wrow.additions, wrow.activeEntries], [1, 0]);
+  });
+
+  it('refuse everyone but admins, and bad parameters', async () => {
+    for (const path of ['product-overview', 'most-viewed', 'most-wishlisted', 'failed-searches', 'product-export?section=wishlists']) {
+      assert.equal((await call('get', `/admin/analytics/${path}`)).status, 401, `${path} without a token`);
+      assert.equal((await call('get', `/admin/analytics/${path}`, 'rahim')).status, 403, `${path} as a customer`);
+      assert.equal((await call('get', `/admin/analytics/${path}`, 'gadget')).status, 403, `${path} as a seller`);
+    }
+    assert.equal((await call('get', '/admin/analytics/most-viewed?sort=popular', 'admin')).status, 400);
+    assert.equal((await call('get', '/admin/analytics/most-viewed?product=nope', 'admin')).status, 400);
+    assert.equal((await call('get', '/admin/analytics/most-wishlisted?range=forever', 'admin')).status, 400);
+    assert.equal((await call('get', '/admin/analytics/product-overview?range=all&from=2026-01-01', 'admin')).status, 400);
+  });
+
+  it('export platform CSVs without any customer', async () => {
+    await view(customer('rahim'), 'phone');
+    const res = await call('get', '/admin/analytics/product-export?section=product-views&range=7d', 'admin');
+    assert.equal(res.status, 200);
+    assert.match(res.headers['content-type'], /text\/csv/);
+    assert.match(res.text, /Galaxy Phone/);
+    assert.doesNotMatch(res.text, /rahim|example\.com/i);
   });
 });

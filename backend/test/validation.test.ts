@@ -286,6 +286,7 @@ const NO_INPUT = [
   'GET /api/campaigns',
   'GET /api/campaigns/active',
   'GET /api/campaigns/upcoming',
+  'GET /api/cart',
   // Only a bearer secret, compared in the controller.
   'POST /api/campaigns/schedule/run',
 ];

@@ -1,6 +1,6 @@
 import {
   BadgeCheck,
-  SearchX,
+  TrendingUp,
   Telescope,
   BarChart3,
   ChartNoAxesCombined,
@@ -105,7 +105,7 @@ const ADMIN_GROUP: { title: string; items: NavItem[] } = {
     { to: '/admin/brands', label: 'Brands', icon: BadgeCheck },
     { to: '/admin/orders', label: 'Manage orders', icon: ClipboardList },
     { to: '/admin/cancellations', label: 'Cancellations', icon: ClipboardX },
-    { to: '/admin/search-insights', label: 'Search insights', icon: SearchX },
+    { to: '/admin/product-analytics', label: 'Product analytics', icon: TrendingUp },
     { to: '/admin/users', label: 'Users', icon: Users },
     { to: '/admin/sellers', label: 'Sellers', icon: UserCheck },
     { to: '/admin/questions', label: 'Product Q&A', icon: MessagesSquare },

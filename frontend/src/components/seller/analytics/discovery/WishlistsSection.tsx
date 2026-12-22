@@ -1,10 +1,11 @@
 import { Heart, HeartCrack, HeartPlus, Users } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { adminApi } from '../../../../api/adminApi.ts';
 import { sellerAnalyticsApi, type WishlistFilters } from '../../../../api/sellerAnalyticsApi.ts';
 import type { AnalyticsQuery } from '../../../../types/analytics.ts';
-import type { WishlistAnalytics, WishlistAnalyticsSort } from '../../../../types/discovery.ts';
+import type { DiscoveryScope, WishlistAnalytics, WishlistAnalyticsSort } from '../../../../types/discovery.ts';
 import { bucketLabel, formatCount } from '../../../../utils/dashboard.ts';
-import { dhakaDateTime, WISHLIST_SORTS } from '../../../../utils/productDiscovery.ts';
+import { comparable, dhakaDateTime, priceText, sortsFor, WISHLIST_SORTS } from '../../../../utils/productDiscovery.ts';
 import { formatDayRange } from '../../../../utils/sellerAnalytics.ts';
 import ChartCard from '../../../admin/ChartCard.tsx';
 import Pager from '../../../common/Pager.tsx';
@@ -18,20 +19,28 @@ import DiscoveryInsights from './DiscoveryInsights.tsx';
 
 const LIMIT = 10;
 
-// Section D: the shop's most wishlisted products. "In wishlists now" is the wishlists as they are (whenever a product was
-// saved); additions, removals and customers are what happened in the period. Saving a product again after removing it
-// is another addition, never another entry.
-export default function WishlistsSection({ query, queryKey }: { query: AnalyticsQuery; queryKey: string }) {
+// Section D: the most wishlisted products, of the shop or (scope 'platform', admins) of every shop. "In wishlists now" is
+// the wishlists as they are (whenever a product was saved); additions, removals and customers are what happened in the
+// period, so with all time chosen the additions are the historical total. Saving a product again after removing it is
+// another addition, never another entry.
+export default function WishlistsSection({ query, queryKey, scope = 'shop' }: { query: AnalyticsQuery; queryKey: string; scope?: DiscoveryScope }) {
+  const platform = scope === 'platform';
+  const compare = comparable(query);
   const [sort, setSort] = useState<WishlistAnalyticsSort>('active');
+  useEffect(() => {
+    if (!compare && sort === 'growth') setSort('active');
+  }, [compare, sort]);
   const [product, setProduct] = useState('');
   const [category, setCategory] = useState('');
   const [page, setPage] = useState(1);
   const filters: WishlistFilters = { sort, product: product || undefined, category: category || undefined, page, limit: LIMIT };
-  const section = useSection<WishlistAnalytics>(() => sellerAnalyticsApi.wishlists(query, filters).then((r) => r.analytics), `${queryKey}|${sort}|${product}|${category}|${page}`);
+  const load = platform ? adminApi.mostWishlisted : sellerAnalyticsApi.wishlists;
+  const section = useSection<WishlistAnalytics>(() => load(query, filters).then((r) => r.analytics), `${scope}|${queryKey}|${sort}|${product}|${category}|${page}`);
   const a = section.data;
   const vs = a ? `vs ${formatDayRange(a.period.previousFirstDay, a.period.previousLastDay)}` : '';
   const filtered = Boolean(product || category);
   const { page: _p, limit: _l, ...csvFilters } = filters;
+  const download = () => (platform ? adminApi.exportProducts(query, 'wishlists', { ...csvFilters }) : sellerAnalyticsApi.exportDiscovery(query, 'wishlists', { ...csvFilters }));
   const reset = (set: (v: string) => void) => (v: string) => {
     set(v);
     setPage(1);
@@ -48,16 +57,16 @@ export default function WishlistsSection({ query, queryKey }: { query: Analytics
             <Choice
               label="Sort by"
               value={sort}
-              options={WISHLIST_SORTS}
+              options={sortsFor(WISHLIST_SORTS, query)}
               onChange={(v) => {
                 setSort(v);
                 setPage(1);
               }}
             />
-            <Optional label="Product" all="All products" value={product} options={productChoices(a?.products)} onChange={reset(setProduct)} />
+            {!platform && <Optional label="Product" all="All products" value={product} options={productChoices(a?.products)} onChange={reset(setProduct)} />}
             <Optional label="Category" all="All categories" value={category} options={categoryChoices(a?.categories)} onChange={reset(setCategory)} />
           </div>
-          <CsvButton download={() => sellerAnalyticsApi.exportDiscovery(query, 'wishlists', { ...csvFilters })} label="wishlist activity" />
+          <CsvButton download={download} label="wishlist activity" />
         </div>
       </div>
 
@@ -79,18 +88,20 @@ export default function WishlistsSection({ query, queryKey }: { query: Analytics
                   value={formatCount(a.totals.activeEntries)}
                   hint={
                     <span>
-                      {formatCount(a.totals.productsWishlisted)} of your products
-                      <MetricHelp label="In wishlists now">Your products in customers’ wishlists right now, whenever they were saved. Not limited to the period.</MetricHelp>
+                      {formatCount(a.totals.productsWishlisted)} {platform ? 'products' : 'of your products'}
+                      <MetricHelp label="In wishlists now">
+                        {`${platform ? 'Products' : 'Your products'} in customers’ wishlists right now, whenever they were saved. Not limited to the period. Removing a product lowers this; its past additions stay.`}
+                      </MetricHelp>
                     </span>
                   }
                 />
                 <Kpi
-                  title="Additions"
+                  title={compare ? 'Additions' : 'Total additions'}
                   icon={HeartPlus}
                   tone="success"
                   value={formatCount(a.totals.additions)}
-                  delta={<Delta value={a.totals.additionsChange} unit="%" good="up" label={vs} />}
-                  hint={<span>times products were saved in this period</span>}
+                  delta={compare ? <Delta value={a.totals.additionsChange} unit="%" good="up" label={vs} /> : undefined}
+                  hint={<span>{compare ? 'times products were saved in this period' : 'times products were ever saved (since tracking began)'}</span>}
                 />
                 <Kpi title="Removals" icon={HeartCrack} tone="danger" value={formatCount(a.totals.removals)} hint={<span>taken out of wishlists in this period</span>} />
                 <Kpi
@@ -120,8 +131,8 @@ export default function WishlistsSection({ query, queryKey }: { query: Analytics
             <div className="dash-card">
               <div className="sa-empty">
                 <Heart size={22} aria-hidden="true" />
-                <strong>{filtered ? 'No wishlist activity matches these filters' : 'Nobody has wishlisted your products yet'}</strong>
-                <span>{filtered ? 'Try another product or category.' : 'When customers save your products, the figures show here.'}</span>
+                <strong>{filtered ? 'No wishlist activity matches these filters' : platform ? 'Nobody has wishlisted a product yet' : 'Nobody has wishlisted your products yet'}</strong>
+                <span>{filtered ? 'Try another product or category.' : `When customers save ${platform ? 'products' : 'your products'}, the figures show here.`}</span>
               </div>
             </div>
           ) : (
@@ -213,7 +224,8 @@ export default function WishlistsSection({ query, queryKey }: { query: Analytics
                   <div className="pd-stack">
                     <div className="aa-panel">
                       <h4>
-                        Most wishlisted{a.page > 1 && <small className="aa-sub"> (this page)</small>}
+                        {sort === 'least' ? 'Least wishlisted' : 'Most wishlisted'}
+                        {a.page > 1 && <small className="aa-sub"> (this page)</small>}
                       </h4>
                       <RankBars
                         rows={a.rows.map((r) => ({ key: r.productId, label: r.title, value: r.activeEntries, note: r.additions ? `+${formatCount(r.additions)}` : undefined }))}
@@ -228,15 +240,24 @@ export default function WishlistsSection({ query, queryKey }: { query: Analytics
                           <tr>
                             <th scope="col">#</th>
                             <th scope="col">Product</th>
-                            <th scope="col">In wishlists</th>
-                            <th scope="col">Added</th>
+                            <th scope="col">
+                              In wishlists now
+                              <MetricHelp label="In wishlists now">Customers who have it in their wishlist right now.</MetricHelp>
+                            </th>
+                            <th scope="col">
+                              {compare ? 'Added' : 'Total added'}
+                              <MetricHelp label="Added">{`Times it was saved ${compare ? 'in this period' : 'since tracking began'}. Removing it later doesn’t lower this; saving it again after removing counts again.`}</MetricHelp>
+                            </th>
                             <th scope="col">Removed</th>
                             <th scope="col">Units sold</th>
+                            <th scope="col">Price</th>
                             <th scope="col">Stock</th>
-                            <th scope="col">
-                              Growth
-                              <MetricHelp label="Growth">Additions against the same length of time just before. “New” means nobody saved it then.</MetricHelp>
-                            </th>
+                            {compare && (
+                              <th scope="col">
+                                Growth
+                                <MetricHelp label="Growth">Additions against the same length of time just before. “New” means nobody saved it then.</MetricHelp>
+                              </th>
+                            )}
                           </tr>
                         </thead>
                         <tbody>
@@ -245,7 +266,7 @@ export default function WishlistsSection({ query, queryKey }: { query: Analytics
                               <td className="pa-rank">{(a.page - 1) * LIMIT + i + 1}</td>
                               <th scope="row">
                                 <ProductCell p={r} />
-                                {!r.listed && <span className="pd-badge">{r.stock === null ? 'No longer yours' : 'Not listed'}</span>}
+                                {!r.listed && <span className="pd-badge">{r.stock === null ? (platform ? 'Deleted' : 'No longer yours') : 'Not listed'}</span>}
                               </th>
                               <td>{formatCount(r.activeEntries)}</td>
                               <td>
@@ -254,10 +275,13 @@ export default function WishlistsSection({ query, queryKey }: { query: Analytics
                               </td>
                               <td>{formatCount(r.removals)}</td>
                               <td>{formatCount(r.unitsSold)}</td>
+                              <td>{priceText(r.price)}</td>
                               <td className={r.stock !== null && r.stock <= 5 ? 'pa-low' : ''}>{r.stock === null ? '—' : r.stock === 0 ? 'Out of stock' : formatCount(r.stock)}</td>
-                              <td>
-                                <GrowthCell value={r.growth} current={r.additions} />
-                              </td>
+                              {compare && (
+                                <td>
+                                  <GrowthCell value={r.growth} current={r.additions} />
+                                </td>
+                              )}
                             </tr>
                           ))}
                         </tbody>

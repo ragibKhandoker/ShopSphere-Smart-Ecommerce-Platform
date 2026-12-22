@@ -1,10 +1,11 @@
 import { Eye, Fingerprint, MousePointerClick, Package, ShoppingBag } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { adminApi } from '../../../../api/adminApi.ts';
 import { sellerAnalyticsApi, type ProductViewFilters } from '../../../../api/sellerAnalyticsApi.ts';
 import type { AnalyticsQuery } from '../../../../types/analytics.ts';
-import type { ConversionEstimate, DiscoveryDevice, ProductViewAnalytics, ProductViewSort, ProductViewSource } from '../../../../types/discovery.ts';
+import type { ConversionEstimate, DiscoveryDevice, DiscoveryScope, ProductViewAnalytics, ProductViewSort, ProductViewSource } from '../../../../types/discovery.ts';
 import { bucketLabel, formatCount } from '../../../../utils/dashboard.ts';
-import { conversionText, DEVICES, deviceLabel, PRODUCT_VIEW_SORTS, sourceLabel, VIEW_SOURCES } from '../../../../utils/productDiscovery.ts';
+import { comparable, conversionText, DEVICES, deviceLabel, priceText, PRODUCT_VIEW_SORTS, sortsFor, sourceLabel, VIEW_SOURCES } from '../../../../utils/productDiscovery.ts';
 import { formatDayRange } from '../../../../utils/sellerAnalytics.ts';
 import ChartCard from '../../../admin/ChartCard.tsx';
 import Pager from '../../../common/Pager.tsx';
@@ -28,11 +29,17 @@ function Conversion({ c }: { c: ConversionEstimate }) {
   );
 }
 
-// Section C: the shop's most viewed products. Views: one per visitor per product per visit (repeats within the session
-// window don't count again); unique views: different visitors. Only shoppers who allowed analytics; never bots,
-// sellers or admins.
-export default function ProductViewsSection({ query, queryKey }: { query: AnalyticsQuery; queryKey: string }) {
+// Section C: the most viewed products, of the shop or (scope 'platform', admins) of every shop. Views: one per visitor
+// per product per visit (repeats within the session window don't count again); unique views: different visitors. Only
+// shoppers who allowed analytics; never bots, sellers or admins.
+export default function ProductViewsSection({ query, queryKey, scope = 'shop' }: { query: AnalyticsQuery; queryKey: string; scope?: DiscoveryScope }) {
+  const platform = scope === 'platform';
+  const compare = comparable(query);
   const [sort, setSort] = useState<ProductViewSort>('views');
+  // All time has nothing to compare with: a trending sort falls back to the most viewed.
+  useEffect(() => {
+    if (!compare && sort === 'growth') setSort('views');
+  }, [compare, sort]);
   const [product, setProduct] = useState('');
   const [category, setCategory] = useState('');
   const [device, setDevice] = useState('');
@@ -47,11 +54,14 @@ export default function ProductViewsSection({ query, queryKey }: { query: Analyt
     page,
     limit: LIMIT,
   };
-  const section = useSection<ProductViewAnalytics>(() => sellerAnalyticsApi.productViews(query, filters).then((r) => r.analytics), `${queryKey}|${sort}|${product}|${category}|${device}|${source}|${page}`);
+  const load = platform ? adminApi.mostViewed : sellerAnalyticsApi.productViews;
+  const section = useSection<ProductViewAnalytics>(() => load(query, filters).then((r) => r.analytics), `${scope}|${queryKey}|${sort}|${product}|${category}|${device}|${source}|${page}`);
   const a = section.data;
   const vs = a ? `vs ${formatDayRange(a.period.previousFirstDay, a.period.previousLastDay)}` : '';
   const filtered = Boolean(product || category || device || source);
   const { page: _p, limit: _l, ...csvFilters } = filters;
+  const download = () => (platform ? adminApi.exportProducts(query, 'product-views', { ...csvFilters }) : sellerAnalyticsApi.exportDiscovery(query, 'product-views', { ...csvFilters }));
+  const delta = (value: number | null) => (compare ? <Delta value={value} unit="%" good="up" label={vs} /> : undefined);
   const reset = (set: (v: string) => void) => (v: string) => {
     set(v);
     setPage(1);
@@ -68,18 +78,18 @@ export default function ProductViewsSection({ query, queryKey }: { query: Analyt
             <Choice
               label="Sort by"
               value={sort}
-              options={PRODUCT_VIEW_SORTS}
+              options={sortsFor(PRODUCT_VIEW_SORTS, query)}
               onChange={(v) => {
                 setSort(v);
                 setPage(1);
               }}
             />
-            <Optional label="Product" all="All products" value={product} options={productChoices(a?.products)} onChange={reset(setProduct)} />
+            {!platform && <Optional label="Product" all="All products" value={product} options={productChoices(a?.products)} onChange={reset(setProduct)} />}
             <Optional label="Category" all="All categories" value={category} options={categoryChoices(a?.categories)} onChange={reset(setCategory)} />
             <Optional label="Device" all="All devices" value={device} options={DEVICES} onChange={reset(setDevice)} />
             <Optional label="Opened from" all="Anywhere" value={source} options={VIEW_SOURCES} onChange={reset(setSource)} />
           </div>
-          <CsvButton download={() => sellerAnalyticsApi.exportDiscovery(query, 'product-views', { ...csvFilters })} label="product views" />
+          <CsvButton download={download} label="product views" />
         </div>
       </div>
 
@@ -99,7 +109,7 @@ export default function ProductViewsSection({ query, queryKey }: { query: Analyt
                   icon={Eye}
                   tone="info"
                   value={formatCount(a.totals.views)}
-                  delta={<Delta value={a.totals.viewsChange} unit="%" good="up" label={vs} />}
+                  delta={delta(a.totals.viewsChange)}
                   hint={
                     <span>
                       repeat visits within {a.settings.sessionMinutes} min count once
@@ -114,10 +124,10 @@ export default function ProductViewsSection({ query, queryKey }: { query: Analyt
                   icon={Fingerprint}
                   tone="primary"
                   value={formatCount(a.totals.uniqueViews)}
-                  delta={<Delta value={a.totals.uniqueChange} unit="%" good="up" label={vs} />}
+                  delta={delta(a.totals.uniqueChange)}
                   hint={<span>different visitors (people or browsers)</span>}
                 />
-                <Kpi title="Products viewed" icon={Package} tone="accent" value={formatCount(a.totals.productsViewed)} hint={<span>of your products had views</span>} />
+                <Kpi title="Products viewed" icon={Package} tone="accent" value={formatCount(a.totals.productsViewed)} hint={<span>{platform ? 'products had views' : 'of your products had views'}</span>} />
                 <Kpi
                   title="Conversion (estimate)"
                   icon={MousePointerClick}
@@ -150,7 +160,9 @@ export default function ProductViewsSection({ query, queryKey }: { query: Analyt
                 <Eye size={22} aria-hidden="true" />
                 <strong>{filtered ? 'No views match these filters' : 'No product views in this period'}</strong>
                 <span>
-                  {filtered ? 'Try another product, category, device or page.' : 'Views are counted when shoppers who allowed analytics open your product pages.'}
+                  {filtered
+                    ? 'Try another product, category, device or page.'
+                    : `Views are counted when shoppers who allowed analytics open ${platform ? 'product' : 'your product'} pages.`}
                 </span>
               </div>
             </div>
@@ -245,7 +257,7 @@ export default function ProductViewsSection({ query, queryKey }: { query: Analyt
                     <div className="pd-stack">
                       <div className="aa-panel">
                         <h4>
-                          Top viewed{a.page > 1 && <small className="aa-sub"> (this page)</small>}
+                          {sort === 'least' ? 'Least viewed' : 'Top viewed'}{a.page > 1 && <small className="aa-sub"> (this page)</small>}
                         </h4>
                         <RankBars
                           rows={a.rows.map((r) => ({ key: r.productId, label: r.title, value: r.views, note: `${formatCount(r.uniqueViews)} unique` }))}
@@ -270,8 +282,9 @@ export default function ProductViewsSection({ query, queryKey }: { query: Analyt
                                   Estimated: signed-in viewers who paid for the product within the attribution window after viewing it, out of all signed-in viewers. With few viewers it is marked as such.
                                 </MetricHelp>
                               </th>
+                              <th scope="col">Price</th>
                               <th scope="col">Stock</th>
-                              <th scope="col">Growth</th>
+                              {compare && <th scope="col">Growth</th>}
                             </tr>
                           </thead>
                           <tbody>
@@ -280,7 +293,7 @@ export default function ProductViewsSection({ query, queryKey }: { query: Analyt
                                 <td className="pa-rank">{(a.page - 1) * LIMIT + i + 1}</td>
                                 <th scope="row">
                                   <ProductCell p={r} />
-                                  {!r.listed && <span className="pd-badge">{r.stock === null ? 'No longer yours' : 'Not listed'}</span>}
+                                  {!r.listed && <span className="pd-badge">{r.stock === null ? (platform ? 'Deleted' : 'No longer yours') : 'Not listed'}</span>}
                                 </th>
                                 <td>{formatCount(r.views)}</td>
                                 <td>{formatCount(r.uniqueViews)}</td>
@@ -289,10 +302,13 @@ export default function ProductViewsSection({ query, queryKey }: { query: Analyt
                                 <td>
                                   <Conversion c={r.conversion} />
                                 </td>
-                                <td className={r.stock !== null && r.stock <= 5 ? 'pa-low' : ''}>{r.stock === null ? '—' : formatCount(r.stock)}</td>
-                                <td>
-                                  <GrowthCell value={r.growth} current={r.views} />
-                                </td>
+                                <td>{priceText(r.price)}</td>
+                                <td className={r.stock !== null && r.stock <= 5 ? 'pa-low' : ''}>{r.stock === null ? '—' : r.stock === 0 ? 'Out of stock' : formatCount(r.stock)}</td>
+                                {compare && (
+                                  <td>
+                                    <GrowthCell value={r.growth} current={r.views} />
+                                  </td>
+                                )}
                               </tr>
                             ))}
                           </tbody>
@@ -303,7 +319,7 @@ export default function ProductViewsSection({ query, queryKey }: { query: Analyt
                     <div className="sa-empty">
                       <ShoppingBag size={22} aria-hidden="true" />
                       <strong>No views in this period</strong>
-                      <span>Your products had views in the period before, but none in this one.</span>
+                      <span>{platform ? 'Products had views' : 'Your products had views'} in the period before, but none in this one.</span>
                     </div>
                   )}
                   <Pager page={a.page} pages={a.pages} disabled={section.loading} onPage={setPage} />

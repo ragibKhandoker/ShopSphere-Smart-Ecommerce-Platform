@@ -1,9 +1,11 @@
 import type {
+  AnalyticsRange,
   ConversionEstimate,
   DiscoveryDevice,
   DiscoveryInsight,
   DiscoveryOverview,
   DiscoveryProduct,
+  DiscoveryScope,
   FailedSearchAnalytics,
   FailedSearchRow,
   FailedSearchSort,
@@ -31,19 +33,24 @@ import type { BeforeJson } from '../utils/apiResponse.ts';
 import { DAY_MS } from '../utils/days.ts';
 import { loadCategoryTree, subtree, type CategoryNode, type CategoryTree } from './categoryTree.ts';
 import { escapeRegex } from './productListing.ts';
-import { bucketIndex, changeOf, mine, PAID_ON, paidMatch, periodOf, periodSwitch, type Window } from './sellerAnalytics.ts';
+import { analyticsWindow, bucketIndex, changeOf, PAID_ON, periodOf, periodSwitch, type Window } from './sellerAnalytics.ts';
 
 // Product Discovery Analytics (docs/PRODUCT_DISCOVERY_ANALYTICS.md): failed searches, most viewed and most wishlisted
 // products, counted in MongoDB from the event logs (SearchEvent, ProductView, WishlistEvent), the wishlists and the
 // orders. Only groups and per-product rows (a shop's own catalogue) come back to the app, never the events themselves.
 //
-// Whose figures: always one shop, from the access token. Views and wishlist events belong to the shop the product
-// belonged to at the time. Failed searches are everyone's searches, so a shop only sees those related to it: whose words
-// find its own products (whatever the filters did), filtered by or about one of its categories (or the category right
-// above one), or filtered by or naming one of its brands.
-// Platform-wide search figures are for admins only (scope 'platform').
+// Whose figures (`Scope`): one shop, from the access token, or the whole platform for admins ('platform'). Views and
+// wishlist events belong to the shop the product belonged to at the time. Failed searches are everyone's searches, so a
+// shop only sees those related to it: whose words find its own products (whatever the filters did), filtered by or about
+// one of its categories (or the category right above one), or filtered by or naming one of its brands.
+// Platform-wide figures are for admins only: the routes under /api/admin check the role.
 
 type Id = mongoose.Types.ObjectId;
+
+/** One shop (a seller's id, from the access token) or every shop (admins). */
+export type Scope = { seller: Id } | 'platform';
+const sellerOf = (scope: Scope) => (scope === 'platform' ? null : scope.seller);
+const scopeName = (scope: Scope): DiscoveryScope => (scope === 'platform' ? 'platform' : 'shop');
 
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 1000) / 10 : null);
 const PERIODS = (w: Window) => ({ $gte: w.prevStart, $lt: w.end });
@@ -58,6 +65,7 @@ interface ProductMeta {
   image?: string;
   slug?: string;
   stock?: number;
+  price?: number;
   brand?: string;
   tags?: string[];
   categoryId?: Id | null;
@@ -66,8 +74,13 @@ interface ProductMeta {
   visibility?: string;
 }
 
-const shopProducts = async (me: Id) =>
-  (await Product.find({ seller: me }).select('title image slug stock brand tags categoryId isActive status visibility').lean()) as unknown as ProductMeta[];
+const META = 'title image slug stock price brand tags categoryId isActive status visibility';
+
+const shopProducts = async (me: Id) => (await Product.find({ seller: me }).select(META).lean()) as unknown as ProductMeta[];
+
+/** For the platform: only the products a table shows (the whole catalogue is never loaded). */
+const productsById = async (ids: Id[]) =>
+  ids.length ? new Map(((await Product.find({ _id: { $in: ids } }).select(META).lean()) as unknown as ProductMeta[]).map((p) => [String(p._id), p])) : new Map<string, ProductMeta>();
 
 const pathOf = (tree: CategoryTree, id?: Id | string | null) => {
   const node = id ? tree.byId.get(String(id)) : undefined;
@@ -85,6 +98,10 @@ const categoryOptions = (tree: CategoryTree, products: ProductMeta[]): FilterCat
   }
   return [...ids].map((id) => ({ id, name: pathOf(tree, id)! })).sort((a, b) => a.name.localeCompare(b.name));
 };
+
+/** Every visible category, for the platform's filters. */
+const allCategoryOptions = (tree: CategoryTree): FilterCategory[] =>
+  tree.all.filter((n: CategoryNode) => n.visible).map((n) => ({ id: n.id, name: pathOf(tree, n.id)! })).sort((a, b) => a.name.localeCompare(b.name));
 
 const productOptions = (products: ProductMeta[]): FilterProduct[] =>
   products.map((p) => ({ id: String(p._id), title: p.title })).sort((a, b) => a.title.localeCompare(b.title));
@@ -107,42 +124,73 @@ const scopeOf = (tree: CategoryTree, products: ProductMeta[], { product, categor
   return kept.map((p) => p._id);
 };
 
-/** How a table shows a product; `meta` missing: it is no longer the shop's. */
-const productOf = (tree: CategoryTree, id: Id, meta: ProductMeta | undefined, fallback?: { title?: string; image?: string }): BeforeJson<DiscoveryProduct> => ({
+/** For the platform: the products a filter keeps, read from the catalogue; null: all of them. */
+const platformScopeOf = async (tree: CategoryTree, { product, category }: ProductScope): Promise<Id[] | null> => {
+  if (!product && !category) return null;
+  const q: Record<string, unknown> = {};
+  if (product) q._id = new mongoose.Types.ObjectId(product);
+  if (category) {
+    const node = tree.byId.get(category);
+    q.categoryId = { $in: node ? subtree(node).map((n) => n._id) : [] };
+  }
+  return (await Product.find(q).select('_id').lean()).map((p) => p._id as Id);
+};
+
+/** How a table shows a product; `meta` missing: it is no longer the shop's (for the platform: it was deleted). */
+const productOf = (tree: CategoryTree, id: Id, meta: ProductMeta | undefined, fallback?: { title?: string; image?: string }, gone = 'Product no longer in your shop'): BeforeJson<DiscoveryProduct> => ({
   productId: String(id),
-  title: meta?.title ?? fallback?.title ?? 'Product no longer in your shop',
+  title: meta?.title ?? fallback?.title ?? gone,
   image: meta?.image ?? fallback?.image ?? '',
   slug: meta?.slug ?? null,
   category: meta ? pathOf(tree, meta.categoryId) : null,
   stock: meta ? (meta.stock ?? 0) : null,
+  price: meta && typeof meta.price === 'number' ? meta.price : null,
   listed: meta ? isListed(meta) : false,
 });
 
+/** The products of a table: the shop's (loaded already), or for the platform those of the rows. */
+const metaFor = async (scope: Scope, shop: Map<string, ProductMeta>, ids: Id[]) => {
+  if (scope === 'platform') return { byId: await productsById(ids), goneMeta: new Map<string, { title?: string; image?: string }>(), gone: 'Deleted product' };
+  const gone = ids.filter((id) => !shop.has(String(id)));
+  const goneMeta = gone.length
+    ? new Map((await Product.find({ _id: { $in: gone } }).select('title image').lean()).map((p) => [String(p._id), p as { title?: string; image?: string }]))
+    : new Map<string, { title?: string; image?: string }>();
+  return { byId: shop, goneMeta, gone: 'Product no longer in your shop' };
+};
+
 // ---------- Sales and wishlists of products ----------
 
-/** Units paid for in the period (cancelled and returned ones left out), per product. */
-const unitsSoldOf = async (me: Id, w: Window, ids: Id[]) => {
+/**
+ * Units paid for in the period (cancelled and returned ones left out), per product: the shop's own items, or for the
+ * platform every shop's. An item whose shop's part of the order was cancelled doesn't count.
+ */
+const unitsSoldOf = async (seller: Id | null, w: Window, ids: Id[]) => {
   if (!ids.length) return new Map<string, number>();
+  const items = { 'items.product': { $in: ids }, ...(seller && { 'items.seller': seller }) };
   const rows = await Order.aggregate<{ _id: Id; units: number }>([
-    { $match: { ...paidMatch(me, w), 'items.product': { $in: ids } } },
-    { $project: { paidOn: PAID_ON, items: 1, part: { $first: mine(me, '$fulfillments') } } },
-    { $match: { paidOn: { $gte: w.start, $lt: w.end }, 'part.status': { $ne: 'cancelled' } } },
+    {
+      $match: {
+        ...items,
+        paymentStatus: { $in: ['paid', 'refunded'] },
+        $or: [{ paidAt: { $gte: w.start, $lt: w.end } }, { paidAt: null, createdAt: { $gte: w.start, $lt: w.end } }],
+      },
+    },
+    { $project: { paidOn: PAID_ON, items: 1, fulfillments: 1 } },
+    { $match: { paidOn: { $gte: w.start, $lt: w.end } } },
     { $unwind: '$items' },
-    { $match: { 'items.seller': me, 'items.product': { $in: ids } } },
+    { $match: items },
+    { $addFields: { part: { $first: { $filter: { input: { $ifNull: ['$fulfillments', []] }, cond: { $eq: ['$$this.seller', '$items.seller'] } } } } } },
+    { $match: { 'part.status': { $ne: 'cancelled' } } },
     { $group: { _id: '$items.product', units: { $sum: { $max: [0, unitsLeft('$items')] } } } },
   ]);
   return new Map(rows.map((r) => [String(r._id), r.units]));
 };
 
-/** How many wishlists each product is in right now. */
-const activeEntriesOf = async (ids: Id[]) => {
-  if (!ids.length) return new Map<string, number>();
-  const rows = await Wishlist.aggregate<{ _id: Id; n: number }>([
-    { $match: { 'items.productId': { $in: ids } } },
-    { $unwind: '$items' },
-    { $match: { 'items.productId': { $in: ids } } },
-    { $group: { _id: '$items.productId', n: { $sum: 1 } } },
-  ]);
+/** How many wishlists each product is in right now; `ids` null: every product (the platform). */
+const activeEntriesOf = async (ids: Id[] | null) => {
+  if (ids && !ids.length) return new Map<string, number>();
+  const only = ids ? [{ $match: { 'items.productId': { $in: ids } } }] : [];
+  const rows = await Wishlist.aggregate<{ _id: Id; n: number }>([...only, { $unwind: '$items' }, ...only, { $group: { _id: '$items.productId', n: { $sum: 1 } } }]);
   return new Map(rows.map((r) => [String(r._id), r.n]));
 };
 
@@ -220,9 +268,9 @@ const suggestionsFor = async (query: string, seller: Id | null): Promise<FilterP
   return found.map((p) => ({ id: String(p._id), title: p.title as string }));
 };
 
-export const failedSearchesOf = async (scope: { seller: Id } | 'platform', w: Window, f: SearchFilters): Promise<BeforeJson<FailedSearchAnalytics>> => {
+export const failedSearchesOf = async (scope: Scope, w: Window, f: SearchFilters): Promise<BeforeJson<FailedSearchAnalytics>> => {
   const tree = await loadCategoryTree();
-  const seller = scope === 'platform' ? null : scope.seller;
+  const seller = sellerOf(scope);
   const products = seller ? await shopProducts(seller).then((list) => list.filter((p) => p.isActive !== false && p.status !== 'archived')) : [];
   const match: Record<string, unknown> = { at: PERIODS(w) };
   const and: Record<string, unknown>[] = [];
@@ -245,12 +293,27 @@ export const failedSearchesOf = async (scope: { seller: Id } | 'platform', w: Wi
   const inPeriods = [{ $match: match }, period, { $match: { period: { $ne: 'none' } } }];
   // Two aggregations: a $facet can't hold another one.
   const [[result], [groups]] = await Promise.all([
-    SearchEvent.aggregate<{ totals: { _id: { period: string; status: string }; n: number }[]; trend: { _id: { b: number; status: string }; n: number }[] }>([
+    SearchEvent.aggregate<{
+      totals: { _id: { period: string; status: string }; n: number }[];
+      trend: { _id: { b: number; status: string }; n: number }[];
+      queries: { _id: string; n: number }[];
+      categories: { _id: Id; failed: number; queries: number }[];
+    }>([
       ...inPeriods,
       {
         $facet: {
           totals: [{ $group: { _id: { period: '$period', status: '$status' }, n: { $sum: 1 } } }],
           trend: [{ $match: { period: 'cur' } }, { $group: { _id: { b: bucketIndex(w, '$at'), status: '$status' }, n: { $sum: 1 } } }],
+          // Different failed searches in each period, for the change of that figure.
+          queries: [{ $match: { status: 'failed' } }, { $group: { _id: { p: '$period', q: '$normalizedQuery' } } }, { $group: { _id: '$_id.p', n: { $sum: 1 } } }],
+          // Where shoppers don't find what they look for: categories by failed searches (one row per query first).
+          categories: [
+            { $match: { period: 'cur', status: 'failed', category: { $ne: null } } },
+            { $group: { _id: { c: '$category', q: '$normalizedQuery' }, n: { $sum: 1 } } },
+            { $group: { _id: '$_id.c', failed: { $sum: '$n' }, queries: { $sum: 1 } } },
+            { $sort: { failed: -1, queries: -1 } },
+            { $limit: 8 },
+          ],
         },
       },
     ]),
@@ -306,6 +369,7 @@ export const failedSearchesOf = async (scope: { seller: Id } | 'platform', w: Wi
   const previousSearches = count('prev');
   const previousFailed = count('prev', 'failed');
   const total = groups.total[0]?.n ?? 0;
+  const previousUniqueFailedQueries = result.queries.find((x) => x._id === 'prev')?.n ?? 0;
 
   // Each row's own trend: one more aggregation, for the rows of this page only.
   const pageQueries = groups.page.map((r) => r._id);
@@ -346,6 +410,17 @@ export const failedSearchesOf = async (scope: { seller: Id } | 'platform', w: Wi
   if (failedRate !== null && failed >= 3 && failedRate >= 20) {
     insights.push(
       insight({ kind: 'high-failed-rate', tone: 'warning', title: `${failedRate}% of searches found nothing`, detail: `${failed} of ${searches} counted searches ${who} returned no products with the filters used.` }),
+    );
+  }
+  const topCategory = result.categories.find((c) => tree.byId.has(String(c._id)));
+  if (topCategory && topCategory.failed >= 3) {
+    insights.push(
+      insight({
+        kind: 'category-gap',
+        tone: 'warning',
+        title: `Shoppers often find nothing in ${pathOf(tree, topCategory._id)}`,
+        detail: `${topCategory.failed} failed searches for ${topCategory.queries} different ${topCategory.queries === 1 ? 'query' : 'queries'} in this category. It may be missing products shoppers want, or their titles and tags may not use the words shoppers type.`,
+      }),
     );
   }
   if (top) {
@@ -394,6 +469,8 @@ export const failedSearchesOf = async (scope: { seller: Id } | 'platform', w: Wi
       previousFailedRate: pct(previousFailed, previousSearches),
       searchesChange: changeOf(searches, previousSearches),
       failedChange: changeOf(failed, previousFailed),
+      previousUniqueFailedQueries,
+      uniqueFailedQueriesChange: changeOf(total, previousUniqueFailedQueries),
     },
     mostFrequent: top ? { query: top._id, frequency: top.frequency } : null,
     unit: w.unit,
@@ -401,15 +478,14 @@ export const failedSearchesOf = async (scope: { seller: Id } | 'platform', w: Wi
       const n = (status?: string) => result.trend.filter((t) => t._id.b === i && (!status || t._id.status === status)).reduce((s, t) => s + t.n, 0);
       return { start: b.start, end: b.end, searches: n(), failed: n('failed') };
     }),
+    byCategory: result.categories.filter((c) => tree.byId.has(String(c._id))).map((c) => ({ category: pathOf(tree, c._id)!, failed: c.failed, queries: c.queries })),
     rows,
     total,
     page: f.page,
     limit: f.limit,
     pages: pages(total, f.limit),
     insights,
-    categories: seller
-      ? categoryOptions(tree, products)
-      : tree.all.filter((n: CategoryNode) => n.visible).map((n) => ({ id: n.id, name: pathOf(tree, n.id)! })).sort((a, b) => a.name.localeCompare(b.name)),
+    categories: seller ? categoryOptions(tree, products) : allCategoryOptions(tree),
   };
 };
 
@@ -426,7 +502,7 @@ export interface ViewFilters extends ProductScope {
 }
 
 /** Signed-in viewers of each product in the period, and of them those who paid for it within the window after viewing. */
-const conversionsOf = async (me: Id, w: Window, ids: Id[]) => {
+const conversionsOf = async (seller: Id | null, w: Window, ids: Id[]) => {
   if (!ids.length) return new Map<string, { viewers: number; buyers: number }>();
   const windowMs = attributionDays() * DAY_MS;
   const rows = await ProductInteraction.aggregate<{ _id: Id; viewers: number; buyers: number }>([
@@ -450,7 +526,7 @@ const conversionsOf = async (me: Id, w: Window, ids: Id[]) => {
                         cond: {
                           $and: [
                             { $eq: ['$$this.product', '$$p'] },
-                            { $eq: ['$$this.seller', me] },
+                            ...(seller ? [{ $eq: ['$$this.seller', seller] }] : []),
                             { $gt: [{ $subtract: ['$$this.quantity', { $ifNull: ['$$this.cancelledQuantity', 0] }] }, 0] },
                           ],
                         },
@@ -486,11 +562,13 @@ interface ViewProductRow {
   previousViews: number;
 }
 
-export const productViewsOf = async (me: Id, w: Window, f: ViewFilters): Promise<BeforeJson<ProductViewAnalytics>> => {
-  const [tree, products] = await Promise.all([loadCategoryTree(), shopProducts(me)]);
-  const byId = new Map(products.map((p) => [String(p._id), p]));
-  const scope = scopeOf(tree, products, f);
-  const match: Record<string, unknown> = { seller: me, at: PERIODS(w) };
+export const productViewsOf = async (who: Scope, w: Window, f: ViewFilters): Promise<BeforeJson<ProductViewAnalytics>> => {
+  const me = sellerOf(who);
+  const [tree, products] = await Promise.all([loadCategoryTree(), me ? shopProducts(me) : Promise.resolve([] as ProductMeta[])]);
+  const shop = new Map(products.map((p) => [String(p._id), p]));
+  const scope = me ? scopeOf(tree, products, f) : await platformScopeOf(tree, f);
+  const match: Record<string, unknown> = { at: PERIODS(w) };
+  if (me) match.seller = me;
   if (scope) match.product = { $in: scope };
   if (f.device) match.device = f.device;
   if (f.source) match.source = f.source;
@@ -536,13 +614,16 @@ export const productViewsOf = async (me: Id, w: Window, f: ViewFilters): Promise
 
   const viewed = result.products.filter((r) => r.views > 0);
   const ids = viewed.map((r) => r._id);
-  // Products no longer the shop's: the title they had is read once, for the rows only.
-  const gone = ids.filter((id) => !byId.has(String(id)));
-  const goneMeta = gone.length ? new Map((await Product.find({ _id: { $in: gone } }).select('title image').lean()).map((p) => [String(p._id), p as { title?: string; image?: string }])) : new Map();
-  const [units, active, conversions] = await Promise.all([unitsSoldOf(me, w, ids), activeEntriesOf(ids), conversionsOf(me, w, ids)]);
+  // Products no longer the shop's (or deleted): the title they had is read once, for the rows only.
+  const [{ byId, goneMeta, gone }, units, active, conversions] = await Promise.all([
+    metaFor(who, shop, ids),
+    unitsSoldOf(me, w, ids),
+    activeEntriesOf(ids),
+    conversionsOf(me, w, ids),
+  ]);
 
   const all: BeforeJson<ProductViewRow>[] = viewed.map((r) => ({
-    ...productOf(tree, r._id, byId.get(String(r._id)), goneMeta.get(String(r._id))),
+    ...productOf(tree, r._id, byId.get(String(r._id)), goneMeta.get(String(r._id)), gone),
     views: r.views,
     uniqueViews: r.uniqueViews,
     previousViews: r.previousViews,
@@ -551,14 +632,15 @@ export const productViewsOf = async (me: Id, w: Window, f: ViewFilters): Promise
     unitsSold: units.get(String(r._id)) ?? 0,
     conversion: estimate(conversions.get(String(r._id))),
   }));
-  const sortValue: Record<ProductViewSort, (r: BeforeJson<ProductViewRow>) => number | null> = {
-    views: (r) => r.views,
-    unique: (r) => r.uniqueViews,
-    growth: (r) => growthKey(r.views, r.previousViews),
-    conversion: (r) => r.conversion.rate,
-    wishlist: (r) => r.wishlistActive,
+  const sortValue: Record<ProductViewSort, [(r: BeforeJson<ProductViewRow>) => number | null, 1 | -1]> = {
+    views: [(r) => r.views, -1],
+    least: [(r) => r.views, 1],
+    unique: [(r) => r.uniqueViews, -1],
+    growth: [(r) => growthKey(r.views, r.previousViews), -1],
+    conversion: [(r) => r.conversion.rate, -1],
+    wishlist: [(r) => r.wishlistActive, -1],
   };
-  byValue(all, sortValue[f.sort]);
+  byValue(all, ...sortValue[f.sort]);
   const byViews = [...all].sort((a, b) => b.views - a.views || a.title.localeCompare(b.title));
 
   const cur = result.totals.find((t) => t._id === 'cur');
@@ -620,6 +702,7 @@ export const productViewsOf = async (me: Id, w: Window, f: ViewFilters): Promise
   const total = all.length;
   return {
     period: periodOf(w),
+    scope: scopeName(who),
     retentionDays: productViewDays(),
     limitedByRetention: limitedBy(w, productViewDays()),
     totals: {
@@ -649,7 +732,7 @@ export const productViewsOf = async (me: Id, w: Window, f: ViewFilters): Promise
     pages: pages(total, f.limit),
     insights,
     settings: { sessionMinutes: viewSessionMinutes(), attributionDays: attributionDays(), minConversionSample: minConversionSample() },
-    categories: categoryOptions(tree, products),
+    categories: me ? categoryOptions(tree, products) : allCategoryOptions(tree),
     products: productOptions(products),
   };
 };
@@ -667,11 +750,13 @@ export interface WishlistFilters extends ProductScope {
 /** Below this many in stock, a much-wished product is flagged. */
 const LOW_STOCK = 5;
 
-export const wishlistsOf = async (me: Id, w: Window, f: WishlistFilters): Promise<BeforeJson<WishlistAnalytics>> => {
-  const [tree, products] = await Promise.all([loadCategoryTree(), shopProducts(me)]);
-  const byId = new Map(products.map((p) => [String(p._id), p]));
-  const scope = scopeOf(tree, products, f);
-  const match: Record<string, unknown> = { seller: me, at: PERIODS(w) };
+export const wishlistsOf = async (who: Scope, w: Window, f: WishlistFilters): Promise<BeforeJson<WishlistAnalytics>> => {
+  const me = sellerOf(who);
+  const [tree, products] = await Promise.all([loadCategoryTree(), me ? shopProducts(me) : Promise.resolve([] as ProductMeta[])]);
+  const shop = new Map(products.map((p) => [String(p._id), p]));
+  const scope = me ? scopeOf(tree, products, f) : await platformScopeOf(tree, f);
+  const match: Record<string, unknown> = { at: PERIODS(w) };
+  if (me) match.seller = me;
   if (scope) match.product = { $in: scope };
 
   const [[result], active, first] = await Promise.all([
@@ -711,8 +796,9 @@ export const wishlistsOf = async (me: Id, w: Window, f: WishlistFilters): Promis
         },
       },
     ]),
-    // What is in the wishlists right now: all of the shop's products (in the filter), whenever they were added.
-    activeEntriesOf(scope ?? products.map((p) => p._id)),
+    // What is in the wishlists right now: all of the shop's products (in the filter), whenever they were added; for the
+    // platform every product (in the filter).
+    activeEntriesOf(scope ?? (me ? products.map((p) => p._id) : null)),
     WishlistEvent.findOne().sort({ at: 1 }).select('at').lean(),
   ]);
 
@@ -723,14 +809,13 @@ export const wishlistsOf = async (me: Id, w: Window, f: WishlistFilters): Promis
     return (active.get(id) ?? 0) > 0 || (e && (e.additions > 0 || e.removals > 0));
   });
   const oids = relevant.map((id) => new mongoose.Types.ObjectId(id));
-  const gone = oids.filter((id) => !byId.has(String(id)));
-  const goneMeta = gone.length ? new Map((await Product.find({ _id: { $in: gone } }).select('title image').lean()).map((p) => [String(p._id), p as { title?: string; image?: string }])) : new Map();
-  const units = await unitsSoldOf(me, w, oids);
+  const [{ byId, goneMeta, gone }, units] = await Promise.all([metaFor(who, shop, oids), unitsSoldOf(me, w, oids)]);
 
   const all: BeforeJson<WishlistRow>[] = oids.map((id) => {
     const e = events.get(String(id));
     return {
-      ...productOf(tree, id, byId.get(String(id)), goneMeta.get(String(id))),
+      ...productOf(tree, id, byId.get(String(id)), goneMeta.get(String(id)), gone),
+      // A product no longer the shop's (or deleted) is in nobody's wishlist for these figures; its history stays.
       activeEntries: byId.has(String(id)) ? (active.get(String(id)) ?? 0) : 0,
       additions: e?.additions ?? 0,
       removals: e?.removals ?? 0,
@@ -742,6 +827,7 @@ export const wishlistsOf = async (me: Id, w: Window, f: WishlistFilters): Promis
   });
   const sortValue: Record<WishlistAnalyticsSort, [(r: BeforeJson<WishlistRow>) => number | null, 1 | -1]> = {
     active: [(r) => r.activeEntries, -1],
+    least: [(r) => r.activeEntries, 1],
     growth: [(r) => growthKey(r.additions, r.previousAdditions), -1],
     additions: [(r) => r.additions, -1],
     sales: [(r) => r.unitsSold, -1],
@@ -810,6 +896,7 @@ export const wishlistsOf = async (me: Id, w: Window, f: WishlistFilters): Promis
   const total = all.length;
   return {
     period: periodOf(w),
+    scope: scopeName(who),
     retentionDays: wishlistEventDays(),
     limitedByRetention: limitedBy(w, wishlistEventDays()),
     totals: {
@@ -837,7 +924,7 @@ export const wishlistsOf = async (me: Id, w: Window, f: WishlistFilters): Promis
     limit: f.limit,
     pages: pages(total, f.limit),
     insights,
-    categories: categoryOptions(tree, products),
+    categories: me ? categoryOptions(tree, products) : allCategoryOptions(tree),
     products: productOptions(products),
   };
 };
@@ -846,11 +933,11 @@ export const wishlistsOf = async (me: Id, w: Window, f: WishlistFilters): Promis
 // Overview
 // =====================================================================================================================
 
-export const discoveryOverviewOf = async (me: Id, w: Window): Promise<BeforeJson<DiscoveryOverview>> => {
+export const discoveryOverviewOf = async (who: Scope, w: Window): Promise<BeforeJson<DiscoveryOverview>> => {
   const [searches, views, wishlists] = await Promise.all([
-    failedSearchesOf({ seller: me }, w, { sort: 'frequent', page: 1, limit: 5 }),
-    productViewsOf(me, w, { sort: 'views', page: 1, limit: 5 }),
-    wishlistsOf(me, w, { sort: 'active', page: 1, limit: 5 }),
+    failedSearchesOf(who, w, { sort: 'frequent', page: 1, limit: 5 }),
+    productViewsOf(who, w, { sort: 'views', page: 1, limit: 5 }),
+    wishlistsOf(who, w, { sort: 'active', page: 1, limit: 5 }),
   ]);
   // The most useful finding of each section first, then the rest, warnings before the others.
   const rank = (i: DiscoveryInsight) => (i.tone === 'warning' ? 0 : i.tone === 'info' ? 1 : 2);
@@ -858,12 +945,15 @@ export const discoveryOverviewOf = async (me: Id, w: Window): Promise<BeforeJson
   const rest = [...searches.insights.slice(1), ...views.insights.slice(1), ...wishlists.insights.slice(1)].sort((a, b) => rank(a) - rank(b));
   return {
     period: periodOf(w),
+    scope: scopeName(who),
     searches: {
       total: searches.totals.searches,
       failed: searches.totals.failed,
       failedRate: searches.totals.failedRate,
       previousFailedRate: searches.totals.previousFailedRate,
       change: searches.totals.failedChange,
+      uniqueFailedQueries: searches.totals.uniqueFailedQueries,
+      uniqueFailedQueriesChange: searches.totals.uniqueFailedQueriesChange,
     },
     views: { total: views.totals.views, unique: views.totals.uniqueViews, previous: views.totals.previousViews, change: views.totals.viewsChange },
     wishlists: {
@@ -876,3 +966,22 @@ export const discoveryOverviewOf = async (me: Id, w: Window): Promise<BeforeJson
   };
 };
 
+
+// =====================================================================================================================
+// The period
+// =====================================================================================================================
+
+/**
+ * The period of a discovery request. All time ('all') starts on the day of the oldest search, view or wishlist event
+ * still kept (each collection's oldest is found through its `at` index), and has no period before it to compare with.
+ */
+export const discoveryWindow = async (range: AnalyticsRange, dates: { from?: string; to?: string } = {}): Promise<Window> => {
+  if (range !== 'all') return analyticsWindow(range, dates);
+  const firsts = await Promise.all([
+    SearchEvent.findOne().sort({ at: 1 }).select('at').lean(),
+    ProductView.findOne().sort({ at: 1 }).select('at').lean(),
+    WishlistEvent.findOne().sort({ at: 1 }).select('at').lean(),
+  ]);
+  const times = firsts.map((d) => (d?.at ? new Date(d.at).getTime() : NaN)).filter((t) => Number.isFinite(t));
+  return analyticsWindow('all', { since: times.length ? new Date(Math.min(...times)) : null });
+};

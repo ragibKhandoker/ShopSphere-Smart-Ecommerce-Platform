@@ -67,7 +67,7 @@ export const MAX_CUSTOM_DAYS = 731;
  * The selected period and the one it is compared with, of the same length right before it (a calendar month
  * with the month before, this year with the same part of last year). Bangladesh days; end is excluded.
  */
-export const analyticsWindow = (range: AnalyticsRange, { from, to }: { from?: string; to?: string } = {}, now = new Date()): Window => {
+export const analyticsWindow = (range: AnalyticsRange, { from, to, since }: { from?: string; to?: string; since?: Date | null } = {}, now = new Date()): Window => {
   const today = dayOf(now.getTime());
   const nowMs = now.getTime();
   let start: Date;
@@ -123,6 +123,14 @@ export const analyticsWindow = (range: AnalyticsRange, { from, to }: { from?: st
       prevEnd = new Date(prevStart.getTime() + (nowMs - start.getTime()));
       break;
     }
+    case 'all':
+      // All time (Product Discovery only): from the day of the first event still kept (`since`), with nothing to compare
+      // against, so no change is ever claimed.
+      start = midnight(dayOf(Math.min(since?.getTime() ?? nowMs, nowMs)));
+      end = now;
+      prevStart = start;
+      prevEnd = start;
+      break;
     default: {
       // custom: whole days, never past now.
       start = midnight(from ?? today);

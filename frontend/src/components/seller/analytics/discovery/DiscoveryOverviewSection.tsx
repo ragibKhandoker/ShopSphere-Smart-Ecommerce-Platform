@@ -1,9 +1,11 @@
-import { Eye, Heart, Search, SearchX } from 'lucide-react';
+import { Eye, Heart, HeartPlus, ListX, Search, SearchX } from 'lucide-react';
+import { adminApi } from '../../../../api/adminApi.ts';
 import { sellerAnalyticsApi } from '../../../../api/sellerAnalyticsApi.ts';
 import type { AnalyticsQuery } from '../../../../types/analytics.ts';
-import type { DiscoveryOverview } from '../../../../types/discovery.ts';
+import type { DiscoveryOverview, DiscoveryScope } from '../../../../types/discovery.ts';
 import { formatCount } from '../../../../utils/dashboard.ts';
 import { rateText } from '../../../../utils/performanceAnalytics.ts';
+import { comparable } from '../../../../utils/productDiscovery.ts';
 import { formatDayRange } from '../../../../utils/sellerAnalytics.ts';
 import MetricHelp from '../MetricHelp.tsx';
 import { Retry, useSection } from '../Section.tsx';
@@ -11,10 +13,17 @@ import { Delta, Kpi, KpiSkeletons } from '../performance/PerformanceCharts.tsx';
 import DiscoveryInsights from './DiscoveryInsights.tsx';
 
 // Section A: the four headline figures of product discovery, and the findings that stand out most across the page.
-export default function DiscoveryOverviewSection({ query, queryKey }: { query: AnalyticsQuery; queryKey: string }) {
-  const section = useSection<DiscoveryOverview>(() => sellerAnalyticsApi.discoveryOverview(query).then((r) => r.analytics), queryKey);
+// For a shop: its related searches, failed rate, views and wishlists. For admins (scope 'platform'): failed searches,
+// different failed queries, product views and wishlist additions across every shop. Each change compares with the
+// period just before; all time has none, so no change is shown.
+export default function DiscoveryOverviewSection({ query, queryKey, scope = 'shop' }: { query: AnalyticsQuery; queryKey: string; scope?: DiscoveryScope }) {
+  const platform = scope === 'platform';
+  const compare = comparable(query);
+  const load = platform ? adminApi.productOverview : sellerAnalyticsApi.discoveryOverview;
+  const section = useSection<DiscoveryOverview>(() => load(query).then((r) => r.analytics), `${scope}|${queryKey}`);
   const o = section.data;
   const vs = o ? `vs ${formatDayRange(o.period.previousFirstDay, o.period.previousLastDay)}` : '';
+  const delta = (value: number | null, good: 'up' | 'down', unit: '%' | 'pt' = '%', label = vs) => (compare ? <Delta value={value} unit={unit} good={good} label={label} /> : undefined);
   const rateChange = o && o.searches.failedRate !== null && o.searches.previousFailedRate !== null ? Math.round((o.searches.failedRate - o.searches.previousFailedRate) * 10) / 10 : null;
 
   if (section.error && !o)
@@ -29,6 +38,55 @@ export default function DiscoveryOverviewSection({ query, queryKey }: { query: A
       <div className={`dash-stats aa-stats ${section.loading && o ? 'is-busy' : ''}`} aria-busy={section.loading}>
         {!o ? (
           <KpiSkeletons count={4} />
+        ) : platform ? (
+          <>
+            <Kpi
+              title="Total failed searches"
+              icon={SearchX}
+              tone="danger"
+              value={formatCount(o.searches.failed)}
+              delta={delta(o.searches.change, 'down')}
+              hint={
+                <span>
+                  {o.searches.total ? `${rateText(o.searches.failedRate)} of ${formatCount(o.searches.total)} searches` : 'no searches in this period'}
+                  <MetricHelp label="Failed searches">
+                    Searches that, with the filters the shopper used, found no product at all. Each person’s same search counts once a day; bots, sellers and admins aren’t counted.
+                  </MetricHelp>
+                </span>
+              }
+            />
+            <Kpi
+              title="Unique failed queries"
+              icon={ListX}
+              tone="warning"
+              value={formatCount(o.searches.uniqueFailedQueries)}
+              delta={delta(o.searches.uniqueFailedQueriesChange, 'down')}
+              hint={<span>different searches that found nothing (case and spaces ignored)</span>}
+            />
+            <Kpi
+              title="Total product views"
+              icon={Eye}
+              tone="info"
+              value={formatCount(o.views.total)}
+              delta={delta(o.views.change, 'up')}
+              hint={<span>{formatCount(o.views.unique)} different visitors</span>}
+            />
+            <Kpi
+              title="Wishlist additions"
+              icon={HeartPlus}
+              tone="accent"
+              value={formatCount(o.wishlists.additions)}
+              delta={delta(o.wishlists.change, 'up')}
+              hint={
+                <span>
+                  {formatCount(o.wishlists.activeEntries)} in wishlists right now
+                  <MetricHelp label="Wishlist additions">
+                    Times products were saved to a wishlist in this period, removals not subtracted. “In wishlists right now” is what customers have saved today, whenever they saved it.
+                  </MetricHelp>
+                </span>
+              }
+            />
+          </>
         ) : (
           <>
             <Kpi
@@ -50,7 +108,7 @@ export default function DiscoveryOverviewSection({ query, queryKey }: { query: A
               icon={SearchX}
               tone="danger"
               value={rateText(o.searches.failedRate)}
-              delta={<Delta value={rateChange} unit="pt" good="down" label={vs} />}
+              delta={delta(rateChange, 'down', 'pt')}
               hint={
                 <span>
                   {formatCount(o.searches.failed)} found no products
@@ -58,20 +116,13 @@ export default function DiscoveryOverviewSection({ query, queryKey }: { query: A
                 </span>
               }
             />
-            <Kpi
-              title="Product views"
-              icon={Eye}
-              tone="info"
-              value={formatCount(o.views.total)}
-              delta={<Delta value={o.views.change} unit="%" good="up" label={vs} />}
-              hint={<span>{formatCount(o.views.unique)} different visitors</span>}
-            />
+            <Kpi title="Product views" icon={Eye} tone="info" value={formatCount(o.views.total)} delta={delta(o.views.change, 'up')} hint={<span>{formatCount(o.views.unique)} different visitors</span>} />
             <Kpi
               title="In wishlists now"
               icon={Heart}
               tone="accent"
               value={formatCount(o.wishlists.activeEntries)}
-              delta={<Delta value={o.wishlists.change} unit="%" good="up" label={`additions ${vs}`} />}
+              delta={delta(o.wishlists.change, 'up', '%', `additions ${vs}`)}
               hint={
                 <span>
                   {formatCount(o.wishlists.additions)} added in this period
@@ -82,7 +133,8 @@ export default function DiscoveryOverviewSection({ query, queryKey }: { query: A
           </>
         )}
       </div>
-      {o && <DiscoveryInsights insights={o.insights} id="pd-overview-insights" title="What stands out across discovery" />}
+      {!compare && <p className="pd-note">All time: from the first search, view or wishlist event still kept. There is no earlier period to compare with, so no changes are shown.</p>}
+      {o && <DiscoveryInsights insights={o.insights} id={`pd-overview-insights-${scope}`} title="What stands out across discovery" />}
     </div>
   );
 }

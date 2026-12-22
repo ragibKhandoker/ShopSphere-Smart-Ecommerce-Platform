@@ -4,7 +4,11 @@ import type {
   DashboardRange,
   DashboardStatsResponse,
   AnalyticsQuery,
+  DiscoveryExportSection,
+  DiscoveryOverviewResponse,
   FailedSearchResponse,
+  ProductViewResponse,
+  WishlistAnalyticsResponse,
   ReviewSellerRequest,
   SellerApplicationListResponse,
   SellerApplicationQuery,
@@ -14,7 +18,7 @@ import type {
   UpdateSellerCommissionRequest,
 } from '@shopsphere/shared';
 import { request, requestFile, send } from './client.ts';
-import { qs, type FailedSearchFilters } from './sellerAnalyticsApi.ts';
+import { qs, type FailedSearchFilters, type ProductViewFilters, type WishlistFilters } from './sellerAnalyticsApi.ts';
 
 export const adminApi = {
   /** Every failed search on ShopSphere (docs/PRODUCT_DISCOVERY_ANALYTICS.md): for admins only. */
@@ -22,6 +26,14 @@ export const adminApi = {
     request<FailedSearchResponse>(`/admin/analytics/failed-searches?${qs(query, { ...f, page: String(f.page), limit: String(f.limit) })}`),
   exportFailedSearches: (query: AnalyticsQuery, f: Omit<FailedSearchFilters, 'page' | 'limit'>) =>
     requestFile(`/admin/analytics/failed-searches/export?${qs(query, { ...f })}`),
+  /** Product analytics for the whole platform (/admin/product-analytics): headline figures, most viewed, most wishlisted. */
+  productOverview: (query: AnalyticsQuery) => request<DiscoveryOverviewResponse>(`/admin/analytics/product-overview?${qs(query)}`),
+  mostViewed: (query: AnalyticsQuery, f: ProductViewFilters) =>
+    request<ProductViewResponse>(`/admin/analytics/most-viewed?${qs(query, { ...f, page: String(f.page), limit: String(f.limit) })}`),
+  mostWishlisted: (query: AnalyticsQuery, f: WishlistFilters) =>
+    request<WishlistAnalyticsResponse>(`/admin/analytics/most-wishlisted?${qs(query, { ...f, page: String(f.page), limit: String(f.limit) })}`),
+  exportProducts: (query: AnalyticsQuery, section: DiscoveryExportSection, extra: Record<string, string | undefined> = {}) =>
+    requestFile(`/admin/analytics/product-export?${qs(query, { section, ...extra })}`),
 
   /** Every dashboard number for one date range, computed on the server from real orders and users. */
   dashboardStats: (range: DashboardRange) =>

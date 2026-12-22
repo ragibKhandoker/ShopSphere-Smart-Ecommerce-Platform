@@ -25,6 +25,8 @@ const productViewSchema = new mongoose.Schema(
 );
 
 productViewSchema.index({ seller: 1, at: 1 });
+// The admins' platform-wide figures (no seller) and the start of "all time".
+productViewSchema.index({ at: 1 });
 // A longer session window than the half hour of ProductEventSeen: this viewer's last view of this product.
 productViewSchema.index({ viewer: 1, product: 1, at: -1 });
 productViewSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });

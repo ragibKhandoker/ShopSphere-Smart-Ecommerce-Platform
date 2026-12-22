@@ -1,24 +1,38 @@
 // Product Discovery Analytics page helpers (docs/PRODUCT_DISCOVERY_ANALYTICS.md): choices and labels.
 import type { DiscoveryDevice, FailedSearchSort, ProductViewSort, ProductViewSource, WishlistAnalyticsSort } from '../types/discovery.ts';
+import type { AnalyticsQuery } from '../types/analytics.ts';
+import { formatPrice } from './format.js';
 import { formatPercent } from './sellerAnalytics.ts';
+
+/**
+ * All time has no period before it, so nothing is compared: no change, growth or trending sort is shown. The sorts
+ * offered drop the trending one then.
+ */
+export const comparable = (query: AnalyticsQuery) => query.range !== 'all';
+export const sortsFor = <T extends string>(sorts: { value: T; label: string }[], query: AnalyticsQuery) => (comparable(query) ? sorts : sorts.filter((s) => s.value !== 'growth'));
+
+/** A product's own price now, in taka; a dash when it is gone. */
+export const priceText = (price: number | null) => (price === null ? '—' : formatPrice(price));
 
 export const FAILED_SEARCH_SORTS: { value: FailedSearchSort; label: string }[] = [
   { value: 'frequent', label: 'Most frequent' },
   { value: 'recent', label: 'Most recent' },
-  { value: 'growth', label: 'Fastest growing' },
+  { value: 'growth', label: 'Trending (fastest growing)' },
 ];
 
 export const PRODUCT_VIEW_SORTS: { value: ProductViewSort; label: string }[] = [
   { value: 'views', label: 'Most viewed' },
+  { value: 'least', label: 'Least viewed' },
   { value: 'unique', label: 'Most unique views' },
-  { value: 'growth', label: 'Fastest growing' },
+  { value: 'growth', label: 'Trending (fastest growing)' },
   { value: 'conversion', label: 'Best conversion' },
   { value: 'wishlist', label: 'Most wishlisted' },
 ];
 
 export const WISHLIST_SORTS: { value: WishlistAnalyticsSort; label: string }[] = [
   { value: 'active', label: 'Most wishlisted' },
-  { value: 'growth', label: 'Fastest growing' },
+  { value: 'least', label: 'Least wishlisted' },
+  { value: 'growth', label: 'Trending (fastest growing)' },
   { value: 'additions', label: 'Most additions' },
   { value: 'sales', label: 'Most sold' },
   { value: 'stock', label: 'Lowest stock' },

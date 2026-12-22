@@ -7,10 +7,12 @@ interface Props {
   value: AnalyticsQuery;
   onChange: (query: AnalyticsQuery) => void;
   disabled?: boolean;
+  /** The periods to offer; the product discovery pages add all time. */
+  ranges?: { value: AnalyticsRange; label: string }[];
 }
 
 // Period of the whole page: a preset, or two dates (Bangladesh days) for a custom range.
-export default function AnalyticsDateFilter({ value, onChange, disabled }: Props) {
+export default function AnalyticsDateFilter({ value, onChange, disabled, ranges = ANALYTICS_RANGES }: Props) {
   const range = value.range ?? '30d';
   const [picking, setPicking] = useState(range === 'custom');
   const today = dhakaToday();
@@ -49,7 +51,7 @@ export default function AnalyticsDateFilter({ value, onChange, disabled }: Props
         <CalendarDays size={16} aria-hidden="true" /> Period
       </label>
       <select id={selectId} className="sa-filter__select" value={picking ? 'custom' : range} onChange={(e) => choose(e.target.value as AnalyticsRange)} disabled={disabled}>
-        {ANALYTICS_RANGES.map((r) => (
+        {ranges.map((r) => (
           <option key={r.value} value={r.value}>
             {r.label}
           </option>

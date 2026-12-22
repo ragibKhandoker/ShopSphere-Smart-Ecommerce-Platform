@@ -45,6 +45,7 @@ export const productViewsCsv = (a: BeforeJson<ProductViewAnalytics>) =>
       { key: 'unitsSold', label: 'Units sold' },
       { key: 'conversion', label: 'Conversion, estimated (%)' },
       { key: 'conversionBase', label: 'Signed-in viewers (conversion base)' },
+      { key: 'price', label: 'Price now (BDT)' },
       { key: 'stock', label: 'Stock now' },
       { key: 'listed', label: 'Listed now' },
     ],
@@ -60,6 +61,7 @@ export const productViewsCsv = (a: BeforeJson<ProductViewAnalytics>) =>
       unitsSold: r.unitsSold,
       conversion: r.conversion.rate,
       conversionBase: r.conversion.viewers,
+      price: r.price,
       stock: r.stock,
       listed: r.listed ? 'yes' : 'no',
     })),
@@ -78,6 +80,7 @@ export const wishlistsCsv = (a: BeforeJson<WishlistAnalytics>) =>
       { key: 'previousAdditions', label: 'Additions, period before' },
       { key: 'growth', label: 'Growth (%)' },
       { key: 'unitsSold', label: 'Units sold' },
+      { key: 'price', label: 'Price now (BDT)' },
       { key: 'stock', label: 'Stock now' },
     ],
     a.rows.map((r, i) => ({
@@ -91,6 +94,7 @@ export const wishlistsCsv = (a: BeforeJson<WishlistAnalytics>) =>
       previousAdditions: r.previousAdditions,
       growth: r.growth,
       unitsSold: r.unitsSold,
+      price: r.price,
       stock: r.stock,
     })),
   );

@@ -7,7 +7,7 @@ import FailedSearchesSection from '../../components/seller/analytics/discovery/F
 import ProductViewsSection from '../../components/seller/analytics/discovery/ProductViewsSection.tsx';
 import WishlistsSection from '../../components/seller/analytics/discovery/WishlistsSection.tsx';
 import type { AnalyticsQuery } from '../../types/analytics.ts';
-import { ANALYTICS_RANGES, queryFromParams } from '../../utils/sellerAnalytics.ts';
+import { DISCOVERY_RANGES, queryFromParams } from '../../utils/sellerAnalytics.ts';
 
 const JUMPS = [
   { href: '#overview', label: 'Overview', icon: LayoutDashboard },
@@ -22,7 +22,7 @@ const JUMPS = [
 // real searches, views and wishlists of shoppers who allowed analytics; no shopper is ever named.
 export default function SellerProductDiscovery() {
   const [params, setParams] = useSearchParams();
-  const query = useMemo(() => queryFromParams(params), [params]);
+  const query = useMemo(() => queryFromParams(params, DISCOVERY_RANGES), [params]);
   const key = `${query.range}|${query.from ?? ''}|${query.to ?? ''}`;
   const search = params.toString();
 
@@ -48,7 +48,8 @@ export default function SellerProductDiscovery() {
           <h2>Product discovery</h2>
           <p>
             Searches that found nothing, your most viewed and most wishlisted products for{' '}
-            <strong>{(ANALYTICS_RANGES.find((r) => r.value === query.range)?.label ?? '').toLowerCase()}</strong>, compared with the period before. From real shopper
+            <strong>{(DISCOVERY_RANGES.find((r) => r.value === query.range)?.label ?? '').toLowerCase()}</strong>
+            {query.range !== 'all' && ', compared with the period before'}. From real shopper
             activity, in Bangladesh time; shoppers are never identified.
           </p>
         </div>
@@ -62,7 +63,7 @@ export default function SellerProductDiscovery() {
         </div>
       </header>
 
-      <AnalyticsDateFilter value={query} onChange={setQuery} />
+      <AnalyticsDateFilter value={query} onChange={setQuery} ranges={DISCOVERY_RANGES} />
 
       <nav className="aa-jump" aria-label="Sections of this page">
         {JUMPS.map(({ href, label, icon: Icon }) => (

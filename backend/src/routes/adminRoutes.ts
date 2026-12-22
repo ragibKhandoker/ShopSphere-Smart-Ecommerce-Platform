@@ -39,9 +39,16 @@ import {
   updatePromoCode,
 } from '../controllers/promoCodeController.ts';
 import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
-import { exportPlatformFailedSearches, getPlatformFailedSearches } from '../controllers/discoveryAnalyticsController.ts';
-import { failedSearchesRequest } from '../validators/sellerAnalyticsValidator.ts';
-import { analyticsExportLimiter, announcementLimiter, deletionRetryLimiter, emailRetryLimiter, orderCancelLimiter, userStatusLimiter } from '../middleware/rateLimitMiddleware.ts';
+import {
+  exportPlatformFailedSearches,
+  exportPlatformProducts,
+  getPlatformFailedSearches,
+  getPlatformProductOverview,
+  getPlatformProductViews,
+  getPlatformWishlists,
+} from '../controllers/discoveryAnalyticsController.ts';
+import { discoveryExportRequest, discoveryOverviewRequest, failedSearchesRequest, productViewsRequest, wishlistAnalyticsRequest } from '../validators/sellerAnalyticsValidator.ts';
+import { analyticsExportLimiter, announcementLimiter, sellerAnalyticsLimiter, deletionRetryLimiter, emailRetryLimiter, orderCancelLimiter, userStatusLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
 import { blockUserRequest, listUsersRequest, userRequest } from '../validators/adminUserValidator.ts';
 import { listConsentRequest } from '../validators/consentValidator.ts';
@@ -124,9 +131,15 @@ router
 router.patch('/promo-codes/:id/status', validateRequest(promoCodeStatusRequest), setPromoCodeStatus);
 router.get('/promo-codes/:id/analytics', validateRequest(promoCodeAnalyticsRequest), getPromoCodeAnalytics);
 
-// Platform-wide failed searches (docs/PRODUCT_DISCOVERY_ANALYTICS.md): admins only; sellers see the ones related to their shop.
+// Product analytics (docs/PRODUCT_DISCOVERY_ANALYTICS.md): platform-wide failed searches, most viewed and most
+// wishlisted products. Admins only (the role check above); sellers see only their own shop's under /api/seller.
+router.use('/analytics', sellerAnalyticsLimiter);
+router.get('/analytics/product-overview', validateRequest(discoveryOverviewRequest), getPlatformProductOverview);
 router.get('/analytics/failed-searches', validateRequest(failedSearchesRequest), getPlatformFailedSearches);
 router.get('/analytics/failed-searches/export', analyticsExportLimiter, validateRequest(failedSearchesRequest), exportPlatformFailedSearches);
+router.get('/analytics/most-viewed', validateRequest(productViewsRequest), getPlatformProductViews);
+router.get('/analytics/most-wishlisted', validateRequest(wishlistAnalyticsRequest), getPlatformWishlists);
+router.get('/analytics/product-export', analyticsExportLimiter, validateRequest(discoveryExportRequest), exportPlatformProducts);
 
 // Announcements: an offer or a notice about the site, as a notification for many accounts (docs/NOTIFICATIONS.md).
 router

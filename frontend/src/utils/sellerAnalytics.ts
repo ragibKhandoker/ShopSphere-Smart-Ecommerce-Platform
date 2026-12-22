@@ -13,6 +13,9 @@ export const ANALYTICS_RANGES: { value: AnalyticsRange; label: string }[] = [
   { value: 'custom', label: 'Custom range' },
 ];
 
+/** The product discovery pages also offer all time: from the first search, view or wishlist event still kept. */
+export const DISCOVERY_RANGES: { value: AnalyticsRange; label: string }[] = [...ANALYTICS_RANGES.slice(0, -1), { value: 'all', label: 'All time' }, ANALYTICS_RANGES.at(-1)!];
+
 export const TOP_PRODUCT_SORTS: { value: TopProductSort; label: string }[] = [
   { value: 'revenue', label: 'Revenue' },
   { value: 'units', label: 'Units sold' },
@@ -30,8 +33,8 @@ export const dhakaToday = () => new Date(Date.now() + DHAKA_MS).toISOString().sl
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const isDay = (s: string | null): s is string => !!s && DAY.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s);
 
-/** The range in the page's URL, or the last 30 days when it is missing or not valid. */
-export const queryFromParams = (params: URLSearchParams): AnalyticsQuery => {
+/** The range in the page's URL, or the last 30 days when it is missing or not valid (or not one of `ranges`). */
+export const queryFromParams = (params: URLSearchParams, ranges = ANALYTICS_RANGES): AnalyticsQuery => {
   const range = params.get('range') as AnalyticsRange | null;
   if (range === 'custom') {
     const from = params.get('from');
@@ -39,7 +42,7 @@ export const queryFromParams = (params: URLSearchParams): AnalyticsQuery => {
     if (isDay(from) && isDay(to) && !customRangeError(from, to)) return { range, from, to };
     return { range: '30d' };
   }
-  return { range: ANALYTICS_RANGES.some((r) => r.value === range) ? range! : '30d' };
+  return { range: ranges.some((r) => r.value === range) ? range! : '30d' };
 };
 
 /** Why a custom range can't be used, or ''. The server checks the same. */

@@ -169,7 +169,7 @@ Every section has its own filters and a CSV export. Details:
 
 `/seller/analytics/product-discovery` shows how shoppers find the shop's products:
 - **Failed searches:** searches related to the shop that found nothing, with frequency, unique searchers, trend and
-  products that could match better. Admins see every failed search on the platform at `/admin/search-insights`.
+  products that could match better. Admins see failed searches, most viewed and most wishlisted products for the whole platform at `/admin/product-analytics`.
 - **Most viewed products:** counted views and unique viewers, by source and device, with units sold and an estimated
   conversion.
 - **Most wishlisted products:** active entries, additions and removals, and wished-for products that are low in stock
