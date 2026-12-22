@@ -69,7 +69,8 @@ Object.assign(process.env, {
   ORDER_PLACE_RATE_LIMIT: MANY,
   SELLER_ORDER_RATE_LIMIT: MANY,
   ORDER_CANCEL_RATE_LIMIT: MANY,
-  ANNOUNCEMENT_RATE_LIMIT: MANY,
+  MESSAGE_SEND_RATE_LIMIT: MANY,
+  MESSAGE_WRITE_RATE_LIMIT: MANY,
   NOTIFICATION_PREFERENCES_RATE_LIMIT: MANY,
 });
 for (const name of ['EMAIL_SECURE', 'JWT_SECRET', 'RATE_LIMIT_STORE', 'EMAIL_WORKER', 'STOCK_ALERT_EMAILS', 'CUSTOMER_ALERT_EMAILS']) delete process.env[name];
@@ -88,6 +89,7 @@ const { default: NotificationPreference, PREFERENCE_CATEGORIES } = await import(
 const { processEmailQueue } = await import('../src/services/emailService.ts');
 const { sendNewDeviceAlert, sendSecurityAlert } = await import('../src/services/accountNotifications.ts');
 const { notify } = await import('../src/services/notifications.ts');
+const { processDueMessages } = await import('../src/services/adminMessages.ts');
 
 const PASSWORD = 'Secret123';
 const PATH = '/notifications/preferences';
@@ -474,11 +476,22 @@ describe('security', () => {
 // ---------- Offers and announcements ----------
 
 describe('offers', () => {
-  const OFFER = { category: 'promotions', audience: 'customers', title: 'Winter sale', message: 'Up to 30% off warm clothes this week.', link: '/shop', email: true };
+  const OFFER = {
+    title: 'Winter sale',
+    content: 'Up to 30% off warm clothes this week.',
+    category: 'promotional',
+    channels: { inApp: true, email: true },
+    audience: { type: 'roles', roles: ['customer'] },
+    cta: { label: 'Shop now', link: '/shop' },
+  };
   const send = async (change: object = {}) => {
-    const { announcement, message } = await ok('post', '/admin/announcements', 'admin', { ...OFFER, ...change });
+    const draft = await ok('post', '/admin/messages', 'admin', { ...OFFER, ...change });
+    await ok('post', `/admin/messages/${draft.message.id}/send`, 'admin', { confirm: true });
+    await processDueMessages();
     await settle();
-    return { reached: [announcement.recipients, announcement.emails], message };
+    const { message } = await ok('get', `/admin/messages/${draft.message.id}`, 'admin');
+    const { inApp, email } = message.stats;
+    return { reached: [inApp.sent, email.queued + email.sent], message: `${inApp.sent} in the app, ${email.queued + email.sent} by email` };
   };
 
   it('go to nobody who didn’t ask, and to the others only the way they asked', async () => {
@@ -487,7 +500,7 @@ describe('offers', () => {
     await prefer('karim', { promotionalOffers: { inApp: true } });
     const { reached, message } = await send();
     assert.deepEqual(reached, [1, 1]);
-    assert.match(message, /1 account, and by email to 1/);
+    assert.equal(message, '1 in the app, 1 by email');
     assert.deepEqual([await heard('rahim'), await heard('karim')], [[0, 1], [1, 0]]);
     const { raw } = inbox.find((m) => m.to === 'rahim@example.com')!;
     for (const part of ['Subject: Winter sale', 'https://shop.example.com/shop', 'Unsubscribe from offers', 'https://shop.example.com/settings/notifications']) assert.ok(raw.includes(part), part);
@@ -512,7 +525,7 @@ describe('offers', () => {
 
   it('are only emailed when the admin chose that, and only to a confirmed address', async () => {
     await prefer('rahim', { promotionalOffers: ON });
-    assert.deepEqual((await send({ email: undefined })).reached, [1, 0]);
+    assert.deepEqual((await send({ channels: { inApp: true, email: false } })).reached, [1, 0]);
     await User.updateOne({ _id: ids.rahim }, { $set: { isEmailVerified: false } });
     assert.deepEqual((await send()).reached, [1, 0]);
     await User.updateOne({ _id: ids.rahim }, { $set: { isEmailVerified: true } });
@@ -520,7 +533,7 @@ describe('offers', () => {
 
   it('a system update follows Account updates instead', async () => {
     await prefer('karim', { accountUpdates: { inApp: false } });
-    assert.deepEqual((await send({ category: 'system', title: 'Maintenance tonight' })).reached, [1, 2]);
+    assert.deepEqual((await send({ category: 'maintenance', title: 'Maintenance tonight' })).reached, [1, 2]);
     assert.deepEqual([await types('rahim'), await types('karim')], [['system_update'], []]);
   });
 });

@@ -15,7 +15,20 @@ import {
 } from '../controllers/cancellationController.ts';
 import { adminAnswerReturn, adminUpdateReturnRefund, getReturns } from '../controllers/returnController.ts';
 import { answerReturnRequest, listReturnsRequest, updateReturnRefundRequest } from '../validators/returnValidator.ts';
-import { createAnnouncement, getAnnouncements } from '../controllers/announcementController.ts';
+import {
+  getDeliveries,
+  getMessages,
+  getOneMessage,
+  getRecipientOptions,
+  patchMessage,
+  postCancel,
+  postMessage,
+  postPreviewRecipients,
+  postRetryFailed,
+  postSchedule,
+  postSend,
+  removeMessage,
+} from '../controllers/adminMessageController.ts';
 import { getConsentRecords, getConsentStats } from '../controllers/consentController.ts';
 import { getAdminCategory, listAdminCategories } from '../controllers/categoryController.ts';
 import { getReferralRules, getReferrals, getReferralStats, reviewReferral, updateReferralRules } from '../controllers/adminReferralController.ts';
@@ -48,11 +61,21 @@ import {
   getPlatformWishlists,
 } from '../controllers/discoveryAnalyticsController.ts';
 import { discoveryExportRequest, discoveryOverviewRequest, failedSearchesRequest, productViewsRequest, wishlistAnalyticsRequest } from '../validators/sellerAnalyticsValidator.ts';
-import { analyticsExportLimiter, announcementLimiter, sellerAnalyticsLimiter, deletionRetryLimiter, emailRetryLimiter, orderCancelLimiter, userStatusLimiter } from '../middleware/rateLimitMiddleware.ts';
+import { analyticsExportLimiter, messageReadLimiter, messageSendLimiter, messageWriteLimiter, sellerAnalyticsLimiter, deletionRetryLimiter, emailRetryLimiter, orderCancelLimiter, userStatusLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
 import { blockUserRequest, listUsersRequest, userRequest } from '../validators/adminUserValidator.ts';
 import { listConsentRequest } from '../validators/consentValidator.ts';
-import { createAnnouncementRequest, listAnnouncementsRequest } from '../validators/announcementValidator.ts';
+import {
+  createMessageRequest,
+  listDeliveriesRequest,
+  listMessagesRequest,
+  messageIdRequest,
+  previewRecipientsRequest,
+  scheduleMessageRequest,
+  searchRecipientsRequest,
+  sendMessageRequest,
+  updateMessageRequest,
+} from '../validators/adminMessageValidator.ts';
 import {
   adminAnswerCancelRequestRequest,
   adminCancelOrderRequest,
@@ -141,11 +164,20 @@ router.get('/analytics/most-viewed', validateRequest(productViewsRequest), getPl
 router.get('/analytics/most-wishlisted', validateRequest(wishlistAnalyticsRequest), getPlatformWishlists);
 router.get('/analytics/product-export', analyticsExportLimiter, validateRequest(discoveryExportRequest), exportPlatformProducts);
 
-// Announcements: an offer or a notice about the site, as a notification for many accounts (docs/NOTIFICATIONS.md).
-router
-  .route('/announcements')
-  .get(validateRequest(listAnnouncementsRequest), getAnnouncements)
-  .post(announcementLimiter, validateRequest(createAnnouncementRequest), createAnnouncement);
+// Admin Messages: an in-app notification and/or an email to chosen accounts, now or later (docs/ADMIN_MESSAGES.md).
+// Fixed paths before '/messages/:id', so "recipients" isn't read as an id.
+router.get('/messages', validateRequest(listMessagesRequest), getMessages);
+router.post('/messages', messageWriteLimiter, validateRequest(createMessageRequest), postMessage);
+router.post('/messages/preview-recipients', messageReadLimiter, validateRequest(previewRecipientsRequest), postPreviewRecipients);
+router.get('/messages/recipients', messageReadLimiter, validateRequest(searchRecipientsRequest), getRecipientOptions);
+router.get('/messages/:id', validateRequest(messageIdRequest), getOneMessage);
+router.patch('/messages/:id', messageWriteLimiter, validateRequest(updateMessageRequest), patchMessage);
+router.delete('/messages/:id', messageWriteLimiter, validateRequest(messageIdRequest), removeMessage);
+router.get('/messages/:id/deliveries', validateRequest(listDeliveriesRequest), getDeliveries);
+router.post('/messages/:id/send', messageSendLimiter, validateRequest(sendMessageRequest), postSend);
+router.post('/messages/:id/schedule', messageSendLimiter, validateRequest(scheduleMessageRequest), postSchedule);
+router.post('/messages/:id/cancel', messageWriteLimiter, validateRequest(messageIdRequest), postCancel);
+router.post('/messages/:id/retry-failed', messageSendLimiter, validateRequest(messageIdRequest), postRetryFailed);
 
 // The email log: how each queued email's delivery went, and sending a failed one again (docs/EMAIL.md).
 router.get('/email-logs', validateRequest(listEmailLogsRequest), getEmailLogs);

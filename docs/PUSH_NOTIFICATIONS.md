@@ -238,7 +238,7 @@ What Firebase carries, all strings (`views/notifications/push.ts`):
   (`ngrok http 5173`) or the deployed site.
 - Fill in both `.env` files, restart the API and Vite, sign in, open **Notification settings**, press **Enable on
   this device**, allow, then **Send a test**. Close the tab (or switch to another window) and place an order or send an
-  announcement to see a system notification; click it to open its page.
+  admin message (`/admin/messages`) to see a system notification; click it to open its page.
 - Windows/macOS must allow notifications for the browser itself (Windows: Settings → System → Notifications;
   macOS: System Settings → Notifications), or nothing appears even though everything worked.
 - DevTools → Application → Service workers shows `firebase-messaging-sw.js`; its *Push* button sends a test message
@@ -285,5 +285,5 @@ There is no Android app in this repository, so none was created. The backend is 
   project owner can create. Until they are set, everything else works and push notifications show as not available.
 - Safari on iPhone/iPad only allows Web Push to sites added to the Home Screen, which needs a web app manifest; the
   shop has none yet, so iPhones show "Unsupported browser".
-- An announcement to many accounts goes out in batches of 500 tokens, one Firebase call each, one after the other; a
+- An admin message to many accounts goes out in batches of 500 tokens, one Firebase call each, one after the other; a
   very large one takes a while, in the background.

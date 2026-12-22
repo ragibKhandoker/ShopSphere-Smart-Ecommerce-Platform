@@ -11,6 +11,7 @@ import {
   dataExportRequestedEmail,
 } from './privacyEmails.ts';
 import { noticeEmail } from './noticeEmails.ts';
+import { adminMessageEmail, isPromotional } from './adminMessageEmails.ts';
 import { priceDropEmail, savedLowStockEmail } from './savedProductEmails.ts';
 import { referralInvitationEmail } from './referralEmails.ts';
 import { stockAlertEmail } from './stockAlertEmails.ts';
@@ -43,6 +44,7 @@ export const EMAIL_TEMPLATES = {
   savedLowStock: savedLowStockEmail,
   referralInvitation: referralInvitationEmail,
   notice: noticeEmail,
+  adminMessage: adminMessageEmail,
 };
 
 export type EmailTemplate = keyof typeof EMAIL_TEMPLATES;
@@ -82,6 +84,7 @@ const TEMPLATE_TYPES: Record<EmailTemplate, EmailType> = {
   savedLowStock: 'saved_low_stock',
   referralInvitation: 'referral',
   notice: 'activity',
+  adminMessage: 'announcement',
 };
 
 const STEP_TYPES: Partial<Record<string, EmailType>> = {
@@ -100,12 +103,13 @@ const CANCELLATION_TYPES: Record<string, EmailType> = {
 
 /** The type shown in the admins' email log, from the template and what it was sent about. */
 export const emailTypeOf = (template: string, data?: unknown): EmailType => {
-  const d = (data ?? {}) as { status?: string; event?: string; stock?: number; type?: string };
+  const d = (data ?? {}) as { status?: string; event?: string; stock?: number; type?: string; category?: string };
   if (template === 'orderStatus' || template === 'packageUpdate') return STEP_TYPES[d.status ?? ''] ?? 'order_update';
   if (template === 'cancellation' && d.event) return CANCELLATION_TYPES[d.event] ?? 'order_cancelled';
   if (template === 'stockAlert' && d.stock === 0) return 'sold_out_alert';
   if (template === 'notice' && d.type === 'promotion') return 'promotion';
   if (template === 'notice' && d.type === 'system_update') return 'announcement';
   if (template === 'notice' && d.type?.startsWith('referral_')) return 'referral';
+  if (template === 'adminMessage') return isPromotional((d.category ?? 'general') as never) ? 'promotion' : 'announcement';
   return TEMPLATE_TYPES[template as EmailTemplate] ?? 'order_update';
 };

@@ -146,43 +146,7 @@ export type DeleteNotificationResponse = ApiOk<{ message: string; unread: number
 /** DELETE /notifications/clear-all */
 export type ClearNotificationsResponse = ApiOk<{ message: string; deleted: number; unread: number }>;
 
-// ---------- Announcements: /admin/announcements (admins only) ----------
-
-/** Who gets an announcement. Deactivated accounts never do. */
-export type AnnouncementAudience = 'everyone' | 'customers' | 'sellers';
-export type AnnouncementCategory = Extract<NotificationCategory, 'promotions' | 'system'>;
-
-/** POST /admin/announcements. `link`: a page of this site, e.g. "/shop" or "/category/phones". */
-export interface CreateAnnouncementRequest {
-  category: AnnouncementCategory;
-  audience: AnnouncementAudience;
-  title: string;
-  message: string;
-  link?: string;
-  /** Also by email, to those whose settings allow it: offers only to accounts that asked for them. Default: false. */
-  email?: boolean;
-}
-
-export interface Announcement {
-  id: string;
-  category: AnnouncementCategory;
-  audience: AnnouncementAudience;
-  title: string;
-  message: string;
-  link: string | null;
-  /** How many accounts got it on the site. */
-  recipients: number;
-  /** How many were sent it by email. */
-  emails: number;
-  sentBy: string;
-  createdAt: IsoDate;
-}
-
-/** POST /admin/announcements */
-export type CreateAnnouncementResponse = ApiOk<{ message: string; announcement: Announcement }>;
-
-/** GET /admin/announcements?page=&limit= */
-export type AnnouncementListResponse = PaginatedResponse<'announcements', Announcement>;
+// Announcements are now Admin Messages (shared/src/adminMessage.ts, docs/ADMIN_MESSAGES.md).
 
 // ---------- Live, over Socket.IO (/socket.io) ----------
 // The browser connects with `auth: { token: <access token> }` and only listens: it sends nothing.

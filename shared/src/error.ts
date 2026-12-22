@@ -155,6 +155,13 @@ type PushCode =
   | 'PUSH_NOT_CONFIGURED' // 503: the server has no Firebase credentials
   | 'PUSH_NO_DEVICES'; // 409: nothing to send a test to
 
+/** Admin Messages (docs/ADMIN_MESSAGES.md). */
+type MessageCode =
+  | 'MESSAGE_NOT_FOUND' // 404: also a message the signed-in account wasn't sent
+  | 'MESSAGE_LOCKED' // 409: being sent or sent already, so this can't change
+  | 'MESSAGE_NO_RECIPIENTS' // 422: nobody in the audience can receive it
+  | 'MESSAGE_CONFIRM_REQUIRED'; // 400: sending needs { confirm: true }
+
 /** Every reason the API can give for refusing a request. */
 export type ApiErrorCode =
   | GeneralCode
@@ -167,7 +174,8 @@ export type ApiErrorCode =
   | AccountDataCode
   | CampaignCode
   | ReferralCode
-  | PushCode;
+  | PushCode
+  | MessageCode;
 
 /** Facts that come with certain codes. */
 export interface ApiErrorDetails {

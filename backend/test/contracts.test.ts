@@ -75,7 +75,12 @@ import type {
   WishlistItem,
   Notification,
   NotificationStats,
-  Announcement,
+  AdminMessage,
+  AdminMessageSummary,
+  MessageDeliveryRow,
+  MessageOverview,
+  ReceivedMessage,
+  RecipientPreview,
   EmailLog,
   EmailLogDetail,
   EmailLogStats,
@@ -705,17 +710,71 @@ const notificationStats = obj<NotificationStats>({
   today: num,
   byCategory: obj({ orders: num, payments: num, products: num, account: num, marketplace: num, promotions: num, system: num }),
 });
-const announcement = obj<Announcement>({
-  id: str,
-  category: oneOf('promotions', 'system'),
-  audience: oneOf('everyone', 'customers', 'sellers'),
-  title: str,
-  message: str,
-  link: orNull(str),
+const MESSAGE_CATEGORIES = ['general', 'promotional', 'discount', 'product_update', 'order_update', 'payment', 'maintenance', 'security', 'important', 'promotions', 'system'] as const;
+const messageStats = obj({
   recipients: num,
-  emails: num,
-  sentBy: str,
+  inApp: obj({ sent: num, skipped: num, failed: num }),
+  email: obj({ queued: num, sent: num, skipped: num, failed: num }),
+});
+const messageSummaryFields = {
+  id: str,
+  title: str,
+  category: oneOf(...MESSAGE_CATEGORIES),
+  status: oneOf('draft', 'scheduled', 'sending', 'sent', 'partially_failed', 'failed', 'cancelled'),
+  channels: obj({ inApp: bool, email: bool }),
+  audienceLabel: str,
+  createdBy: str,
   createdAt: iso,
+  scheduledAt: orNull(iso),
+  sentAt: orNull(iso),
+  stats: messageStats,
+  legacy: bool,
+};
+const messageSummary = obj<AdminMessageSummary>(messageSummaryFields);
+const messageCta = orNull(obj({ label: str, link: str }));
+const adminMessage = obj<AdminMessage>({
+  ...messageSummaryFields,
+  subject: str,
+  content: str,
+  audience: obj({
+    type: oneOf('all', 'roles', 'segment', 'users'),
+    roles: opt(list(oneOf('customer', 'seller', 'admin'))),
+    segment: opt(oneOf('customers_active', 'customers_inactive', 'customers_with_orders', 'customers_without_orders', 'customers_recent_buyers', 'sellers_approved')),
+    userIds: opt(list(str)),
+  }),
+  selectedUsers: list(obj({ id: str, name: str, email: str, role: oneOf('customer', 'seller', 'admin') })),
+  cta: messageCta,
+  updatedAt: orNull(iso),
+  startedAt: orNull(iso),
+});
+const messageOverview = obj<MessageOverview>({ messagesSent: num, inAppSent: num, emailsSent: num, delivered: num, failed: num, scheduled: num, emailsQueued: num });
+const recipientPreview = obj<RecipientPreview>({
+  eligible: num,
+  inApp: obj({ reach: num, optedOut: num }),
+  email: obj({ reach: num, optedOut: num, noVerifiedEmail: num }),
+  excluded: num,
+  preference: str,
+});
+const messageDelivery = obj<MessageDeliveryRow>({
+  id: str,
+  recipient: str,
+  email: str,
+  channel: oneOf('inApp', 'email'),
+  status: oneOf('pending', 'queued', 'sent', 'skipped', 'failed'),
+  reason: orNull(str),
+  attempts: num,
+  lastAttemptAt: orNull(iso),
+  sentAt: orNull(iso),
+});
+const receivedMessage = obj<ReceivedMessage>({
+  id: str,
+  title: str,
+  content: str,
+  category: oneOf(...MESSAGE_CATEGORIES),
+  cta: messageCta,
+  receivedAt: iso,
+  notificationId: orNull(str),
+  isRead: bool,
 });
 const EMAIL_TYPES = ['order_received', 'order_confirmed', 'order_shipped', 'order_delivered', 'order_cancelled', 'order_update', 'payment_received', 'refund', 'cancellation_request', 'seller_new_order', 'welcome', 'security', 'account_data', 'account_closure'] as const;
 const emailLogFields = {
@@ -1146,11 +1205,40 @@ describe('replies match the contract', () => {
     num((await ok('delete', `/notifications/${latest.id}`, 'customer')).unread, 'unread');
     num((await ok('delete', '/notifications/clear-all', 'customer')).deleted, 'deleted');
     await refused(404, 'NOT_FOUND', 'delete', `/notifications/${latest.id}`, 'customer');
-    const sent = await ok('post', '/admin/announcements', 'admin', { category: 'promotions', audience: 'customers', title: 'Winter sale', message: 'Up to 30% off this week.', link: '/shop' });
-    announcement(sent.announcement, 'announcement');
-    const history = await ok('get', '/admin/announcements', 'admin');
+    const draft = await ok('post', '/admin/messages', 'admin', {
+      title: 'Winter sale',
+      content: 'Up to **30% off** this week.\n- Phones\n- Laptops',
+      category: 'promotional',
+      channels: { inApp: true, email: false },
+      audience: { type: 'roles', roles: ['customer'] },
+      cta: { label: 'Shop now', link: '/shop' },
+    });
+    adminMessage(draft.message, 'message');
+    recipientPreview(
+      (await ok('post', '/admin/messages/preview-recipients', 'admin', { audience: { type: 'all' }, channels: { inApp: true, email: true }, category: 'general' })).preview,
+      'preview',
+    );
+    list(obj({ id: str, name: str, email: str, role: str }))((await ok('get', '/admin/messages/recipients?q=example', 'admin')).users, 'users');
+    const urgent = await ok('post', '/admin/messages', 'admin', {
+      title: 'Planned maintenance',
+      content: 'The site will be down for ten minutes tonight.',
+      category: 'maintenance',
+      channels: { inApp: true, email: false },
+      audience: { type: 'roles', roles: ['customer'] },
+    });
+    adminMessage((await ok('post', `/admin/messages/${urgent.message.id}/send`, 'admin', { confirm: true })).message, 'message');
+    const { processDueMessages } = await import('../src/services/adminMessages.ts');
+    await processDueMessages();
+    const history = await ok('get', '/admin/messages', 'admin');
     paging({ total: history.total, page: history.page, pages: history.pages }, 'page');
-    list(announcement)(history.announcements, 'announcements');
+    list(messageSummary)(history.messages, 'messages');
+    messageOverview(history.overview, 'overview');
+    adminMessage((await ok('get', `/admin/messages/${urgent.message.id}`, 'admin')).message, 'message');
+    const deliveries = await ok('get', `/admin/messages/${urgent.message.id}/deliveries`, 'admin');
+    list(messageDelivery)(deliveries.deliveries, 'deliveries');
+    assert.ok(deliveries.deliveries.length > 0);
+    receivedMessage((await ok('get', `/messages/${urgent.message.id}`, 'customer')).message, 'message');
+    num((await ok('patch', `/messages/${urgent.message.id}/read`, 'customer')).unread, 'unread');
 
     const emails = await ok('get', '/admin/email-logs?search=example', 'admin');
     paging({ total: emails.total, page: emails.page, pages: emails.pages }, 'page');

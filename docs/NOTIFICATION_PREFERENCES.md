@@ -60,9 +60,10 @@ News without an email of its own (reviews, messages, product changes, payments t
 **Back in stock** with email off: told in the app, and the request is closed. With both off the request keeps waiting for
 the next restock, and the answer to *Notify me* has `alertsOff: true`, so the page can say it.
 
-**Offers**: `/admin/announcements` has *Also send by email*. An offer reaches only accounts that switched on
-`promotionalOffers` for that channel, at a confirmed address, with a link to these settings. A system update follows
-`accountUpdates`.
+**Admin messages** (`/admin/messages`, [ADMIN_MESSAGES.md](ADMIN_MESSAGES.md)): a promotional or discount message
+reaches only accounts that switched on `promotionalOffers` for that channel (emails at a confirmed address, with a link
+to these settings). Order, payment and security messages follow `orderUpdates`, `paymentUpdates` and `securityAlerts`;
+the others follow `accountUpdates`. Whoever is left out is recorded as skipped, with the reason.
 
 ## Data
 

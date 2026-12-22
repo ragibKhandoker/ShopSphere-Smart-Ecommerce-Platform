@@ -92,7 +92,7 @@ export const notify = async (userId: unknown, key: string, notice: Notice) => {
 };
 
 /**
- * The same notification for many accounts at once (announcements, admins, a price drop): one write for all of them. `key` is
+ * The same notification for many accounts at once (admin messages, admins, a price drop): one write for all of them. `key` is
  * unique per account, like in `notify`, so an account that already has it doesn't get it again. Never throws.
  * Accounts that have this kind switched off are left out.
  * `saved`: how many are new, and pushed to the tabs that are open. `ok`: false only when some couldn't be

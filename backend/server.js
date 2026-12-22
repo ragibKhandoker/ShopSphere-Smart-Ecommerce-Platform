@@ -12,6 +12,7 @@ import seedIfEmpty from './src/seed/seedIfEmpty.js';
 import { linkProductsToCategories } from './src/services/categoryTree.ts';
 import { startAccountJobs } from './src/services/accountJobs.ts';
 import { startCampaignScheduler } from './src/services/campaignScheduler.ts';
+import { startMessageScheduler } from './src/services/adminMessages.ts';
 import { sendsHere, startEmailWorker } from './src/services/emailService.ts';
 import { addMissingFulfillments } from './src/services/fulfillments.ts';
 import { finishRestocks } from './src/services/inventory.ts';
@@ -114,7 +115,10 @@ const start = async () => {
       const stopAccountJobs = startAccountJobs();
       // Flash sales and campaigns: starts and ends them on schedule (prices never wait for it: docs/CAMPAIGNS.md).
       const stopCampaigns = process.env.CAMPAIGN_SCHEDULER === 'off' ? async () => {} : startCampaignScheduler();
+      // Admin messages: sends scheduled ones when due, and goes on with any a restart stopped (docs/ADMIN_MESSAGES.md).
+      const stopMessages = process.env.MESSAGE_SCHEDULER === 'off' ? async () => {} : startMessageScheduler();
       stopGracefully(server, async () => {
+        await stopMessages();
         await stopCampaigns();
         await stopAccountJobs();
         await stopEmails();

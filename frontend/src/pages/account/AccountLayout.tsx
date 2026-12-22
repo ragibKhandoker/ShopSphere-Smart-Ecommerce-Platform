@@ -112,7 +112,7 @@ const ADMIN_GROUP: { title: string; items: NavItem[] } = {
     { to: '/admin/campaigns', label: 'Flash sales', icon: Zap },
     { to: '/admin/coupons', label: 'Coupons', icon: TicketPercent },
     { to: '/admin/referrals', label: 'Referrals', icon: Gift },
-    { to: '/admin/announcements', label: 'Announcements', icon: Megaphone },
+    { to: '/admin/messages', label: 'Admin messages', icon: Megaphone },
     { to: '/admin/emails', label: 'Email delivery', icon: MailCheck },
     { to: '/admin/consent', label: 'Cookie consent', icon: Cookie },
     { to: '/admin/account-deletions', label: 'Account deletions', icon: UserX },

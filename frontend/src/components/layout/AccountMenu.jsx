@@ -150,8 +150,8 @@ export default function AccountMenu() {
               <Link to="/admin/coupons" role="menuitem">
                 Coupons
               </Link>
-              <Link to="/admin/announcements" role="menuitem">
-                Announcements
+              <Link to="/admin/messages" role="menuitem">
+                Admin messages
               </Link>
               <Link to="/admin/emails" role="menuitem">
                 Email delivery

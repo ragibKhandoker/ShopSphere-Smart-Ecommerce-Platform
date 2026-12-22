@@ -55,7 +55,10 @@ const AdminCouponsPage = lazy(() => import('./pages/admin/AdminCouponsPage.tsx')
 const AdminPromoCodeFormPage = lazy(() => import('./pages/admin/AdminPromoCodeFormPage.tsx'));
 const AdminPromoCodePage = lazy(() => import('./pages/admin/AdminPromoCodePage.tsx'));
 const AdminReferralsPage = lazy(() => import('./pages/admin/AdminReferralsPage.tsx'));
-const AdminAnnouncementsPage = lazy(() => import('./pages/admin/AdminAnnouncementsPage.tsx'));
+const AdminMessagesPage = lazy(() => import('./pages/admin/AdminMessagesPage.tsx'));
+const AdminMessageFormPage = lazy(() => import('./pages/admin/AdminMessageFormPage.tsx'));
+const AdminMessageDetailsPage = lazy(() => import('./pages/admin/AdminMessageDetailsPage.tsx'));
+const ReceivedMessagePage = lazy(() => import('./pages/account/ReceivedMessagePage.tsx'));
 const AdminEmailsPage = lazy(() => import('./pages/admin/AdminEmailsPage.tsx'));
 const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage.tsx'));
 const AdminUserDetailsPage = lazy(() => import('./pages/admin/AdminUserDetailsPage.tsx'));
@@ -162,6 +165,8 @@ export default function App() {
                 <Route path="settings/notifications" element={<NotificationSettingsPage />} />
               </Route>
               <Route path="wishlist" element={<WishlistPage />} />
+              {/* A message from the ShopSphere team: what its notification and email link to. Any role. */}
+              <Route path="messages/:id" element={<ReceivedMessagePage />} />
               <Route path="my-orders" element={<MyOrdersPage />} />
               <Route path="my-cancellations" element={<MyCancellationsPage />} />
               <Route path="my-orders/:id" element={<OrderDetailsPage />} />
@@ -190,7 +195,12 @@ export default function App() {
                 <Route path="admin/coupons/:id" element={<AdminPromoCodePage />} />
                 <Route path="admin/coupons/:id/edit" element={<AdminPromoCodeFormPage />} />
                 <Route path="admin/referrals" element={<AdminReferralsPage />} />
-                <Route path="admin/announcements" element={<AdminAnnouncementsPage />} />
+                <Route path="admin/messages" element={<AdminMessagesPage />} />
+                <Route path="admin/messages/new" element={<AdminMessageFormPage />} />
+                <Route path="admin/messages/:id" element={<AdminMessageDetailsPage />} />
+                <Route path="admin/messages/:id/edit" element={<AdminMessageFormPage />} />
+                {/* Announcements became Admin Messages; old links still work. */}
+                <Route path="admin/announcements" element={<Navigate to="/admin/messages" replace />} />
                 <Route path="admin/emails" element={<AdminEmailsPage />} />
                 <Route path="admin/consent" element={<AdminConsentPage />} />
                 <Route path="admin/account-deletions" element={<AdminAccountDeletionsPage />} />

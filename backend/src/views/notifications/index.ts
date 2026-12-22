@@ -1,4 +1,4 @@
-import type { AnnouncementCategory, FulfillmentStatus, NotificationDetails, NotificationPreferenceCategory, NotificationType } from '@shopsphere/shared';
+import type { FulfillmentStatus, NotificationDetails, NotificationPreferenceCategory, NotificationType } from '@shopsphere/shared';
 import { TOUR_LINK } from '../../config/onboardingConfig.ts';
 import { describeDevice } from '../../utils/userAgent.ts';
 import { isMandatorySecurityEvent, type SecurityEvent } from '../emails/accountEmails.ts';
@@ -471,15 +471,7 @@ export const dataExportNotice = (ready: boolean, expiresAt?: Date): Notice => ({
   link: '/account/privacy',
 });
 
-// ---------- From the ShopSphere team ----------
-
-/** An offer or a notice about the site, written by an admin (services/announcements.ts). */
-export const announcementNotice = (a: { category: AnnouncementCategory; title: string; message: string; link?: string | null }): Notice => ({
-  type: a.category === 'promotions' ? 'promotion' : 'system_update',
-  title: a.title,
-  message: a.message,
-  ...(a.link && { link: a.link }),
-});
+// Messages from the ShopSphere team: services/adminMessages.ts (noticeOf).
 
 // ---------- Product Q&A (docs/PRODUCT_QA.md) ----------
 

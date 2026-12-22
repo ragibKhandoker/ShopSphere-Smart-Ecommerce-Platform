@@ -33,8 +33,8 @@ Nothing is made up: each comes from something that was saved. Order events use t
 | Marketplace | New seller application (`seller_applied`), also when a rejected seller applies again; links to `/admin/sellers` | Admins | `services/accountNotifications.ts` (from `registrationController.ts`, `sellerController.ts`) |
 | Marketplace | The first chat message the receiver hasn't read (one per unread streak, none while the conversation is open) | Customer or seller | `services/chat.ts` ([CHAT.md](CHAT.md)) |
 | Promotions | Invitation sent, friend joined, referral coupon earned or about to expire ([REFERRALS.md](REFERRALS.md)) | Referrer; the friend for their own coupon | `services/referrals.ts`, `services/referralRewards.ts` |
-| Promotions | An admin sends an offer from `/admin/announcements` | Everyone, customers or sellers (active accounts) who switched on *Promotional offers* | `services/announcements.ts` |
-| System Updates | An admin sends a notice about the site from `/admin/announcements` | same | same |
+| Promotions | An admin sends an offer or a discount from `/admin/messages` ([ADMIN_MESSAGES.md](ADMIN_MESSAGES.md)); links to `/messages/<id>` | The chosen audience (active accounts) who switched on *Promotional offers* | `services/adminMessages.ts` |
+| System Updates | An admin sends any other message from `/admin/messages` (general, maintenance, product, order, payment, security, important) | The chosen audience, by the setting of its category | same |
 
 The texts and links are in `backend/src/views/notifications/index.ts`. Admin notifications link to
 `/admin/orders?order=<id>` (that order only) or `/admin/cancellations?tab=requests`, and reach active admins only,
@@ -65,7 +65,7 @@ write its text in `views/notifications`, give it an icon in `NotificationIcon.ts
   that counts as done (`true`). Which setting decides, and what is always delivered: [NOTIFICATION_PREFERENCES.md](NOTIFICATION_PREFERENCES.md).
 - **Never twice.** `key` names the event and is unique per account. `notify` never throws: the order or the password
   has already been saved. `notifyMany(userIds, key, notice)` is the same for many accounts in one write
-  (announcements, `announcement:<id>`), and pushes each one live with that account's own unread count.
+  (admin messages, `adminmsg:<id>`), and pushes each one live with that account's own unread count.
 - **Only one's own.** The account comes from the access token. Somebody else's notification answers 404.
 - **Deleting** hides it (`deletedAt`), so a late second report can't bring it back. The database removes it after 90 days.
 - If the product or order was deleted, `gone` is true and `link` is null; the page says so.
@@ -84,8 +84,7 @@ All need an access token. Errors look as everywhere ([API_CONTRACTS.md](API_CONT
 | PATCH | `/api/notifications/mark-all-read` | `updated`, `unread` |
 | DELETE | `/api/notifications/:id` | `unread` |
 | DELETE | `/api/notifications/clear-all` | `deleted`, `unread` |
-| GET | `/api/admin/announcements` | Admins: what was sent, newest first, with `recipients` (in the app) and `emails`; `page`, `limit` |
-| POST | `/api/admin/announcements` | Admins: `{ category: promotions \| system, audience: everyone \| customers \| sellers, title, message, link?, email? }`. `email: true` also sends it by email to those who want it. `link` must be a page of this site (`/shop`). |
+| | `/api/admin/messages`, `/api/messages/:id` | Messages from admins: drafts, audiences, scheduling, delivery records. See [ADMIN_MESSAGES.md](ADMIN_MESSAGES.md). |
 
 ## The page
 
@@ -163,6 +162,6 @@ Setup, API and rules: [PUSH_NOTIFICATIONS.md](PUSH_NOTIFICATIONS.md).
 - Products are not approved one by one: the shop is.
 - What happened before this was added has no notifications.
 
-Optional settings: `NOTIFICATION_WRITE_RATE_LIMIT` (600 changes per account per 15 minutes), `ANNOUNCEMENT_RATE_LIMIT`
-(20 announcements per admin per hour).
+Optional settings: `NOTIFICATION_WRITE_RATE_LIMIT` (600 changes per account per 15 minutes). Admin messages have
+their own (`MESSAGE_SEND_RATE_LIMIT` and others: [ADMIN_MESSAGES.md](ADMIN_MESSAGES.md)).
 Tests: `backend/test/notifications.test.ts`, `backend/test/realtime.test.ts` (live), `backend/test/push.test.ts` (push).

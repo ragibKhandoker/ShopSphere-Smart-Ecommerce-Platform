@@ -31,12 +31,13 @@ const OF_TEMPLATE: Record<EmailTemplate, NotificationPreferenceCategory | null> 
   referralInvitation: null,
   // Says itself what it is about.
   notice: null,
+  adminMessage: null,
 };
 
 export const preferenceOfEmail = (template: EmailTemplate, data: unknown): NotificationPreferenceCategory | null => {
   const d = (data ?? {}) as { to?: string; event?: string; preference?: NotificationPreferenceCategory | null };
   if (template === 'cancellation') return d.to === 'seller' ? 'sellerOrders' : d.event === 'refunded' ? 'paymentUpdates' : 'orderUpdates';
   if (template === 'securityAlert' && isMandatorySecurityEvent(d.event)) return null;
-  if (template === 'notice') return d.preference ?? null;
+  if (template === 'notice' || template === 'adminMessage') return d.preference ?? null;
   return OF_TEMPLATE[template] ?? null;
 };

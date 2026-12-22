@@ -196,6 +196,15 @@ Orders, payments, stock, reviews, followers and account changes notify the right
 header and a history with filters, search and read/unread. They arrive live over Socket.IO (same port as the API,
 signed in with the access token): no reload needed. Events, rules, API and socket events: [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md).
 
+## Admin Messages
+
+Admins write to users from `/admin/messages`: an in-app notification, an email or both, to everyone, a role, a group
+(active or inactive customers, recent buyers, customers with or without orders, approved sellers) or accounts picked one
+by one. Save drafts, preview the notification and the email, see how many people each channel reaches, then send now
+or schedule it (sent once, by the server). Every recipient's delivery is recorded per channel, failed ones can be
+retried, and everybody's notification settings are respected. Recipients open the whole message at `/messages/<id>`.
+Details: [docs/ADMIN_MESSAGES.md](docs/ADMIN_MESSAGES.md).
+
 ## Wishlist
 
 Saved per account in MongoDB: hearts on every product, `/wishlist` with sorting and pages, add to cart.
@@ -327,6 +336,7 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 | POST   | `/api/stock-notifications/subscribe` | Email when a sold-out product is back: `productId`, `email` (guests) |
 | GET    | `/api/stock-notifications/my-subscriptions` | 🔒 Own requests; `DELETE /api/stock-notifications/:id` cancels one |
 | GET    | `/api/notifications`     | 🔒 Own notifications; also `/unread-count`, `/stats`, `PATCH /:id/read`, `/:id/unread`, `/mark-all-read`, `DELETE /:id`, `/clear`: see [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md) |
+| GET    | `/api/admin/messages`    | 🔒 Admin: messages with counts and overview; `POST` (draft), `GET/PATCH/DELETE /:id`, `POST /:id/send`, `/schedule`, `/cancel`, `/retry-failed`, `GET /:id/deliveries`, `POST /preview-recipients`, `GET /recipients?q=`; recipients read `GET /api/messages/:id`, `PATCH /api/messages/:id/read`: see [docs/ADMIN_MESSAGES.md](docs/ADMIN_MESSAGES.md) |
 | GET    | `/api/coupons/my-coupons` | 🔒 Own coupons; `POST /api/coupons/validate` checks a code for a cart |
 | GET    | `/api/admin/coupons`     | 🔒 Admin: every coupon; `GET`, `PUT` `/settings` for the welcome coupon rules |
 | GET, POST | `/api/admin/promo-codes`  | 🔒 Admin: promo codes; `/:id` to change or delete one, `/:id/analytics` for its use |

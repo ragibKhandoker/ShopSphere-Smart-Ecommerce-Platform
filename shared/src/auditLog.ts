@@ -64,6 +64,13 @@ export type AuditAction =
   | 'seller.commission_updated'
   | 'commission.updated'
   | 'referral.reviewed'
+  | 'message.created'
+  | 'message.updated'
+  | 'message.deleted'
+  | 'message.scheduled'
+  | 'message.cancelled'
+  | 'message.sent'
+  | 'message.retried'
   // Security
   | 'security.token_invalid'
   | 'security.unauthorized'

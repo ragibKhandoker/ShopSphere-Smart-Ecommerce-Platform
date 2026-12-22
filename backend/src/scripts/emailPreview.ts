@@ -73,6 +73,17 @@ const samples: Record<string, RenderedEmail> = {
   priceDrop: renderEmail('priceDrop', { name, userId: order.orderId, savedIn: 'wishlist', productId: order.orderId, title: order.items[0].title, image: order.items[0].image ?? '', previousPrice: 85000, currentPrice: 75000, discountPercentage: 11.76 }),
   savedLowStock: renderEmail('savedLowStock', { name, userId: order.orderId, savedIn: 'cart', productId: order.orderId, title: order.items[0].title, image: order.items[0].image ?? '', stock: 3 }),
   offer: renderEmail('notice', { name, type: 'promotion', preference: 'promotionalOffers', title: 'Winter sale: up to 30% off', message: 'Warm clothes, heaters and blankets cost less until Friday.', link: '/shop' }),
+  adminMessage: renderEmail('adminMessage', {
+    messageId: '665f1c2b9a1e4b0012345678',
+    userId: '665f1c2b9a1e4b0012345679',
+    name,
+    category: 'promotional',
+    preference: 'promotionalOffers',
+    title: 'Eid sale starts tonight',
+    subject: 'Our Eid sale starts tonight',
+    content: 'Up to **40% off** on phones and laptops.\n\n- Free delivery over ৳2,000\n- Easy returns within 7 days\n\nSee the [full list](/shop?sale=eid) before it ends.',
+    cta: { label: 'Shop the sale', link: '/shop?sale=eid' },
+  }),
   reviewForSeller: renderEmail('notice', { name: 'Karim', type: 'new_review', preference: 'sellerCustomers', title: 'New 5-star review', message: '“Wireless Headphones”: Great sound, fast delivery.', link: '/store/gadget-house?tab=reviews' }),
   newOrderForSeller: renderEmail('newOrder', {
     name: 'Karim',

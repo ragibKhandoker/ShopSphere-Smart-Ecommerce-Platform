@@ -21,7 +21,8 @@ Object.assign(process.env, {
   ORDER_CANCEL_RATE_LIMIT: '100000',
   ORDER_PLACE_RATE_LIMIT: '100000',
   NOTIFICATION_WRITE_RATE_LIMIT: '100000',
-  ANNOUNCEMENT_RATE_LIMIT: '100000',
+  MESSAGE_SEND_RATE_LIMIT: '100000',
+  MESSAGE_WRITE_RATE_LIMIT: '100000',
 });
 for (const name of ['EMAIL_HOST', 'EMAIL_USER', 'EMAIL_PASS', 'CLIENT_URL', 'JWT_SECRET']) delete process.env[name];
 
@@ -34,7 +35,9 @@ const { default: Product } = await import('../src/models/Product.js');
 const { default: Review } = await import('../src/models/Review.ts');
 const { default: StoreFollow } = await import('../src/models/StoreFollow.ts');
 const { default: User } = await import('../src/models/User.js');
-const { default: Announcement } = await import('../src/models/Announcement.ts');
+const { default: AdminMessage } = await import('../src/models/AdminMessage.ts');
+const { default: MessageDelivery } = await import('../src/models/MessageDelivery.ts');
+const { processDueMessages } = await import('../src/services/adminMessages.ts');
 const { notify, notifyMany } = await import('../src/services/notifications.ts');
 const { queueOrderEmails } = await import('../src/services/orderNotifications.ts');
 const { welcomeNewMember } = await import('../src/services/welcome.ts');
@@ -54,7 +57,7 @@ const PEOPLE: Record<Who, { name: string; role: string; shop?: string }> = {
   books: { name: 'Bina Seller', role: 'seller', shop: 'Book Corner' },
   admin: { name: 'Admin User', role: 'admin' },
 };
-const MODELS = [User, Order, Product, EmailJob, Review, StoreFollow, Announcement, NotificationPreference] as unknown as mongoose.Model<unknown>[];
+const MODELS = [User, Order, Product, EmailJob, Review, StoreFollow, AdminMessage, MessageDelivery, NotificationPreference] as unknown as mongoose.Model<unknown>[];
 
 const signIn = async (who: Who) => {
   const res = await request(app).post('/api/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
@@ -594,64 +597,78 @@ describe('deleting', () => {
   });
 });
 
-describe('announcements', () => {
-  const OFFER = { category: 'promotions', audience: 'customers', title: 'Winter sale', message: 'Up to 30% off warm clothes this week.', link: '/shop' };
+describe('messages from the team', () => {
+  const OFFER = {
+    title: 'Winter sale',
+    content: 'Up to 30% off warm clothes this week.',
+    category: 'promotional',
+    channels: { inApp: true, email: false },
+    audience: { type: 'roles', roles: ['customer'] },
+    cta: { label: 'Shop now', link: '/shop' },
+  };
   /** Offers are only for those who ask for them. */
   const wantOffers = (...who: Who[]) => NotificationPreference.insertMany(who.map((w) => ({ userId: ids[w], preferences: { promotionalOffers: { inApp: true } } })));
   const inbox = async (who: Who, category: string) => (await list(who, `category=${category}`)).notifications;
+  /** Saved as a draft, sent, and the sending finished. */
+  const broadcast = async (change: object = {}) => {
+    const { message } = await ok('post', '/admin/messages', 'admin', { ...OFFER, ...change });
+    await ok('post', `/admin/messages/${message.id}/send`, 'admin', { confirm: true });
+    await processDueMessages();
+    return (await ok('get', `/admin/messages/${message.id}`, 'admin')).message;
+  };
 
   it('an offer reaches the customers, and only them', async () => {
     await wantOffers('rahim', 'karim', 'gadget', 'admin');
-    const res = await call('post', '/admin/announcements', 'admin', OFFER);
-    assert.equal(res.status, 201, JSON.stringify(res.body));
-    assert.deepEqual([res.body.announcement.recipients, res.body.announcement.sentBy], [2, 'Admin User']);
+    const sent = await broadcast();
+    assert.deepEqual([sent.status, sent.stats.recipients, sent.stats.inApp.sent, sent.createdBy], ['sent', 2, 2, 'Admin User']);
     for (const who of ['rahim', 'karim'] as const) {
       const [n] = await inbox(who, 'promotions');
-      assert.deepEqual([n.type, n.category, n.title, n.link, n.isRead], ['promotion', 'promotions', 'Winter sale', '/shop', false]);
+      assert.deepEqual([n.type, n.category, n.title, n.link, n.isRead], ['promotion', 'promotions', 'Winter sale', `/messages/${sent.id}`, false]);
       assert.equal(await unread(who), 1);
     }
     for (const who of ['gadget', 'books', 'admin'] as const) assert.equal((await list(who)).total, 0, who);
-    const { announcements, total } = await ok('get', '/admin/announcements', 'admin');
-    assert.deepEqual([total, announcements[0].title, announcements[0].audience], [1, 'Winter sale', 'customers']);
+    const { messages, total } = await ok('get', '/admin/messages', 'admin');
+    assert.deepEqual([total, messages[0].title, messages[0].audienceLabel], [1, 'Winter sale', 'All customers']);
   });
 
-  it('a system update for sellers, and for everyone but deactivated accounts', async () => {
-    await ok('post', '/admin/announcements', 'admin', { ...OFFER, category: 'system', audience: 'sellers', title: 'New seller tools', link: '' });
-    assert.deepEqual((await inbox('gadget', 'system')).map((n) => [n.type, n.link]), [['system_update', null]]);
+  it('a system update for sellers, and for every role but deactivated accounts', async () => {
+    await broadcast({ category: 'product_update', audience: { type: 'roles', roles: ['seller'] }, title: 'New seller tools', cta: null });
+    assert.deepEqual((await inbox('gadget', 'system')).map((n) => n.type), ['system_update']);
     assert.equal((await list('rahim')).total, 0);
     await User.updateOne({ _id: ids.karim }, { $set: { isActive: false } });
-    const all = await ok('post', '/admin/announcements', 'admin', { ...OFFER, category: 'system', audience: 'everyone', title: 'Maintenance tonight' });
-    assert.equal(all.announcement.recipients, 4);
+    const all = await broadcast({ category: 'maintenance', audience: { type: 'roles', roles: ['customer', 'seller', 'admin'] }, title: 'Maintenance tonight' });
+    assert.equal(all.stats.inApp.sent, 4);
     assert.equal(await Notification.countDocuments({ user: ids.karim }), 0);
   });
 
   it('a list given twice the same key is saved once per account', async () => {
     await wantOffers('rahim', 'karim', 'gadget');
     const notice = { type: 'promotion', title: 'Offer', message: 'An offer for you' } as const;
-    assert.deepEqual(await notifyMany([ids.rahim, ids.karim], 'announcement:test', notice), { saved: 2, ok: true });
-    assert.deepEqual(await notifyMany([ids.rahim, ids.karim, ids.gadget], 'announcement:test', notice), { saved: 1, ok: true });
+    assert.deepEqual(await notifyMany([ids.rahim, ids.karim], 'adminmsg:test', notice), { saved: 2, ok: true });
+    assert.deepEqual(await notifyMany([ids.rahim, ids.karim, ids.gadget], 'adminmsg:test', notice), { saved: 1, ok: true });
     assert.deepEqual([await unread('rahim'), await unread('karim'), await unread('gadget')], [1, 1, 1]);
   });
 
-  it('only admins can send one, and only a proper one', async () => {
-    assert.equal((await call('post', '/admin/announcements', undefined, OFFER)).status, 401);
+  it('only admins can write one, and only a proper one', async () => {
+    assert.equal((await call('post', '/admin/messages', undefined, OFFER)).status, 401);
     for (const who of ['rahim', 'gadget'] as const) {
-      assert.equal((await call('post', '/admin/announcements', who, OFFER)).status, 403, who);
-      assert.equal((await call('get', '/admin/announcements', who)).status, 403, who);
+      assert.equal((await call('post', '/admin/messages', who, OFFER)).status, 403, who);
+      assert.equal((await call('get', '/admin/messages', who)).status, 403, who);
     }
     const bad = [
-      { link: 'https://evil.example' },
-      { link: '//evil.example' },
-      { link: 'javascript:alert(1)' },
+      { cta: { label: 'Go', link: 'http://evil.example' } },
+      { cta: { label: 'Go', link: '//evil.example' } },
+      { cta: { label: 'Go', link: 'javascript:alert(1)' } },
       { title: '' },
       { title: '<b>Sale</b>' },
-      { message: 'Short' },
+      { content: 'Short' },
       { category: 'orders' },
-      { audience: 'admins' },
+      { audience: { type: 'admins' } },
+      { channels: { inApp: false, email: false } },
       { userId: ids.rahim },
     ];
     for (const change of bad) {
-      const res = await call('post', '/admin/announcements', 'admin', { ...OFFER, ...change });
+      const res = await call('post', '/admin/messages', 'admin', { ...OFFER, ...change });
       assert.deepEqual([res.status, res.body.success], [400, false], JSON.stringify(change));
     }
     assert.equal(await Notification.countDocuments(), 0);

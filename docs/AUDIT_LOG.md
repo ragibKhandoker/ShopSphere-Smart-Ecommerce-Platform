@@ -248,8 +248,9 @@ GET /api/audit-logs/my-activity?category=authentication&page=2
   twice, the change stands and the server logs `[audit] … not recorded`.
 - "Unusual IPs" counts distinct addresses. It doesn't look up countries, so mobile networks that change IPs
   often can trigger it. Raise the threshold if that is noisy.
-- Product, category and coupon changes by admins are recorded for products only. Categories, coupons,
-  announcements and banners have their own pages and are not in the audit log yet.
+- Product, category and coupon changes by admins are recorded for products only. Categories, coupons
+  and banners have their own pages and are not in the audit log yet. Admin messages are (`message.*`:
+  [ADMIN_MESSAGES.md](ADMIN_MESSAGES.md)).
 - Changing a user's role isn't offered in the app (only the `make-admin` script), so there is no role-change
   event.
 - Sockets (chat) refuse bad tokens without an audit record. Only HTTP requests are recorded.

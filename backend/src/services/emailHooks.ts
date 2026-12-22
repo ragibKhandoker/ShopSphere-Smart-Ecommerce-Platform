@@ -1,3 +1,4 @@
+import AdminMessage from '../models/AdminMessage.ts';
 import Cart from '../models/Cart.ts';
 import Product, { DEFAULT_LOW_STOCK, ORDERABLE } from '../models/Product.js';
 import Referral from '../models/Referral.ts';
@@ -5,6 +6,7 @@ import StockNotification from '../models/StockNotification.ts';
 import User from '../models/User.js';
 import Wishlist from '../models/Wishlist.ts';
 import type { EmailData, EmailTemplate } from '../views/emails/index.ts';
+import { moveDelivery } from './adminMessageStatus.ts';
 import { currentPrices } from './campaignPricing.ts';
 import { wants } from './notificationPreferences.ts';
 
@@ -122,7 +124,25 @@ const referralInvitation: EmailHook<'referralInvitation'> = {
     ),
 };
 
-const HOOKS: { [T in EmailTemplate]?: EmailHook<T> } = { backInStock, stockAlert, priceDrop, savedLowStock, referralInvitation };
+// An admin message (docs/ADMIN_MESSAGES.md): each email's outcome is written to its delivery record. "sent" means the
+// mail server accepted it; nothing here claims it reached the inbox.
+const adminMessage: EmailHook<'adminMessage'> = {
+  stillNeeded: async ({ messageId, userId }) => {
+    const [message, open] = await Promise.all([
+      AdminMessage.exists({ _id: messageId, status: { $ne: 'cancelled' } }),
+      User.exists({ _id: userId, isActive: { $ne: false }, deletedAt: null, deletionScheduledAt: null }),
+    ]);
+    if (message && open) return true;
+    // Blocked or closed while it waited: not sent, and the record says so.
+    await moveDelivery(messageId, userId, 'email', ['queued'], 'skipped', { reason: 'account_closed' });
+    return false;
+  },
+  sent: ({ messageId, userId }) => moveDelivery(messageId, userId, 'email', ['queued'], 'sent', { sentAt: new Date() }),
+  failed: ({ messageId, userId }, reason) => moveDelivery(messageId, userId, 'email', ['queued'], 'failed', { reason: 'email_failed', error: reason.slice(0, 300) }),
+  unwanted: ({ messageId, userId }) => moveDelivery(messageId, userId, 'email', ['queued'], 'skipped', { reason: 'opted_out' }),
+};
+
+const HOOKS: { [T in EmailTemplate]?: EmailHook<T> } = { backInStock, stockAlert, priceDrop, savedLowStock, referralInvitation, adminMessage };
 
 export const hookFor = (template: string) =>
   (Object.hasOwn(HOOKS, template) ? HOOKS[template as EmailTemplate] : undefined) as EmailHook<EmailTemplate> | undefined;

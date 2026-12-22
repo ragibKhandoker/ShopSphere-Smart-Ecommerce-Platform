@@ -1,0 +1,22 @@
+// Admin Messages: from the API contract (shared/src/adminMessage.ts).
+export type {
+  AdminMessage,
+  AdminMessageStatus,
+  AdminMessageStatusFilter,
+  AdminMessageSummary,
+  DeliveryChannel,
+  DeliveryStatus,
+  MessageAudience,
+  MessageCategory,
+  MessageChannels,
+  MessageCta,
+  MessageDeliveryRow,
+  MessageOverview,
+  MessageRole,
+  MessageSegment,
+  MessageStats,
+  MessageUserOption,
+  ReceivedMessage,
+  RecipientPreview,
+  SaveMessageRequest,
+} from '@shopsphere/shared';

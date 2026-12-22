@@ -342,13 +342,22 @@ export const pushDeviceLimiter = limiter(
 /** POST /api/notifications/push/test: 5 per account per 15 minutes. */
 export const pushTestLimiter = limiter('PUSH_TEST_RATE_LIMIT', 5, 'Too many test notifications. Please wait a few minutes and try again.', byAccount);
 
-/** POST /api/admin/announcements: 20 per admin per hour, so a slip can't flood every inbox. */
-export const announcementLimiter = limiter(
-  'ANNOUNCEMENT_RATE_LIMIT',
+/**
+ * Sending admin messages (send now, schedule, retry failed): 20 per admin per hour, so a slip can't flood every
+ * inbox. Each message is also sent only once whatever happens (docs/ADMIN_MESSAGES.md).
+ */
+export const messageSendLimiter = limiter(
+  'MESSAGE_SEND_RATE_LIMIT',
   20,
-  'Too many announcements in a short time. Please wait a while before sending another.',
+  'Too many messages sent in a short time. Please wait a while before sending another.',
   { ...byAccount, windowMs: 60 * 60_000 },
 );
+
+/** Saving, deleting and cancelling admin messages: 120 per admin per 15 minutes. */
+export const messageWriteLimiter = limiter('MESSAGE_WRITE_RATE_LIMIT', 120, 'Too many changes to messages in a short time. Please wait a few minutes.', byAccount);
+
+/** Counting recipients and searching accounts while writing a message: 300 per admin per 15 minutes. */
+export const messageReadLimiter = limiter('MESSAGE_PREVIEW_RATE_LIMIT', 300, 'Too many recipient lookups in a short time. Please wait a few minutes.', byAccount);
 
 /** POST /api/admin/email-logs/:id/retry: 60 per admin per 15 minutes. Each email is sent again once anyway. */
 export const emailRetryLimiter = limiter('EMAIL_RETRY_RATE_LIMIT', 60, 'Too many emails sent again in a short time. Please wait a few minutes.', byAccount);

@@ -176,6 +176,7 @@ const ROUTERS: Record<string, string> = {
   '/api/wishlist': 'wishlistRoutes.ts',
   '/api/stock-notifications': 'stockNotificationRoutes.ts',
   '/api/notifications': 'notificationRoutes.ts',
+  '/api/messages': 'messageRoutes.ts',
   '/api/chat': 'chatRoutes.ts',
   '/api/coupons': 'couponRoutes.ts',
   '/api/referrals': 'referralRoutes.ts',
@@ -300,6 +301,10 @@ const NO_BODY = [
   'PATCH /api/seller/inventory-alerts/:id/read',
   // Marks read or closes the conversation in the URL.
   'PATCH /api/chat/conversations/:id/',
+  // Marks read the message in the URL; cancels it, or tries its failed deliveries again.
+  'PATCH /api/messages/:id/read',
+  'POST /api/admin/messages/:id/cancel',
+  'POST /api/admin/messages/:id/retry-failed',
   // Sends a failed email again: which one is in the URL.
   'POST /api/admin/email-logs/:id/retry',
   // Starts a failed deletion again: which one is in the URL.
