@@ -21,6 +21,7 @@ import { readApiError } from '../utils/accountValidation.ts';
 import { checkoutCode, orderNote } from '../utils/checkoutDraft.ts';
 import { formatPrice } from '../utils/format.js';
 import { fixedImg } from '../utils/image.js';
+import { trackStep } from '../monitoring/sentry.ts';
 
 // Same rules as the backend (models/Order.ts); the server recalculates everything anyway.
 const FREE_SHIPPING_MIN = 999;
@@ -68,6 +69,8 @@ export default function CheckoutPage() {
   useEffect(() => {
     document.title = 'Checkout | ShopSphere';
     setCartOpen(false);
+    // The trail sent with an error report, if one follows (docs/MONITORING.md).
+    trackStep('checkout', 'Started checkout');
     accountApi
       .getAddresses()
       .then((res) => {
@@ -191,6 +194,7 @@ export default function CheckoutPage() {
     if (tooMany) return setError(`You can order up to ${MAX_ITEM_QTY} of “${tooMany.title}”. Please lower the quantity.`);
 
     setPlacing(true);
+    trackStep('checkout', 'Placing the order', { lines: items.length, coupon: Boolean(quote) });
     try {
       const input = {
         items,
@@ -208,6 +212,7 @@ export default function CheckoutPage() {
       orderNote.save(userId, '');
       checkoutCode.save(userId, '');
       clearCart();
+      trackStep('order', 'Order placed', { orderId: res.order.id });
       navigate(`/my-orders/${res.order.id}`, { replace: true, state: { justPlaced: true } });
     } catch (err) {
       const { message, fields } = readApiError(err);

@@ -1,11 +1,15 @@
 import { lazy, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { monitoredRoutes } from './monitoring/sentry.ts';
 import { rememberPage } from './utils/viewSource.ts';
 import AdminRoute from './components/auth/AdminRoute.tsx';
 import SellerRoute from './components/auth/SellerRoute.tsx';
 import { GuestRoute, ProtectedRoute, ShopperRoute } from './components/auth/RouteGuards.jsx';
 import Layout from './components/layout/Layout.jsx';
 import HomePage from './pages/HomePage.jsx';
+
+// Navigations are timed by route (/product/:id) when error monitoring is on (docs/MONITORING.md).
+const AppRoutes = monitoredRoutes(Routes);
 
 // The home page ships in the main bundle; other pages download only when visited.
 const ShopPage = lazy(() => import('./pages/ShopPage.tsx'));
@@ -111,7 +115,7 @@ export default function App() {
   return (
     <>
       <ScrollToTop />
-      <Routes>
+      <AppRoutes>
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />
           <Route path="shop" element={<ShopPage />} />
@@ -237,7 +241,7 @@ export default function App() {
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Route>
-      </Routes>
+      </AppRoutes>
     </>
   );
 }

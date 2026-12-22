@@ -1,9 +1,13 @@
 // First: catches the browser's install offer even if it comes before React has drawn anything (docs/PWA.md).
 import './pwa/install.ts';
+// Then error monitoring (docs/MONITORING.md), so it sees anything that goes wrong from here on. Off without
+// VITE_SENTRY_DSN.
+import { initMonitoring } from './monitoring/sentry.ts';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App.jsx';
+import AppErrorBoundary from './components/monitoring/AppErrorBoundary.tsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { CategoryProvider } from './context/CategoryContext.tsx';
 import { ChatProvider } from './context/ChatContext.tsx';
@@ -17,33 +21,37 @@ import { ThemeProvider } from './context/ThemeContext.jsx';
 import { registerServiceWorker } from './pwa/serviceWorker.ts';
 import './styles/index.css';
 
+initMonitoring();
+
 // Offline shell and updates (production builds over HTTPS only).
 registerServiceWorker();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <ConsentProvider>
-      <ThemeProvider>
-        <BrowserRouter>
-          <AuthProvider>
-            <ShopProvider>
-              <WishlistProvider>
-                <StockNotifyProvider>
-                  <NotificationProvider>
-                    <ChatProvider>
-                      <CategoryProvider>
-                        <OnboardingProvider>
-                          <App />
-                        </OnboardingProvider>
-                      </CategoryProvider>
-                    </ChatProvider>
-                  </NotificationProvider>
-                </StockNotifyProvider>
-              </WishlistProvider>
-            </ShopProvider>
-          </AuthProvider>
-        </BrowserRouter>
-      </ThemeProvider>
-    </ConsentProvider>
+    <AppErrorBoundary>
+      <ConsentProvider>
+        <ThemeProvider>
+          <BrowserRouter>
+            <AuthProvider>
+              <ShopProvider>
+                <WishlistProvider>
+                  <StockNotifyProvider>
+                    <NotificationProvider>
+                      <ChatProvider>
+                        <CategoryProvider>
+                          <OnboardingProvider>
+                            <App />
+                          </OnboardingProvider>
+                        </CategoryProvider>
+                      </ChatProvider>
+                    </NotificationProvider>
+                  </StockNotifyProvider>
+                </WishlistProvider>
+              </ShopProvider>
+            </AuthProvider>
+          </BrowserRouter>
+        </ThemeProvider>
+      </ConsentProvider>
+    </AppErrorBoundary>
   </StrictMode>,
 );

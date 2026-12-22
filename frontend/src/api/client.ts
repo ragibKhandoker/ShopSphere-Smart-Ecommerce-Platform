@@ -34,6 +34,7 @@ import type {
 } from '@shopsphere/shared';
 import { accessToken, sessionHint } from '../utils/accessToken.ts';
 import { hasConsent } from '../utils/consent.ts';
+import { observeApiFailure } from '../monitoring/apiErrors.ts';
 import { reportReachable, reportUnreachable } from '../pwa/network.ts';
 import { API_BASE_URL } from '../config/api.ts';
 import { CSRF_HEADER, endSession, refreshAccessToken, sessionEndReason } from './session.ts';
@@ -47,6 +48,11 @@ export class ApiError extends Error {
   readonly code?: ApiErrorCode;
   /** The whole error body (e.g. retryAfter, attemptsLeft, verification). */
   readonly data: Partial<ApiErrorBody>;
+  /**
+   * The error report's id, when the failure was reported (docs/MONITORING.md): also added to the message, so
+   * support can find the report. Undefined for expected failures, and while monitoring is off.
+   */
+  reference?: string;
 
   constructor(message: string, status: number, data: Partial<ApiErrorBody> = {}) {
     super(message);
@@ -131,19 +137,33 @@ async function fetchSignedIn(path: string, options: RequestInit): Promise<Respon
 
 /** Calls the API and resolves with its answer: T is the endpoint's response type in the contract. */
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const res = await fetchSignedIn(path, options);
+  const method = (options.method || 'GET').toUpperCase();
+  let res: Response;
+  try {
+    res = await fetchSignedIn(path, options);
+  } catch (err) {
+    // Not reached (offline, server down): a crumb for the next report, never a report of its own.
+    if (err instanceof ApiError) observeApiFailure(err, method, path);
+    throw err;
+  }
 
   // Anything but JSON (e.g. a host's HTML page when the API isn't reachable at this URL)
   // is a failed call, never data: callers would otherwise get {} where they expect a list.
   if (!(res.headers.get('content-type') || '').includes('application/json')) {
-    throw new ApiError(
-      res.ok ? 'The server sent an unexpected response. Please try again later.' : `Request failed (${res.status})`,
-      res.status,
+    throw observeApiFailure(
+      new ApiError(
+        res.ok ? 'The server sent an unexpected response. Please try again later.' : `Request failed (${res.status})`,
+        res.status,
+      ),
+      method,
+      path,
+      false,
     );
   }
   if (!res.ok) {
     const data = await errorBody(res);
-    throw new ApiError(data.message || `Request failed (${res.status})`, res.status, data);
+    // Unexpected failures are reported, with a reference added to the message (monitoring/apiErrors.ts).
+    throw observeApiFailure(new ApiError(data.message || `Request failed (${res.status})`, res.status, data), method, path);
   }
   return res.json().catch(() => ({}));
 }
@@ -158,8 +178,9 @@ export async function requestFile(path: string): Promise<{ blob: Blob; fileName:
     throw unreachable();
   }
   if (!res.ok) {
-    const data = (res.headers.get('content-type') || '').includes('application/json') ? await errorBody(res) : {};
-    throw new ApiError(data.message || `Download failed (${res.status})`, res.status, data);
+    const isJson = (res.headers.get('content-type') || '').includes('application/json');
+    const data = isJson ? await errorBody(res) : {};
+    throw observeApiFailure(new ApiError(data.message || `Download failed (${res.status})`, res.status, data), 'GET', path, isJson);
   }
   const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') || '')?.[1] ?? 'download';
   return { blob: await res.blob(), fileName: name };

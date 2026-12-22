@@ -2,6 +2,7 @@ import type { UserRole } from '@shopsphere/shared';
 import type { NextFunction, Request, Response } from 'express';
 import User from '../models/User.js';
 import { audit } from '../services/auditLog.ts';
+import { setMonitoredUser } from '../services/monitoring.ts';
 import { isSessionActive } from '../services/sessionService.ts';
 import { verifyAccessToken } from '../utils/accessToken.ts';
 import { fail } from '../utils/apiResponse.ts';
@@ -109,6 +110,8 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
   }
 
   (req as AuthedRequest).user = result.user;
+  // Error reports name the account by id and role only (docs/MONITORING.md).
+  setMonitoredUser(result.user);
   next();
 };
 
@@ -122,8 +125,10 @@ export const optionalAuth = async (req: Request, res: Response, next: NextFuncti
   const [scheme, token] = (req.headers.authorization || '').split(' ');
   if (scheme !== 'Bearer' || !token) return next();
   const result = await authenticateAccessToken(token);
-  if (result.ok) (req as AuthedRequest).user = result.user;
-  else if (result.code === 'TOKEN_EXPIRED') return fail(res, 401, result.code, result.message);
+  if (result.ok) {
+    (req as AuthedRequest).user = result.user;
+    setMonitoredUser(result.user);
+  } else if (result.code === 'TOKEN_EXPIRED') return fail(res, 401, result.code, result.message);
   next();
 };
 

@@ -16,6 +16,8 @@
 //                     reports for the Reporting API, which didn't deliver them in testing; report-uri is sent at
 //                     once by every browser. The API accepts both formats, so report-to can be added later.
 //                     Default: <VITE_API_URL>/api/v1/security/csp-report (none without VITE_API_URL). "off": none.
+//   VITE_SENTRY_DSN   error reporting (docs/MONITORING.md): its ingest origin, e.g. https://o123.ingest.sentry.io,
+//                     may be connected to. Empty: nothing is added. The DSN is public by design (it can only send).
 //
 // No 'unsafe-inline', no 'unsafe-eval', no nonces: the shop has no inline script or style at all (the theme
 // script before the first paint is public/theme-init.js, styles are files, React sets styles through the DOM,
@@ -26,6 +28,19 @@
 // (googleFramePolicy below). That page holds nothing but the button, so there is nothing on it to inject into.
 
 import { API_PREFIX, apiOrigin } from './api-version.mjs';
+
+/**
+ * The origin the browser sends error reports to, from a Sentry DSN (https://<key>@o123.ingest.sentry.io/456):
+ * only its scheme and host. Null without a DSN; a DSN that isn't a URL is an error, so a typo is caught when
+ * the headers are written rather than silently blocking every report.
+ */
+export const sentryOrigin = (dsn) => {
+  const value = (dsn || '').trim();
+  if (!value) return null;
+  const url = new URL(value);
+  if (url.protocol !== 'https:') throw new Error(`VITE_SENTRY_DSN must start with https:// (got ${url.protocol})`);
+  return url.origin;
+};
 
 /** Google sign-in: its script, its styles, its iframe and its calls. Only on the frame page. */
 const GOOGLE_SIGN_IN = 'https://accounts.google.com/gsi/';
@@ -85,13 +100,14 @@ const join = (directives) =>
  *                   and banners and avatars come from Unsplash, Cloudinary and Google. Pictures can't run
  *                   code; the only thing an image could do is be a beacon, and it can't read anything.
  *   img-src blob:   previews of photos picked for upload (URL.createObjectURL).
- *   connect-src     the API, over HTTPS and WSS (Socket.IO), and Firebase's two push token endpoints.
+ *   connect-src     the API, over HTTPS and WSS (Socket.IO), Firebase's two push token endpoints, and the error
+ *                   reporting ingest (Sentry) when VITE_SENTRY_DSN is set (docs/MONITORING.md).
  *   frame-src       the shop's own Google sign-in frame.
  *   worker-src      the shop's own service workers: push (public/firebase-messaging-sw.js) and the app's offline
  *                   shell (sw.js, built from pwa/sw.js; docs/PWA.md).
  *   manifest-src    the installable app's manifest (public/manifest.webmanifest).
  */
-export const strictPolicy = ({ apiUrl = '', reportUri = null, upgrade = false } = {}) => {
+export const strictPolicy = ({ apiUrl = '', reportUri = null, upgrade = false, sentry = null } = {}) => {
   const api = apiOrigins(apiUrl);
   return join({
     'default-src': ["'self'"],
@@ -99,7 +115,7 @@ export const strictPolicy = ({ apiUrl = '', reportUri = null, upgrade = false } 
     'style-src': ["'self'", 'https://fonts.googleapis.com'],
     'font-src': ["'self'", 'https://fonts.gstatic.com'],
     'img-src': ["'self'", 'blob:', 'https:'],
-    'connect-src': ["'self'", ...(api ? [api.http, api.ws] : ANY_RENDER_API), ...FIREBASE_PUSH],
+    'connect-src': ["'self'", ...(api ? [api.http, api.ws] : ANY_RENDER_API), ...FIREBASE_PUSH, ...(sentry ? [sentry] : [])],
     'frame-src': ["'self'"],
     'worker-src': ["'self'"],
     'manifest-src': ["'self'"],
@@ -118,7 +134,7 @@ export const strictPolicy = ({ apiUrl = '', reportUri = null, upgrade = false } 
  * so switching to report-only never loosens what is blocked today. Its 'unsafe-inline' for styles is the
  * reason it is being replaced.
  */
-export const previousPolicy = ({ apiUrl = '' } = {}) => {
+export const previousPolicy = ({ apiUrl = '', sentry = null } = {}) => {
   const api = apiOrigins(apiUrl);
   return join({
     'default-src': ["'self'"],
@@ -126,7 +142,7 @@ export const previousPolicy = ({ apiUrl = '' } = {}) => {
     'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', `${GOOGLE_SIGN_IN}style`],
     'font-src': ["'self'", 'https://fonts.gstatic.com', 'data:'],
     'img-src': ["'self'", 'data:', 'blob:', 'https:'],
-    'connect-src': ["'self'", ...(api ? [api.http, api.ws] : ANY_RENDER_API), GOOGLE_SIGN_IN, ...FIREBASE_PUSH],
+    'connect-src': ["'self'", ...(api ? [api.http, api.ws] : ANY_RENDER_API), GOOGLE_SIGN_IN, ...FIREBASE_PUSH, ...(sentry ? [sentry] : [])],
     // 'self' added for the Google sign-in frame, which now holds Google's button.
     'frame-src': ["'self'", GOOGLE_SIGN_IN],
     'frame-ancestors': ["'none'"],
@@ -166,19 +182,19 @@ export const settingsFrom = (env) => {
   const configured = (env.CSP_REPORT_URI || '').trim();
   // Without the API's address there is nowhere to send them (the pages' host has no /api).
   const reportUri = configured.toLowerCase() === 'off' ? null : configured || (apiUrl ? `${apiUrl}${API_PREFIX}/security/csp-report` : null);
-  return { apiUrl, reportOnly, reportUri };
+  return { apiUrl, reportOnly, reportUri, sentry: sentryOrigin(env.VITE_SENTRY_DSN) };
 };
 
 /**
  * Every header of a page, as [name, value] pairs. `https`: the site is served over HTTPS (production), which
  * turns on upgrade-insecure-requests. HSTS is left to the host: Vercel sends it on every HTTPS response.
  */
-export const securityHeaders = ({ apiUrl = '', reportOnly = true, reportUri = null, https = true } = {}) => {
+export const securityHeaders = ({ apiUrl = '', reportOnly = true, reportUri = null, https = true, sentry = null } = {}) => {
   // Browsers ignore upgrade-insecure-requests in a Report-Only policy (and say so in the console).
-  const strict = strictPolicy({ apiUrl, reportUri, upgrade: https && !reportOnly });
+  const strict = strictPolicy({ apiUrl, reportUri, upgrade: https && !reportOnly, sentry });
   const headers = reportOnly
     ? [
-        ['Content-Security-Policy', previousPolicy({ apiUrl })],
+        ['Content-Security-Policy', previousPolicy({ apiUrl, sentry })],
         ['Content-Security-Policy-Report-Only', strict],
       ]
     : [['Content-Security-Policy', strict]];

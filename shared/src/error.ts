@@ -183,6 +183,11 @@ export interface ApiErrorDetails {
   errors?: ValidationErrors;
   /** UNSUPPORTED_API_VERSION: the versions that do exist, e.g. ["v1"]. */
   supportedVersions?: string[];
+  /**
+   * INTERNAL_ERROR: the id of the error report, when one was made (docs/MONITORING.md). Shown to the customer as
+   * their reference, so support can find the exact report. Never present when nothing was reported.
+   */
+  reference?: string;
   /** Seconds to wait before trying again. */
   retryAfter?: number;
   /** Tries left for the emailed code, or for the password before sign-in is paused. */

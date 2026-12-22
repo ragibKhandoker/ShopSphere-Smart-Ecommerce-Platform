@@ -5,6 +5,7 @@ import { twoFactorApi } from '../api/twoFactorApi.ts';
 import { pushBeforeSignOut } from '../utils/pushNotifications.ts';
 import { referralAttribution } from '../utils/referralAttribution.ts';
 import { accessToken, sessionHint } from '../utils/accessToken.ts';
+import { setMonitoredUser } from '../monitoring/sentry.ts';
 
 // Signed-in user state.
 // The access token is kept in memory (utils/accessToken.ts) and the refresh token in an httpOnly
@@ -44,6 +45,13 @@ export function AuthProvider({ children }) {
       cancelled = true;
     };
   }, [restore]);
+
+  // Error reports name the signed-in account by id and role only, never email or name (docs/MONITORING.md).
+  const userId = user?.id ?? user?._id;
+  const userRole = user?.role;
+  useEffect(() => {
+    setMonitoredUser(userId ? { id: userId, role: userRole } : null);
+  }, [userId, userRole]);
 
   // The session ended on its own (refresh refused, signed out from another device...).
   // Protected pages then redirect to /login, remembering where the user was.

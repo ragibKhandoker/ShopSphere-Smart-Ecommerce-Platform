@@ -36,7 +36,7 @@ report-uri https://api.example.com/api/v1/security/csp-report
 | `style-src` | The bundle's CSS and the Google Fonts stylesheet. No `'unsafe-inline'`: the app has no `<style>` elements and no `style="…"` in HTML. React's `style={…}` props are set through the DOM (CSSOM), which CSP doesn't restrict. |
 | `font-src` | Self and Google Fonts' files. `data:` is gone: no font uses it. |
 | `img-src 'self' blob: https:` | `blob:` = previews of photos picked for upload (`URL.createObjectURL`). `https:` is a **documented exception** to "no wildcards": admins add product photos by link from any HTTPS site (product form → image link), and banners and avatars come from Unsplash, Cloudinary and Google. Images can't run code or read the page. `data:` is gone: the favicon is now `public/favicon.svg`. |
-| `connect-src` | The shop itself and the API's exact origin over HTTPS and WSS (fetch and Socket.IO), and Firebase's two push token endpoints, which the Firebase web SDK calls only when a user turns on [push notifications](PUSH_NOTIFICATIONS.md). Also in the earlier policy kept during the roll-out. |
+| `connect-src` | The shop itself and the API's exact origin over HTTPS and WSS (fetch and Socket.IO), and Firebase's two push token endpoints, which the Firebase web SDK calls only when a user turns on [push notifications](PUSH_NOTIFICATIONS.md). With `VITE_SENTRY_DSN` set, also Sentry's ingest origin for [error reports](MONITORING.md). Also in the earlier policy kept during the roll-out. |
 | `frame-src 'self'` | Only the shop's own Google sign-in frame page. |
 | `worker-src 'self'` | The shop's own push service worker, `public/firebase-messaging-sw.js`. It imports no script, Firebase's included. |
 | `object-src 'none'`, `media-src 'none'` | No plugins, audio or video in the shop. |
@@ -187,6 +187,7 @@ browser bundle except `VITE_API_URL`, which the bundle already has. Never give a
 | Variable | Default | Meaning |
 |---|---|---|
 | `VITE_API_URL` | empty | The API's origin. Sets `connect-src` and the report URL. |
+| `VITE_SENTRY_DSN` | empty | Error monitoring ([MONITORING.md](MONITORING.md)): its ingest origin is added to `connect-src`. |
 | `CSP_REPORT_ONLY` | `true` | `false` enforces the strict policy (§1). |
 | `CSP_REPORT_URI` | `<VITE_API_URL>/api/v1/security/csp-report` | Where the pages' reports go; `off` for none. |
 | `CSP_STRICT_CHECK` | `false` | `true` makes the build fail when `vercel.json` is out of date. |

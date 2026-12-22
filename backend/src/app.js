@@ -5,6 +5,7 @@ import { API_BASE } from './config/apiVersion.ts';
 import { corsOptions } from './config/cors.ts';
 import { errorHandler, notFound } from './middleware/errorMiddleware.ts';
 import { generalApiLimiter } from './middleware/rateLimitMiddleware.ts';
+import { requestId } from './middleware/requestIdMiddleware.ts';
 import { rejectUnsafeInput } from './middleware/sanitizeMiddleware.ts';
 import { securityHeaders } from './middleware/securityHeaders.ts';
 import apiRoutes from './routes/index.ts';
@@ -25,6 +26,8 @@ app.set('trust proxy', Number(trustProxy) || false);
 //   5. no MongoDB operators, prototype keys or NUL characters anywhere in the request (sanitizeMiddleware.ts).
 // Each route then checks its own fields with Zod (validateMiddleware.ts) and its own stricter limit.
 app.disable('x-powered-by');
+// An id on every response (X-Request-Id), also on error reports (docs/MONITORING.md).
+app.use(requestId);
 app.use(securityHeaders());
 app.use(cors(corsOptions));
 if (!['production', 'test'].includes(process.env.NODE_ENV)) app.use(morgan('dev'));

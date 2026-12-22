@@ -24,6 +24,8 @@ import { productPath, shorten } from '../utils/productShare.ts';
 import { storeUrl } from '../utils/stores.ts';
 import { viewSource } from '../utils/viewSource.ts';
 import ChatWithSellerButton from '../components/chat/ChatWithSellerButton.tsx';
+import ErrorBoundary from '../components/monitoring/ErrorBoundary.tsx';
+import { trackStep } from '../monitoring/sentry.ts';
 
 const MAX_QTY = 10;
 
@@ -66,6 +68,10 @@ export default function ProductPage() {
   useEffect(() => {
     if (viewed && !initializing) homepageApi.track(viewed, 'view', viewSource());
   }, [viewed, initializing]);
+  // The trail sent with an error report, if one follows (docs/MONITORING.md): the id only.
+  useEffect(() => {
+    if (viewed) trackStep('product', 'Viewed a product', { productId: viewed });
+  }, [viewed]);
 
   // Social networks read the same from the server: they don't run this app (docs/PRODUCT_SHARING.md).
   useSeo({
@@ -317,10 +323,15 @@ export default function ProductPage() {
       </section>
 
       {/* Questions & Answers: customers ask, the seller answers in public (docs/PRODUCT_QA.md). */}
-      <ProductQuestions productId={product.id} productTitle={product.title} />
+      {/* Each extra section has its own error boundary: one that breaks never hides the product itself. */}
+      <ErrorBoundary area="product questions" resetKey={product.id}>
+        <ProductQuestions productId={product.id} productTitle={product.title} />
+      </ErrorBoundary>
 
       {/* Frequently Bought Together, Similar Products, Customers Also Bought (docs/RECOMMENDATIONS.md). */}
-      <ProductRecommendations product={product} category={category} />
+      <ErrorBoundary area="product recommendations" resetKey={product.id} fallback={null}>
+        <ProductRecommendations product={product} category={category} />
+      </ErrorBoundary>
     </div>
   );
 }

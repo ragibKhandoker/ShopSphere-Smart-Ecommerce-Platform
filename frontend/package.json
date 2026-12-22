@@ -13,6 +13,7 @@
     "headers:check": "node scripts/security-headers.mjs check"
   },
   "dependencies": {
+    "@sentry/react": "^11.29.0",
     "driver.js": "^1.14.0",
     "firebase": "^12.19.0",
     "leaflet": "^1.9.4",
@@ -24,6 +25,7 @@
     "socket.io-client": "^4.8.4"
   },
   "devDependencies": {
+    "@sentry/vite-plugin": "^11.29.0",
     "@shopsphere/shared": "file:../shared",
     "@types/leaflet": "^1.9.23",
     "@types/leaflet.markercluster": "^1.5.6",

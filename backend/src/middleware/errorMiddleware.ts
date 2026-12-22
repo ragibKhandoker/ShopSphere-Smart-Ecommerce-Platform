@@ -1,5 +1,6 @@
 import type { ApiErrorCode, ValidationErrors } from '@shopsphere/shared';
 import type { NextFunction, Request, Response } from 'express';
+import { reportServerError } from '../services/monitoring.ts';
 import { fail } from '../utils/apiResponse.ts';
 
 export const notFound = (req: Request, res: Response) => fail(res, 404, 'NOT_FOUND', `Not found: ${req.originalUrl}`);
@@ -41,6 +42,10 @@ const describe = (err: ThrownError): { status: number; code: ApiErrorCode; messa
 export const errorHandler = (err: ThrownError, req: Request, res: Response, next: NextFunction) => {
   if (res.headersSent) return next(err);
   const { status, code, message, errors } = describe(err);
-  if (status === 500) console.error(`[error] ${req.method} ${req.path}:`, err);
-  fail(res, status, code, message, errors && { errors });
+  if (status !== 500) return fail(res, status, code, message, errors && { errors });
+  // A bug or an outage: logged here, and reported to monitoring when it is on (docs/MONITORING.md). The visitor
+  // gets the report's id as a reference only when there is a report to find; otherwise nothing is promised.
+  console.error(`[error] ${req.method} ${req.path}:`, err);
+  const reference = reportServerError(err, req);
+  fail(res, status, code, message, reference ? { reference } : {});
 };

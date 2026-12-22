@@ -17,7 +17,8 @@ interface CorsOptions {
 }
 
 /** Response headers a page on another origin may read: which API version answered, and whether it is deprecated. */
-const EXPOSED = ['API-Version', 'Deprecation', 'Sunset', 'Link'];
+// X-Request-Id: the reference of a request, for matching a report to the logs (docs/MONITORING.md).
+const EXPOSED = ['API-Version', 'Deprecation', 'Sunset', 'Link', 'X-Request-Id'];
 
 const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\]):\d{1,5}$/;
 

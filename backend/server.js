@@ -24,6 +24,7 @@ import { sweepRestocks } from './src/services/stockNotifications.ts';
 import { resumeWelcomes } from './src/services/welcome.ts';
 import { ensureAdminAccount } from './src/services/adminAccount.ts';
 import { backfillLastLogins } from './src/services/adminUsers.ts';
+import { flushMonitoring } from './src/services/monitoring.ts';
 
 const PORT = process.env.PORT || 3000;
 
@@ -150,6 +151,8 @@ const stopGracefully = (server, stopEmails) => {
     server.closeAllConnections?.();
     await stopEmails();
     await mongoose.disconnect();
+    // Error reports still queued (docs/MONITORING.md).
+    await flushMonitoring();
     process.exit(0);
   };
   process.once('SIGINT', () => void stop('SIGINT'));

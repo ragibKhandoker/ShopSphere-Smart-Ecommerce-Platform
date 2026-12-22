@@ -5,6 +5,7 @@
 // expired token, and the session ended when the server says it's over.
 import type { ApiError as ApiErrorBody } from '@shopsphere/shared';
 import { accessToken, sessionHint } from '../utils/accessToken.ts';
+import { observeApiFailure } from '../monitoring/apiErrors.ts';
 import { ApiError, isRenewable, isSessionGone, unreachable } from './client.ts';
 import { API_BASE_URL } from '../config/api.ts';
 import { CSRF_HEADER, endSession, refreshAccessToken, sessionEndReason } from './session.ts';
@@ -84,15 +85,22 @@ export async function sendForm<T>(
     }
   }
 
+  // Unexpected failures are reported, with a reference added to the message (monitoring/apiErrors.ts).
   if (!res.isJson) {
-    throw new ApiError(
-      res.status === 413 ? 'The photos are too large to upload together. Try fewer or smaller photos.' : `Request failed (${res.status})`,
-      res.status,
+    throw observeApiFailure(
+      new ApiError(
+        res.status === 413 ? 'The photos are too large to upload together. Try fewer or smaller photos.' : `Request failed (${res.status})`,
+        res.status,
+      ),
+      method,
+      path,
+      // Too large (the host's own 413 page) is an answer the form shows, not a broken reply.
+      res.status === 413,
     );
   }
   if (res.status < 200 || res.status >= 300) {
     const data = res.data as Partial<ApiErrorBody>;
-    throw new ApiError(data.message || `Request failed (${res.status})`, res.status, data);
+    throw observeApiFailure(new ApiError(data.message || `Request failed (${res.status})`, res.status, data), method, path);
   }
   return res.data as T;
 }

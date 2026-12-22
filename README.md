@@ -243,6 +243,16 @@ a service worker built at `npm run build` saves the app's shell, never account d
 customer's **Update now**. Install button on the homepage, in the account menu and the footer (instructions on
 iPhone / iPad). No new dependency or setting. Details, caching rules and how to check it: [docs/PWA.md](docs/PWA.md).
 
+## Error monitoring (Sentry)
+
+Crashes and unexpected failures are reported to Sentry from both sides, once `SENTRY_DSN` (backend) and
+`VITE_SENTRY_DSN` (frontend) are set; without them nothing is sent and nothing changes. A page or part of a page that
+crashes shows a friendly screen with **Try again** and **Go to the homepage** instead of a blank app, and the
+customer gets a reference (the report's id) only when a report was really made. Reports carry the account's id and
+role, never email, name, address, tokens, cookies or form contents; expected answers (wrong input, signed out,
+offline) are never reported. Performance traces for a share of visits, releases per deploy, source maps uploaded
+from CI only. Setup, dashboard and alerts: [docs/MONITORING.md](docs/MONITORING.md).
+
 ## API contracts (shared types)
 
 The request and response types of the API live in `shared/` and are used by both the backend and the frontend, so the

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { sentryVitePlugin } from '@sentry/vite-plugin';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 import { API_PREFIX } from './api-version.mjs';
@@ -41,11 +42,51 @@ const linkPreviews = (apiUrl) => {
   return { name: 'shopsphere-link-previews', configureServer: use, configurePreviewServer: use };
 };
 
+// Error monitoring (docs/MONITORING.md). The release name is baked into the bundle, so reports say which deploy they
+// came from, and is the same name the source maps are uploaded under:
+//   SENTRY_RELEASE, else shopsphere-web@<VITE_APP_VERSION | Vercel's or GitHub's commit | package.json version>.
+const releaseName = (env) => {
+  if (env.SENTRY_RELEASE) return env.SENTRY_RELEASE.trim();
+  const commit = (env.VERCEL_GIT_COMMIT_SHA || env.GITHUB_SHA || '').slice(0, 12);
+  const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+  return `shopsphere-web@${(env.VITE_APP_VERSION || commit || version).trim()}`;
+};
+
+// Source maps go to Sentry from CI builds only (Vercel and GitHub Actions set CI), and only with all three of
+// SENTRY_AUTH_TOKEN, SENTRY_ORG and SENTRY_PROJECT: build-time secrets without the VITE_ prefix, so never in the
+// bundle. The maps are made "hidden" (no sourceMappingURL comment) and deleted after the upload: the live site
+// never serves them. Any other build makes no maps at all.
+const sourceMapUpload = (env, release) => {
+  const ready = Boolean(env.CI && env.CI !== 'false' && env.SENTRY_AUTH_TOKEN && env.SENTRY_ORG && env.SENTRY_PROJECT);
+  if (!ready) return null;
+  return sentryVitePlugin({
+    authToken: env.SENTRY_AUTH_TOKEN,
+    org: env.SENTRY_ORG,
+    project: env.SENTRY_PROJECT,
+    ...(env.SENTRY_URL && { url: env.SENTRY_URL }),
+    release: { name: release, inject: false },
+    sourcemaps: { assets: './dist/**', filesToDeleteAfterUpload: ['./dist/**/*.map'] },
+    telemetry: false,
+  });
+};
+
 export default defineConfig(({ mode }) => {
-  const settings = settingsFrom(loadEnv(mode, import.meta.dirname, ''));
+  const env = { ...process.env, ...loadEnv(mode, import.meta.dirname, '') };
+  const settings = settingsFrom(env);
   const reportUri = settings.reportUri ?? (settings.apiUrl ? null : `${API_PREFIX}/security/csp-report`);
+  const release = releaseName(env);
+  const upload = sourceMapUpload(env, release);
   return {
-    plugins: [react(), pwa(), securityHeaders({ ...settings, reportUri, https: false }), linkPreviews(settings.apiUrl || 'http://localhost:3000')],
+    plugins: [
+      react(),
+      pwa(),
+      securityHeaders({ ...settings, reportUri, https: false }),
+      linkPreviews(settings.apiUrl || 'http://localhost:3000'),
+      // Last, so it sees the final files.
+      upload,
+    ].filter(Boolean),
+    define: { __SENTRY_RELEASE__: JSON.stringify(release) },
+    build: { sourcemap: upload ? 'hidden' : false },
     server: {
       port: 5173,
       // Listen on IPv4 too: on Windows "localhost" resolves to ::1 only, which the

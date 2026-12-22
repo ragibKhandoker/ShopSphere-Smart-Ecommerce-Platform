@@ -6,6 +6,7 @@ import { readApiError } from '../utils/accountValidation.ts';
 import { guestWishlist } from '../utils/guestWishlist.ts';
 import { useAuth } from './AuthContext.jsx';
 import { useShop } from './ShopContext.tsx';
+import { trackStep } from '../monitoring/sentry.ts';
 
 export type WishProduct = Pick<Product, 'id' | 'title' | 'brand' | 'image'>;
 
@@ -151,6 +152,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
         const { count } = had ? await wishlistApi.remove(id) : await wishlistApi.add(id);
         if (owner.current !== who) return;
         setVersion((v) => v + 1);
+        trackStep('wishlist', had ? 'Removed from wishlist' : 'Saved to wishlist', { productId: id });
         notify(had ? `Removed from wishlist: ${title}` : `Saved to wishlist: ${title}`);
         // Something else changed it too (another tab or device). Other presses still on their way explain a difference.
         if (busy.current.size === 1 && count !== idsRef.current.length) setTimeout(load, 0);

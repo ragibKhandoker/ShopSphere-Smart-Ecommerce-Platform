@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import Toast from '../common/Toast.jsx';
 import CookieBanner from '../consent/CookieBanner.tsx';
 import CookiePreferences from '../consent/CookiePreferences.tsx';
+import ErrorBoundary from '../monitoring/ErrorBoundary.tsx';
 import WelcomeModal from '../onboarding/WelcomeModal.tsx';
 import InstallBanner from '../pwa/InstallBanner.tsx';
 import NetworkStatus from '../pwa/NetworkStatus.tsx';
@@ -48,21 +49,31 @@ export default function Layout() {
         </RouteErrorBoundary>
       </main>
       {!isAuthPage && <Footer />}
-      <CartDrawer />
+      {/* Extras the page works without: one that crashes is reported and hidden, never takes the page down
+          (docs/MONITORING.md). */}
+      <ErrorBoundary area="cart drawer" fallback={null}>
+        <CartDrawer />
+      </ErrorBoundary>
       <Toast />
-      <WelcomeModal />
+      <ErrorBoundary area="welcome" fallback={null}>
+        <WelcomeModal />
+      </ErrorBoundary>
       {step !== null && (
-        <Suspense fallback={null}>
-          <SiteTour />
-        </Suspense>
+        <ErrorBoundary area="site tour" fallback={null}>
+          <Suspense fallback={null}>
+            <SiteTour />
+          </Suspense>
+        </ErrorBoundary>
       )}
       {/* On every page, the sign-in pages too: nothing optional runs before the visitor decides. */}
       <CookieBanner />
       <CookiePreferences />
       {/* Installable app (docs/PWA.md): the connection notice and the update offer everywhere, the app offer on the homepage. */}
-      <NetworkStatus />
-      <UpdateBanner />
-      {pathname === '/' && <InstallBanner />}
+      <ErrorBoundary area="app banners" fallback={null}>
+        <NetworkStatus />
+        <UpdateBanner />
+        {pathname === '/' && <InstallBanner />}
+      </ErrorBoundary>
     </div>
   );
 }

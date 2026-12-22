@@ -65,3 +65,9 @@ services:
       # /var/data, set this to true and LOCAL_UPLOAD_DIR=/var/data/uploads/products.
       - key: ENABLE_LOCAL_FALLBACK
         value: "false"
+      # Error monitoring (docs/MONITORING.md): the backend project's Sentry DSN, entered in the dashboard.
+      # Empty: nothing is reported. The release defaults to the deployed commit (RENDER_GIT_COMMIT).
+      - key: SENTRY_DSN
+        sync: false
+      - key: SENTRY_TRACES_SAMPLE_RATE
+        value: "0.1"

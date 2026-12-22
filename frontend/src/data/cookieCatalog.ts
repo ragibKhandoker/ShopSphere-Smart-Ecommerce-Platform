@@ -122,6 +122,14 @@ export const COOKIE_CATEGORIES: CookieCategory[] = [
         party: 'First-party',
       },
       {
+        name: 'Error reports (Sentry)',
+        kind: 'Third-party',
+        purpose:
+          'When something breaks, a report goes to our error monitoring service (Sentry) so we can fix it: what went wrong, the page, your browser, and the last few steps before it (e.g. “added to cart”), with your account’s number and role if you’re signed in. Never your name, email, address, phone, passwords, payment details or what you type. Sets no cookies and stores nothing on your device.',
+        duration: 'Nothing stored on your device',
+        party: 'Third-party',
+      },
+      {
         name: 'Google Sign-In (accounts.google.com)',
         kind: 'Third-party',
         purpose: 'Loaded only on the sign-in and sign-up pages for “Continue with Google”. Google may set its own cookies under its privacy policy.',

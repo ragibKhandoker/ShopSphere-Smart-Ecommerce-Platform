@@ -4,6 +4,7 @@ import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { homepageApi } from '../api/homepageApi.ts';
 import useCartSync from '../hooks/useCartSync.ts';
 import type { CartItem, Product } from '../types/catalog.ts';
+import { trackStep } from '../monitoring/sentry.ts';
 
 type CartProduct = Pick<Product, 'id' | 'title' | 'brand' | 'price' | 'image'>;
 
@@ -111,6 +112,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       // For Trending and For You, with analytics consent only. The price in the cart is only a snapshot:
       // checkout prices every line from the server.
       homepageApi.track(product.id, 'cart');
+      trackStep('cart', 'Added to cart', { productId: product.id, qty });
       notify(`Added to cart: ${product.title}`);
     },
     [notify],
@@ -127,6 +129,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
           ...fresh.filter((p) => !items.some((i) => i.id === p.id)).map(({ id, title, brand, price, image }) => ({ id, title, brand, price, image, qty: 1, addedAt: new Date().toISOString() })),
         ]);
         for (const p of fresh) homepageApi.track(p.id, 'cart');
+        trackStep('cart', 'Added several items to cart', { count: fresh.length });
       }
       const plural = (n: number) => `${n} item${n === 1 ? '' : 's'}`;
       notify(
