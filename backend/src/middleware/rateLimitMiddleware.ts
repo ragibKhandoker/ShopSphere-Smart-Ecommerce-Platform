@@ -494,3 +494,22 @@ export const databaseRestoreLimiter = limiter('DATABASE_RESTORE_RATE_LIMIT', 5, 
 
 /** Backup downloads: 20 per hour. */
 export const backupDownloadLimiter = limiter('BACKUP_DOWNLOAD_RATE_LIMIT', 20, 'Too many backup downloads in a short time. Please wait a while.', { ...byAccount, windowMs: 60 * 60_000 });
+
+// ---------- Shopping assistant and Help Center (docs/AI_TOOL_BASED_ANSWERS.md) ----------
+
+/** Signed in: per account; guests: per IP network (after optionalAuth). */
+const byAccountOrIp = {
+  keyGenerator: (req: Request) => {
+    const user = (req as Request & { user?: { id: string } }).user;
+    return user ? `user:${user.id}` : `ip:${ipKeyGenerator(req.ip ?? '', 56)}`;
+  },
+};
+
+/** POST /api/v1/assistant/messages: 30 questions per account (or guest network) per 15 minutes. Each one calls the AI. */
+export const assistantMessageLimiter = limiter('ASSISTANT_RATE_LIMIT', 30, 'You’ve asked a lot of questions in a short time. Please wait a few minutes and try again.', byAccountOrIp);
+
+/** Reading and deleting assistant conversations: 300 per account (or guest network) per 15 minutes. */
+export const assistantReadLimiter = limiter('ASSISTANT_READ_RATE_LIMIT', 300, 'Too many requests. Please wait a few minutes.', byAccountOrIp);
+
+/** Writing, publishing and deleting Help Center articles: 120 per admin per 15 minutes. */
+export const helpArticleWriteLimiter = limiter('HELP_ARTICLE_WRITE_RATE_LIMIT', 120, 'Too many article changes in a short time. Please wait a few minutes.', byAccount);

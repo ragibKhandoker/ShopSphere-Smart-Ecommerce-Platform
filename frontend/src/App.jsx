@@ -82,6 +82,11 @@ const SellerPerformanceAnalytics = lazy(() => import('./pages/seller/SellerPerfo
 const SellerProductDiscovery = lazy(() => import('./pages/seller/SellerProductDiscovery.tsx'));
 const AdminProductAnalyticsPage = lazy(() => import('./pages/admin/AdminProductAnalyticsPage.tsx'));
 const HowItWorksPage = lazy(() => import('./pages/HowItWorksPage.tsx'));
+const HelpCenterPage = lazy(() => import('./pages/HelpCenterPage.tsx'));
+const HelpArticlePage = lazy(() => import('./pages/HelpArticlePage.tsx'));
+const AdminHelpArticlesPage = lazy(() => import('./pages/admin/AdminHelpArticlesPage.tsx'));
+const AdminHelpArticleFormPage = lazy(() => import('./pages/admin/AdminHelpArticleFormPage.tsx'));
+const AdminAssistantAnalyticsPage = lazy(() => import('./pages/admin/AdminAssistantAnalyticsPage.tsx'));
 const GuidePage = lazy(() => import('./pages/GuidePage.tsx'));
 const CookiePolicyPage = lazy(() => import('./pages/CookiePolicyPage.tsx'));
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage.tsx'));
@@ -131,6 +136,8 @@ export default function App() {
           <Route path="how-it-works" element={<HowItWorksPage />} />
           <Route path="how-it-works/customer" element={<GuidePage key="customer" type="customer" />} />
           <Route path="how-it-works/seller" element={<GuidePage key="seller" type="seller" />} />
+          <Route path="help" element={<HelpCenterPage />} />
+          <Route path="help/:slug" element={<HelpArticlePage />} />
           <Route path="cookie-policy" element={<CookiePolicyPage />} />
           <Route path="privacy-policy" element={<PrivacyPolicyPage />} />
           <Route path="account-closed" element={<AccountClosedPage />} />
@@ -188,6 +195,10 @@ export default function App() {
                 <Route path="admin/users/:id" element={<AdminUserDetailsPage />} />
                 <Route path="admin/sellers" element={<AdminSellersPage />} />
                 <Route path="admin/questions" element={<AdminQuestionsPage />} />
+                <Route path="admin/help-articles" element={<AdminHelpArticlesPage />} />
+                <Route path="admin/help-articles/new" element={<AdminHelpArticleFormPage />} />
+                <Route path="admin/help-articles/:id/edit" element={<AdminHelpArticleFormPage />} />
+                <Route path="admin/assistant" element={<AdminAssistantAnalyticsPage />} />
                 <Route path="admin/campaigns" element={<AdminCampaignsPage />} />
                 <Route path="admin/campaigns/new" element={<AdminCampaignFormPage />} />
                 <Route path="admin/campaigns/:id" element={<AdminCampaignDetailsPage />} />

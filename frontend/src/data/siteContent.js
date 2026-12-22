@@ -45,10 +45,10 @@ export const footerColumns = [
     title: 'Customer Care',
     links: [
       { label: 'How It Works', to: '/how-it-works' },
-      { label: 'Help Center', to: '#' },
-      { label: 'Track Your Order', to: '#' },
-      { label: 'Returns & Refunds', to: '#' },
-      { label: 'Shipping Information', to: '#' },
+      { label: 'Help Center', to: '/help' },
+      { label: 'Track Your Order', to: '/help/tracking-your-order' },
+      { label: 'Returns & Refunds', to: '/help/how-returns-work' },
+      { label: 'Shipping Information', to: '/help/delivery-fees-and-times' },
     ],
   },
   {

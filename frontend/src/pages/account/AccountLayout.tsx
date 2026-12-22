@@ -1,5 +1,7 @@
 import {
   BadgeCheck,
+  Bot,
+  LifeBuoy,
   TrendingUp,
   Telescope,
   BarChart3,
@@ -110,6 +112,8 @@ const ADMIN_GROUP: { title: string; items: NavItem[] } = {
     { to: '/admin/users', label: 'Users', icon: Users },
     { to: '/admin/sellers', label: 'Sellers', icon: UserCheck },
     { to: '/admin/questions', label: 'Product Q&A', icon: MessagesSquare },
+    { to: '/admin/help-articles', label: 'Help articles', icon: LifeBuoy },
+    { to: '/admin/assistant', label: 'AI assistant', icon: Bot },
     { to: '/admin/campaigns', label: 'Flash sales', icon: Zap },
     { to: '/admin/coupons', label: 'Coupons', icon: TicketPercent },
     { to: '/admin/referrals', label: 'Referrals', icon: Gift },

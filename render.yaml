@@ -82,6 +82,9 @@ services:
       # database needs the same key, and a copy must be kept outside Render, or the encrypted data is lost.
       - key: DATA_ENCRYPTION_KEY
         sync: false
+      # Shopping assistant (docs/AI_TOOL_BASED_ANSWERS.md): the Claude API key, entered by hand.
+      - key: ANTHROPIC_API_KEY
+        sync: false
       - key: BACKUP_DESTINATION
         value: cloudinary
       # Restores from the admin page are off in production until this is set to "true" on purpose.

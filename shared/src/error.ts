@@ -163,6 +163,13 @@ type MessageCode =
   | 'MESSAGE_NO_RECIPIENTS' // 422: nobody in the audience can receive it
   | 'MESSAGE_CONFIRM_REQUIRED'; // 400: sending needs { confirm: true }
 
+/** The shopping assistant and the Help Center (docs/AI_TOOL_BASED_ANSWERS.md). */
+type AssistantCode =
+  | 'ASSISTANT_UNAVAILABLE' // 503: turned off, no AI credentials, or the AI service didn't answer in time
+  | 'CONVERSATION_NOT_FOUND' // 404: also someone else's conversation
+  | 'HELP_ARTICLE_NOT_FOUND' // 404: also a draft, for everyone but admins
+  | 'HELP_SLUG_TAKEN'; // 409: another article has this slug
+
 /** Database maintenance (docs/DATABASE_MAINTENANCE.md). */
 type MaintenanceCode =
   | 'BACKUP_NOT_FOUND' // 404
@@ -195,7 +202,8 @@ export type ApiErrorCode =
   | ReferralCode
   | PushCode
   | MessageCode
-  | MaintenanceCode;
+  | MaintenanceCode
+  | AssistantCode;
 
 /** Facts that come with certain codes. */
 export interface ApiErrorDetails {

@@ -29,6 +29,8 @@ import { startMaintenanceScheduler } from './src/services/maintenance/scheduler.
 import { maintenanceConfig } from './src/config/databaseMaintenance.ts';
 import { assertDataEncryptionReady } from './src/services/dataEncryption.ts';
 import { checkStoredEncryption } from './src/services/dataEncryptionStatus.ts';
+import { addStarterHelpArticles } from './src/services/help/starterArticles.ts';
+import { assistantConfig } from './src/config/assistant.ts';
 
 const PORT = process.env.PORT || 3000;
 
@@ -77,6 +79,12 @@ const start = async () => {
       if (seeded.length) console.log(`🌱 Empty database: added demo ${seeded.join(', ')}`);
     }
 
+    // The Help Center's first articles, each added once (docs/AI_TOOL_BASED_ANSWERS.md). Admins can change or delete them.
+    if (process.env.HELP_STARTER_ARTICLES !== 'false') {
+      const articles = await addStarterHelpArticles();
+      if (articles) console.log(`📚 Added ${articles} starter Help Center articles`);
+    }
+
     // Products from before categories had ids: link them to their category (by its slug).
     const linked = await linkProductsToCategories();
     if (linked) console.log(`🔗 Linked ${linked} products to their categories`);
@@ -114,6 +122,8 @@ const start = async () => {
       console.log(` ➜  Live:        ws://localhost:${PORT}/socket.io`);
       console.log(` ➜  Database:    ✅ MongoDB Atlas (${conn.connection.name})`);
       console.log(` ➜  Encryption:  AES-256-GCM for personal data (key id ${encryption.keyId})`);
+      const assistant = assistantConfig();
+      console.log(` ➜  Assistant:   ${assistant.enabled ? `on (${assistant.model}${process.env.ANTHROPIC_API_KEY ? '' : ', no ANTHROPIC_API_KEY: using the ant auth login sign-in if there is one'})` : 'off (ASSISTANT_ENABLED=false)'}`);
       console.log('======================================================\n');
       // Sign-up codes go out by email: say right away if SMTP isn't usable.
       verifyMailer();

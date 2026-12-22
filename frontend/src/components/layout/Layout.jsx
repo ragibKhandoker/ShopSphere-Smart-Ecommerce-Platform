@@ -18,6 +18,8 @@ import TopBar from './TopBar.jsx';
 
 // The tour and driver.js are loaded when a tour starts.
 const SiteTour = lazy(() => import('../onboarding/SiteTour.tsx'));
+// The shopping assistant's chat (docs/AI_TOOL_BASED_ANSWERS.md), loaded after the page.
+const AssistantWidget = lazy(() => import('../assistant/AssistantWidget.tsx'));
 
 // Sign-in / register pages show no store header or footer: the card carries the logo and a way back.
 const AUTH_PATHS = ['/login', '/register', '/forgot-password', '/restore-account'];
@@ -55,6 +57,13 @@ export default function Layout() {
         <CartDrawer />
       </ErrorBoundary>
       <Toast />
+      {!isAuthPage && (
+        <ErrorBoundary area="shopping assistant" fallback={null}>
+          <Suspense fallback={null}>
+            <AssistantWidget />
+          </Suspense>
+        </ErrorBoundary>
+      )}
       <ErrorBoundary area="welcome" fallback={null}>
         <WelcomeModal />
       </ErrorBoundary>

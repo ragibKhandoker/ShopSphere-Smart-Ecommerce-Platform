@@ -44,3 +44,5 @@ export type * from './stockNotification.ts';
 export type * from './inventoryAlert.ts';
 export type * from './customerAlert.ts';
 export type * from './databaseMaintenance.ts';
+export type * from './help.ts';
+export type * from './assistant.ts';

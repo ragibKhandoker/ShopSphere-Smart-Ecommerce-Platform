@@ -25,6 +25,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.24.0",
     "@sentry/node": "^11.29.0",
     "bcrypt": "^6.0.0",
     "cloudinary": "^2.11.0",

@@ -71,6 +71,9 @@ export type AuditAction =
   | 'message.cancelled'
   | 'message.sent'
   | 'message.retried'
+  | 'help_article.created'
+  | 'help_article.updated'
+  | 'help_article.deleted'
   // Database maintenance (docs/DATABASE_MAINTENANCE.md)
   | 'database.backup_created'
   | 'database.backup_verified'

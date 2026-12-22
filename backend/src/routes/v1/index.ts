@@ -4,7 +4,10 @@ import { campaignPricesMiddleware } from '../../services/campaignPricing.ts';
 import accountRoutes from '../accountRoutes.ts';
 import adminCampaignRoutes from '../adminCampaignRoutes.ts';
 import adminDatabaseRoutes from '../adminDatabaseRoutes.ts';
+import adminAssistantRoutes from '../adminAssistantRoutes.ts';
+import adminHelpRoutes from '../adminHelpRoutes.ts';
 import adminQuestionRoutes from '../adminQuestionRoutes.ts';
+import assistantRoutes from '../assistantRoutes.ts';
 import adminRoutes from '../adminRoutes.ts';
 import auditLogRoutes from '../auditLogRoutes.ts';
 import authRoutes from '../authRoutes.js';
@@ -17,6 +20,7 @@ import chatRoutes from '../chatRoutes.ts';
 import consentRoutes from '../consentRoutes.ts';
 import couponRoutes from '../couponRoutes.ts';
 import guideRoutes from '../guideRoutes.ts';
+import helpRoutes from '../helpRoutes.ts';
 import homepageRoutes from '../homepageRoutes.ts';
 import messageRoutes from '../messageRoutes.ts';
 import newsletterRoutes from '../newsletterRoutes.js';
@@ -68,6 +72,11 @@ export const V1_MOUNTS: [string, Router][] = [
   ['/admin/campaigns', adminCampaignRoutes],
   // Database maintenance (docs/DATABASE_MAINTENANCE.md).
   ['/admin/database', adminDatabaseRoutes],
+  // Shopping assistant and Help Center (docs/AI_TOOL_BASED_ANSWERS.md).
+  ['/admin/help-articles', adminHelpRoutes],
+  ['/admin/assistant', adminAssistantRoutes],
+  ['/assistant', assistantRoutes],
+  ['/help', helpRoutes],
   ['/campaigns', campaignRoutes],
   ['/cart', cartRoutes],
   ['/admin', adminRoutes],
@@ -90,7 +99,7 @@ export const V1_MOUNTS: [string, Router][] = [
 ];
 
 // Product replies for customers show campaign prices from a price list kept for a few seconds (docs/CAMPAIGNS.md).
-const PRICED = ['/products', '/search', '/categories', '/brands', '/stores', '/homepage', '/recommendations', '/wishlist', '/campaigns', '/cart'];
+const PRICED = ['/products', '/search', '/categories', '/brands', '/stores', '/homepage', '/recommendations', '/wishlist', '/campaigns', '/cart', '/assistant'];
 
 const v1 = express.Router();
 

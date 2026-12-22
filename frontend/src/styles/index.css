@@ -49,4 +49,6 @@
 @import './pwa.css';
 @import './monitoring.css';
 @import './database-maintenance.css';
+@import './assistant.css';
+@import './help.css';
 @import './responsive.css';
