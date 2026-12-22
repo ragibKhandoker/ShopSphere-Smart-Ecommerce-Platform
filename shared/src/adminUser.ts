@@ -1,4 +1,4 @@
-// /api/admin/users: every account, for admins (docs/USER_MANAGEMENT.md).
+// /api/v1/admin/users: every account, for admins (docs/USER_MANAGEMENT.md).
 import type { ApiOk, IsoDate, PaginatedResponse } from './common.ts';
 import type { SellerStatus, UserRole } from './user.ts';
 
@@ -11,7 +11,7 @@ export type LastLoginFilter = 'all' | 'recent' | 'inactive7' | 'inactive30' | 'n
 export type AdminUserSortBy = 'name' | 'createdAt' | 'lastLoginAt' | 'id';
 export type AdminUserSortOrder = 'asc' | 'desc';
 
-/** GET /api/admin/users */
+/** GET /api/v1/admin/users */
 export interface AdminUserQuery {
   /** Name, email, phone or user id (the whole id, or its last characters). */
   search?: string;
@@ -98,7 +98,7 @@ export interface AdminUserDetail extends AdminUser {
 }
 export type AdminUserResponse = ApiOk<{ user: AdminUserDetail }>;
 
-/** PATCH /api/admin/users/:id/block */
+/** PATCH /api/v1/admin/users/:id/block */
 export interface BlockUserBody {
   /** Optional, at most 300 characters. Only admins see it. */
   reason?: string;

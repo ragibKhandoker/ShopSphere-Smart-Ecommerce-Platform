@@ -14,11 +14,11 @@ All endpoints are public, like the products themselves. `:productId` must be an 
 
 | Method and path | What it returns |
 | --- | --- |
-| `GET /api/recommendations/:productId?limit=12` | All three sections in one reply. A product appears in **one section only** and never in its own recommendations. The product page uses this one. |
-| `GET /api/recommendations/:productId/frequently-bought-together` | `{ product, items, basis }` |
-| `GET /api/recommendations/:productId/similar?limit=8` | `{ items }` |
-| `GET /api/recommendations/:productId/customers-also-bought?limit=8` | `{ items }` |
-| `POST /api/recommendations/cart-check` `{ productIds: [...] }` (1 to 10) | The products as they are now, with price and stock from the database, and whether each can be ordered |
+| `GET /api/v1/recommendations/:productId?limit=12` | All three sections in one reply. A product appears in **one section only** and never in its own recommendations. The product page uses this one. |
+| `GET /api/v1/recommendations/:productId/frequently-bought-together` | `{ product, items, basis }` |
+| `GET /api/v1/recommendations/:productId/similar?limit=8` | `{ items }` |
+| `GET /api/v1/recommendations/:productId/customers-also-bought?limit=8` | `{ items }` |
+| `POST /api/v1/recommendations/cart-check` `{ productIds: [...] }` (1 to 10) | The products as they are now, with price and stock from the database, and whether each can be ordered |
 
 The GET endpoints send `Cache-Control: public, max-age=60`, and `cart-check` sends `no-store`.
 

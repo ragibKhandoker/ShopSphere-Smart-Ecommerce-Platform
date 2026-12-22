@@ -127,13 +127,13 @@ beforeEach(async () => {
 // ---------- Helpers ----------
 
 const signIn = async (email: string) => {
-  const res = await request(app).post('/api/auth/login').send({ email, password: PASSWORD });
+  const res = await request(app).post('/api/v1/auth/login').send({ email, password: PASSWORD });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   return res.body.data.accessToken as string;
 };
 const as = (token: string) => ({
-  get: (path: string) => request(app).get(`/api${path}`).set('Authorization', `Bearer ${token}`),
-  post: (path: string, body: object = {}) => request(app).post(`/api${path}`).set('Authorization', `Bearer ${token}`).send(body),
+  get: (path: string) => request(app).get(`/api/v1${path}`).set('Authorization', `Bearer ${token}`),
+  post: (path: string, body: object = {}) => request(app).post(`/api/v1${path}`).set('Authorization', `Bearer ${token}`).send(body),
 });
 const binary = (res: request.Response, cb: (err: Error | null, body: Buffer) => void) => {
   const chunks: Buffer[] = [];
@@ -281,7 +281,7 @@ describe('data export', () => {
     refused(await download(other, new mongoose.Types.ObjectId().toString()), 404, 'NOT_FOUND');
     assert.equal((await as(other).get('/account/data-export/history')).body.exports.length, 0);
     // Not signed in at all.
-    assert.equal((await request(app).get(`/api/account/data-export/download/${id}`)).status, 401);
+    assert.equal((await request(app).get(`/api/v1/account/data-export/download/${id}`)).status, 401);
   });
 
   it('is not served before it is ready, and is deleted when it expires', async () => {
@@ -365,9 +365,9 @@ describe('closing an account: the checks', () => {
 
   it('needs an emailed code with two-step sign-in on', async () => {
     await User.updateOne({ _id: ids.alice }, { $set: { twoFactorEnabled: true, twoFactorMethod: 'email' } });
-    const login = await request(app).post('/api/auth/login').send({ email: 'alice@example.com', password: PASSWORD });
+    const login = await request(app).post('/api/v1/auth/login').send({ email: 'alice@example.com', password: PASSWORD });
     const code1 = CODE.exec(outbox.at(-1)!.text)![1];
-    const verified = await request(app).post('/api/auth/two-factor/verify').send({ challengeToken: login.body.data.challenge.challengeToken, code: code1 });
+    const verified = await request(app).post('/api/v1/auth/two-factor/verify').send({ challengeToken: login.body.data.challenge.challengeToken, code: code1 });
     const token = verified.body.data.accessToken as string;
 
     refused(await close(token), 400, 'VALIDATION_ERROR');
@@ -384,7 +384,7 @@ describe('closing an account: the checks', () => {
   it('asks a Google-only account for an emailed code instead of a password', async () => {
     await User.collection.updateOne({ _id: ids.alice }, { $unset: { password: '' }, $set: { googleId: 'g-123' } });
     googleProfile = { sub: 'g-123', email: 'alice@example.com', email_verified: true, name: 'Alice Rahman' };
-    const google = await request(app).post('/api/auth/google').send({ credential: 'x' });
+    const google = await request(app).post('/api/v1/auth/google').send({ credential: 'x' });
     assert.equal(google.status, 200, JSON.stringify(google.body));
     const token = google.body.data.accessToken as string;
     const check = (await as(token).get('/account/closure/dependencies')).body;
@@ -420,18 +420,18 @@ describe('closing an account: the grace period', () => {
 
   it('refuses sign-in with a token that cancels the deletion', async () => {
     await close(await signIn('alice@example.com'));
-    const login = await request(app).post('/api/auth/login').send({ email: 'alice@example.com', password: PASSWORD });
+    const login = await request(app).post('/api/v1/auth/login').send({ email: 'alice@example.com', password: PASSWORD });
     refused(login, 403, 'ACCOUNT_PENDING_DELETION');
     assert.equal(login.headers['set-cookie'], undefined);
     const info = login.body.pendingDeletion;
     assert.match(info.email, /^al\*\*\*@example\.com$/);
     assert.equal(info.restoreToken.length, 43);
 
-    refused(await request(app).post('/api/account/closure/cancel').send({ restoreToken: 'x'.repeat(43) }), 400, 'RESTORE_TOKEN_INVALID');
-    const cancel = await request(app).post('/api/account/closure/cancel').send({ restoreToken: info.restoreToken });
+    refused(await request(app).post('/api/v1/account/closure/cancel').send({ restoreToken: 'x'.repeat(43) }), 400, 'RESTORE_TOKEN_INVALID');
+    const cancel = await request(app).post('/api/v1/account/closure/cancel').send({ restoreToken: info.restoreToken });
     assert.equal(cancel.status, 200, JSON.stringify(cancel.body));
     // Once only.
-    refused(await request(app).post('/api/account/closure/cancel').send({ restoreToken: info.restoreToken }), 400, 'RESTORE_TOKEN_INVALID');
+    refused(await request(app).post('/api/v1/account/closure/cancel').send({ restoreToken: info.restoreToken }), 400, 'RESTORE_TOKEN_INVALID');
 
     assert.equal((await User.findById(ids.alice).lean())!.deletionScheduledAt, null);
     const request_ = (await AccountDeletion.findOne().lean())!;
@@ -443,7 +443,7 @@ describe('closing an account: the grace period', () => {
 
   it('a wrong password never gets a restore token', async () => {
     await close(await signIn('alice@example.com'));
-    const login = await request(app).post('/api/auth/login').send({ email: 'alice@example.com', password: 'Wrong1234' });
+    const login = await request(app).post('/api/v1/auth/login').send({ email: 'alice@example.com', password: 'Wrong1234' });
     refused(login, 401, 'INVALID_CREDENTIALS');
     assert.equal(login.body.pendingDeletion, undefined);
   });
@@ -452,8 +452,8 @@ describe('closing an account: the grace period', () => {
     const product = await Product.collection.insertOne({ title: 'Phone case', slug: 'phone-case', price: 300, stock: 4, seller: ids.dipu, status: 'active', isActive: true, images: [] });
     await close(await signIn('dipu@example.com'));
     assert.equal((await Product.findById(product.insertedId).lean())!.status, 'draft');
-    const login = await request(app).post('/api/auth/login').send({ email: 'dipu@example.com', password: PASSWORD });
-    await request(app).post('/api/account/closure/cancel').send({ restoreToken: login.body.pendingDeletion.restoreToken });
+    const login = await request(app).post('/api/v1/auth/login').send({ email: 'dipu@example.com', password: PASSWORD });
+    await request(app).post('/api/v1/account/closure/cancel').send({ restoreToken: login.body.pendingDeletion.restoreToken });
     assert.equal((await Product.findById(product.insertedId).lean())!.status, 'active');
   });
 
@@ -528,7 +528,7 @@ describe('the deletion job', () => {
     const adminToken = await signIn('admin@example.com');
     const users = (await as(adminToken).get('/admin/users')).body.users.map((u: { name: string }) => u.name);
     assert.ok(!users.includes('Deleted user'));
-    refused(await request(app).post('/api/auth/login').send({ email: 'alice@example.com', password: PASSWORD }), 401, 'INVALID_CREDENTIALS');
+    refused(await request(app).post('/api/v1/auth/login').send({ email: 'alice@example.com', password: PASSWORD }), 401, 'INVALID_CREDENTIALS');
   });
 
   it('is idempotent: running again changes nothing', async () => {
@@ -586,7 +586,7 @@ describe('the deletion job', () => {
     // The account is half deleted: no token is handed out.
     const user = (await User.findById(ids.alice).lean())!;
     assert.ok(user.deletionScheduledAt);
-    const login = await request(app).post('/api/auth/login').send({ email: 'alice@example.com', password: PASSWORD });
+    const login = await request(app).post('/api/v1/auth/login').send({ email: 'alice@example.com', password: PASSWORD });
     refused(login, 403, 'ACCOUNT_PENDING_DELETION');
     assert.equal(login.body.pendingDeletion.restoreToken, '');
   });
@@ -599,7 +599,7 @@ describe('the deletion job', () => {
     assert.equal((await Product.findById(product.insertedId).lean())!.status, 'archived');
     const seller = (await User.findById(ids.dipu).lean())!;
     assert.equal(seller.seller, undefined);
-    assert.equal((await request(app).get('/api/stores/dipu-gadgets')).status, 404);
+    assert.equal((await request(app).get('/api/v1/stores/dipu-gadgets')).status, 404);
   });
 
   it('deletes right away with a grace period of 0', async () => {
@@ -617,8 +617,8 @@ describe('admin account deletions', () => {
   it('lists, counts and shows requests without personal data', async () => {
     await close(await signIn('alice@example.com'));
     await close(await signIn('bilal@example.com'));
-    const login = await request(app).post('/api/auth/login').send({ email: 'bilal@example.com', password: PASSWORD });
-    await request(app).post('/api/account/closure/cancel').send({ restoreToken: login.body.pendingDeletion.restoreToken });
+    const login = await request(app).post('/api/v1/auth/login').send({ email: 'bilal@example.com', password: PASSWORD });
+    await request(app).post('/api/v1/account/closure/cancel').send({ restoreToken: login.body.pendingDeletion.restoreToken });
     const adminToken = await signIn('admin@example.com');
 
     const stats = (await as(adminToken).get('/admin/account-deletions/stats')).body.stats;
@@ -637,6 +637,6 @@ describe('admin account deletions', () => {
     const token = await signIn('alice@example.com');
     refused(await as(token).get('/admin/account-deletions'), 403, 'FORBIDDEN');
     refused(await as(token).post(`/admin/account-deletions/${new mongoose.Types.ObjectId()}/retry`), 403, 'FORBIDDEN');
-    assert.equal((await request(app).get('/api/admin/account-deletions/stats')).status, 401);
+    assert.equal((await request(app).get('/api/v1/admin/account-deletions/stats')).status, 401);
   });
 });

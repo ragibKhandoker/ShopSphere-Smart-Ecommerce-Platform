@@ -21,7 +21,7 @@ Clicking or tapping a suggestion opens the product.
 
 ## API
 
-`GET /api/products/search-suggestions`: public, no sign-in.
+`GET /api/v1/products/search-suggestions`: public, no sign-in.
 
 | Query | |
 | --- | --- |
@@ -80,13 +80,13 @@ Up to 10 terms, from real searches of accounts and guests. Nothing is made up: a
 
 | Method | Endpoint | |
 | --- | --- | --- |
-| GET | `/api/search/recent` | 🔒 Own searches |
-| POST | `/api/search/recent` | 🔒 `{ keyword }`: saves it, and counts it |
-| POST | `/api/search/recent/merge` | 🔒 `{ keywords }`, newest first: searches made before signing in. Not counted again |
-| DELETE | `/api/search/recent/:id` | 🔒 Removes one. Also fine when it isn't there |
-| DELETE | `/api/search/recent/clear` | 🔒 Removes all |
-| POST | `/api/search/events` | `{ keyword }`: counts a guest's search. Needs `X-Requested-With: XMLHttpRequest` |
-| GET | `/api/search/popular` | `limit` 1 to 10, default 8 |
+| GET | `/api/v1/search/recent` | 🔒 Own searches |
+| POST | `/api/v1/search/recent` | 🔒 `{ keyword }`: saves it, and counts it |
+| POST | `/api/v1/search/recent/merge` | 🔒 `{ keywords }`, newest first: searches made before signing in. Not counted again |
+| DELETE | `/api/v1/search/recent/:id` | 🔒 Removes one. Also fine when it isn't there |
+| DELETE | `/api/v1/search/recent/clear` | 🔒 Removes all |
+| POST | `/api/v1/search/events` | `{ keyword }`: counts a guest's search. Needs `X-Requested-With: XMLHttpRequest` |
+| GET | `/api/v1/search/popular` | `limit` 1 to 10, default 8 |
 
 Every `/recent` call answers with the whole list: `{ success, searches: [{ id, keyword, searchedAt }] }`. The account
 always comes from the access token. Limits per 15 minutes: 300 `/recent` calls per account
@@ -104,7 +104,7 @@ Created with their indexes on the first start; there is nothing to migrate.
 
 ## What matches
 
-`productSearch` in `backend/src/services/productListing.ts` is used by both the suggestions and `/api/products`, so
+`productSearch` in `backend/src/services/productListing.ts` is used by both the suggestions and `/api/v1/products`, so
 the list and the results page agree. A product matches when
 
 - the whole text is anywhere in its name, brand or category (or sub-category) name, or starts a word of a tag; or

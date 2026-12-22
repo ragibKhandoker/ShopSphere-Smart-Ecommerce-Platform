@@ -31,7 +31,7 @@ interface Session {
   id: string;
   token: string;
 }
-const signInAgain = async (email: string) => (await request(app).post('/api/auth/login').send({ email, password: PASSWORD })).body.data.accessToken as string;
+const signInAgain = async (email: string) => (await request(app).post('/api/v1/auth/login').send({ email, password: PASSWORD })).body.data.accessToken as string;
 const account = async (email: string, extra: object = {}): Promise<Session> => {
   const user = await User.create({ name: 'Rahim Ahmed', email, password: PASSWORD, isEmailVerified: true, ...extra });
   return { id: user.id, token: await signInAgain(email) };
@@ -42,7 +42,7 @@ let seller: Session;
 let admin: Session;
 
 const call = (method: 'get' | 'patch' | 'post', path: string, who: Session | null, body?: object) => {
-  const req = request(app)[method](`/api/guide/progress/${path}`);
+  const req = request(app)[method](`/api/v1/guide/progress/${path}`);
   if (who) req.set('Authorization', `Bearer ${who.token}`);
   return body ? req.send(body) : req;
 };

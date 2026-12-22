@@ -47,7 +47,7 @@ lines, and clears the caches.
 - **Safe after a restart:** it runs right away when it starts and catches up on everything that is due. Prices
   were already right in the meantime, because they don't depend on it.
 - **External cron (optional):** set `CAMPAIGN_CRON_SECRET` (24+ characters) and call
-  `POST /api/campaigns/schedule/run` with `Authorization: Bearer <secret>`. Set `CAMPAIGN_SCHEDULER=off` to turn
+  `POST /api/v1/campaigns/schedule/run` with `Authorization: Bearer <secret>`. Set `CAMPAIGN_SCHEDULER=off` to turn
   off the built-in timer, for example on serverless hosting.
 
 ## Pricing
@@ -115,11 +115,11 @@ the pages use to keep their countdowns on the server's clock.
 
 | Request | Returns |
 | --- | --- |
-| `GET /api/campaigns` | `{ active: PublicCampaign[], upcoming: PublicCampaign[], serverTime }` |
-| `GET /api/campaigns/active`, `/upcoming` | One of the two lists |
-| `GET /api/campaigns/:slug` | `{ campaign }` (404 `CAMPAIGN_NOT_FOUND` for drafts, ended or cancelled ones) |
-| `GET /api/campaigns/:slug/products?category=&search=&sort=discount\|price_asc\|price_desc\|ending_stock\|newest&page=&limit=` | `{ products: [{ product, campaignPrice, regularPrice, discount, allocated, remaining, soldOut, maxPerCustomer }], total, pages, categories }` |
-| `POST /api/cart/prices` `{ items: [{ productId, quantity }] }` | `{ prices: [{ productId, price, regularPrice, campaign, campaignAllowance, stock, lowStock, status, priceDrop }] }`. With a token, `campaignAllowance` takes the customer's earlier purchases into account |
+| `GET /api/v1/campaigns` | `{ active: PublicCampaign[], upcoming: PublicCampaign[], serverTime }` |
+| `GET /api/v1/campaigns/active`, `/upcoming` | One of the two lists |
+| `GET /api/v1/campaigns/:slug` | `{ campaign }` (404 `CAMPAIGN_NOT_FOUND` for drafts, ended or cancelled ones) |
+| `GET /api/v1/campaigns/:slug/products?category=&search=&sort=discount\|price_asc\|price_desc\|ending_stock\|newest&page=&limit=` | `{ products: [{ product, campaignPrice, regularPrice, discount, allocated, remaining, soldOut, maxPerCustomer }], total, pages, categories }` |
+| `POST /api/v1/cart/prices` `{ items: [{ productId, quantity }] }` | `{ prices: [{ productId, price, regularPrice, campaign, campaignAllowance, stock, lowStock, status, priceDrop }] }`. With a token, `campaignAllowance` takes the customer's earlier purchases into account |
 
 ```json
 {
@@ -138,14 +138,14 @@ the pages use to keep their countdowns on the server's clock.
 
 | Request | Notes |
 | --- | --- |
-| `GET /api/admin/campaigns?status=&type=&search=&page=&limit=` | `{ campaigns, summary, total, pages }`. `summary` has the six figures for the cards |
-| `POST /api/admin/campaigns` | Create (201) |
-| `GET /api/admin/campaigns/:id` | Details with products, sales figures and history |
-| `PUT /api/admin/campaigns/:id` | Edit (send `updatedAt`) |
-| `PATCH /api/admin/campaigns/:id/pause` / `resume` / `cancel` | Optional `{ note }` |
-| `DELETE /api/admin/campaigns/:id` | Drafts, or cancelled with no orders |
-| `PUT /api/admin/campaigns/:id/banner` | multipart `image` (JPG/PNG/WEBP, 5 MB) |
-| `GET /api/admin/campaigns/product-options?search=&category=&startAt=&endAt=&exclude=&page=` | Product picker. `busyIn` names an overlapping campaign |
+| `GET /api/v1/admin/campaigns?status=&type=&search=&page=&limit=` | `{ campaigns, summary, total, pages }`. `summary` has the six figures for the cards |
+| `POST /api/v1/admin/campaigns` | Create (201) |
+| `GET /api/v1/admin/campaigns/:id` | Details with products, sales figures and history |
+| `PUT /api/v1/admin/campaigns/:id` | Edit (send `updatedAt`) |
+| `PATCH /api/v1/admin/campaigns/:id/pause` / `resume` / `cancel` | Optional `{ note }` |
+| `DELETE /api/v1/admin/campaigns/:id` | Drafts, or cancelled with no orders |
+| `PUT /api/v1/admin/campaigns/:id/banner` | multipart `image` (JPG/PNG/WEBP, 5 MB) |
+| `GET /api/v1/admin/campaigns/product-options?search=&category=&startAt=&endAt=&exclude=&page=` | Product picker. `busyIn` names an overlapping campaign |
 
 Create / edit body:
 
@@ -208,7 +208,7 @@ deleted`).
   filter and sort, stock bars, add to cart).
 - **Product page:** a sale box with the countdown, the stock left and the limit per customer. Product cards
   show a "Flash Sale" label and "N left at this price".
-- **Checkout:** asks `POST /api/cart/prices` whenever the cart changes. It updates the prices, says what changed
+- **Checkout:** asks `POST /api/v1/cart/prices` whenever the cart changes. It updates the prices, says what changed
   and why ("the sale price no longer applies"), shows the regular price struck through, and warns when the
   quantity is more than is left or allowed.
 - **Admin:** Store admin → Flash sales (`/admin/campaigns`): six summary cards, status tabs, a type filter,
@@ -223,7 +223,7 @@ deleted`).
 | --- | --- | --- |
 | `CAMPAIGN_SCHEDULER_INTERVAL_SECONDS` | 30 | How often the scheduler runs |
 | `CAMPAIGN_SCHEDULER` | on | `off` turns off this server's timer |
-| `CAMPAIGN_CRON_SECRET` | unset | Turns on `POST /api/campaigns/schedule/run` |
+| `CAMPAIGN_CRON_SECRET` | unset | Turns on `POST /api/v1/campaigns/schedule/run` |
 | `CAMPAIGN_CACHE_SECONDS` | 15 | Memory cache for sale prices and the public list |
 | `CAMPAIGN_WRITE_RATE_LIMIT` | 120 | Admin campaign changes per account per 15 minutes |
 | `CART_PRICES_RATE_LIMIT` | 240 | Cart price checks per IP per 15 minutes |

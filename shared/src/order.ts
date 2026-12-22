@@ -1,4 +1,4 @@
-// /api/orders
+// /api/v1/orders
 import type { CancelRequest, Cancellation, CustomerCancelOption } from './cancellation.ts';
 import type { ApiOk, FilterOptions, IsoDate, PaginatedResponse } from './common.ts';
 import type { PromoCodeType } from './promoCode.ts';

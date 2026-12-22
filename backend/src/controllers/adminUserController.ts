@@ -6,24 +6,24 @@ import { blockUser, getUser, listUsers, unblockUser, userStats, type StatusChang
 import { fail, type Reply } from '../utils/apiResponse.ts';
 import { blockUserRequest, listUsersRequest, userRequest } from '../validators/adminUserValidator.ts';
 
-// Admin user management (/api/admin/users, docs/USER_MANAGEMENT.md). adminRoutes lets only admins in; the
+// Admin user management (/api/v1/admin/users, docs/USER_MANAGEMENT.md). adminRoutes lets only admins in; the
 // admin doing it is the one of the access token.
 
 const me = (req: Request) => (req as Request & { user: { id: string } }).user.id;
 
 const notFound = (res: Response) => fail(res, 404, 'NOT_FOUND', 'User not found');
 
-// GET /api/admin/users?search=&status=&role=&registered=&from=&to=&lastLogin=&sortBy=&sortOrder=&page=&limit=
+// GET /api/v1/admin/users?search=&status=&role=&registered=&from=&to=&lastLogin=&sortBy=&sortOrder=&page=&limit=
 export const getUsers = async (req: Request, res: Reply<AdminUserListResponse>) => {
   res.json({ success: true, ...(await listUsers(validated(req, listUsersRequest).query)) });
 };
 
-// GET /api/admin/users/stats
+// GET /api/v1/admin/users/stats
 export const getUserStats = async (_req: Request, res: Reply<AdminUserStatsResponse>) => {
   res.json({ success: true, stats: await userStats() });
 };
 
-// GET /api/admin/users/:id
+// GET /api/v1/admin/users/:id
 export const getUserById = async (req: Request, res: Reply<AdminUserResponse>) => {
   const user = await getUser(me(req), validated(req, userRequest).params.id);
   if (!user) return notFound(res);
@@ -40,7 +40,7 @@ const answer = async (res: Reply<UserStatusResponse>, result: StatusChange, done
   res.json({ success: true, message: done(result.user.name), user: result.user, stats: await userStats() });
 };
 
-// PATCH /api/admin/users/:id/block   { reason? }
+// PATCH /api/v1/admin/users/:id/block   { reason? }
 export const block = async (req: Request, res: Reply<UserStatusResponse>) => {
   const { params, body } = validated(req, blockUserRequest);
   const result = await blockUser(me(req), params.id, body.reason);
@@ -62,7 +62,7 @@ export const block = async (req: Request, res: Reply<UserStatusResponse>) => {
   await answer(res, result, (name) => `${name} is blocked and signed out everywhere.`);
 };
 
-// PATCH /api/admin/users/:id/unblock
+// PATCH /api/v1/admin/users/:id/unblock
 export const unblock = async (req: Request, res: Reply<UserStatusResponse>) => {
   const { id } = validated(req, userRequest).params;
   const result = await unblockUser(me(req), id);

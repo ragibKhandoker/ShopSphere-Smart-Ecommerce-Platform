@@ -12,7 +12,7 @@ const VERSION = 'The policy version must be 1–20 letters, numbers, dots or das
 const version = z.string(VERSION).regex(/^[\w.-]{1,20}$/, VERSION);
 const yesNo = (name: string) => z.boolean(`${name} must be true or false`);
 
-// POST /api/consent
+// POST /api/v1/consent
 export const saveConsentRequest = {
   body: z.strictObject({
     consentId,
@@ -23,7 +23,7 @@ export const saveConsentRequest = {
   } satisfies Record<keyof SaveConsentRequest, z.ZodType>),
 };
 
-// GET /api/consent/:consentId   A malformed id looks the same as an unknown one.
+// GET /api/v1/consent/:consentId   A malformed id looks the same as an unknown one.
 export const consentRequest = {
   params: z.object({
     consentId: z
@@ -38,7 +38,7 @@ const SIZE = `limit must be one of ${CONSENT_PAGE_SIZES.join(', ')}`;
 const PAGE = 'page must be a whole number from 1';
 const category = (name: string) => optionalInUrl(z.enum(['functional', 'analytics', 'marketing'], `${name} must be functional, analytics or marketing`).optional());
 
-// GET /api/admin/consent
+// GET /api/v1/admin/consent
 export const listConsentRequest = {
   query: z.object({
     search: optionalInUrl(

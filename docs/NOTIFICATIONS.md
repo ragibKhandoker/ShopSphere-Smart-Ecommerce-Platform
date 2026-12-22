@@ -77,14 +77,14 @@ All need an access token. Errors look as everywhere ([API_CONTRACTS.md](API_CONT
 
 | Method | URL | |
 | --- | --- | --- |
-| GET | `/api/notifications` | `status` (all, unread, read), `category` (all, orders, payments, products, account, marketplace, promotions, system), `search` (title, message, order number or id), `from`, `to` (days, YYYY-MM-DD, Bangladesh time, both included), `sort` (newest, oldest), `page`, `limit` (10, at most 50). All filters work together. |
-| GET | `/api/notifications/unread-count` | `unread`, and `latest`: the newest one |
-| GET | `/api/notifications/stats` | `total`, `unread`, `read`, `today` (Bangladesh time), `byCategory` |
-| PATCH | `/api/notifications/:id/read`, `/:id/unread` | The notification and the new `unread` count |
-| PATCH | `/api/notifications/mark-all-read` | `updated`, `unread` |
-| DELETE | `/api/notifications/:id` | `unread` |
-| DELETE | `/api/notifications/clear-all` | `deleted`, `unread` |
-| | `/api/admin/messages`, `/api/messages/:id` | Messages from admins: drafts, audiences, scheduling, delivery records. See [ADMIN_MESSAGES.md](ADMIN_MESSAGES.md). |
+| GET | `/api/v1/notifications` | `status` (all, unread, read), `category` (all, orders, payments, products, account, marketplace, promotions, system), `search` (title, message, order number or id), `from`, `to` (days, YYYY-MM-DD, Bangladesh time, both included), `sort` (newest, oldest), `page`, `limit` (10, at most 50). All filters work together. |
+| GET | `/api/v1/notifications/unread-count` | `unread`, and `latest`: the newest one |
+| GET | `/api/v1/notifications/stats` | `total`, `unread`, `read`, `today` (Bangladesh time), `byCategory` |
+| PATCH | `/api/v1/notifications/:id/read`, `/:id/unread` | The notification and the new `unread` count |
+| PATCH | `/api/v1/notifications/mark-all-read` | `updated`, `unread` |
+| DELETE | `/api/v1/notifications/:id` | `unread` |
+| DELETE | `/api/v1/notifications/clear-all` | `deleted`, `unread` |
+| | `/api/v1/admin/messages`, `/api/v1/messages/:id` | Messages from admins: drafts, audiences, scheduling, delivery records. See [ADMIN_MESSAGES.md](ADMIN_MESSAGES.md). |
 
 ## The page
 
@@ -105,7 +105,7 @@ All need an access token. Errors look as everywhere ([API_CONTRACTS.md](API_CONT
 ## How new ones appear (live, Socket.IO)
 
 The API server also runs Socket.IO, on the same port, at `/socket.io` (`config/socket.ts`). A signed-in tab
-keeps one connection open (`frontend/src/api/socket.ts`, `context/NotificationContext.tsx`).
+keeps one connection open (`frontend/src/api/v1/socket.ts`, `context/NotificationContext.tsx`).
 
 ```
 something is saved (order shipped...) ──► notify(userId, key, notice)
@@ -116,7 +116,7 @@ browser tab(s) of that account ◄────────────┘   bell
 
 | Event (server → browser) | Payload | When |
 | --- | --- | --- |
-| `notification:new` | `{ notification, unread }`: the same fields as `GET /api/notifications` | A new one was saved for this account |
+| `notification:new` | `{ notification, unread }`: the same fields as `GET /api/v1/notifications` | A new one was saved for this account |
 | `notification:count` | `{ unread }` | One was read, unread or deleted, or all of them (keeps the other tabs right) |
 
 The browser sends no events. Types: `NotificationServerEvents` in `shared/src/notification.ts`.

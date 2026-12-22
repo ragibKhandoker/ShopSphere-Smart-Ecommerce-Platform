@@ -68,7 +68,7 @@ const windowOf = (req: Request) => {
 
 const strip = <T extends { withoutRate: number }>({ withoutRate: _, ...money }: T) => money;
 
-// GET /api/seller/analytics/overview?range=&from=&to=
+// GET /api/v1/seller/analytics/overview?range=&from=&to=
 export const getAnalyticsOverview = async (req: Request, res: Reply<AnalyticsOverviewResponse>) => {
   const seller = me(req);
   const w = windowOf(req);
@@ -93,7 +93,7 @@ export const getAnalyticsOverview = async (req: Request, res: Reply<AnalyticsOve
   });
 };
 
-// GET /api/seller/analytics/sales
+// GET /api/v1/seller/analytics/sales
 export const getAnalyticsSales = async (req: Request, res: Reply<SalesTrendResponse>) => {
   const w = windowOf(req);
   const points = await salesTrendOf(me(req), w);
@@ -111,7 +111,7 @@ export const getAnalyticsSales = async (req: Request, res: Reply<SalesTrendRespo
 
 const GROUPS: AnalyticsOrderGroup[] = ['pending', 'processing', 'shipping', 'delivery_failed', 'delivered', 'cancelled', 'returned'];
 
-// GET /api/seller/analytics/orders
+// GET /api/v1/seller/analytics/orders
 export const getAnalyticsOrders = async (req: Request, res: Reply<OrderDistributionResponse>) => {
   const w = windowOf(req);
   const rows = (await orderStatusesOf(me(req), w)).filter((r) => r._id.period === 'cur');
@@ -133,21 +133,21 @@ export const getAnalyticsOrders = async (req: Request, res: Reply<OrderDistribut
   });
 };
 
-// GET /api/seller/analytics/financial-breakdown
+// GET /api/v1/seller/analytics/financial-breakdown
 export const getAnalyticsFinancials = async (req: Request, res: Reply<FinancialBreakdownResponse>) => {
   const w = windowOf(req);
   const { current, previous } = await moneyOf(me(req), w);
   res.json({ success: true, analytics: { period: periodOf(w), current: strip(current), previous: strip(previous) } });
 };
 
-// GET /api/seller/analytics/top-products?sort=revenue|units|orders
+// GET /api/v1/seller/analytics/top-products?sort=revenue|units|orders
 export const getAnalyticsTopProducts = async (req: Request, res: Reply<TopProductsResponse>) => {
   const { range, from, to, sort } = validated(req, topProductsRequest).query;
   const w = analyticsWindow(range, { from, to });
   res.json({ success: true, analytics: { period: periodOf(w), sort, products: await topProductsOf(me(req), w, sort) } });
 };
 
-// GET /api/seller/analytics/recent-orders
+// GET /api/v1/seller/analytics/recent-orders
 export const getAnalyticsRecentOrders = async (req: Request, res: Reply<RecentOrdersResponse>) => {
   const w = windowOf(req);
   res.json({ success: true, analytics: { period: periodOf(w), orders: await recentOrdersOf(me(req), w) } });
@@ -155,27 +155,27 @@ export const getAnalyticsRecentOrders = async (req: Request, res: Reply<RecentOr
 
 // ---------- Advanced analytics (/seller/analytics/advanced) ----------
 
-// GET /api/seller/analytics/categories?sort=&level=
+// GET /api/v1/seller/analytics/categories?sort=&level=
 export const getAnalyticsCategories = async (req: Request, res: Reply<CategoryAnalyticsResponse>) => {
   const { range, from, to, sort, level } = validated(req, categoryAnalyticsRequest).query;
   const w = analyticsWindow(range, { from, to });
   res.json({ success: true, analytics: { period: periodOf(w), sort, level, ...(await categoriesOf(me(req), w, sort, level)) } });
 };
 
-// GET /api/seller/analytics/busy-hours
+// GET /api/v1/seller/analytics/busy-hours
 export const getAnalyticsBusyHours = async (req: Request, res: Reply<BusyHoursResponse>) => {
   const w = windowOf(req);
   res.json({ success: true, analytics: { period: periodOf(w), ...(await busyHoursOf(me(req), w)) } });
 };
 
-// GET /api/seller/analytics/locations?groupBy=&sort=&division=&district=&city=&page=&limit=
+// GET /api/v1/seller/analytics/locations?groupBy=&sort=&division=&district=&city=&page=&limit=
 export const getAnalyticsLocations = async (req: Request, res: Reply<LocationAnalyticsResponse>) => {
   const { range, from, to, ...q } = validated(req, locationAnalyticsRequest).query;
   const w = analyticsWindow(range, { from, to });
   res.json({ success: true, analytics: { period: periodOf(w), ...(await locationsOf(me(req), w, q)) } });
 };
 
-// GET /api/seller/analytics/customer-growth
+// GET /api/v1/seller/analytics/customer-growth
 export const getAnalyticsCustomerGrowth = async (req: Request, res: Reply<CustomerGrowthResponse>) => {
   const w = windowOf(req);
   res.json({ success: true, analytics: { period: periodOf(w), ...(await customerGrowthOf(me(req), w)) } });
@@ -183,37 +183,37 @@ export const getAnalyticsCustomerGrowth = async (req: Request, res: Reply<Custom
 
 // ---------- Performance analytics (docs/SELLER_PERFORMANCE_ANALYTICS.md) ----------
 
-// GET /api/seller/analytics/best-sellers?range=&sort=units|revenue|orders|growth&category=&page=&limit=
+// GET /api/v1/seller/analytics/best-sellers?range=&sort=units|revenue|orders|growth&category=&page=&limit=
 export const getBestSellers = async (req: Request, res: Reply<BestSellersResponse>) => {
   const { range, from, to, ...q } = validated(req, bestSellersRequest).query;
   res.json({ success: true, analytics: await productRankingOf(me(req), analyticsWindow(range, { from, to }), 'best', q) });
 };
 
-// GET /api/seller/analytics/top-sellers?range=&sort=revenue|units|orders|return_rate|growth&category=&page=&limit=
+// GET /api/v1/seller/analytics/top-sellers?range=&sort=revenue|units|orders|return_rate|growth&category=&page=&limit=
 export const getTopSellers = async (req: Request, res: Reply<TopSellersResponse>) => {
   const { range, from, to, ...q } = validated(req, topSellersRequest).query;
   res.json({ success: true, analytics: await productRankingOf(me(req), analyticsWindow(range, { from, to }), 'top', q) });
 };
 
-// GET /api/seller/analytics/product-trends?range=&products=id,id (up to 5 of the shop's own products)
+// GET /api/v1/seller/analytics/product-trends?range=&products=id,id (up to 5 of the shop's own products)
 export const getProductTrends = async (req: Request, res: Reply<ProductTrendsResponse>) => {
   const { range, from, to, products } = validated(req, productTrendsRequest).query;
   res.json({ success: true, analytics: await productTrendsOf(me(req), analyticsWindow(range, { from, to }), products) });
 };
 
-// GET /api/seller/analytics/cancellations?range=&by=&product=&category=
+// GET /api/v1/seller/analytics/cancellations?range=&by=&product=&category=
 export const getCancellationAnalytics = async (req: Request, res: Reply<CancellationAnalyticsResponse>) => {
   const { range, from, to, ...filters } = validated(req, cancellationAnalyticsRequest).query;
   res.json({ success: true, analytics: await cancellationsOf(me(req), analyticsWindow(range, { from, to }), filters) });
 };
 
-// GET /api/seller/analytics/returns?range=&status=&product=&category=
+// GET /api/v1/seller/analytics/returns?range=&status=&product=&category=
 export const getReturnAnalytics = async (req: Request, res: Reply<ReturnAnalyticsResponse>) => {
   const { range, from, to, ...filters } = validated(req, returnAnalyticsRequest).query;
   res.json({ success: true, analytics: await returnsOf(me(req), analyticsWindow(range, { from, to }), filters) });
 };
 
-// GET /api/seller/analytics/promotions?range=&type=all|coupon|campaign
+// GET /api/v1/seller/analytics/promotions?range=&type=all|coupon|campaign
 export const getPromotionAnalytics = async (req: Request, res: Reply<PromotionAnalyticsResponse>) => {
   const { range, from, to, type } = validated(req, promotionAnalyticsRequest).query;
   res.json({ success: true, analytics: await promotionsOf(me(req), analyticsWindow(range, { from, to }), type) });
@@ -221,7 +221,7 @@ export const getPromotionAnalytics = async (req: Request, res: Reply<PromotionAn
 
 const pick = <T extends string>(value: string | undefined, options: readonly T[], fallback: T) => (options.includes(value as T) ? (value as T) : fallback);
 
-// GET /api/seller/analytics/export?section=categories|busy-hours|locations|customers (CSV)
+// GET /api/v1/seller/analytics/export?section=categories|busy-hours|locations|customers (CSV)
 export const exportAnalytics = async (req: Request, res: Response) => {
   const { range, from, to, section, sort, level, groupBy, division, district, city, product, category, by, status, type } = validated(req, analyticsExportRequest).query;
   const w = analyticsWindow(range, { from, to });

@@ -1,4 +1,4 @@
-// /api/search: what people searched for. The products a search finds are in product.ts.
+// /api/v1/search: what people searched for. The products a search finds are in product.ts.
 import type { ApiOk, IsoDate } from './common.ts';
 
 export interface RecentSearch {

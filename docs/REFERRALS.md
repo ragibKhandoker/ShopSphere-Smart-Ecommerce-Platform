@@ -31,7 +31,7 @@ expired                cancelled <───────────────�
 
 ### Signing up
 
-1. `GET /api/referrals/validate/:code` answers with a token the server has signed. The browser keeps it in
+1. `GET /api/v1/referrals/validate/:code` answers with a token the server has signed. The browser keeps it in
    `localStorage` (`ss_referral`) until the sign-up, for 30 days at most. The newest valid link wins.
 2. The token goes along with the sign-up form or the Google sign-in as `referralToken`. The server checks the
    signature, the date, the referrer's account and that the two are not the same person.
@@ -154,17 +154,17 @@ Errors have the usual form (`success: false`, `code`, `message`, and `errors` pe
 
 | Method | URL | |
 | --- | --- | --- |
-| POST | `/api/referrals/invite` | 🔒 `{ email }` → 201 `message`, `referral`, `limit` |
-| GET | `/api/referrals/dashboard` | 🔒 `program` (the rules), `code`, `link`, `limit`, `stats` |
-| GET | `/api/referrals/history` | 🔒 `status` (all, or one of the six), `page`, `limit` → `referrals`, `total`, `page`, `pages` |
-| GET | `/api/referrals/rewards` | 🔒 `coupons`: the account's referral coupons |
-| GET | `/api/referrals/validate/:code` | Public: `valid`, `token`, `expiresAt`, `offer` |
-| GET | `/api/admin/referrals` | Admin: `status` (also `suspicious`), `search` (name, email, code), `page`, `limit` |
-| GET | `/api/admin/referrals/stats` | Admin: the totals |
-| GET, PUT | `/api/admin/referrals/settings` | Admin: the rules |
-| PATCH | `/api/admin/referrals/:id` | Admin: `{ action: 'approve' \| 'cancel', note? }` |
+| POST | `/api/v1/referrals/invite` | 🔒 `{ email }` → 201 `message`, `referral`, `limit` |
+| GET | `/api/v1/referrals/dashboard` | 🔒 `program` (the rules), `code`, `link`, `limit`, `stats` |
+| GET | `/api/v1/referrals/history` | 🔒 `status` (all, or one of the six), `page`, `limit` → `referrals`, `total`, `page`, `pages` |
+| GET | `/api/v1/referrals/rewards` | 🔒 `coupons`: the account's referral coupons |
+| GET | `/api/v1/referrals/validate/:code` | Public: `valid`, `token`, `expiresAt`, `offer` |
+| GET | `/api/v1/admin/referrals` | Admin: `status` (also `suspicious`), `search` (name, email, code), `page`, `limit` |
+| GET | `/api/v1/admin/referrals/stats` | Admin: the totals |
+| GET, PUT | `/api/v1/admin/referrals/settings` | Admin: the rules |
+| PATCH | `/api/v1/admin/referrals/:id` | Admin: `{ action: 'approve' \| 'cancel', note? }` |
 
-`POST /api/auth/register` and `POST /api/auth/google` take an optional `referralToken`; a new member's answer has
+`POST /api/v1/auth/register` and `POST /api/v1/auth/google` take an optional `referralToken`; a new member's answer has
 `referralCoupon` beside `welcomeCoupon`.
 
 | Code | Status | When |

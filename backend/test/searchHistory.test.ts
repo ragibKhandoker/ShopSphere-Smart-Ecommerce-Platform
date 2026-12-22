@@ -39,7 +39,7 @@ type Who = keyof typeof tokens;
 
 // These visitors allowed analytics, so their searches are counted (docs/COOKIE_CONSENT.md; without: test/consent.test.ts).
 const call = (method: 'get' | 'post' | 'delete', url: string, who?: Who) => {
-  const req = request(app)[method](`/api/search${url}`).set('X-Analytics-Consent', 'granted');
+  const req = request(app)[method](`/api/v1/search${url}`).set('X-Analytics-Consent', 'granted');
   return who ? req.set('Authorization', `Bearer ${tokens[who]}`) : req;
 };
 const recent = async (who: Who): Promise<RecentSearch[]> => {
@@ -83,7 +83,7 @@ before(async () => {
   await Promise.all([Product, User, RecentSearchModel, SearchAnalytics, SearchClaim].map((m) => (m as mongoose.Model<unknown>).init()));
   await User.create(Object.keys(tokens).map((who) => ({ name: 'Some User', email: `${who}@example.com`, password: PASSWORD, isEmailVerified: true })));
   for (const who of Object.keys(tokens) as Who[]) {
-    const res = await request(app).post('/api/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
+    const res = await request(app).post('/api/v1/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
     tokens[who] = res.body.data.accessToken;
   }
   const names = ['Wireless Headphones', 'Samsung Galaxy', 'Running Shoes', 'Desk Lamp $price'];

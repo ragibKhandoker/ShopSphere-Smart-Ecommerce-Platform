@@ -13,7 +13,7 @@ own products (no seller) show no chat button.
 ## How it fits together
 
 ```
-browser ──REST /api/chat──────────────▶ chatController ─┐
+browser ──REST /api/v1/chat──────────────▶ chatController ─┐
    │                                                    ├─▶ services/chat.ts ─▶ Conversation, Message (MongoDB)
    └──Socket.IO (the tab's one connection)▶ chatSocket ─┘           │
                                                                     ├─▶ realtime.ts: events to user:<id> rooms
@@ -50,7 +50,7 @@ one connection per tab, authenticated with the access token, renewed with it.
   was saved, not a second one.
 - `system` lines ("Gadget House closed the conversation.") are never unread and have no ticks.
 
-## REST API (`/api/chat`, signed in)
+## REST API (`/api/v1/chat`, signed in)
 
 | Method | Path | What |
 | --- | --- | --- |

@@ -18,7 +18,7 @@ import {
   samePassword,
 } from './commonValidator.ts';
 
-// What the My Account endpoints (/api/users) accept. The user is never part of a request: it is
+// What the My Account endpoints (/api/v1/users) accept. The user is never part of a request: it is
 // always the signed-in one.
 
 // ---------- Profile ----------
@@ -64,13 +64,13 @@ const profileFields = {
 /** The profile rules for data that is already saved, which has more fields than the form. */
 export const savedProfile = z.object(profileFields);
 
-// PUT /api/users/profile
+// PUT /api/v1/users/profile
 // Only these fields can be changed here: a role, a password or anything else is refused.
 export const updateProfileRequest = {
   body: z.strictObject(profileFields) satisfies z.ZodType<UpdateUserRequest>,
 };
 
-// POST /api/users/profile/email/verify
+// POST /api/v1/users/profile/email/verify
 export const verifyEmailCodeRequest = {
   body: z.strictObject({ code: emailCode }) satisfies z.ZodType<VerifyEmailCodeRequest>,
 };
@@ -85,7 +85,7 @@ const photoType = (file: Buffer): PhotoType | null => {
   return null;
 };
 
-// PUT /api/users/profile/photo and PATCH /api/users/profile/avatar   The body is the image file itself.
+// PUT /api/v1/users/profile/photo and PATCH /api/v1/users/profile/avatar   The body is the image file itself.
 export const uploadPhotoRequest = {
   body: z
     .custom<Buffer>((v) => Buffer.isBuffer(v) && v.length > 0, {
@@ -158,18 +158,18 @@ export const savedAddress = localRules(z.object(addressFields));
 const address = localRules(z.strictObject(addressFields));
 const addressParams = z.object({ addressId: idInUrl('Address not found', 'NOT_FOUND', 404) });
 
-// POST /api/users/addresses
+// POST /api/v1/users/addresses
 export const addAddressRequest = { body: address };
 
-// PUT /api/users/addresses/:addressId
+// PUT /api/v1/users/addresses/:addressId
 export const updateAddressRequest = { params: addressParams, body: address };
 
-// DELETE /api/users/addresses/:addressId and PATCH /api/users/addresses/:addressId/default
+// DELETE /api/v1/users/addresses/:addressId and PATCH /api/v1/users/addresses/:addressId/default
 export const addressRequest = { params: addressParams };
 
 // ---------- Password ----------
 
-// PUT /api/users/change-password
+// PUT /api/v1/users/change-password
 // Accounts created with Google have no password yet: whether the current one is needed (and differs
 // from the new one) is checked in the controller, which knows the account.
 export const changePasswordRequest = {

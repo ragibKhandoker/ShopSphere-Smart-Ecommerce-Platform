@@ -3,7 +3,7 @@
 // - Access token (15 minutes): in memory only, never in localStorage / sessionStorage, so a
 //   script that reads storage can't take it, and it is gone when the tab closes or reloads.
 // - Refresh token: an httpOnly cookie set by the server. JavaScript can't read it at all; the
-//   browser sends it to /api/auth/refresh, which hands out a new access token.
+//   browser sends it to /api/v1/auth/refresh, which hands out a new access token.
 
 let current: string | null = null;
 

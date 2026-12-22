@@ -76,7 +76,7 @@ class Browser {
     return this.cookies.get('ss_device');
   }
   async call(method: 'get' | 'post' | 'delete', path: string, body?: object): Promise<Res> {
-    const req = request(app)[method](`/api/auth${path}`).set('User-Agent', this.userAgent).set('X-Forwarded-For', this.ip).set('X-Requested-With', 'XMLHttpRequest');
+    const req = request(app)[method](`/api/v1/auth${path}`).set('User-Agent', this.userAgent).set('X-Forwarded-For', this.ip).set('X-Requested-With', 'XMLHttpRequest');
     if (this.cookies.size) req.set('Cookie', [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; '));
     if (this.token) req.set('Authorization', `Bearer ${this.token}`);
     const res = await (body ? req.send(body) : req);
@@ -184,7 +184,7 @@ describe('a sign-in from a new device', () => {
     const line = (res.headers['set-cookie'] as unknown as string[]).find((c) => c.startsWith('ss_device='))!;
     assert.match(line, /HttpOnly/);
     assert.match(line, /SameSite=Lax/);
-    assert.match(line, /Path=\/api\/auth/);
+    assert.match(line, /Path=\/api\/v1\/auth/);
     assert.match(line, /Max-Age=15552000/);
     assert.match(b.device!, /^[\w-]{43}$/);
     const row = (await UserDevice.findOne().lean())!;
@@ -629,7 +629,7 @@ describe('renewing a session', () => {
     const phone = await new Browser(IPHONE).signIn();
     const newPassword = 'Better1234';
     const res = await request(app)
-      .put('/api/users/change-password')
+      .put('/api/v1/users/change-password')
       .set('Authorization', `Bearer ${laptop.token}`)
       .send({ currentPassword: PASSWORD, newPassword, confirmPassword: newPassword });
     assert.equal(res.status, 200);

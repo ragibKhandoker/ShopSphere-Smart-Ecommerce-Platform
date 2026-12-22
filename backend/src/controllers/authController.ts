@@ -97,7 +97,7 @@ export const shopNameTaken = (res: Response) =>
     errors: { shopName: 'A shop with this name already exists' },
   });
 
-// POST /api/auth/register, /verify-otp and /resend-otp: see registrationController.ts.
+// POST /api/v1/auth/register, /verify-otp and /resend-otp: see registrationController.ts.
 // Sign-up creates the account only after the emailed code is verified.
 
 /** Sign-in is paused after too many wrong passwords. The same for emails without an account. */
@@ -115,7 +115,7 @@ const signInPaused = (res: Response, lockedUntil: Date) => {
   );
 };
 
-// POST /api/auth/login   body: { email, password, remember?, loginAs? }
+// POST /api/v1/auth/login   body: { email, password, remember?, loginAs? }
 // loginAs: 'admin' (the form's Admin option) lets only admin accounts in.
 // Sets the refresh-token cookie and returns { data: { accessToken, user } }; with two-step sign-in,
 // emails a code instead and returns { data: { twoFactorRequired, challenge } } (202).
@@ -226,7 +226,7 @@ export const login = async (req: Request, res: Reply<LoginResponse>) => {
   res.json(signedInBody('Login successful', accessToken, user));
 };
 
-// GET /api/auth/me  (protected)
+// GET /api/v1/auth/me  (protected)
 export const getMe = async (req: Request, res: Reply<CurrentUserResponse>) => {
   const user = await User.findById((req as Request & { user: AuthUser }).user.id);
   if (!user) return fail(res, 404, 'USER_NOT_FOUND', 'User not found');
@@ -234,4 +234,4 @@ export const getMe = async (req: Request, res: Reply<CurrentUserResponse>) => {
   res.json({ success: true, user: userResponse(user) });
 };
 
-// POST /api/auth/refresh, /logout, /logout-all and /sessions: see sessionController.ts.
+// POST /api/v1/auth/refresh, /logout, /logout-all and /sessions: see sessionController.ts.

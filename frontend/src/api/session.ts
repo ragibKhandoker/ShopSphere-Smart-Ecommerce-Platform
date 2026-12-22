@@ -1,4 +1,4 @@
-// Renewing the access token with the refresh-token cookie (POST /api/auth/refresh).
+// Renewing the access token with the refresh-token cookie (POST /api/v1/auth/refresh).
 //
 // - One refresh at a time: every caller that needs a new token while a refresh is running
 //   waits for that same refresh (no stampede when several requests expire together).
@@ -6,11 +6,13 @@
 //   turn instead of several tabs presenting the same token at once.
 // - When the session is over (refresh refused) every listener is told once, so the app can
 //   sign out and send the user to the login page.
+// - A browser signed in before the API had versions keeps its cookie under /api/auth, which /api/v1/auth never
+//   receives. When v1 finds no cookie but this browser was signed in, the old path is tried once: it renews the
+//   session and moves the cookies to /api/v1/auth (docs/API_VERSIONING.md).
 
 import type { ApiError, ApiErrorCode, RefreshResponse } from '@shopsphere/shared';
+import { API_BASE_URL, LEGACY_API_BASE_URL } from '../config/api.ts';
 import { accessToken, sessionHint } from '../utils/accessToken.ts';
-
-export const API_BASE_URL = `${import.meta.env.VITE_API_URL || ''}/api`;
 
 // The server requires this header on the cookie endpoints (CSRF protection).
 export const CSRF_HEADER = { 'X-Requested-With': 'XMLHttpRequest' } as const;
@@ -43,14 +45,32 @@ export const sessionEndReason = (code?: ApiErrorCode): SessionEndReason =>
 /** Thrown when the server can't be reached: the session may still be fine, so nothing is cleared. */
 export class RefreshUnavailableError extends Error {}
 
-const doRefresh = async (): Promise<string | null> => {
+type RefreshReply = Partial<RefreshResponse> & Pick<Partial<ApiError>, 'code'>;
+
+const postRefresh = async (base: string): Promise<{ res: Response; body: RefreshReply }> => {
   let res: Response;
   try {
-    res = await fetch(`${API_BASE_URL}/auth/refresh`, { method: 'POST', credentials: 'include', headers: { ...CSRF_HEADER } });
+    res = await fetch(`${base}/auth/refresh`, { method: 'POST', credentials: 'include', headers: { ...CSRF_HEADER } });
   } catch {
     throw new RefreshUnavailableError('Can’t reach the server.');
   }
-  const body = (await res.json().catch(() => ({}))) as Partial<RefreshResponse> & Pick<Partial<ApiError>, 'code'>;
+  return { res, body: (await res.json().catch(() => ({}))) as RefreshReply };
+};
+
+/** The old path has been tried on this page (see the top of this file). */
+let legacyTried = false;
+
+const doRefresh = async (): Promise<string | null> => {
+  let { res, body } = await postRefresh(API_BASE_URL);
+  if (res.status === 401 && body.code === 'REFRESH_TOKEN_MISSING' && !legacyTried && sessionHint.has()) {
+    legacyTried = true;
+    ({ res, body } = await postRefresh(LEGACY_API_BASE_URL));
+    // The old paths are turned off on the server: the v1 answer stands.
+    if (res.status === 404) {
+      endSession('expired');
+      return null;
+    }
+  }
 
   if (res.ok && body.data?.accessToken) {
     accessToken.set(body.data.accessToken);

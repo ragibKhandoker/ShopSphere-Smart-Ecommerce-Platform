@@ -6,7 +6,8 @@
 import type { ApiError as ApiErrorBody } from '@shopsphere/shared';
 import { accessToken, sessionHint } from '../utils/accessToken.ts';
 import { ApiError, isRenewable, isSessionGone, unreachable } from './client.ts';
-import { API_BASE_URL, CSRF_HEADER, endSession, refreshAccessToken, sessionEndReason } from './session.ts';
+import { API_BASE_URL } from '../config/api.ts';
+import { CSRF_HEADER, endSession, refreshAccessToken, sessionEndReason } from './session.ts';
 
 export interface UploadProgress {
   loaded: number;

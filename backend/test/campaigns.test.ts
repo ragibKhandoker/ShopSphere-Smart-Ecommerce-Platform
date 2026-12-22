@@ -51,7 +51,7 @@ const addresses = {} as Record<Who, string>;
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 
 const call = (method: Method, url: string, who?: Who) => {
-  const req = request(app)[method](`/api${url}`).set('X-Requested-With', 'XMLHttpRequest');
+  const req = request(app)[method](`/api/v1${url}`).set('X-Requested-With', 'XMLHttpRequest');
   return who ? req.set('Authorization', `Bearer ${tokens[who]}`) : req;
 };
 const send = (method: Method, url: string, who?: Who, body?: object) => {
@@ -95,7 +95,7 @@ before(async () => {
     });
     ids[who] = user._id as mongoose.Types.ObjectId;
     addresses[who] = String((user as unknown as { addresses: { _id: unknown }[] }).addresses[0]._id);
-    const res = await request(app).post('/api/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
+    const res = await request(app).post('/api/v1/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
     tokens[who] = res.body.data.accessToken;
   }
 });
@@ -559,7 +559,7 @@ describe('customer campaign pages', () => {
     process.env.CAMPAIGN_CRON_SECRET = 'x'.repeat(32);
     try {
       await refused(401, 'TOKEN_INVALID', 'post', '/campaigns/schedule/run');
-      const res = await request(app).post('/api/campaigns/schedule/run').set('Authorization', `Bearer ${'x'.repeat(32)}`);
+      const res = await request(app).post('/api/v1/campaigns/schedule/run').set('Authorization', `Bearer ${'x'.repeat(32)}`);
       assert.deepEqual([res.status, res.body.started, res.body.completed], [200, 0, 0]);
     } finally {
       delete process.env.CAMPAIGN_CRON_SECRET;

@@ -135,15 +135,15 @@ last set-up in this browser.
 
 ## API
 
-All under `/api/notifications/push`, all need an access token. The account and its session come from the token
+All under `/api/v1/notifications/push`, all need an access token. The account and its session come from the token
 only: there is no way to name another account.
 
 | Method and path | Body | Answer |
 | --- | --- | --- |
-| `GET /api/notifications/push` | | `{ push: { configured, devices[] } }` |
-| `POST /api/notifications/push/devices` | `{ token, platform: "web" \| "android", deviceName? }` | `201 { device, push }`. `503 PUSH_NOT_CONFIGURED` without Firebase. Rate limited. |
-| `DELETE /api/notifications/push/devices/:deviceId` | | `{ push }`. `404` for a device of another account (or already off). Rate limited. |
-| `POST /api/notifications/push/test` | | `{ message, sent, failed }`. `409 PUSH_NO_DEVICES`, `503 PUSH_NOT_CONFIGURED`. 5 per 15 minutes. |
+| `GET /api/v1/notifications/push` | | `{ push: { configured, devices[] } }` |
+| `POST /api/v1/notifications/push/devices` | `{ token, platform: "web" \| "android", deviceName? }` | `201 { device, push }`. `503 PUSH_NOT_CONFIGURED` without Firebase. Rate limited. |
+| `DELETE /api/v1/notifications/push/devices/:deviceId` | | `{ push }`. `404` for a device of another account (or already off). Rate limited. |
+| `POST /api/v1/notifications/push/test` | | `{ message, sent, failed }`. `409 PUSH_NO_DEVICES`, `503 PUSH_NOT_CONFIGURED`. 5 per 15 minutes. |
 
 A device is `{ id, platform, deviceName, current, createdAt, lastUsedAt, lastSuccessAt, lastFailureAt }`; `current`
 is true for the device of the session asking. The token itself is never sent back.
@@ -159,15 +159,15 @@ had moves it (one browser, one account). A new token for the same session and pl
 
 ### Postman
 
-Sign in first (`POST /api/auth/login`) and use `data.accessToken` as *Bearer Token*.
+Sign in first (`POST /api/v1/auth/login`) and use `data.accessToken` as *Bearer Token*.
 
 ```http
-GET {{api}}/api/notifications/push
+GET {{api}}/api/v1/notifications/push
 Authorization: Bearer {{accessToken}}
 ```
 
 ```http
-POST {{api}}/api/notifications/push/devices
+POST {{api}}/api/v1/notifications/push/devices
 Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
@@ -175,12 +175,12 @@ Content-Type: application/json
 ```
 
 ```http
-POST {{api}}/api/notifications/push/test
+POST {{api}}/api/v1/notifications/push/test
 Authorization: Bearer {{accessToken}}
 ```
 
 ```http
-DELETE {{api}}/api/notifications/push/devices/<device id from GET>
+DELETE {{api}}/api/v1/notifications/push/devices/<device id from GET>
 Authorization: Bearer {{accessToken}}
 ```
 
@@ -254,11 +254,11 @@ There is no Android app in this repository, so none was created. The backend is 
    name it, so Android 8+ shows them on it.
 3. **Permission:** on Android 13+ ask for `POST_NOTIFICATIONS` at runtime, ideally after the user presses an
    "Enable notifications" button, as on the web.
-4. **Register:** after sign-in, `FirebaseMessaging.getInstance().token` → `POST /api/notifications/push/devices`
+4. **Register:** after sign-in, `FirebaseMessaging.getInstance().token` → `POST /api/v1/notifications/push/devices`
    `{ token, platform: "android", deviceName: Build.MODEL }` with the user's access token.
 5. **Token refresh:** in `FirebaseMessagingService.onNewToken` send the new token the same way (the old one is
    replaced for that session).
-6. **Sign out:** `DELETE /api/notifications/push/devices/:id` with the id from the register answer, then
+6. **Sign out:** `DELETE /api/v1/notifications/push/devices/:id` with the id from the register answer, then
    `FirebaseMessaging.getInstance().deleteToken()`.
 7. **Click:** messages carry `clickAction` `OPEN_SHOPSPHERE_LINK`; give the activity that should open an intent
    filter for that action, read `url` from the extras and open it in the app (or a WebView of the site). Accept only a

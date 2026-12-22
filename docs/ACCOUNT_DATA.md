@@ -10,7 +10,7 @@ Signed-in users can download a copy of their data and close their account from
 | Models | `backend/src/models/DataExport.ts`, `backend/src/models/AccountDeletion.ts`; `deletionScheduledAt` and `deletedAt` on `User` |
 | Services | `services/accountData.ts` (what goes in the file), `services/dataExports.ts`, `services/accountClosure.ts`, `services/accountJobs.ts` |
 | Controllers | `accountDataController.ts`, `accountClosureController.ts`, `adminAccountDeletionController.ts` |
-| Routes | `routes/accountRoutes.ts` (`/api/account`), `routes/adminRoutes.ts` (`/api/admin/account-deletions`) |
+| Routes | `routes/accountRoutes.ts` (`/api/v1/account`), `routes/adminRoutes.ts` (`/api/v1/admin/account-deletions`) |
 | Validators | `validators/accountDataValidator.ts` |
 | Views | `views/emails/privacyEmails.ts` (7 emails), `dataExportNotice` in `views/notifications/index.ts` |
 | Utils | `utils/zip.ts` (ZIP writer, no dependency), `utils/csv.ts` (CSV safe against spreadsheet formulas) |
@@ -19,10 +19,10 @@ Signed-in users can download a copy of their data and close their account from
 
 ## Data download
 
-1. The user picks a format and asks: `POST /api/account/data-export { format }` → `202`, status `pending`.
+1. The user picks a format and asks: `POST /api/v1/account/data-export { format }` → `202`, status `pending`.
 2. The file is made in the background (started at once, and picked up by the job if the server restarts):
    `pending → processing → completed` (or `failed`). The user gets a notification and an email.
-3. The file is fetched with the session: `GET /api/account/data-export/download/:exportId`. It has no
+3. The file is fetched with the session: `GET /api/v1/account/data-export/download/:exportId`. It has no
    public address, is never cached (`Cache-Control: no-store`) and is served only to its owner.
 4. After `DATA_EXPORT_TTL_HOURS` (48) the job deletes the file; the row stays in the history as `expired`.
    History rows delete themselves after 90 days (TTL index).
@@ -65,7 +65,7 @@ Signed-in users can download a copy of their data and close their account from
 The closing dialog has four steps. The server checks every one of them again.
 
 1. **What happens:** what is deleted, what is kept and why, and the date. The user can give an optional reason.
-2. **Checks** (`GET /api/account/closure/dependencies`). Any of these blocks closing (`409 CLOSURE_BLOCKED`
+2. **Checks** (`GET /api/v1/account/closure/dependencies`). Any of these blocks closing (`409 CLOSURE_BLOCKED`
    with `dependencies`):
    - orders not delivered yet
    - refunds in progress
@@ -78,8 +78,8 @@ The closing dialog has four steps. The server checks every one of them again.
 3. **Verify:**
    - Accounts with a password enter it.
    - Accounts with two-step sign-in, or without a password (Google), also confirm a code from
-     `POST /api/account/closure/code`. It uses the two-step code service, purpose `close`.
-4. **Confirm:** type `DELETE MY ACCOUNT` and tick the box: `POST /api/account/closure/request`.
+     `POST /api/v1/account/closure/code`. It uses the two-step code service, purpose `close`.
+4. **Confirm:** type `DELETE MY ACCOUNT` and tick the box: `POST /api/v1/account/closure/request`.
 
 **After the request:**
 
@@ -94,7 +94,7 @@ The closing dialog has four steps. The server checks every one of them again.
 - A sign-in to the account (password, Google, or the two-step code) is refused with
   `403 ACCOUNT_PENDING_DELETION`. The refusal carries `pendingDeletion.restoreToken`, which works once
   for 15 minutes. It is only handed out after the identity was proven.
-- `/restore-account` offers "Keep my account": `POST /api/account/closure/cancel { restoreToken }`.
+- `/restore-account` offers "Keep my account": `POST /api/v1/account/closure/cancel { restoreToken }`.
   This clears the date, restores the seller's products, sends an email, and records the event on the
   request. The user then signs in normally.
 - Once the deletion has started, no token is given and nothing can be restored.
@@ -149,19 +149,19 @@ addresses, and it cannot restore deleted data.
 
 | Method and path | Who | Answer |
 | --- | --- | --- |
-| `POST /api/account/data-export` `{ format }` | signed in | `202 { export, message }` |
-| `GET /api/account/data-export/status` | signed in | `{ export \| null, limits }` |
-| `GET /api/account/data-export/history` | signed in | `{ exports }` (last 20) |
-| `GET /api/account/data-export/download/:exportId` | owner | the file; `404` other or unknown, `409 EXPORT_NOT_READY`, `410 EXPORT_EXPIRED` |
-| `GET /api/account/closure/dependencies` | signed in | `ClosureCheck` |
-| `POST /api/account/closure/code` | signed in | `{ data: { challenge } }` |
-| `POST /api/account/closure/request` | signed in | `201 { closure }`; `409 CLOSURE_BLOCKED`, `409 CLOSURE_PENDING`, `400 VALIDATION_ERROR`, `OTP_*` |
-| `GET /api/account/closure/status` | signed in | `{ closure \| null, graceDays }` |
-| `POST /api/account/closure/cancel` `{ restoreToken }` | public, IP limited | `{ message, email }`; `400 RESTORE_TOKEN_INVALID` |
-| `GET /api/admin/account-deletions?status=&search=&sortOrder=&page=&limit=` | admin | `{ requests, total, page, pages }` |
-| `GET /api/admin/account-deletions/stats` | admin | `{ stats }` |
-| `GET /api/admin/account-deletions/:id` | admin | `{ request }` with steps and events |
-| `POST /api/admin/account-deletions/:id/retry` | admin | `{ message, request }`; `409 DELETION_NOT_RETRYABLE` |
+| `POST /api/v1/account/data-export` `{ format }` | signed in | `202 { export, message }` |
+| `GET /api/v1/account/data-export/status` | signed in | `{ export \| null, limits }` |
+| `GET /api/v1/account/data-export/history` | signed in | `{ exports }` (last 20) |
+| `GET /api/v1/account/data-export/download/:exportId` | owner | the file; `404` other or unknown, `409 EXPORT_NOT_READY`, `410 EXPORT_EXPIRED` |
+| `GET /api/v1/account/closure/dependencies` | signed in | `ClosureCheck` |
+| `POST /api/v1/account/closure/code` | signed in | `{ data: { challenge } }` |
+| `POST /api/v1/account/closure/request` | signed in | `201 { closure }`; `409 CLOSURE_BLOCKED`, `409 CLOSURE_PENDING`, `400 VALIDATION_ERROR`, `OTP_*` |
+| `GET /api/v1/account/closure/status` | signed in | `{ closure \| null, graceDays }` |
+| `POST /api/v1/account/closure/cancel` `{ restoreToken }` | public, IP limited | `{ message, email }`; `400 RESTORE_TOKEN_INVALID` |
+| `GET /api/v1/admin/account-deletions?status=&search=&sortOrder=&page=&limit=` | admin | `{ requests, total, page, pages }` |
+| `GET /api/v1/admin/account-deletions/stats` | admin | `{ stats }` |
+| `GET /api/v1/admin/account-deletions/:id` | admin | `{ request }` with steps and events |
+| `POST /api/v1/admin/account-deletions/:id/retry` | admin | `{ message, request }`; `409 DELETION_NOT_RETRYABLE` |
 
 ## Emails
 

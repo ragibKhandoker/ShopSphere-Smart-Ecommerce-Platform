@@ -32,7 +32,7 @@ type Notice = { tone: 'error' | 'info' | 'success'; text: string } | null;
 /** Why the code can't be entered right now. */
 type Block = 'expired' | 'locked' | 'gone' | null;
 
-// Step 2 of sign-up: enter the 6-digit code emailed by POST /api/auth/register.
+// Step 2 of sign-up: enter the 6-digit code emailed by POST /api/v1/auth/register.
 // On success the account is created and signed in; GuestRoute then sends sellers to the
 // Seller Center and customers to the homepage (or the page that sent them to sign up).
 export default function VerifyEmailPage() {

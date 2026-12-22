@@ -6,8 +6,8 @@ ShopSphere signs users in with two tokens:
 |---|---|---|
 | What | JWT (HS256), claims `sub` (user id), `sid` (session id), `role`, `typ: "access"` | 48 random bytes (base64url, 64 characters) |
 | Lifetime | 15 minutes (`JWT_ACCESS_EXPIRES_IN`) | 7 days, renewed on each use (`REFRESH_TOKEN_EXPIRES_IN`), at most 30 days per sign-in (`SESSION_MAX_AGE`) |
-| Where in the browser | JavaScript memory only | `ss_refresh` cookie: `HttpOnly`, `Secure` in production, `SameSite` from `COOKIE_SAME_SITE`, `Path=/api/auth` |
-| Sent as | `Authorization: Bearer <token>` | Cookie, only to `/api/auth/*` |
+| Where in the browser | JavaScript memory only | `ss_refresh` cookie: `HttpOnly`, `Secure` in production, `SameSite` from `COOKIE_SAME_SITE`, `Path=/api/v1/auth` |
+| Sent as | `Authorization: Bearer <token>` | Cookie, only to `/api/v1/auth/*` |
 | Stored on the server | Not stored | SHA-256 hash only (`refreshtokens` collection) |
 
 Neither token is ever written to `localStorage` or `sessionStorage`. The refresh token never
@@ -29,15 +29,15 @@ appears in a JSON response.
 
 ### Registration
 
-1. `POST /api/auth/register` validates the form, hashes the password (bcrypt, 12 rounds) into a
+1. `POST /api/v1/auth/register` validates the form, hashes the password (bcrypt, 12 rounds) into a
    *pending* registration and emails a 6-digit code. The reply is the same whether or not the
    email already has an account (the owner of an existing account gets a notice instead of a code).
-2. `POST /api/auth/verify-otp` checks the code, creates the user, **starts a session** and replies
+2. `POST /api/v1/auth/verify-otp` checks the code, creates the user, **starts a session** and replies
    `201 { data: { accessToken, user } }` with the refresh cookie.
 
 ### Login
 
-`POST /api/auth/login { email, password, remember }`
+`POST /api/v1/auth/login { email, password, remember }`
 
 - Wrong password and unknown email give the same `401 Invalid email or password`, after the same
   bcrypt work (no account discovery by message or timing).
@@ -46,9 +46,9 @@ appears in a JSON response.
 - On success a new session (token family) is created: refresh cookie + `200 { data: { accessToken, user } }`.
 - A sign-in from a new browser is emailed to the owner, and the browser gets a device cookie: [DEVICES.md](DEVICES.md).
 - `remember: false` ("Keep me signed in" unticked) makes the cookie a browser-session cookie.
-- Google sign-in (`POST /api/auth/google`) ends the same way.
+- Google sign-in (`POST /api/v1/auth/google`) ends the same way.
 - With [two-step sign-in](TWO_FACTOR.md) on, both answer `202` with a challenge instead and email a code. The session
-  starts in `POST /api/auth/two-factor/verify`.
+  starts in `POST /api/v1/auth/two-factor/verify`.
 - `loginAs: "admin"` (the form's **Admin** option, `/login?type=admin`) lets only admin accounts in;
   anyone else gets `403 NOT_ADMIN` and no session. It never grants a role.
 
@@ -79,7 +79,7 @@ Each `401` has a `code`:
 
 ### Refresh token rotation
 
-`POST /api/auth/refresh` (cookie + header `X-Requested-With: XMLHttpRequest`)
+`POST /api/v1/auth/refresh` (cookie + header `X-Requested-With: XMLHttpRequest`)
 
 1. Read the cookie; none → `401 REFRESH_TOKEN_MISSING`.
 2. Hash it and **atomically claim** it: one `findOneAndUpdate` that matches only an active token
@@ -98,9 +98,9 @@ Each `401` has a `code`:
 
 ### Logout
 
-- `POST /api/auth/logout`: revokes the cookie's session (all its tokens) and clears the cookie. It
+- `POST /api/v1/auth/logout`: revokes the cookie's session (all its tokens) and clears the cookie. It
   needs no access token, so it works after the access token expired.
-- `POST /api/auth/logout-all` (access token): revokes every session of the user.
+- `POST /api/v1/auth/logout-all` (access token): revokes every session of the user.
 - Single sessions, and everywhere else: see [Active sessions](#active-sessions).
 - Changing the password revokes every other session.
 
@@ -113,9 +113,9 @@ and "Sign out everywhere else".
   access tokens and stays the same through every rotation, so a refresh never adds a session.
 - It is **active** while it has a token that isn't rotated, revoked or expired. Only active ones are listed. A session
   starts after every required step, so not before the code of two-step sign-in.
-- `DELETE /api/auth/sessions/:id` ends one of the caller's own sessions. Someone else's id, an unknown one and one that
+- `DELETE /api/v1/auth/sessions/:id` ends one of the caller's own sessions. Someone else's id, an unknown one and one that
   has already ended all answer the same `404`.
-- `POST /api/auth/sessions/revoke-others` ends all except the one of the access token used. The request can't name
+- `POST /api/v1/auth/sessions/revoke-others` ends all except the one of the access token used. The request can't name
   another one to keep. Calling it again changes nothing and answers `sessionsRevoked: 0`.
 - **At once:** `authMiddleware` checks the session on every request, so the access token of an ended session stops
   immediately, and its refresh token gets `SESSION_REVOKED`. A refresh running at that moment is undone.
@@ -135,7 +135,7 @@ device also means that its next sign-in is emailed to the owner.
 `/forgot-password` page: email → 6-digit code → new password → done. Code:
 `controllers/passwordResetController.ts`, model `models/PasswordReset.ts` (one request per email).
 
-1. `POST /api/auth/forgot-password { email }`: if the email has an active account, a code
+1. `POST /api/v1/auth/forgot-password { email }`: if the email has an active account, a code
    (`crypto.randomInt`) is emailed; it expires in 10 minutes. The database stores an HMAC-SHA256
    of it bound to the request row, never the code. Asking again is the "resend": a new code
    replaces the old one, after a 60 s cooldown and at most 5 codes per hour per email.
@@ -143,10 +143,10 @@ device also means that its next sign-in is emailed to the owner.
      request whose code can never match, so the next step also answers the same. The email is
      sent in the background, so response times are equal too. If sending fails, the error is
      logged (never the code) and the cooldown is lifted so the user can ask again.
-2. `POST /api/auth/verify-reset-code { email, code }`: each attempt is counted atomically before
+2. `POST /api/v1/auth/verify-reset-code { email, code }`: each attempt is counted atomically before
    the check (5 per code; then the code is void). A correct code is deleted in the same update that
    issues a **reset token** (32 random bytes, stored as SHA-256, valid 10 minutes).
-3. `POST /api/auth/reset-password { resetToken, newPassword, confirmPassword }`: the password rules
+3. `POST /api/v1/auth/reset-password { resetToken, newPassword, confirmPassword }`: the password rules
    are checked first (a typo doesn't spend the token), then the token is claimed atomically
    (one use). The new password is hashed by bcrypt, other reset requests are deleted, **every
    session is revoked**, and a "password changed" email is sent.
@@ -168,22 +168,22 @@ countdowns are in `sessionStorage` (`utils/pendingReset.ts`) so a refresh on the
 
 | Method | Path | Auth | Success |
 |---|---|---|---|
-| POST | `/api/auth/register` | none | `202 { verification }` |
-| POST | `/api/auth/verify-otp` | none | `201 { data: { accessToken, user } }` + cookie |
-| POST | `/api/auth/login` | none | `200 { data: { accessToken, user } }` + cookie, or `202` with a two-step challenge |
-| | `/api/auth/two-factor/*` | | see [TWO_FACTOR.md](TWO_FACTOR.md) |
-| POST | `/api/auth/google` | none | `200/201 { data: { accessToken, user, isNewUser } }` + cookie |
-| POST | `/api/auth/refresh` | cookie + CSRF header | `200 { data: { accessToken } }` + rotated cookie |
-| POST | `/api/auth/logout` | cookie + CSRF header | `200`, cookie cleared |
-| POST | `/api/auth/logout-all` | Bearer | `200 { data: { sessionsRevoked } }`, cookie cleared |
-| GET | `/api/auth/sessions` | Bearer | `200 { data: { sessions: [{ id, device, browserVersion, ip, location, signedInAt, lastActiveAt, expiresAt, current }] } }` |
-| POST | `/api/auth/sessions/revoke-others` | Bearer | `200 { message, data: { sessionsRevoked } }`; this session stays |
-| DELETE | `/api/auth/sessions/:id` | Bearer | `200 { data: { current } }`; `404` for unknown / other users' sessions |
-| | `/api/auth/devices/*` | Bearer | see [DEVICES.md](DEVICES.md) |
-| GET | `/api/auth/me` | Bearer | `200 { user }` |
-| POST | `/api/auth/forgot-password` | none | `200 { message, verification }` (always the same) |
-| POST | `/api/auth/verify-reset-code` | none | `200 { data: { resetToken, expiresIn } }` |
-| POST | `/api/auth/reset-password` | reset token | `200 { message }` |
+| POST | `/api/v1/auth/register` | none | `202 { verification }` |
+| POST | `/api/v1/auth/verify-otp` | none | `201 { data: { accessToken, user } }` + cookie |
+| POST | `/api/v1/auth/login` | none | `200 { data: { accessToken, user } }` + cookie, or `202` with a two-step challenge |
+| | `/api/v1/auth/two-factor/*` | | see [TWO_FACTOR.md](TWO_FACTOR.md) |
+| POST | `/api/v1/auth/google` | none | `200/201 { data: { accessToken, user, isNewUser } }` + cookie |
+| POST | `/api/v1/auth/refresh` | cookie + CSRF header | `200 { data: { accessToken } }` + rotated cookie |
+| POST | `/api/v1/auth/logout` | cookie + CSRF header | `200`, cookie cleared |
+| POST | `/api/v1/auth/logout-all` | Bearer | `200 { data: { sessionsRevoked } }`, cookie cleared |
+| GET | `/api/v1/auth/sessions` | Bearer | `200 { data: { sessions: [{ id, device, browserVersion, ip, location, signedInAt, lastActiveAt, expiresAt, current }] } }` |
+| POST | `/api/v1/auth/sessions/revoke-others` | Bearer | `200 { message, data: { sessionsRevoked } }`; this session stays |
+| DELETE | `/api/v1/auth/sessions/:id` | Bearer | `200 { data: { current } }`; `404` for unknown / other users' sessions |
+| | `/api/v1/auth/devices/*` | Bearer | see [DEVICES.md](DEVICES.md) |
+| GET | `/api/v1/auth/me` | Bearer | `200 { user }` |
+| POST | `/api/v1/auth/forgot-password` | none | `200 { message, verification }` (always the same) |
+| POST | `/api/v1/auth/verify-reset-code` | none | `200 { data: { resetToken, expiresIn } }` |
+| POST | `/api/v1/auth/reset-password` | reset token | `200 { message }` |
 
 Example login reply:
 
@@ -244,7 +244,7 @@ Locally the frontend and API share the origin through the Vite proxy, so the def
 Two layouts work:
 
 1. **Recommended: same site.** Proxy `/api` through the frontend's domain (e.g. a Vercel rewrite of
-   `/api/:path*` to the Render URL), leave `VITE_API_URL` empty and set `COOKIE_SAME_SITE=lax`. The
+   `/api/v1/:path*` to the Render URL), leave `VITE_API_URL` empty and set `COOKIE_SAME_SITE=lax`. The
    cookie is first-party, so browsers that block third-party cookies (Safari, Firefox strict mode)
    keep the session.
 2. **Different sites** (Vercel calls Render directly, `VITE_API_URL=https://…onrender.com`): set

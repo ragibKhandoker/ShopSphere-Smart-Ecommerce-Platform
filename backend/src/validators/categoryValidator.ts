@@ -4,7 +4,7 @@ import { slugify } from '../models/Product.js';
 import { ALWAYS, OBJECT_ID_RE, formWithFiles, idInUrl, lineOfText, oneLine, onlySent, webLink } from './commonValidator.ts';
 import { productFilterQuery } from './productValidator.ts';
 
-// What the category endpoints (/api/categories, /api/admin/categories) accept.
+// What the category endpoints (/api/v1/categories, /api/v1/admin/categories) accept.
 
 export const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const BAD_SLUG = 'Slug can only have lowercase letters, numbers and single dashes (e.g. mens-fashion)';
@@ -49,7 +49,7 @@ const stored = <T extends { displayOrder?: number }>({ displayOrder, ...rest }: 
 
 const UNREADABLE = 'The category data could not be read';
 
-// POST /api/categories
+// POST /api/v1/categories
 export const createCategoryRequest = {
   body: formWithFiles(
     z
@@ -67,19 +67,19 @@ export const createCategoryRequest = {
 const inUrl = z.object({ id: idInUrl('Invalid category id', 'INVALID_CATEGORY_ID') });
 const slugInUrl = z.object({ slug: z.string('Category not found').max(200, 'This link is too long').toLowerCase() });
 
-// PUT /api/categories/:id   Only the fields sent are changed.
+// PUT /api/v1/categories/:id   Only the fields sent are changed.
 export const updateCategoryRequest = {
   params: inUrl,
   body: formWithFiles(z.strictObject(fields).partial().transform((v) => onlySent(stored(v))), UNREADABLE),
 };
 
-// PATCH /api/categories/:id/status
+// PATCH /api/v1/categories/:id/status
 export const categoryStatusRequest = {
   params: inUrl,
   body: z.strictObject({ isActive: z.boolean('isActive must be true or false') }) satisfies z.ZodType<UpdateCategoryStatusRequest>,
 };
 
-// DELETE /api/categories/:id?moveProductsTo=<category id>
+// DELETE /api/v1/categories/:id?moveProductsTo=<category id>
 export const deleteCategoryRequest = {
   params: inUrl,
   query: z.object({
@@ -87,11 +87,11 @@ export const deleteCategoryRequest = {
   }),
 };
 
-// GET /api/categories/:id, /:id/children and /api/admin/categories/:id
+// GET /api/v1/categories/:id, /:id/children and /api/v1/admin/categories/:id
 export const categoryRequest = { params: inUrl };
-// GET /api/categories/slug/:slug
+// GET /api/v1/categories/slug/:slug
 export const categoryBySlugRequest = { params: slugInUrl };
-// GET /api/categories/:id/products
+// GET /api/v1/categories/:id/products
 export const categoryProductsRequest = { params: inUrl, query: productFilterQuery(24) };
-// GET /api/categories/slug/:slug/products
+// GET /api/v1/categories/slug/:slug/products
 export const categoryProductsBySlugRequest = { params: slugInUrl, query: productFilterQuery(24) };

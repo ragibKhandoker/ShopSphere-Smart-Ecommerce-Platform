@@ -68,7 +68,7 @@ const hiddenCategory = async (slug: string | undefined, admin: boolean, current?
 
 const NOT_IN_LIST = 'Choose a category from the list';
 
-// GET /api/products
+// GET /api/v1/products
 // Query: search, the filters (category, brand, minPrice, maxPrice, rating, stock, deal), sort, page, limit,
 // facets=true (adds the filter panel's options and counts), flashSale, bestSeller, newArrival, featured
 // (=true), ids (comma-separated). See docs/PRODUCT_FILTERS.md.
@@ -102,20 +102,20 @@ export const getProducts = async (req: Request, res: Reply<ProductListResponse>)
 
 const MIN_SEARCH = 2;
 
-// GET /api/products/search-suggestions?search=sam&category=&limit=8
-// Best matches for the search box, while typing. `category` as in GET /api/products.
+// GET /api/v1/products/search-suggestions?search=sam&category=&limit=8
+// Best matches for the search box, while typing. `category` as in GET /api/v1/products.
 export const getSearchSuggestions = async (req: Request, res: Reply<SearchSuggestionsResponse>) => {
   const { query } = validated(req, suggestionsRequest);
   const suggestions = query.search.length < MIN_SEARCH ? [] : await suggestProducts(query, await loadCategoryTree());
   res.json({ success: true, suggestions });
 };
 
-// GET /api/products/brands   The brand names on products. The brands themselves: GET /api/brands.
+// GET /api/v1/products/brands   The brand names on products. The brands themselves: GET /api/v1/brands.
 export const getBrands = async (_req: Request, res: Reply<BrandListResponse>) => {
   res.json(await brandsInShop());
 };
 
-// GET /api/products/:id   (adds "Sold by": the seller's shop name only, and where it sits in the categories)
+// GET /api/v1/products/:id   (adds "Sold by": the seller's shop name only, and where it sits in the categories)
 export const getProductById = async (req: Request, res: Reply<ProductResponse>) => {
   const { id } = validated(req, productPageRequest).params;
   const [product, tree] = await Promise.all([
@@ -210,7 +210,7 @@ const existingImages = (product: Doc): ExistingImage[] => {
 
 // ---------- Create ----------
 
-// POST /api/products   (admin, or an approved seller: requireApprovedSeller runs first)
+// POST /api/v1/products   (admin, or an approved seller: requireApprovedSeller runs first)
 // JSON (sellers / admins with a photo link) or multipart/form-data with photos (admins).
 export const createProduct = async (req: Request, res: Reply<SaveProductResponse>) => {
   const { id, role } = authUser(req);
@@ -297,7 +297,7 @@ const reportToSeller = async (req: Request, product: Doc, change: ProductChange)
   await tell(product.seller, `product:${product._id}:${change}:${Date.now()}`, productNotice({ id: String(product._id), title: String(product.title) }, change));
 };
 
-// PUT /api/products/:id
+// PUT /api/v1/products/:id
 // Photos: "imageLayout" lists the photos to keep and the new files, in order (see utils/productImages.ts).
 // Without it, existing photos stay as they are and new files are added at the end.
 export const updateProduct = async (req: Request, res: Reply<SaveProductResponse>) => {
@@ -416,7 +416,7 @@ export const updateProduct = async (req: Request, res: Reply<SaveProductResponse
   });
 };
 
-// DELETE /api/products/:id   (past orders keep their own copy of the product's details)
+// DELETE /api/v1/products/:id   (past orders keep their own copy of the product's details)
 export const deleteProduct = async (req: Request, res: Reply<ApiMessage>) => {
   const product = await loadEditable(req, validated(req, productRequest).params.id);
   if (!product) return notFound(res);

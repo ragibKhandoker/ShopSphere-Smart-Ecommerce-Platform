@@ -54,7 +54,7 @@ search, per counted product view, and per wishlist addition or removal.
 
 ## Privacy and access
 
-- **Admins** see every shop's figures, only under `/api/admin/analytics/*`, which needs the admin role. The service
+- **Admins** see every shop's figures, only under `/api/v1/admin/analytics/*`, which needs the admin role. The service
   functions take a scope (`{ seller }` or `'platform'`), so seller and admin figures come from the same code.
 - **Whose shop it is** comes only from the access token (`req.user.id`). A `sellerId` or any other unknown parameter
   is refused with **400**. Customers and admins get **403** on seller routes, and requests without a token get
@@ -67,7 +67,7 @@ search, per counted product view, and per wishlist addition or removal.
   - it was filtered by a brand the shop sells;
   - the query contains, as a word, a brand the shop sells (3 letters or more).
 
-  Anything else stays out. The platform-wide view is under `/api/admin/*` only, which needs the admin role.
+  Anything else stays out. The platform-wide view is under `/api/v1/admin/*` only, which needs the admin role.
 - **No customer is ever identified.** Events store a keyed hash (HMAC with the server secret, a different one per
   purpose), never a user id, email, IP address or name. Responses and CSV files contain counts only.
 - **Searches that look personal are not stored:** a query with an email address, 7 or more digits in a row, or a link.
@@ -81,14 +81,14 @@ search, per counted product view, and per wishlist addition or removal.
 
 ## How events are recorded
 
-### Searches: `POST /api/search/results`
+### Searches: `POST /api/v1/search/results`
 
 When the shop page (`/shop?q=`) shows the first page of a search's results, the browser sends `{ keyword, filters }`.
 It does this once per search and filter set, without waiting for an answer, and never if the user has no consent. Then
 the API:
 1. Checks consent, bots and the role, as above. The rate limit is `SEARCH_RESULT_RATE_LIMIT` per IP per 15 minutes,
    and the request needs the `X-Requested-With` header (no cross-site posts).
-2. Runs the same catalogue search as `/api/products` itself, with the same filters, over listed products only. **The
+2. Runs the same catalogue search as `/api/v1/products` itself, with the same filters, over listed products only. **The
    browser never says how many results there were**, so it can't fake a failed search.
 3. Classifies the search, then stores it with the normalised query, category, device and the sellers whose products
    the search finds without the filters.
@@ -100,7 +100,7 @@ everything) is failed too, and still counts as related to the shops that sell th
 **Dedupe:** one searcher's same query with the same filters counts once a day (a `SearchClaim` under
 `results:` + hash). Guests behind one network count at most 10 times, so one person can't fake many visitors.
 
-### Product views: `POST /api/homepage/events` (existing)
+### Product views: `POST /api/v1/homepage/events` (existing)
 
 The product page already sent `{ productId, type: 'view' }` for the homepage shelves. It now also sends `source`, which
 is worked out from the page the shopper was on before. The possible values are search, category, home,
@@ -124,9 +124,9 @@ Recorded by the existing wishlist controller, after the change is saved:
 
 | Action | Event |
 | --- | --- |
-| Add a product (`POST /api/wishlist`) | `add`, only when it wasn't already in the wishlist |
+| Add a product (`POST /api/v1/wishlist`) | `add`, only when it wasn't already in the wishlist |
 | Merge a guest wishlist at sign-in | `add` for each product that was really added |
-| Remove a product (`DELETE /api/wishlist/:id`) | `remove`, only when it was there |
+| Remove a product (`DELETE /api/v1/wishlist/:id`) | `remove`, only when it was there |
 | Clear the wishlist | `remove` for each product that was there |
 
 One customer's additions (or removals) of one product count once per 30 minutes, so toggling the heart doesn't create
@@ -208,25 +208,25 @@ routes, per account.
 
 | Method | Path | Parameters |
 | --- | --- | --- |
-| GET | `/api/seller/analytics/product-discovery-overview` | period |
-| GET | `/api/seller/analytics/failed-searches` | period, `sort=frequent\|recent\|growth`, `category`, `q`, `device=desktop\|mobile\|tablet`, `page`, `limit` (10, up to 50) |
-| GET | `/api/seller/analytics/product-views` | period, `sort=views\|unique\|growth\|conversion\|wishlist`, `product`, `category`, `device`, `source`, `page`, `limit` |
-| GET | `/api/seller/analytics/wishlists` | period, `sort=active\|growth\|additions\|sales\|stock`, `product`, `category`, `page`, `limit` |
-| GET | `/api/seller/analytics/product-discovery-export` | `section=failed-searches\|product-views\|wishlists`, plus that section's filters. Returns CSV. |
-| GET | `/api/admin/analytics/product-overview` | Admins: the four summary figures and top insights for the platform. Period only. |
-| GET | `/api/admin/analytics/failed-searches` | Admins: every failed search on the platform. Same parameters as the seller route. |
-| GET | `/api/admin/analytics/failed-searches/export` | Admins: CSV |
-| GET | `/api/admin/analytics/most-viewed` | Admins: every shop's products. Same parameters as `product-views`. |
-| GET | `/api/admin/analytics/most-wishlisted` | Admins: every shop's products. Same parameters as `wishlists`. |
-| GET | `/api/admin/analytics/product-export` | Admins: CSV of one section. Same parameters as `product-discovery-export`. |
-| POST | `/api/search/results` | `{ keyword, filters? }`. Returns 202 whether or not the search was counted. |
+| GET | `/api/v1/seller/analytics/product-discovery-overview` | period |
+| GET | `/api/v1/seller/analytics/failed-searches` | period, `sort=frequent\|recent\|growth`, `category`, `q`, `device=desktop\|mobile\|tablet`, `page`, `limit` (10, up to 50) |
+| GET | `/api/v1/seller/analytics/product-views` | period, `sort=views\|unique\|growth\|conversion\|wishlist`, `product`, `category`, `device`, `source`, `page`, `limit` |
+| GET | `/api/v1/seller/analytics/wishlists` | period, `sort=active\|growth\|additions\|sales\|stock`, `product`, `category`, `page`, `limit` |
+| GET | `/api/v1/seller/analytics/product-discovery-export` | `section=failed-searches\|product-views\|wishlists`, plus that section's filters. Returns CSV. |
+| GET | `/api/v1/admin/analytics/product-overview` | Admins: the four summary figures and top insights for the platform. Period only. |
+| GET | `/api/v1/admin/analytics/failed-searches` | Admins: every failed search on the platform. Same parameters as the seller route. |
+| GET | `/api/v1/admin/analytics/failed-searches/export` | Admins: CSV |
+| GET | `/api/v1/admin/analytics/most-viewed` | Admins: every shop's products. Same parameters as `product-views`. |
+| GET | `/api/v1/admin/analytics/most-wishlisted` | Admins: every shop's products. Same parameters as `wishlists`. |
+| GET | `/api/v1/admin/analytics/product-export` | Admins: CSV of one section. Same parameters as `product-discovery-export`. |
+| POST | `/api/v1/search/results` | `{ keyword, filters? }`. Returns 202 whether or not the search was counted. |
 
 The CSV files have one row per query or product, with no customer identifiers: no names, emails, hashes or ids of
 customers.
 
 ### Sample responses (shortened)
 
-`GET /api/seller/analytics/failed-searches?range=30d`
+`GET /api/v1/seller/analytics/failed-searches?range=30d`
 
 ```json
 {
@@ -259,7 +259,7 @@ customers.
 }
 ```
 
-`GET /api/seller/analytics/product-views?range=30d&sort=views`
+`GET /api/v1/seller/analytics/product-views?range=30d&sort=views`
 
 ```json
 {
@@ -286,7 +286,7 @@ customers.
 }
 ```
 
-`GET /api/seller/analytics/wishlists?range=30d&sort=active`
+`GET /api/v1/seller/analytics/wishlists?range=30d&sort=active`
 
 ```json
 {

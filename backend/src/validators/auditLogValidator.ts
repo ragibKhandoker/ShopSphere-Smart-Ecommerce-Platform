@@ -4,7 +4,7 @@ import * as z from 'zod';
 import { AUDIT_CATEGORIES, AUDIT_SEVERITIES, AUDIT_STATUSES } from '../models/AuditLog.ts';
 import { choice, dayInUrl, idInUrl, optionalInUrl, paging, searchText, sortOrder } from './commonValidator.ts';
 
-// The audit log (/api/audit-logs). Every value is checked against a fixed list or a strict pattern before
+// The audit log (/api/v1/audit-logs). Every value is checked against a fixed list or a strict pattern before
 // it gets near a query, so nothing a client sends can become a MongoDB operator.
 
 /** Every action, once. A Record so the compiler complains when one is added to the shared type but not here. */
@@ -114,20 +114,20 @@ const listQuery = z
   })
   .refine((q) => !q.from || !q.to || q.from <= q.to, { error: 'from must be on or before to', path: ['to'] }) satisfies z.ZodType<AuditLogQuery>;
 
-// GET /api/audit-logs, /api/audit-logs/security-events
+// GET /api/v1/audit-logs, /api/v1/audit-logs/security-events
 export const listAuditLogsRequest = { query: listQuery };
 export type AuditLogFilters = z.output<typeof listQuery>;
 
-// GET /api/audit-logs/:id
+// GET /api/v1/audit-logs/:id
 export const auditLogRequest = { params: z.object({ id: idInUrl('Audit record not found', 'NOT_FOUND', 404) }) };
 
-// GET /api/audit-logs/user/:userId
+// GET /api/v1/audit-logs/user/:userId
 export const userAuditLogsRequest = {
   params: z.object({ userId: idInUrl('User not found', 'NOT_FOUND', 404) }),
   query: listQuery,
 };
 
-// GET /api/audit-logs/my-activity
+// GET /api/v1/audit-logs/my-activity
 const myQuery = z.object({
   category: choice('category', CATEGORY_FILTERS, 'all'),
   ...paging(10, 50),

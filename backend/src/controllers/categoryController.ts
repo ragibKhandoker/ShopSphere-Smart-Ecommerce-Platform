@@ -48,7 +48,7 @@ import {
 import type { ProductFilterQuery } from '../validators/productValidator.ts';
 
 // Categories. Everyone can read the active ones; only admins change them (the routes check the
-// role). Admins see the hidden ones too, through /api/admin/categories.
+// role). Admins see the hidden ones too, through /api/v1/admin/categories.
 
 type Counts = Map<string, number>;
 
@@ -117,13 +117,13 @@ const findVisible = async (res: Response, named: { id: string } | { slug: string
   return node;
 };
 
-// GET /api/categories   A flat list, parents before their children.
+// GET /api/v1/categories   A flat list, parents before their children.
 export const getCategories = async (_req: Request, res: Reply<CategoryListResponse>) => {
   const [tree, counts] = await Promise.all([loadCategoryTree(), countListedProducts()]);
   res.json(tree.all.filter((n) => n.visible).map((n) => publicCategory(n, counts)));
 };
 
-// GET /api/categories/tree   The same, nested: each category has `children`.
+// GET /api/v1/categories/tree   The same, nested: each category has `children`.
 export const getCategoryTree = async (_req: Request, res: Reply<CategoryTreeResponse>) => {
   const [tree, counts] = await Promise.all([loadCategoryTree(), countListedProducts()]);
   res.json({ success: true, categories: publicTree(tree.roots, counts) });
@@ -142,12 +142,12 @@ const sendCategory = async (res: Reply<CategoryDetailsResponse>, named: { id: st
   });
 };
 
-// GET /api/categories/:id and /api/categories/slug/:slug
+// GET /api/v1/categories/:id and /api/v1/categories/slug/:slug
 export const getCategory = (req: Request, res: Reply<CategoryDetailsResponse>) => sendCategory(res, validated(req, categoryRequest).params);
 export const getCategoryBySlug = (req: Request, res: Reply<CategoryDetailsResponse>) =>
   sendCategory(res, validated(req, categoryBySlugRequest).params);
 
-// GET /api/categories/:id/children
+// GET /api/v1/categories/:id/children
 export const getCategoryChildren = async (req: Request, res: Reply<CategoryChildrenResponse>) => {
   const node = await findVisible(res, validated(req, categoryRequest).params);
   if (!node) return;
@@ -155,8 +155,8 @@ export const getCategoryChildren = async (req: Request, res: Reply<CategoryChild
   res.json({ success: true, categories: visibleChildren(node).map((c) => publicCategory(c, counts)) });
 };
 
-// GET /api/categories/:id/products and /api/categories/slug/:slug/products
-// Query: the filters and sorting of GET /api/products, page, limit
+// GET /api/v1/categories/:id/products and /api/v1/categories/slug/:slug/products
+// Query: the filters and sorting of GET /api/v1/products, page, limit
 // Includes the products of every visible sub-category. `facets` is what the filter panel shows.
 const sendProducts = async (
   res: Reply<CategoryProductsResponse>,
@@ -185,13 +185,13 @@ export const getCategoryProductsBySlug = (req: Request, res: Reply<CategoryProdu
 
 // ---------- Reading (admin) ----------
 
-// GET /api/admin/categories   Hidden ones too, parents before their children.
+// GET /api/v1/admin/categories   Hidden ones too, parents before their children.
 export const listAdminCategories = async (_req: Request, res: Reply<AdminCategoryListResponse>) => {
   const [tree, counts] = await Promise.all([loadCategoryTree(), countProducts({})]);
   res.json({ success: true, categories: tree.all.map((n) => adminCategory(n, counts)), maxLevels: MAX_CATEGORY_LEVELS });
 };
 
-// GET /api/admin/categories/:id
+// GET /api/v1/admin/categories/:id
 export const getAdminCategory = async (req: Request, res: Reply<AdminCategoryResponse>) => {
   const { id } = validated(req, categoryRequest).params;
   const [tree, counts] = await Promise.all([loadCategoryTree(), countProducts({})]);
@@ -270,7 +270,7 @@ const pictureFields = ({ public_id, provider, secure_url }: StoredImage) => ({
   imageFile: { public_id, provider: provider as 'cloudinary' | 'local' },
 });
 
-// POST /api/categories   (admin)   JSON, or multipart/form-data with the picture in "images".
+// POST /api/v1/categories   (admin)   JSON, or multipart/form-data with the picture in "images".
 export const createCategory = async (req: Request, res: Reply<SaveCategoryResponse>) => {
   const { body: data } = validated(req, createCategoryRequest);
 
@@ -301,7 +301,7 @@ export const createCategory = async (req: Request, res: Reply<SaveCategoryRespon
   await sendSaved(res, 201, id, 'Category created', stored.warning ? { storage: { warning: stored.warning } } : {});
 };
 
-// PUT /api/categories/:id   (admin)   Only the fields sent are changed. image: '' removes the picture.
+// PUT /api/v1/categories/:id   (admin)   Only the fields sent are changed. image: '' removes the picture.
 export const updateCategory = async (req: Request, res: Reply<SaveCategoryResponse>) => {
   const { params, body: data } = validated(req, updateCategoryRequest);
 
@@ -362,7 +362,7 @@ export const updateCategory = async (req: Request, res: Reply<SaveCategoryRespon
   await sendSaved(res, 200, node.id, 'Category updated', stored.warning ? { storage: { warning: stored.warning } } : {});
 };
 
-// PATCH /api/categories/:id/status   (admin)   body: { isActive }
+// PATCH /api/v1/categories/:id/status   (admin)   body: { isActive }
 export const updateCategoryStatus = async (req: Request, res: Reply<SaveCategoryResponse>) => {
   const { params, body } = validated(req, categoryStatusRequest);
   const { isActive } = body;
@@ -373,7 +373,7 @@ export const updateCategoryStatus = async (req: Request, res: Reply<SaveCategory
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-// DELETE /api/categories/:id?moveProductsTo=<category id>   (admin)
+// DELETE /api/v1/categories/:id?moveProductsTo=<category id>   (admin)
 // Refused while the category has sub-categories, or products that aren't being moved elsewhere.
 export const deleteCategory = async (req: Request, res: Reply<DeleteCategoryResponse>) => {
   const { params, query } = validated(req, deleteCategoryRequest);

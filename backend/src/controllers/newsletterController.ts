@@ -5,7 +5,7 @@ import Subscriber from '../models/Subscriber.js';
 import type { Reply } from '../utils/apiResponse.ts';
 import { subscribeRequest } from '../validators/contentValidator.ts';
 
-// POST /api/newsletter  { email }
+// POST /api/v1/newsletter  { email }
 export const subscribe = async (req: Request, res: Reply<SubscribeResponse>) => {
   const { email } = validated(req, subscribeRequest).body;
 

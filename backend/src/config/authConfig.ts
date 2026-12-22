@@ -1,12 +1,15 @@
 import type { CookieOptions } from 'express';
+import { API_BASE, API_PREFIX } from './apiVersion.ts';
 
 // Settings for sign-in sessions: short-lived JWT access tokens plus rotating refresh tokens
 // kept in an httpOnly cookie. Read from the environment on every call, so a value changed in
 // .env (or by a test) needs no other wiring.
 
 export const REFRESH_COOKIE = 'ss_refresh';
-// The cookie goes only to the auth endpoints, never to the rest of the API.
-export const REFRESH_COOKIE_PATH = '/api/auth';
+// The cookie goes only to the auth endpoints (/api/v1/auth), never to the rest of the API.
+export const REFRESH_COOKIE_PATH = `${API_PREFIX}/auth`;
+// Where the sign-in cookies were kept before API versioning. Only read to move them (middleware/apiVersionMiddleware.ts).
+export const LEGACY_AUTH_COOKIE_PATH = `${API_BASE}/auth`;
 
 const UNIT_MS: Record<string, number> = { ms: 1, s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 };
 

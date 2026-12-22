@@ -2,6 +2,7 @@
 // this package has no code, only types. How to use and extend it: docs/API_CONTRACTS.md.
 export type * from './common.ts';
 export type * from './error.ts';
+export type * from './apiVersion.ts';
 export type * from './auth.ts';
 export type * from './user.ts';
 export type * from './adminUser.ts';

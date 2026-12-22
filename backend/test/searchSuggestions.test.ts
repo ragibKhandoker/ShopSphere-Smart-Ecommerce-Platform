@@ -21,7 +21,7 @@ const { default: Category } = await import('../src/models/Category.js');
 
 let mongod: MongoMemoryServer;
 
-const call = (path: string, query: Record<string, string | number>) => request(app).get(`/api/products${path}`).query(query);
+const call = (path: string, query: Record<string, string | number>) => request(app).get(`/api/v1/products${path}`).query(query);
 const suggest = async (search: string, extra: Record<string, string | number> = {}): Promise<SearchSuggestion[]> => {
   const res = await call('/search-suggestions', { search, ...extra });
   assert.equal(res.status, 200, `${search}: ${JSON.stringify(res.body)}`);
@@ -116,7 +116,7 @@ describe('search suggestions', () => {
 
   it('needs two characters', async () => {
     for (const search of ['', ' ', 's', ' s ']) assert.deepEqual(await suggest(search), [], `"${search}"`);
-    assert.equal((await request(app).get('/api/products/search-suggestions')).status, 200);
+    assert.equal((await request(app).get('/api/v1/products/search-suggestions')).status, 200);
   });
 
   it('takes special characters as text', async () => {
@@ -129,7 +129,7 @@ describe('search suggestions', () => {
 
   it('refuses bad parameters', async () => {
     for (const query of ['limit=0', 'limit=x', 'search=a&search=b']) {
-      const res = await request(app).get(`/api/products/search-suggestions?${query}`);
+      const res = await request(app).get(`/api/v1/products/search-suggestions?${query}`);
       assert.deepEqual([res.status, res.body.code], [400, 'INVALID_QUERY'], query);
     }
   });

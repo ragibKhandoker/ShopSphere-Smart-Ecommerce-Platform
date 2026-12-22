@@ -39,7 +39,7 @@ import { idInUrl, lineOfText, paging, wholeNumber } from './commonValidator.ts';
 
 const params = z.object({ id: idInUrl('Invalid product id', 'INVALID_PRODUCT_ID') });
 
-// POST /api/products/:id/reviews
+// POST /api/v1/products/:id/reviews
 export const createReviewRequest = {
   params,
   body: z.strictObject({
@@ -48,7 +48,7 @@ export const createReviewRequest = {
   }) satisfies z.ZodType<CreateReviewRequest>,
 };
 
-// GET /api/products/:id/reviews?page=&limit=
+// GET /api/v1/products/:id/reviews?page=&limit=
 export const listReviewsRequest = { params, query: z.object(paging(10)) };
 ```
 
@@ -168,6 +168,6 @@ it('refuses a review without stars', async () => {
 By hand:
 
 ```bash
-curl -i -X POST http://localhost:3000/api/newsletter -H "Content-Type: application/json" -d '{"email":"nope"}'
-curl -i "http://localhost:3000/api/products?page=0"
+curl -i -X POST http://localhost:3000/api/v1/newsletter -H "Content-Type: application/json" -d '{"email":"nope"}'
+curl -i "http://localhost:3000/api/v1/products?page=0"
 ```

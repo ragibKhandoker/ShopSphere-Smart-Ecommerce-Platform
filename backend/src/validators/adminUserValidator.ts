@@ -2,13 +2,13 @@ import type { BlockUserBody } from '@shopsphere/shared';
 import * as z from 'zod';
 import { choice, dayInUrl, idInUrl, optionalInUrl, searchText, withoutTags } from './commonValidator.ts';
 
-// Admin user management (/api/admin/users). Which admin is asking always comes from the access token.
+// Admin user management (/api/v1/admin/users). Which admin is asking always comes from the access token.
 
 export const PAGE_SIZES = [10, 20, 50, 100] as const;
 const SIZE = `limit must be one of ${PAGE_SIZES.join(', ')}`;
 const PAGE = 'page must be a whole number from 1';
 
-// GET /api/admin/users
+// GET /api/v1/admin/users
 export const listUsersRequest = {
   query: z
     .object({
@@ -42,10 +42,10 @@ export type UserFilters = z.output<typeof listUsersRequest.query>;
 
 const params = z.object({ id: idInUrl('User not found', 'NOT_FOUND', 404) });
 
-// GET /api/admin/users/:id, PATCH /api/admin/users/:id/unblock
+// GET /api/v1/admin/users/:id, PATCH /api/v1/admin/users/:id/unblock
 export const userRequest = { params };
 
-// PATCH /api/admin/users/:id/block
+// PATCH /api/v1/admin/users/:id/block
 export const blockUserRequest = {
   params,
   body: z.strictObject({

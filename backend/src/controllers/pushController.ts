@@ -24,13 +24,13 @@ const nameOf = (req: Request, platform: 'web' | 'android', given?: string) => {
   return `${browser} on ${os}`;
 };
 
-// GET /api/notifications/push
+// GET /api/v1/notifications/push
 export const getPushStatus = async (req: Request, res: Reply<PushStatusResponse>) => {
   const { id, sessionId } = me(req);
   res.json({ success: true, push: await pushStatus(id, sessionId) });
 };
 
-// POST /api/notifications/push/devices   { token, platform, deviceName? }
+// POST /api/v1/notifications/push/devices   { token, platform, deviceName? }
 export const postPushDevice = async (req: Request, res: Reply<RegisterPushDeviceResponse>) => {
   const { id, sessionId } = me(req);
   if (!isPushConfigured()) return fail(res, 503, 'PUSH_NOT_CONFIGURED', 'Push notifications are not set up on this site yet');
@@ -39,7 +39,7 @@ export const postPushDevice = async (req: Request, res: Reply<RegisterPushDevice
   res.status(201).json({ success: true, device, push: await pushStatus(id, sessionId) });
 };
 
-// DELETE /api/notifications/push/devices/:deviceId
+// DELETE /api/v1/notifications/push/devices/:deviceId
 export const deletePushDevice = async (req: Request, res: Reply<PushStatusResponse>) => {
   const { id, sessionId } = me(req);
   if (!(await disableDevice(id, validated(req, pushDeviceRequest).params.deviceId))) {
@@ -48,7 +48,7 @@ export const deletePushDevice = async (req: Request, res: Reply<PushStatusRespon
   res.json({ success: true, push: await pushStatus(id, sessionId) });
 };
 
-// POST /api/notifications/push/test   A test notification to the account's own devices.
+// POST /api/v1/notifications/push/test   A test notification to the account's own devices.
 export const postPushTest = async (req: Request, res: Reply<PushTestResponse>) => {
   const { id, role, sessionId } = me(req);
   if (!isPushConfigured()) return fail(res, 503, 'PUSH_NOT_CONFIGURED', 'Push notifications are not set up on this site yet');

@@ -59,7 +59,7 @@ const MINUTE = 60_000;
 const createUser = (extra: Record<string, unknown> = {}) =>
   User.create({ name: 'Test Shopper', email: EMAIL, password: PASSWORD, isEmailVerified: true, ...extra });
 const login = (password: string, { email = EMAIL, ip = '203.0.113.1' } = {}) =>
-  request(app).post('/api/auth/login').set('X-Forwarded-For', ip).send({ email, password });
+  request(app).post('/api/v1/auth/login').set('X-Forwarded-For', ip).send({ email, password });
 const wrongTimes = async (times: number, options = {}) => {
   let res!: Res;
   for (let i = 0; i < times; i++) res = await login(WRONG, options);
@@ -117,10 +117,10 @@ describe('wrong passwords', () => {
     const res = await login(PASSWORD);
     assert.equal(res.status, 200);
     assert.doesNotMatch(JSON.stringify(res.body), /failedLoginAttempts|lockedUntil|lastFailedLoginAt/);
-    const me = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${res.body.data.accessToken}`);
+    const me = await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${res.body.data.accessToken}`);
     assert.equal(me.status, 200);
     const cookie = /ss_refresh=[^;]+/.exec(String(res.headers['set-cookie']))![0];
-    const renewed = await request(app).post('/api/auth/refresh').set('X-Requested-With', 'XMLHttpRequest').set('Cookie', cookie);
+    const renewed = await request(app).post('/api/v1/auth/refresh').set('X-Requested-With', 'XMLHttpRequest').set('Cookie', cookie);
     assert.equal(renewed.status, 200);
   });
 
@@ -175,8 +175,8 @@ describe('wrong passwords', () => {
 
   it('a malformed request isn’t a try, and a counter can’t be sent along', async () => {
     const user = await createUser();
-    refused(await request(app).post('/api/auth/login').send({ email: EMAIL }), 400, 'VALIDATION_ERROR');
-    const res = await request(app).post('/api/auth/login').send({ email: EMAIL, password: WRONG, failedLoginAttempts: 0 });
+    refused(await request(app).post('/api/v1/auth/login').send({ email: EMAIL }), 400, 'VALIDATION_ERROR');
+    const res = await request(app).post('/api/v1/auth/login').send({ email: EMAIL, password: WRONG, failedLoginAttempts: 0 });
     assert.equal(res.status, 400);
     assert.equal(res.body.code, 'VALIDATION_ERROR');
     assert.equal((await counters()).failedLoginAttempts, 0);
@@ -254,7 +254,7 @@ describe('a pause', () => {
     await createUser();
     const token = (await login(PASSWORD)).body.data.accessToken;
     await wrongTimes(5);
-    assert.equal((await request(app).get('/api/auth/me').set('Authorization', `Bearer ${token}`)).status, 200);
+    assert.equal((await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${token}`)).status, 200);
   });
 
   it('follows the settings', async () => {
@@ -273,11 +273,11 @@ describe('a pause', () => {
   it('ends with a password reset', async () => {
     await createUser();
     await wrongTimes(5);
-    await request(app).post('/api/auth/forgot-password').send({ email: EMAIL });
+    await request(app).post('/api/v1/auth/forgot-password').send({ email: EMAIL });
     const code = /code is: (\d{6})/.exec(outbox.find((m) => /code is: \d{6}/.test(m.text))!.text)![1];
-    const { resetToken } = (await request(app).post('/api/auth/verify-reset-code').send({ email: EMAIL, code })).body.data;
+    const { resetToken } = (await request(app).post('/api/v1/auth/verify-reset-code').send({ email: EMAIL, code })).body.data;
     const newPassword = 'Better1234';
-    assert.equal((await request(app).post('/api/auth/reset-password').send({ resetToken, newPassword, confirmPassword: newPassword })).status, 200);
+    assert.equal((await request(app).post('/api/v1/auth/reset-password').send({ resetToken, newPassword, confirmPassword: newPassword })).status, 200);
     assert.equal((await login(newPassword)).status, 200);
   });
 
@@ -397,9 +397,9 @@ describe('two-step sign-in', () => {
     const { challengeToken } = res.body.data.challenge;
     const code = /code is: (\d{6})/.exec(outbox[0].text)![1];
     const wrongCode = code === '000000' ? '111111' : '000000';
-    refused(await request(app).post('/api/auth/two-factor/verify').send({ challengeToken, code: wrongCode }), 400, 'OTP_INVALID');
+    refused(await request(app).post('/api/v1/auth/two-factor/verify').send({ challengeToken, code: wrongCode }), 400, 'OTP_INVALID');
     assert.equal((await counters()).failedLoginAttempts, 0);
-    assert.equal((await request(app).post('/api/auth/two-factor/verify').send({ challengeToken, code })).status, 200);
+    assert.equal((await request(app).post('/api/v1/auth/two-factor/verify').send({ challengeToken, code })).status, 200);
   });
 
   it('sends no code during a pause', async () => {

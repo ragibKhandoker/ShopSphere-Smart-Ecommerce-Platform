@@ -909,7 +909,7 @@ const tokens = { customer: '', seller: '', admin: '' };
 type Who = keyof typeof tokens;
 
 const send = (method: Method, path: string, who?: Who, body?: object) => {
-  const r = request(app)[method](`/api${path}`);
+  const r = request(app)[method](`/api/v1${path}`);
   if (who) r.set('Authorization', `Bearer ${tokens[who]}`);
   return body ? r.send(body) : r;
 };
@@ -1346,7 +1346,7 @@ describe('errors all have the same format', () => {
   });
 
   it('a body that is not JSON', async () => {
-    const res = await request(app).post('/api/auth/login').set('Content-Type', 'application/json').send('{"email":');
+    const res = await request(app).post('/api/v1/auth/login').set('Content-Type', 'application/json').send('{"email":');
     assert.equal(res.status, 400);
     assert.equal(res.body.code, 'BAD_REQUEST');
     noSecrets(res.body);

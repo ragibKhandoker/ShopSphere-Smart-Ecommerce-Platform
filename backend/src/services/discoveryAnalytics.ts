@@ -43,7 +43,7 @@ import { analyticsWindow, bucketIndex, changeOf, PAID_ON, periodOf, periodSwitch
 // wishlist events belong to the shop the product belonged to at the time. Failed searches are everyone's searches, so a
 // shop only sees those related to it: whose words find its own products (whatever the filters did), filtered by or about
 // one of its categories (or the category right above one), or filtered by or naming one of its brands.
-// Platform-wide figures are for admins only: the routes under /api/admin check the role.
+// Platform-wide figures are for admins only: the routes under /api/v1/admin check the role.
 
 type Id = mongoose.Types.ObjectId;
 

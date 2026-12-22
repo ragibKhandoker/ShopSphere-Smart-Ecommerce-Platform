@@ -1,4 +1,4 @@
-// /api/wishlist
+// /api/v1/wishlist
 import type { ApiOk, IsoDate, PageOptions, PaginationMeta, SortOptions } from './common.ts';
 import type { PriceDrop } from './customerAlert.ts';
 import type { Product } from './product.ts';

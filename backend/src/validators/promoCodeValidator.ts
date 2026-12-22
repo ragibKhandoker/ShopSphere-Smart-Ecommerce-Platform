@@ -5,7 +5,7 @@ import { COUPON_TYPES } from '../models/Coupon.ts';
 import { PROMO_FILTERS } from '../services/promoCodes.ts';
 import { ALWAYS, choice, idInUrl, lineOfText, objectId, paging, searchText } from './commonValidator.ts';
 
-// What /api/admin/promo-codes accepts (docs/COUPONS.md).
+// What /api/v1/admin/promo-codes accepts (docs/COUPONS.md).
 
 const CODE = 'The code must be 4–30 letters, digits or dashes';
 const MAX_TAKA = 1_000_000;
@@ -54,25 +54,25 @@ const form = z
 
 const params = z.object({ id: idInUrl('Promo code not found', 'NOT_FOUND', 404) });
 
-// GET and DELETE /api/admin/promo-codes/:id
+// GET and DELETE /api/v1/admin/promo-codes/:id
 export const promoCodeRequest = { params };
 
-// GET /api/admin/promo-codes
+// GET /api/v1/admin/promo-codes
 export const listPromoCodesRequest = {
   query: z.object({ status: choice('status', PROMO_FILTERS, 'all'), search: searchText, ...paging(20) }),
 };
 
-// POST /api/admin/promo-codes
+// POST /api/v1/admin/promo-codes
 export const createPromoCodeRequest = { body: form };
 
-// PUT /api/admin/promo-codes/:id
+// PUT /api/v1/admin/promo-codes/:id
 export const updatePromoCodeRequest = { params, body: form };
 
-// PATCH /api/admin/promo-codes/:id/status
+// PATCH /api/v1/admin/promo-codes/:id/status
 export const promoCodeStatusRequest = {
   params,
   body: z.strictObject({ enabled: z.boolean('enabled must be true or false') }) satisfies z.ZodType<SetPromoCodeStatusRequest>,
 };
 
-// GET /api/admin/promo-codes/:id/analytics
+// GET /api/v1/admin/promo-codes/:id/analytics
 export const promoCodeAnalyticsRequest = { params, query: z.object(paging(20)) };

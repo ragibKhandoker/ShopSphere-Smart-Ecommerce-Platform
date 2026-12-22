@@ -42,7 +42,7 @@ The code:
 
 ## 1. Category performance
 
-`GET /api/seller/analytics/categories?range=30d&sort=revenue&level=main`
+`GET /api/v1/seller/analytics/categories?range=30d&sort=revenue&level=main`
 
 | Column | Formula |
 | --- | --- |
@@ -71,7 +71,7 @@ The code:
 
 ## 2. Busy hours
 
-`GET /api/seller/analytics/busy-hours?range=30d`
+`GET /api/v1/seller/analytics/busy-hours?range=30d`
 
 - **Grid:** 7 rows, Saturday → Friday, as the week is laid out in Bangladesh. 8 columns of 3 hours: 12 AM–3 AM, 3 AM–6
   AM, … 9 PM–12 AM.
@@ -90,7 +90,7 @@ The code:
 
 ## 3. Order locations
 
-`GET /api/seller/analytics/locations?range=30d&groupBy=district&sort=orders&division=&district=&city=&page=1&limit=10`
+`GET /api/v1/seller/analytics/locations?range=30d&groupBy=district&sort=orders&division=&district=&city=&page=1&limit=10`
 
 **What an address holds.** Addresses have `street, city, state ("State / District"), postalCode, country`. They have no
 division, no upazila and no coordinates. So:
@@ -139,7 +139,7 @@ ids never leave the database.
 
 ## 4. Customer growth
 
-`GET /api/seller/analytics/customer-growth?range=30d`
+`GET /api/v1/seller/analytics/customer-growth?range=30d`
 
 A customer is an account that has made a sale for **this shop**. Buying from another shop doesn't make anyone a
 returning customer here.
@@ -177,16 +177,16 @@ the range in the URL, and the links between the two analytics pages keep it too.
 - Place filters accept letters, numbers and `.,'’()-`, up to 60 characters.
 - Every response has the form `{ success: true, analytics: {…} }`. Errors are `{ success: false, code, message, errors }`.
 - Rate limits, per account per 15 minutes:
-  - `SELLER_ANALYTICS_RATE_LIMIT`: all `/api/seller/analytics/*` together, 300 by default.
+  - `SELLER_ANALYTICS_RATE_LIMIT`: all `/api/v1/seller/analytics/*` together, 300 by default.
   - `ANALYTICS_EXPORT_RATE_LIMIT`: CSV downloads, 30 by default.
 
 | Method | Endpoint | Extra query |
 | --- | --- | --- |
-| GET | `/api/seller/analytics/categories` | `sort` (revenue, units, orders, average), `level` (main, exact) |
-| GET | `/api/seller/analytics/busy-hours` | none |
-| GET | `/api/seller/analytics/locations` | `groupBy`, `sort` (orders, revenue, customers), `division`, `district`, `city`, `page`, `limit` |
-| GET | `/api/seller/analytics/customer-growth` | none |
-| GET | `/api/seller/analytics/export?section=…` | `section` (categories, busy-hours, locations, customers) plus that section's options |
+| GET | `/api/v1/seller/analytics/categories` | `sort` (revenue, units, orders, average), `level` (main, exact) |
+| GET | `/api/v1/seller/analytics/busy-hours` | none |
+| GET | `/api/v1/seller/analytics/locations` | `groupBy`, `sort` (orders, revenue, customers), `division`, `district`, `city`, `page`, `limit` |
+| GET | `/api/v1/seller/analytics/customer-growth` | none |
+| GET | `/api/v1/seller/analytics/export?section=…` | `section` (categories, busy-hours, locations, customers) plus that section's options |
 
 ### CSV export
 
@@ -202,7 +202,7 @@ and covers the same period and filters as the page.
 
 These come from the end-to-end run: 21 orders from 6 customers over the last two months. Some arrays are shortened.
 
-`GET /api/seller/analytics/categories?range=30d`
+`GET /api/v1/seller/analytics/categories?range=30d`
 
 ```json
 {
@@ -222,7 +222,7 @@ These come from the end-to-end run: 21 orders from 6 customers over the last two
 }
 ```
 
-`GET /api/seller/analytics/busy-hours?range=30d`
+`GET /api/v1/seller/analytics/busy-hours?range=30d`
 
 ```json
 {
@@ -241,7 +241,7 @@ These come from the end-to-end run: 21 orders from 6 customers over the last two
 
 That reads as: Monday is the busiest day, 6 PM – 9 PM the busiest time, and Monday 6 PM – 9 PM the peak, with 6 orders.
 
-`GET /api/seller/analytics/locations?range=30d`
+`GET /api/v1/seller/analytics/locations?range=30d`
 
 ```json
 {
@@ -265,7 +265,7 @@ That reads as: Monday is the busiest day, 6 PM – 9 PM the busiest time, and Mo
 }
 ```
 
-`GET /api/seller/analytics/customer-growth?range=30d`
+`GET /api/v1/seller/analytics/customer-growth?range=30d`
 
 ```json
 {

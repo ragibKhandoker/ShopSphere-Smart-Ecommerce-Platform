@@ -1,4 +1,4 @@
-// The Seller Center (/api/seller) and the admin's seller review (/api/admin/sellers).
+// The Seller Center (/api/v1/seller) and the admin's seller review (/api/v1/admin/sellers).
 import type { ApiOk, FilterOptions, IsoDate, PageOptions, PaginatedResponse } from './common.ts';
 import type { CancelRequest, Cancellation, RefundStatus } from './cancellation.ts';
 import type { SellerReturn } from './returns.ts';

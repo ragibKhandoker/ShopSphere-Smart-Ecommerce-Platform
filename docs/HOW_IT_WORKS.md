@@ -73,9 +73,9 @@ All need a signed-in account (`401` otherwise) and only ever touch that account'
 
 | Method | Route | |
 | --- | --- | --- |
-| GET | `/api/guide/progress/:guideType` | Progress; the start of the guide if nothing is saved |
-| PATCH | `/api/guide/progress/:guideType` | Saves changes |
-| POST | `/api/guide/progress/:guideType/reset` | Starts over |
+| GET | `/api/v1/guide/progress/:guideType` | Progress; the start of the guide if nothing is saved |
+| PATCH | `/api/v1/guide/progress/:guideType` | Saves changes |
+| POST | `/api/v1/guide/progress/:guideType/reset` | Starts over |
 
 `PATCH` body, with at least one of:
 

@@ -60,7 +60,7 @@ const PEOPLE: Record<Who, { name: string; role: string; shop?: string }> = {
 const MODELS = [User, Order, Product, EmailJob, Review, StoreFollow, AdminMessage, MessageDelivery, NotificationPreference] as unknown as mongoose.Model<unknown>[];
 
 const signIn = async (who: Who) => {
-  const res = await request(app).post('/api/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
+  const res = await request(app).post('/api/v1/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   tokens[who] = res.body.data.accessToken;
 };
@@ -117,7 +117,7 @@ beforeEach(async () => {
 
 type Method = 'get' | 'post' | 'patch' | 'put' | 'delete';
 const call = (method: Method, url: string, who?: Who, body?: object) => {
-  const req = request(app)[method](`/api${url}`);
+  const req = request(app)[method](`/api/v1${url}`);
   if (who) req.set('Authorization', `Bearer ${tokens[who]}`);
   return body ? req.send(body) : req;
 };
@@ -454,7 +454,7 @@ describe('products, the shop and the account', () => {
 
   it('a new device is told, without its IP address', async () => {
     await request(app)
-      .post('/api/auth/login')
+      .post('/api/v1/auth/login')
       .set('User-Agent', 'Mozilla/5.0 (Windows NT 10.0) Chrome/126.0 Safari/537.36')
       .send({ email: 'rahim@example.com', password: PASSWORD });
     for (let i = 0; i < 300 && !(await unread('rahim')); i++) await wait();

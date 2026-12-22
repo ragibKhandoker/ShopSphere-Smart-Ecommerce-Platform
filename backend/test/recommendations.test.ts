@@ -103,7 +103,7 @@ const order = async (user: Id, lines: (Id | [Id, number, number?])[], extra: Rec
   });
 };
 
-const get = (path: string) => request(app).get(`/api/recommendations${path}`);
+const get = (path: string) => request(app).get(`/api/v1/recommendations${path}`);
 type Item = { product: { id: string; title: string; price: number }; score: number; reason: string; count?: number; basis?: string };
 const titles = (items: Item[]) => items.map((i) => i.product.title);
 
@@ -281,8 +281,8 @@ describe('Customers Also Bought and the product page', () => {
 
 // ---------- Cart check ----------
 
-describe('POST /api/recommendations/cart-check', () => {
-  const check = (body: object) => request(app).post('/api/recommendations/cart-check').send(body);
+describe('POST /api/v1/recommendations/cart-check', () => {
+  const check = (body: object) => request(app).post('/api/v1/recommendations/cart-check').send(body);
 
   it('gives the price and stock from the database, and says what can’t be added', async () => {
     const ok = await product({ title: 'Charger', price: 1500, stock: 4 });
@@ -331,13 +331,13 @@ describe('Caching', () => {
   it('works rankings out again after a product changes', async () => {
     process.env.RECOMMENDATION_CACHE_SECONDS = '60';
     await User.create({ name: 'Store Admin', email: 'admin@example.com', password: PASSWORD, role: 'admin', isEmailVerified: true });
-    const login = await request(app).post('/api/auth/login').send({ email: 'admin@example.com', password: PASSWORD });
+    const login = await request(app).post('/api/v1/auth/login').send({ email: 'admin@example.com', password: PASSWORD });
     const admin = login.body.data.accessToken as string;
     const shoe = await product({ title: 'Air Max', brand: 'Nike', category: 'shoes', price: 9000 });
     assert.deepEqual((await get(`/${shoe}/similar`)).body.items, []);
     const later = await product({ title: 'Loafers', brand: 'Bata', category: 'phones', price: 9000 });
     assert.deepEqual((await get(`/${shoe}/similar`)).body.items, [], 'still the cached ranking');
-    const put = await request(app).put(`/api/products/${later}`).set('Authorization', `Bearer ${admin}`).send({ category: 'shoes' });
+    const put = await request(app).put(`/api/v1/products/${later}`).set('Authorization', `Bearer ${admin}`).send({ category: 'shoes' });
     assert.equal(put.status, 200, JSON.stringify(put.body));
     assert.deepEqual(titles((await get(`/${shoe}/similar`)).body.items), ['Loafers']);
   });

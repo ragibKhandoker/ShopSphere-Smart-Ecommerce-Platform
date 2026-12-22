@@ -110,7 +110,7 @@ No customer name, address, phone or email is sent.
 
 On ShopSphere a COD order becomes **paid** in one of two ways:
 - an admin delivers the whole order;
-- an admin records the payment with `PATCH /api/orders/:id/payment`.
+- an admin records the payment with `PATCH /api/v1/orders/:id/payment`.
 
 A part the seller marks delivered counts as a sale only once the order is paid.
 
@@ -141,12 +141,12 @@ Rules for every endpoint:
 
 | Method | Endpoint | Returns `analytics` with |
 | --- | --- | --- |
-| GET | `/api/seller/analytics/overview` | `period`, `money {current, previous}`, `orders {current, previous}`, `changes`, `commission` |
-| GET | `/api/seller/analytics/sales` | `period`, `unit`, `points[{start, end, revenue, orders}]`, `total`, `orders` |
-| GET | `/api/seller/analytics/orders` | `period`, `total`, `byGroup`, `byStatus`, `refunded` |
-| GET | `/api/seller/analytics/financial-breakdown` | `period`, `current`, `previous` (each a `MoneyFigures`) |
-| GET | `/api/seller/analytics/top-products?sort=revenue\|units\|orders` | `period`, `sort`, `products[]` (top 10) |
-| GET | `/api/seller/analytics/recent-orders` | `period`, `orders[]` (latest 8) |
+| GET | `/api/v1/seller/analytics/overview` | `period`, `money {current, previous}`, `orders {current, previous}`, `changes`, `commission` |
+| GET | `/api/v1/seller/analytics/sales` | `period`, `unit`, `points[{start, end, revenue, orders}]`, `total`, `orders` |
+| GET | `/api/v1/seller/analytics/orders` | `period`, `total`, `byGroup`, `byStatus`, `refunded` |
+| GET | `/api/v1/seller/analytics/financial-breakdown` | `period`, `current`, `previous` (each a `MoneyFigures`) |
+| GET | `/api/v1/seller/analytics/top-products?sort=revenue\|units\|orders` | `period`, `sort`, `products[]` (top 10) |
+| GET | `/api/v1/seller/analytics/recent-orders` | `period`, `orders[]` (latest 8) |
 
 The query is `range` (default `30d`), plus `from` and `to` only with `range=custom`. Errors use the usual form
 `{ success: false, code, message, errors }`.
@@ -155,16 +155,16 @@ Admin endpoints (admin role):
 
 | Method | Endpoint | |
 | --- | --- | --- |
-| GET | `/api/admin/commission` | `{ commission: { platformRate, updatedAt, sellersWithOwnRate } }` |
-| PUT | `/api/admin/commission` | Body `{ platformRate }` (0–50, at most 2 decimals) |
-| PATCH | `/api/admin/sellers/:id/commission` | Body `{ rate }`: a number, or `null` to use the platform rate |
+| GET | `/api/v1/admin/commission` | `{ commission: { platformRate, updatedAt, sellersWithOwnRate } }` |
+| PUT | `/api/v1/admin/commission` | Body `{ platformRate }` (0–50, at most 2 decimals) |
+| PATCH | `/api/v1/admin/sellers/:id/commission` | Body `{ rate }`: a number, or `null` to use the platform rate |
 
 ### Sample responses
 
 These come from the end-to-end run. The shop sold 12 orders over the last two months at an 8% platform rate. One order
 today was partly refunded (one watch, ৳4,200).
 
-`GET /api/seller/analytics/overview?range=30d`
+`GET /api/v1/seller/analytics/overview?range=30d`
 
 ```json
 {
@@ -188,7 +188,7 @@ today was partly refunded (one watch, ৳4,200).
 }
 ```
 
-`GET /api/seller/analytics/orders?range=30d`
+`GET /api/v1/seller/analytics/orders?range=30d`
 
 ```json
 { "success": true, "analytics": { "period": { "…": "…" }, "total": 14,
@@ -196,7 +196,7 @@ today was partly refunded (one watch, ৳4,200).
   "byStatus": { "pending": 1, "packed": 1, "shipped": 1, "delivered": 10, "cancelled": 1 }, "refunded": 1 } }
 ```
 
-`GET /api/seller/analytics/top-products?range=30d&sort=units`
+`GET /api/v1/seller/analytics/top-products?range=30d&sort=units`
 
 ```json
 { "success": true, "analytics": { "period": { "…": "…" }, "sort": "units", "products": [
@@ -204,7 +204,7 @@ today was partly refunded (one watch, ৳4,200).
     "orders": 5, "stock": 46, "share": 15.3 }, "…" ] } }
 ```
 
-`GET /api/seller/analytics/recent-orders?range=30d`
+`GET /api/v1/seller/analytics/recent-orders?range=30d`
 
 ```json
 { "success": true, "analytics": { "period": { "…": "…" }, "orders": [

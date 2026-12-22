@@ -45,7 +45,7 @@ A changed threshold counts as well: raising it above the stock makes the product
 | Stock changes in | How it is noticed |
 | --- | --- |
 | A new order | `controllers/orderController.ts`, after the order is saved |
-| Product form, Update stock, an admin's edit (`PUT /api/products/:id`) | `controllers/productController.ts` |
+| Product form, Update stock, an admin's edit (`PUT /api/v1/products/:id`) | `controllers/productController.ts` |
 | A cancelled order or item (customer, seller, admin; that is also how refunds start) | `services/cancellations.ts`, after the transaction |
 | A changed threshold | `services/inventoryAlerts.ts` |
 | Anything else: the database, a script, a crash in between | `sweepStockAlerts()`, at start and every 5 minutes in the API server |
@@ -88,7 +88,7 @@ Nothing has to be migrated by hand.
 
 ## API
 
-All under `/api/seller`, for signed-in sellers. Somebody else's alert or product answers 404, like one that doesn't exist.
+All under `/api/v1/seller`, for signed-in sellers. Somebody else's alert or product answers 404, like one that doesn't exist.
 
 | Endpoint | |
 | --- | --- |
@@ -100,7 +100,7 @@ All under `/api/seller`, for signed-in sellers. Somebody else's alert or product
 | `PATCH /inventory-alerts/read-all` | Only these alerts; other notifications stay unread |
 | `PATCH /products/:id/low-stock-threshold` | `{ "lowStockThreshold": 10 }`, 0 to 10000. Approved shops only; 100 per 15 minutes |
 
-The stock itself is changed with the existing `PUT /api/products/:id` (`{ "stock": 20 }`).
+The stock itself is changed with the existing `PUT /api/v1/products/:id` (`{ "stock": 20 }`).
 
 ## Emails
 

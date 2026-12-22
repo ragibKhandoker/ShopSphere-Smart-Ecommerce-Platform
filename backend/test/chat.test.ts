@@ -76,7 +76,7 @@ before(async () => {
       ...(shop && { seller: { shopName: shop, slug: shop.toLowerCase().replace(' ', '-'), status, businessType: 'individual', appliedAt: new Date() } }),
     });
     ids[who] = String(user._id);
-    const res = await request(app).post('/api/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
+    const res = await request(app).post('/api/v1/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     tokens[who] = res.body.data.accessToken;
   }
@@ -106,7 +106,7 @@ afterEach(async () => {
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-const api = (method: 'get' | 'post' | 'patch', path: string, who: Who) => request(app)[method](`/api/chat${path}`).set('Authorization', `Bearer ${tokens[who]}`);
+const api = (method: 'get' | 'post' | 'patch', path: string, who: Who) => request(app)[method](`/api/v1/chat${path}`).set('Authorization', `Bearer ${tokens[who]}`);
 
 const start = async (who: Who = 'rahim', seller: Who = 'gadget', productId?: string) => {
   const res = await api('post', '/conversations', who).send({ sellerId: ids[seller], ...(productId && { productId }) });
@@ -197,7 +197,7 @@ describe('starting a conversation', () => {
     assert.equal(res.body.code, 'VALIDATION_ERROR');
     const bad = await api('post', '/conversations', 'rahim').send({ sellerId: 'not-an-id' });
     assert.equal(bad.status, 400);
-    assert.equal((await request(app).post('/api/chat/conversations').send({ sellerId: ids.gadget })).status, 401);
+    assert.equal((await request(app).post('/api/v1/chat/conversations').send({ sellerId: ids.gadget })).status, 401);
   });
 });
 

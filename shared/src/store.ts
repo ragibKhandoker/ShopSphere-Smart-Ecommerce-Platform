@@ -1,4 +1,4 @@
-// /api/stores: a seller's public shop, as customers see it. Managing it is in seller.ts.
+// /api/v1/stores: a seller's public shop, as customers see it. Managing it is in seller.ts.
 import type { ApiOk, IsoDate, PaginatedResponse, PageOptions } from './common.ts';
 import type { BusinessType } from './user.ts';
 

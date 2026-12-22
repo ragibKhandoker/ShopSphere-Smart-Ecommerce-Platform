@@ -3,13 +3,13 @@ import * as z from 'zod';
 import { choice, idInUrl, paging, searchText } from './commonValidator.ts';
 import { lowStockLimit } from './productValidator.ts';
 
-// A seller's low-stock and sold-out alerts (/api/seller/inventory-alerts, docs/INVENTORY_ALERTS.md).
+// A seller's low-stock and sold-out alerts (/api/v1/seller/inventory-alerts, docs/INVENTORY_ALERTS.md).
 
 const TYPES = ['all', 'low_stock', 'sold_out'] as const satisfies readonly (InventoryAlertType | 'all')[];
 const STATUSES = ['all', 'unread', 'read'] as const satisfies readonly InventoryAlertQuery['status'][];
 const SORTS = ['stock', 'recent', 'name'] as const satisfies readonly InventoryAlertSort[];
 
-// GET /api/seller/inventory-alerts
+// GET /api/v1/seller/inventory-alerts
 export const listInventoryAlertsRequest = {
   query: z.object({
     type: choice('type', TYPES, 'all'),
@@ -20,7 +20,7 @@ export const listInventoryAlertsRequest = {
 };
 export type AlertFilters = z.output<typeof listInventoryAlertsRequest.query>;
 
-// GET /api/seller/inventory-alerts/products
+// GET /api/v1/seller/inventory-alerts/products
 export const listAlertProductsRequest = {
   query: z.object({
     type: choice('type', TYPES, 'all'),
@@ -31,12 +31,12 @@ export const listAlertProductsRequest = {
 };
 export type AlertProductFilters = z.output<typeof listAlertProductsRequest.query>;
 
-// GET /api/seller/inventory-alerts/:id and PATCH .../:id/read   Another seller's answers like one that doesn't exist.
+// GET /api/v1/seller/inventory-alerts/:id and PATCH .../:id/read   Another seller's answers like one that doesn't exist.
 export const inventoryAlertRequest = {
   params: z.object({ id: idInUrl('This alert no longer exists', 'NOT_FOUND', 404) }),
 };
 
-// PATCH /api/seller/products/:id/low-stock-threshold
+// PATCH /api/v1/seller/products/:id/low-stock-threshold
 export const updateLowStockThresholdRequest = {
   params: z.object({ id: idInUrl('Product not found', 'PRODUCT_NOT_FOUND', 404) }),
   body: z.strictObject({ lowStockThreshold: lowStockLimit } satisfies Record<keyof UpdateLowStockThresholdRequest, z.ZodType>),

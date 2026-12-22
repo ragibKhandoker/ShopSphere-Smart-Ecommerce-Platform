@@ -1,5 +1,5 @@
 // Seller Performance Analytics (docs/SELLER_PERFORMANCE_ANALYTICS.md): best and top sellers, cancellations, returns and
-// promotions. GET /api/seller/analytics/{best-sellers,top-sellers,product-trends,cancellations,returns,promotions}.
+// promotions. GET /api/v1/seller/analytics/{best-sellers,top-sellers,product-trends,cancellations,returns,promotions}.
 import type { AnalyticsPeriod } from './analytics.ts';
 import type { CampaignStatus, CampaignType } from './campaign.ts';
 import type { CancelReason, CancelRole } from './cancellation.ts';
@@ -87,7 +87,7 @@ export interface ProductTrendPoint {
   revenue: number;
 }
 
-/** GET /api/seller/analytics/product-trends?products=a,b: the chosen products (up to 5), day by day or week by week. */
+/** GET /api/v1/seller/analytics/product-trends?products=a,b: the chosen products (up to 5), day by day or week by week. */
 export interface ProductTrends {
   period: AnalyticsPeriod;
   unit: BucketUnit;

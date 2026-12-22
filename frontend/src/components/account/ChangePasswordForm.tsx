@@ -9,7 +9,7 @@ import PasswordStrength from '../auth/PasswordStrength.jsx';
 
 const EMPTY: PasswordInput = { currentPassword: '', newPassword: '', confirmPassword: '' };
 
-// Change password (PUT /api/users/change-password). Accounts made with Google that have
+// Change password (PUT /api/v1/users/change-password). Accounts made with Google that have
 // no password yet get a "set a password" form without the current-password field.
 // The server also signs the account out on every other device.
 export default function ChangePasswordForm({ onChanged }: { onChanged?: () => void }) {

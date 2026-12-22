@@ -3,7 +3,7 @@ import * as z from 'zod';
 import { CSP_DISPOSITIONS } from '../models/CspViolation.ts';
 import { choice, optionalInUrl, paging, searchText } from './commonValidator.ts';
 
-// Content-Security-Policy reports (/api/security). Browsers send two formats:
+// Content-Security-Policy reports (/api/v1/security). Browsers send two formats:
 //   report-uri (older):  { "csp-report": { "document-uri": …, "blocked-uri": …, "effective-directive": … } }
 //                        Content-Type: application/csp-report
 //   Reporting API:       [{ "type": "csp-violation", "body": { "documentURL": …, "blockedURL": …, … } }, …]
@@ -84,14 +84,14 @@ const reportingApi = z
       })),
   );
 
-// POST /api/security/csp-report
+// POST /api/v1/security/csp-report
 export const cspReportRequest = {
   body: z.union([legacy, reportingApi], 'Not a Content-Security-Policy report'),
 };
 
 const DISPOSITION_FILTERS = ['all', ...CSP_DISPOSITIONS] as const;
 
-// GET /api/security/csp-reports?search=&directive=&disposition=&page=&limit=
+// GET /api/v1/security/csp-reports?search=&directive=&disposition=&page=&limit=
 const listQuery = z.object({
   search: searchText,
   directive: optionalInUrl(

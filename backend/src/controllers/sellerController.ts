@@ -48,7 +48,7 @@ interface SellerDoc {
 const loadSeller = async (req: Request) =>
   (await User.findById(sellerId(req)).select('name seller').lean()) as SellerDoc | null;
 
-// GET /api/seller/overview
+// GET /api/v1/seller/overview
 export const getOverview = async (req: Request, res: Reply<SellerOverviewResponse>) => {
   const me = sellerId(req);
   const user = await loadSeller(req);
@@ -98,7 +98,7 @@ export const getOverview = async (req: Request, res: Reply<SellerOverviewRespons
   });
 };
 
-// GET /api/seller/products?search=&stock=all|in_stock|low_stock|out_of_stock|hidden&page=&limit=
+// GET /api/v1/seller/products?search=&stock=all|in_stock|low_stock|out_of_stock|hidden&page=&limit=
 export const getMyProducts = async (req: Request, res: Reply<SellerProductListResponse>) => {
   const { stock, search, page, limit } = validated(req, listSellerProductsRequest).query;
 
@@ -121,7 +121,7 @@ export const getMyProducts = async (req: Request, res: Reply<SellerProductListRe
   res.json({ success: true, products: products.map(productJson), total, page, pages: Math.max(1, Math.ceil(total / limit)) });
 };
 
-// GET /api/seller/products/:id   (to fill the edit form; own products only)
+// GET /api/v1/seller/products/:id   (to fill the edit form; own products only)
 export const getMyProduct = async (req: Request, res: Reply<SellerProductResponse>) => {
   const { id } = validated(req, sellerProductRequest).params;
   const product = await Product.findOne({ _id: id, seller: sellerId(req) });
@@ -146,7 +146,7 @@ interface ShopDoc {
 const loadShop = async (me: mongoose.Types.ObjectId) =>
   (await User.findOne({ _id: me, role: 'seller', seller: { $exists: true } }).select('seller').lean()) as ShopDoc | null;
 
-// PUT /api/seller/shop   body: { shopName, businessType, description, slug?, category?, location?, contactEmail?, contactPhone? }
+// PUT /api/v1/seller/shop   body: { shopName, businessType, description, slug?, category?, location?, contactEmail?, contactPhone? }
 export const updateShop = async (req: Request, res: Reply<SellerInfoResponse>) => {
   const { fields, slug, nameKey } = validated(req, updateShopRequest).body;
 
@@ -230,7 +230,7 @@ const replacePhoto = async (req: Request, res: Reply<SellerInfoResponse>, image:
   res.json({ success: true, message: image ? `${name} saved` : `${name} removed`, seller: sellerResponse(user.seller) });
 };
 
-// PUT /api/seller/shop/photos/:photo   (logo | banner)   multipart/form-data with the photo in "images"
+// PUT /api/v1/seller/shop/photos/:photo   (logo | banner)   multipart/form-data with the photo in "images"
 export const saveShopPhoto = async (req: Request, res: Reply<SellerInfoResponse>) => {
   const cfg = { ...uploadConfig(), maxImages: 1, cloudinaryFolder: 'shops' };
   let image: StoredImage;
@@ -245,10 +245,10 @@ export const saveShopPhoto = async (req: Request, res: Reply<SellerInfoResponse>
   return replacePhoto(req, res, image);
 };
 
-// DELETE /api/seller/shop/photos/:photo
+// DELETE /api/v1/seller/shop/photos/:photo
 export const deleteShopPhoto = (req: Request, res: Reply<SellerInfoResponse>) => replacePhoto(req, res, null);
 
-// GET /api/seller/shop/stats   Counted now; nothing here can be changed by the seller.
+// GET /api/v1/seller/shop/stats   Counted now; nothing here can be changed by the seller.
 export const getShopStats = async (req: Request, res: Reply<ShopStatsResponse>) => {
   res.json({ success: true, stats: await sellerStats(sellerId(req)) });
 };

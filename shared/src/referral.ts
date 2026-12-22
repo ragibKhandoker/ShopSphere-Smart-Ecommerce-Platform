@@ -1,4 +1,4 @@
-// /api/referrals and /api/admin/referrals: inviting friends, and the coupons both get (docs/REFERRALS.md).
+// /api/v1/referrals and /api/v1/admin/referrals: inviting friends, and the coupons both get (docs/REFERRALS.md).
 import type { ApiOk, FilterOptions, IsoDate, PageOptions, PaginatedResponse } from './common.ts';
 import type { Coupon, CouponState } from './coupon.ts';
 

@@ -1,4 +1,4 @@
-// /api/onboarding: the first steps of a new account (docs/ONBOARDING.md).
+// /api/v1/onboarding: the first steps of a new account (docs/ONBOARDING.md).
 import type { ApiOk, IsoDate } from './common.ts';
 import type { ProfileFieldKey } from './user.ts';
 

@@ -1,4 +1,4 @@
-// /api/notifications/push: browser and Android push notifications through Firebase Cloud Messaging
+// /api/v1/notifications/push: browser and Android push notifications through Firebase Cloud Messaging
 // (docs/PUSH_NOTIFICATIONS.md).
 import type { ApiOk, IsoDate } from './common.ts';
 

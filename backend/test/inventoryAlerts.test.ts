@@ -105,7 +105,7 @@ const people: Record<Who, Record<string, unknown>> = {
 
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 const call = (method: Method, url: string, who?: Who) => {
-  const req = request(app)[method](`/api${url}`);
+  const req = request(app)[method](`/api/v1${url}`);
   return who ? req.set('Authorization', `Bearer ${tokens[who]}`) : req;
 };
 const ok = async (method: Method, url: string, who: Who, body?: object) => {
@@ -158,7 +158,7 @@ before(async () => {
   for (const who of Object.keys(people) as Who[]) {
     const user = await User.create({ email: `${who}@example.com`, password: PASSWORD, isEmailVerified: true, ...people[who] });
     ids[who] = user._id;
-    const res = await request(app).post('/api/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
+    const res = await request(app).post('/api/v1/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     tokens[who] = res.body.data.accessToken;
   }

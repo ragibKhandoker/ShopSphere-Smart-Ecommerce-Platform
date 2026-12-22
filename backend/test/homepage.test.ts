@@ -113,18 +113,18 @@ const order = async (user: Id, lines: { product: Id; quantity: number; cancelled
 };
 
 const tokenOf = async (email: string) => {
-  const res = await request(app).post('/api/auth/login').send({ email, password: PASSWORD });
+  const res = await request(app).post('/api/v1/auth/login').send({ email, password: PASSWORD });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   return res.body.data.accessToken as string;
 };
 const get = (path: string, token?: string) => {
-  const req = request(app).get(`/api${path}`);
+  const req = request(app).get(`/api/v1${path}`);
   return token ? req.set('Authorization', `Bearer ${token}`) : req;
 };
 const titles = (res: request.Response) => (res.body.products as { title: string }[]).map((p) => p.title);
 const idsOf = (res: request.Response) => (res.body.products as { id: string }[]).map((p) => p.id);
 const event = (productId: Id | string, type: string, { token, consent = true, guest, cookie }: { token?: string; consent?: boolean; guest?: string; cookie?: string } = {}) => {
-  const req = request(app).post('/api/homepage/events');
+  const req = request(app).post('/api/v1/homepage/events');
   if (token) req.set('Authorization', `Bearer ${token}`);
   if (cookie) req.set('Cookie', cookie);
   if (consent) req.set('X-Analytics-Consent', 'granted');
@@ -143,7 +143,7 @@ const asGuests = async (fn: () => Promise<void>) => {
 
 // ---------- All shelves ----------
 
-describe('GET /api/homepage/shelves', () => {
+describe('GET /api/v1/homepage/shelves', () => {
   it('returns all six shelves, empty on an empty store, never cached for others', async () => {
     await Product.deleteMany({});
     const res = await get('/homepage/shelves');
@@ -241,7 +241,7 @@ describe('Flash Deals', () => {
     const admin = await tokenOf('admin@example.com');
     const id = await product({ title: 'Deal', isFlashSale: true, price: 500, oldPrice: 1000 });
     const ends = new Date(Date.now() + 2 * DAY).toISOString();
-    const put = (body: object) => request(app).put(`/api/products/${id}`).set('Authorization', `Bearer ${admin}`).send(body);
+    const put = (body: object) => request(app).put(`/api/v1/products/${id}`).set('Authorization', `Bearer ${admin}`).send(body);
     assert.equal((await put({ flashSaleEndsAt: ends })).status, 200);
     assert.equal((await Product.findById(id).lean())?.flashSaleEndsAt?.toISOString(), ends);
     assert.equal((await put({ flashSaleEndsAt: 'next tuesday' })).status, 400);
@@ -325,7 +325,7 @@ describe('Trending and event counting', () => {
     assert.equal(await ProductEngagement.countDocuments(), 0);
     assert.equal((await event('not-an-id', 'view')).status, 400);
     assert.equal((await event(draft, 'purchase')).status, 400);
-    assert.equal((await request(app).post('/api/homepage/events').send({ productId: String(draft), type: 'view', price: 1 })).status, 400);
+    assert.equal((await request(app).post('/api/v1/homepage/events').send({ productId: String(draft), type: 'view', price: 1 })).status, 400);
   });
 
   it('ranks by views ×1, carts ×3, wishlist additions ×4 and units ordered ×5, with nothing made up', async () => {
@@ -506,7 +506,7 @@ describe('For You', () => {
     await event(id, 'view', { token: alice }).expect(202);
     assert.equal(await ProductInteraction.countDocuments({ user: ids.alice }), 1);
     const consent = await request(app)
-      .post('/api/consent')
+      .post('/api/v1/consent')
       .set('Authorization', `Bearer ${alice}`)
       .send({ consentId: crypto.randomUUID(), version: '2026-12', functional: true, analytics: false, marketing: false });
     assert.ok([200, 201].includes(consent.status), JSON.stringify(consent.body));
@@ -516,7 +516,7 @@ describe('For You', () => {
 
 // ---------- Shelf pages ----------
 
-describe('GET /api/homepage/:shelf', () => {
+describe('GET /api/v1/homepage/:shelf', () => {
   it('refuses an unknown shelf and bad paging', async () => {
     assert.equal((await get('/homepage/everything')).status, 400);
     assert.equal((await get('/homepage/trending?page=0')).status, 400);

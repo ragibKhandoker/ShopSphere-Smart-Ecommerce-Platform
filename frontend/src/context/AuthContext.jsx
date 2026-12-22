@@ -8,7 +8,7 @@ import { accessToken, sessionHint } from '../utils/accessToken.ts';
 
 // Signed-in user state.
 // The access token is kept in memory (utils/accessToken.ts) and the refresh token in an httpOnly
-// cookie, so after a reload the session is restored with POST /api/auth/refresh + GET /auth/me.
+// cookie, so after a reload the session is restored with POST /api/v1/auth/refresh + GET /auth/me.
 /** @type {import('react').Context<import('../types/account.ts').AuthContextValue | null>} */
 const AuthContext = createContext(null);
 

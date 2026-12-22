@@ -51,7 +51,7 @@ const notOnSale = (res: Response) => fail(res, 404, 'PRODUCT_NOT_FOUND', 'This p
 
 // ---------- Customers ----------
 
-// GET /api/products/:productId/questions?sort=&search=&page=&limit=   (anyone; signed in: votedByMe, mine)
+// GET /api/v1/products/:productId/questions?sort=&search=&page=&limit=   (anyone; signed in: votedByMe, mine)
 export const getProductQuestions = async (req: Request, res: Reply<ProductQuestionsResponse>) => {
   const { params, query } = validated(req, productQuestionsRequest);
   const result = await productQuestions(params.productId, viewer(req), query);
@@ -59,7 +59,7 @@ export const getProductQuestions = async (req: Request, res: Reply<ProductQuesti
   res.json({ success: true, ...result });
 };
 
-// GET /api/products/:productId/questions/search?q=
+// GET /api/v1/products/:productId/questions/search?q=
 export const searchProductQuestions = async (req: Request, res: Reply<ProductQuestionsResponse>) => {
   const { params, query } = validated(req, searchProductQuestionsRequest);
   const result = await productQuestions(params.productId, viewer(req), query);
@@ -67,7 +67,7 @@ export const searchProductQuestions = async (req: Request, res: Reply<ProductQue
   res.json({ success: true, ...result });
 };
 
-// POST /api/products/:productId/questions   { question }   customers only
+// POST /api/v1/products/:productId/questions   { question }   customers only
 export const postQuestion = async (req: Request, res: Reply<AskQuestionResponse>) => {
   const { params, body } = validated(req, askQuestionRequest);
   const result = await askQuestion(me(req).id, params.productId, body.question);
@@ -90,14 +90,14 @@ export const postQuestion = async (req: Request, res: Reply<AskQuestionResponse>
   res.status(201).json({ success: true, message: 'Your question was sent. You’ll be notified when it’s answered.', question: result.question });
 };
 
-// POST /api/questions/:questionId/helpful   turns the vote on or off
+// POST /api/v1/questions/:questionId/helpful   turns the vote on or off
 export const postHelpful = async (req: Request, res: Reply<HelpfulResponse>) => {
   const result = await toggleHelpful(me(req).id, validated(req, helpfulRequest).params.questionId);
   if (!result) return fail(res, 404, 'NOT_FOUND', 'Question not found');
   res.json({ success: true, ...result });
 };
 
-// POST /api/questions/:questionId/report   { target, reason, note? }
+// POST /api/v1/questions/:questionId/report   { target, reason, note? }
 export const postReport = async (req: Request, res: Reply<ApiOk<{ message: string }>>) => {
   const { params, body } = validated(req, reportQuestionRequest);
   const result = await reportQuestion(me(req).id, params.questionId, body);
@@ -116,7 +116,7 @@ export const postReport = async (req: Request, res: Reply<ApiOk<{ message: strin
   res.status(201).json({ success: true, message: 'Thanks for letting us know. Our team will review it.' });
 };
 
-// GET /api/questions/my-questions?page=&limit=
+// GET /api/v1/questions/my-questions?page=&limit=
 export const getMyQuestions = async (req: Request, res: Reply<MyQuestionsResponse>) => {
   res.json({ success: true, ...(await myQuestions(me(req).id, validated(req, myQuestionsRequest).query)) });
 };
@@ -125,12 +125,12 @@ export const getMyQuestions = async (req: Request, res: Reply<MyQuestionsRespons
 
 const sellerOf = (req: Request): Answerer => new mongoose.Types.ObjectId(me(req).id);
 
-// GET /api/seller/questions?status=&product=&search=&sort=&page=&limit=
+// GET /api/v1/seller/questions?status=&product=&search=&sort=&page=&limit=
 export const getSellerQuestions = async (req: Request, res: Reply<SellerQuestionsResponse>) => {
   res.json({ success: true, ...(await sellerQuestions(sellerOf(req), validated(req, sellerQuestionsRequest).query)) });
 };
 
-// GET /api/seller/questions/unanswered
+// GET /api/v1/seller/questions/unanswered
 export const getUnansweredQuestions = async (req: Request, res: Reply<SellerQuestionsResponse>) => {
   res.json({ success: true, ...(await sellerQuestions(sellerOf(req), validated(req, unansweredQuestionsRequest).query)) });
 };
@@ -159,21 +159,21 @@ const answer = (whose: (req: Request) => Answerer, edit: boolean) => async (req:
   });
 };
 
-// POST /api/seller/questions/:questionId/answer   { answer }
+// POST /api/v1/seller/questions/:questionId/answer   { answer }
 export const postSellerAnswer = answer(sellerOf, false);
-// PUT /api/seller/questions/:questionId/answer   { answer }
+// PUT /api/v1/seller/questions/:questionId/answer   { answer }
 export const putSellerAnswer = answer(sellerOf, true);
 
 // ---------- Admin ----------
 
-// GET /api/admin/questions?status=&search=&question=&page=&limit=
+// GET /api/v1/admin/questions?status=&search=&question=&page=&limit=
 export const getAdminQuestions = async (req: Request, res: Reply<AdminQuestionsResponse>) => {
   res.json({ success: true, ...(await adminQuestions(validated(req, adminQuestionsRequest).query)) });
 };
 
 /** ShopSphere's own products (no seller) are answered by the team. */
 const official = (): Answerer => null;
-// POST / PUT /api/admin/questions/:questionId/answer
+// POST / PUT /api/v1/admin/questions/:questionId/answer
 export const postOfficialAnswer = answer(official, false);
 export const putOfficialAnswer = answer(official, true);
 
@@ -185,7 +185,7 @@ const DONE: Record<QuestionModerationAction, string> = {
   dismiss_reports: 'The reports were dismissed',
 };
 
-// PATCH /api/admin/questions/:questionId   { action, note? }
+// PATCH /api/v1/admin/questions/:questionId   { action, note? }
 export const patchQuestion = async (req: Request, res: Reply<ModerateQuestionResponse>) => {
   const { params, body } = validated(req, moderateQuestionRequest);
   const result = await moderateQuestion(me(req).id, params.questionId, body.action, body.note);

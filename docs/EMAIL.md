@@ -93,10 +93,10 @@ is clicked. The contents of an email (names, addresses, order lines) never leave
 
 | Method | URL | |
 | --- | --- | --- |
-| GET | `/api/admin/email-logs` | `status` (all, pending, sending, sent, failed), `type` (order_received, order_confirmed, order_shipped, order_delivered, order_cancelled, order_update, payment_received, refund, cancellation_request, seller_new_order, welcome, security), `search`, `page`, `limit` (20, at most 100) |
-| GET | `/api/admin/email-logs/statistics` | `total`, `sent`, `pending`, `sending`, `failed`, `today` (last 24 hours), `byType` |
-| GET | `/api/admin/email-logs/:id` | One email, also its `event` |
-| POST | `/api/admin/email-logs/:id/retry` | Only a failed one that still has its contents; 409 otherwise. `EMAIL_RETRY_RATE_LIMIT`: 60 per admin per 15 minutes |
+| GET | `/api/v1/admin/email-logs` | `status` (all, pending, sending, sent, failed), `type` (order_received, order_confirmed, order_shipped, order_delivered, order_cancelled, order_update, payment_received, refund, cancellation_request, seller_new_order, welcome, security), `search`, `page`, `limit` (20, at most 100) |
+| GET | `/api/v1/admin/email-logs/statistics` | `total`, `sent`, `pending`, `sending`, `failed`, `today` (last 24 hours), `byType` |
+| GET | `/api/v1/admin/email-logs/:id` | One email, also its `event` |
+| POST | `/api/v1/admin/email-logs/:id/retry` | Only a failed one that still has its contents; 409 otherwise. `EMAIL_RETRY_RATE_LIMIT`: 60 per admin per 15 minutes |
 
 Admins only (401 without signing in, 403 for others). Types: `shared/src/email.ts`.
 
@@ -132,10 +132,10 @@ Gmail limits how many emails an account can send per day. Use a dedicated email 
 
 No new endpoints. Two existing ones accept more:
 
-**`POST /api/orders`** takes an optional `requestId` (16 to 64 letters, digits, `-` or `_`). Sending the same one again
+**`POST /api/v1/orders`** takes an optional `requestId` (16 to 64 letters, digits, `-` or `_`). Sending the same one again
 returns the order that already exists with `200` instead of creating a second one (`201`). The checkout page sends it.
 
-**`PATCH /api/orders/:id/status`** (admin) takes an optional `shipment` with `"status": "shipped"`:
+**`PATCH /api/v1/orders/:id/status`** (admin) takes an optional `shipment` with `"status": "shipped"`:
 
 ```json
 {

@@ -109,7 +109,7 @@ const signIn = async (email: string, role = 'customer') => {
       { fullName: 'Rahim Ahmed', phone: '+8801712345678', street: 'House 12, Road 5', city: 'Dhaka', state: 'Dhaka', postalCode: '1212', country: 'Bangladesh', isDefault: true },
     ],
   });
-  const res = await request(app).post('/api/auth/login').send({ email, password: PASSWORD });
+  const res = await request(app).post('/api/v1/auth/login').send({ email, password: PASSWORD });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   return { user, token: res.body.data.accessToken as string, addressId: String((user.addresses as unknown as { _id: unknown }[])[0]._id) };
 };
@@ -121,11 +121,11 @@ let productId: string;
 
 const place = (extra: Record<string, unknown> = {}, quantity = 2) =>
   request(app)
-    .post('/api/orders')
+    .post('/api/v1/orders')
     .set('Authorization', `Bearer ${customer.token}`)
     .send({ items: [{ productId, quantity }], addressId: customer.addressId, paymentMethod: 'cod', ...extra });
 const setStatus = (id: string, body: Record<string, unknown>, token = admin.token) =>
-  request(app).patch(`/api/orders/${id}/status`).set('Authorization', `Bearer ${token}`).send(body);
+  request(app).patch(`/api/v1/orders/${id}/status`).set('Authorization', `Bearer ${token}`).send(body);
 
 /** Waits for the background work of the last request, then for the queue. */
 const settle = async () => {
@@ -281,7 +281,7 @@ describe('account emails', () => {
   it('welcomes a new customer once, after the email is verified', async () => {
     const email = 'new@example.com';
     const res = await request(app)
-      .post('/api/auth/register')
+      .post('/api/v1/auth/register')
       .send({ accountType: 'customer', name: 'Karim Uddin', email, password: PASSWORD, confirmPassword: PASSWORD, phone: '01712345678' });
     assert.equal(res.status, 202, JSON.stringify(res.body));
     await processEmailQueue();
@@ -290,8 +290,8 @@ describe('account emails', () => {
     assert.equal(await EmailJob.countDocuments(), 0, 'codes are never stored in the queue');
 
     const body = { email, ticket: res.body.verification.ticket, otp };
-    assert.equal((await request(app).post('/api/auth/verify-otp').send(body)).status, 201);
-    await request(app).post('/api/auth/verify-otp').send(body);
+    assert.equal((await request(app).post('/api/v1/auth/verify-otp').send(body)).status, 201);
+    await request(app).post('/api/v1/auth/verify-otp').send(body);
     await processEmailQueue();
     const welcomes = inbox.filter((m) => /^Welcome/.test(m.subject));
     assert.equal(welcomes.length, 1);
@@ -301,7 +301,7 @@ describe('account emails', () => {
 
   it('warns about a changed password, without the password', async () => {
     const res = await request(app)
-      .put('/api/users/change-password')
+      .put('/api/v1/users/change-password')
       .set('Authorization', `Bearer ${customer.token}`)
       .send({ currentPassword: PASSWORD, newPassword: 'BrandNew456', confirmPassword: 'BrandNew456' });
     assert.equal(res.status, 200);
@@ -313,7 +313,7 @@ describe('account emails', () => {
 
   it('tells the old address about an email change, and nobody when only the name changes', async () => {
     const save = (body: object) =>
-      request(app).put('/api/users/profile').set('Authorization', `Bearer ${customer.token}`).send(body);
+      request(app).put('/api/v1/users/profile').set('Authorization', `Bearer ${customer.token}`).send(body);
     assert.equal((await save({ name: 'Rahim Khan', email: EMAIL, phone: '01712345678' })).status, 200);
     await processEmailQueue();
     assert.equal(inbox.length, 0);
@@ -371,7 +371,7 @@ describe('order emails', () => {
     const requestId = crypto.randomUUID();
     await place({ requestId });
     const other = await request(app)
-      .post('/api/orders')
+      .post('/api/v1/orders')
       .set('Authorization', `Bearer ${admin.token}`)
       .send({ items: [{ productId, quantity: 1 }], addressId: admin.addressId, requestId });
     assert.equal(other.status, 201);
@@ -455,7 +455,7 @@ describe('order emails', () => {
 
   it('a cancelled order is emailed once', async () => {
     const { id } = (await place()).body.order;
-    await request(app).post(`/api/orders/${id}/cancel`).set('Authorization', `Bearer ${customer.token}`).send({ reason: 'changed_mind' }).expect(200);
+    await request(app).post(`/api/v1/orders/${id}/cancel`).set('Authorization', `Bearer ${customer.token}`).send({ reason: 'changed_mind' }).expect(200);
     await settle();
     assert.equal(inbox.filter((m) => /Has Been Cancelled/.test(m.subject)).length, 1);
     assert.match(inbox.find((m) => /Has Been Cancelled/.test(m.subject))!.body, /haven’t been charged/);
@@ -505,11 +505,11 @@ describe('order emails: confirmed, shipped, delivered, cancelled', () => {
       seller: { shopName: 'Gadget House', slug: 'gadget-house', status: 'approved', businessType: 'individual', appliedAt: new Date() },
     });
     await Product.collection.updateOne({ _id: new mongoose.Types.ObjectId(productId) }, { $set: { seller: seller._id } });
-    const token = (await request(app).post('/api/auth/login').send({ email: 'gadget@example.com', password: PASSWORD })).body.data.accessToken;
+    const token = (await request(app).post('/api/v1/auth/login').send({ email: 'gadget@example.com', password: PASSWORD })).body.data.accessToken;
     const { id, orderNumber } = (await place()).body.order;
     await settle();
     inbox.length = 0;
-    const confirmed = await request(app).patch(`/api/seller/orders/${id}/status`).set('Authorization', `Bearer ${token}`).send({ status: 'confirmed' });
+    const confirmed = await request(app).patch(`/api/v1/seller/orders/${id}/status`).set('Authorization', `Bearer ${token}`).send({ status: 'confirmed' });
     assert.equal(confirmed.status, 200, JSON.stringify(confirmed.body));
     await settle();
     assert.equal(inbox.length, 1);
@@ -564,7 +564,7 @@ describe('order emails: confirmed, shipped, delivered, cancelled', () => {
 
   it('cancelled: the details, and never a refund that did not happen', async () => {
     const { id, orderNumber } = (await place()).body.order;
-    await request(app).post(`/api/orders/${id}/cancel`).set('Authorization', `Bearer ${customer.token}`).send({ reason: 'changed_mind' }).expect(200);
+    await request(app).post(`/api/v1/orders/${id}/cancel`).set('Authorization', `Bearer ${customer.token}`).send({ reason: 'changed_mind' }).expect(200);
     await settle();
     const mail = mailAbout(/Cancelled/);
     assert.equal(mail.subject, `Your Order Has Been Cancelled – Order #${orderNumber}`);
@@ -594,7 +594,7 @@ describe('order emails: confirmed, shipped, delivered, cancelled', () => {
 
 // ---------- The email log (admins) ----------
 
-const asAdmin = (method: 'get' | 'post', url: string, token = admin.token) => request(app)[method](`/api/admin/email-logs${url}`).set('Authorization', `Bearer ${token}`);
+const asAdmin = (method: 'get' | 'post', url: string, token = admin.token) => request(app)[method](`/api/v1/admin/email-logs${url}`).set('Authorization', `Bearer ${token}`);
 
 describe('email log', () => {
   it('shows what each email is about and how it went, never its contents', async () => {
@@ -619,7 +619,7 @@ describe('email log', () => {
   });
 
   it('is for admins only', async () => {
-    await request(app).get('/api/admin/email-logs').expect(401);
+    await request(app).get('/api/v1/admin/email-logs').expect(401);
     for (const url of ['', '/statistics', `/${new mongoose.Types.ObjectId()}`]) await asAdmin('get', url, customer.token).expect(403);
     await asAdmin('post', `/${new mongoose.Types.ObjectId()}/retry`, customer.token).expect(403);
     await asAdmin('get', '/not-an-id').expect(404);

@@ -38,20 +38,20 @@ backend prints `Email: ✅ SMTP ready` when the login works.
 
 | Endpoint | Body | Result |
 | -------- | ---- | ------ |
-| `POST /api/auth/register` | name, email, password, confirmPassword, accountType (`buyer`/`seller`), phone, shopName, businessType | `202` + `verification { email, ticket, expiresIn, resendIn }` |
-| `POST /api/auth/verify-otp` | email, ticket, otp | `201` + `data { accessToken, user }` + refresh cookie |
-| `POST /api/auth/resend-otp` | email, ticket | `200` + new `verification` (60 s cooldown) |
+| `POST /api/v1/auth/register` | name, email, password, confirmPassword, accountType (`buyer`/`seller`), phone, shopName, businessType | `202` + `verification { email, ticket, expiresIn, resendIn }` |
+| `POST /api/v1/auth/verify-otp` | email, ticket, otp | `201` + `data { accessToken, user }` + refresh cookie |
+| `POST /api/v1/auth/resend-otp` | email, ticket | `200` + new `verification` (60 s cooldown) |
 
 Forgot password (`/forgot-password` page) uses the same SMTP settings:
 
 | Endpoint | Body | Result |
 | -------- | ---- | ------ |
-| `POST /api/auth/forgot-password` | email | `200` + generic message + `verification` (same reply for unknown emails; also the "resend") |
-| `POST /api/auth/verify-reset-code` | email, code | `200` + `data { resetToken }` (10 min, one use) |
-| `POST /api/auth/reset-password` | resetToken, newPassword, confirmPassword | `200`; every device signed out, confirmation emailed |
+| `POST /api/v1/auth/forgot-password` | email | `200` + generic message + `verification` (same reply for unknown emails; also the "resend") |
+| `POST /api/v1/auth/verify-reset-code` | email, code | `200` + `data { resetToken }` (10 min, one use) |
+| `POST /api/v1/auth/reset-password` | resetToken, newPassword, confirmPassword | `200`; every device signed out, confirmation emailed |
 
-Two-step sign-in is optional, per user (**Password & security** in the account). With it on, `POST /api/auth/login`
-answers `202` with a challenge and emails a code; the session starts in `POST /api/auth/two-factor/verify`.
+Two-step sign-in is optional, per user (**Password & security** in the account). With it on, `POST /api/v1/auth/login`
+answers `202` with a challenge and emails a code; the session starts in `POST /api/v1/auth/two-factor/verify`.
 Endpoints, limits and security: [docs/TWO_FACTOR.md](docs/TWO_FACTOR.md).
 
 After 5 wrong passwords in a row, password sign-in for that account pauses for 15 minutes (`423`), and the owner gets an
@@ -253,17 +253,21 @@ shared/src/                    # API contract: types only, used by both sides (@
 backend/                       # Model + Controller
   server.js                    # entry: connects to Atlas, starts Express
   src/
-    app.js                     # Express app, middleware, route mounting
+    app.js                     # Express app, middleware; mounts routes/index.ts at /api
     config/db.js               # MongoDB Atlas connection
     models/                    # M: User, Product, Category, Brand, Wishlist, Review, StoreFollow, StoreVisit, Banner, Testimonial, Subscriber
     controllers/               # C: request handling / business logic
     routes/                    # URL -> controller mapping only
+      index.ts                 #   everything under /api: versions, saved picture URLs, old unversioned paths
+      v1/index.ts              #   API v1: every module's router by its path under /api/v1 (V1_MOUNTS)
+    config/apiVersion.ts       # the API versions, named once (docs/API_VERSIONING.md)
     services/                  # sessionService: refresh-token sessions (rotation, reuse detection)
     middleware/                # authMiddleware (access token), CSRF guard, rate limits, request validation, 404 / errors
     validators/                # Zod schemas: what each endpoint accepts
     utils/                     # access token, refresh cookie, OTP helpers, typed replies (apiResponse)
     seed/                      # demo data (real Unsplash photos) + seed script
 frontend/src/                  # View
+  config/api.ts                # API_BASE_URL = <VITE_API_URL>/api/v1 (version from frontend/api-version.mjs)
   api/client.ts                # every backend call goes through here (auto token refresh + retry)
   api/session.ts               # POST /auth/refresh: one at a time, across tabs
   context/AuthContext.jsx      # signed-in user, login / register / logout
@@ -285,70 +289,79 @@ All images are real photographs from [Unsplash](https://unsplash.com), loaded fr
 
 ## API
 
+Every endpoint is versioned: **`/api/v1/...`** (the base URL is `http://localhost:3000/api/v1`). The version is
+named once (`backend/src/config/apiVersion.ts`, `frontend/api-version.mjs`); `GET /api/v1/version` says which versions
+exist; `/api/v2/...` and other versions get `404 UNSUPPORTED_API_VERSION`. The old unversioned `/api/...` paths still
+answer, with the same routers and `Deprecation` / `Link` headers, until `API_LEGACY_ROUTES=off`. Saved picture URLs
+(`/api/uploads/products/...`, `/api/users/:id/photo`) have no version and never change. Strategy, migration and how
+to add a version: [docs/API_VERSIONING.md](docs/API_VERSIONING.md). Every endpoint, generated from the routers:
+[docs/API_ENDPOINTS.md](docs/API_ENDPOINTS.md) (`npm run api:routes` in `backend`).
+
 | Method | Endpoint                 | Notes                                                                 |
 | ------ | ------------------------ | --------------------------------------------------------------------- |
-| GET    | `/api/health`            | Server + database status                                              |
-| POST   | `/api/auth/login`        | Body: `email`, `password`, `remember` → `data { accessToken, user }` + httpOnly refresh cookie |
-| PATCH  | `/api/auth/two-factor/enable`, `/disable` | 🔒 Body: `currentPassword`. Turning on also takes the emailed code (`POST …/enable/verify`) |
-| POST   | `/api/auth/two-factor/verify`, `/resend` | Second step of signing in: `challengeToken`, `code` → same reply as login |
-| POST   | `/api/auth/refresh`      | 🍪 Cookie + `X-Requested-With` → `data { accessToken }`, cookie rotated |
-| POST   | `/api/auth/logout`       | 🍪 Revokes this device's session, clears the cookie                   |
-| POST   | `/api/auth/logout-all`   | 🔒 Signs out every device                                             |
-| GET    | `/api/auth/sessions`     | 🔒 Devices the user is signed in on                                   |
-| POST   | `/api/auth/sessions/revoke-others` | 🔒 Signs out everywhere except here                          |
-| DELETE | `/api/auth/sessions/:id` | 🔒 Signs one device out                                               |
-| *      | `/api/auth/devices/*`    | 🔒 Recognised devices: list, sign out, revoke, remove                 |
-| GET    | `/api/auth/me`           | 🔒 `Authorization: Bearer <access token>` → current user              |
-| GET    | `/api/products`          | Query: `search`, filters, `sort`, `page`, `limit`: see [docs/PRODUCT_FILTERS.md](docs/PRODUCT_FILTERS.md) |
-| GET    | `/api/products/brands`   | Brands with product counts                                            |
-| GET    | `/api/products/search-suggestions` | Products for the search box while typing: see [docs/SEARCH.md](docs/SEARCH.md) |
-| *      | `/api/search/recent`     | 🔒 Own recent searches: list, add, merge, remove, clear                |
-| GET    | `/api/search/popular`    | Popular searches; `POST /api/search/events` counts a guest's search   |
-| GET    | `/api/products/:id`      | Live products only (no drafts); never includes the cost price         |
-| GET    | `/api/products/:id/link-preview` | HTML with Open Graph tags, for social networks' robots        |
-| POST   | `/api/products`          | 🔒 Admin (multipart, photos) or approved seller (JSON, photo link)    |
-| PUT    | `/api/products/:id`      | 🔒 Same; sellers only their own products                              |
-| DELETE | `/api/products/:id`      | 🔒 Same; also deletes the product's photos from storage               |
-| GET    | `/api/admin/products`    | 🔒 Admin: every product, status counts, filters                       |
-| GET    | `/api/admin/products/:id`| 🔒 Admin: one product for the edit form (with cost price)             |
+| GET    | `/api/health`            | Server + database status (unversioned, for the host; also `/api/v1/health`) |
+| GET    | `/api/v1/version`        | Current and supported API versions, legacy-path status                |
+| POST   | `/api/v1/auth/login`        | Body: `email`, `password`, `remember` → `data { accessToken, user }` + httpOnly refresh cookie |
+| PATCH  | `/api/v1/auth/two-factor/enable`, `/disable` | 🔒 Body: `currentPassword`. Turning on also takes the emailed code (`POST …/enable/verify`) |
+| POST   | `/api/v1/auth/two-factor/verify`, `/resend` | Second step of signing in: `challengeToken`, `code` → same reply as login |
+| POST   | `/api/v1/auth/refresh`      | 🍪 Cookie + `X-Requested-With` → `data { accessToken }`, cookie rotated |
+| POST   | `/api/v1/auth/logout`       | 🍪 Revokes this device's session, clears the cookie                   |
+| POST   | `/api/v1/auth/logout-all`   | 🔒 Signs out every device                                             |
+| GET    | `/api/v1/auth/sessions`     | 🔒 Devices the user is signed in on                                   |
+| POST   | `/api/v1/auth/sessions/revoke-others` | 🔒 Signs out everywhere except here                          |
+| DELETE | `/api/v1/auth/sessions/:id` | 🔒 Signs one device out                                               |
+| *      | `/api/v1/auth/devices/*`    | 🔒 Recognised devices: list, sign out, revoke, remove                 |
+| GET    | `/api/v1/auth/me`           | 🔒 `Authorization: Bearer <access token>` → current user              |
+| GET    | `/api/v1/products`          | Query: `search`, filters, `sort`, `page`, `limit`: see [docs/PRODUCT_FILTERS.md](docs/PRODUCT_FILTERS.md) |
+| GET    | `/api/v1/products/brands`   | Brands with product counts                                            |
+| GET    | `/api/v1/products/search-suggestions` | Products for the search box while typing: see [docs/SEARCH.md](docs/SEARCH.md) |
+| *      | `/api/v1/search/recent`     | 🔒 Own recent searches: list, add, merge, remove, clear                |
+| GET    | `/api/v1/search/popular`    | Popular searches; `POST /api/v1/search/events` counts a guest's search   |
+| GET    | `/api/v1/products/:id`      | Live products only (no drafts); never includes the cost price         |
+| GET    | `/api/v1/products/:id/link-preview` | HTML with Open Graph tags, for social networks' robots        |
+| POST   | `/api/v1/products`          | 🔒 Admin (multipart, photos) or approved seller (JSON, photo link)    |
+| PUT    | `/api/v1/products/:id`      | 🔒 Same; sellers only their own products                              |
+| DELETE | `/api/v1/products/:id`      | 🔒 Same; also deletes the product's photos from storage               |
+| GET    | `/api/v1/admin/products`    | 🔒 Admin: every product, status counts, filters                       |
+| GET    | `/api/v1/admin/products/:id`| 🔒 Admin: one product for the edit form (with cost price)             |
 | GET    | `/api/uploads/products/:file` | Photos saved on the server (local storage / fallback)            |
-| GET    | `/api/stores/:slug`      | A seller's public store; also `/stats`, `/products`, `/reviews`, `/follow` 🔒 and `/view`: see [docs/STORES.md](docs/STORES.md) |
-| PUT    | `/api/reviews`           | 🔒 Review a delivered product of a seller; `GET /mine`, `DELETE /:productId` |
-| GET    | `/api/seller/analytics/overview` | 🔒 Seller: own shop's figures; also `/sales`, `/orders`, `/financial-breakdown`, `/top-products`, `/recent-orders`; admins set the commission at `/api/admin/commission`: see [docs/SELLER_ANALYTICS.md](docs/SELLER_ANALYTICS.md) |
-| GET    | `/api/seller/analytics/categories` | 🔒 Seller: advanced analytics; also `/busy-hours`, `/locations`, `/customer-growth` and `/export?section=` (CSV): see [docs/SELLER_ADVANCED_ANALYTICS.md](docs/SELLER_ADVANCED_ANALYTICS.md) |
-| GET    | `/api/seller/analytics/best-sellers` | 🔒 Seller: performance analytics; also `/top-sellers`, `/product-trends`, `/cancellations`, `/returns`, `/promotions` and CSV export: see [docs/SELLER_PERFORMANCE_ANALYTICS.md](docs/SELLER_PERFORMANCE_ANALYTICS.md) |
-| GET    | `/api/seller/analytics/product-discovery-overview` | 🔒 Seller: product discovery; also `/failed-searches`, `/product-views`, `/wishlists` and `/product-discovery-export?section=` (CSV); admins: `/api/admin/analytics/failed-searches` (+ `/export`); searches are counted at `POST /api/search/results`: see [docs/PRODUCT_DISCOVERY_ANALYTICS.md](docs/PRODUCT_DISCOVERY_ANALYTICS.md) |
-| GET    | `/api/seller/orders`     | 🔒 Seller: own orders; also `/stats`, `/:id`, `/:id/history`, `PATCH /:id/status`, `POST /:id/cancel`: see [docs/SELLER_ORDERS.md](docs/SELLER_ORDERS.md) |
-| POST   | `/api/orders/:id/cancel` | 🔒 Customer: own order or items; also for sellers (`/api/seller/orders/:id/cancel`) and admins (`/api/admin/orders/:id/cancel`, `GET /api/admin/cancellations`): see [docs/CANCELLATIONS.md](docs/CANCELLATIONS.md) |
-| POST   | `/api/orders/:id/returns` | 🔒 Customer: return delivered items; sellers answer at `PATCH /api/seller/orders/:id/returns/:returnId`, admins at `/api/admin/orders/:id/returns/:returnId` (+ `/refund`, `GET /api/admin/returns`): see [docs/RETURNS.md](docs/RETURNS.md) |
-| PATCH  | `/api/orders/:id/payment` | 🔒 Admin: the cash of a delivered order arrived                      |
-| GET    | `/api/categories`, `/api/categories/tree` | Active categories with live `productCount` (flat / nested) |
-| GET    | `/api/categories/slug/:slug` | One category, its breadcrumb and sub-categories                  |
-| GET    | `/api/categories/slug/:slug/products` | Its products: filters, sorting, pages                   |
-| POST   | `/api/categories`        | 🔒 Admin: create (also `PUT`, `DELETE` `/:id` and `PATCH` `/:id/status`) |
-| GET    | `/api/brands`, `/api/brands/search` | Active brands: pages with product counts / names to choose from |
-| GET    | `/api/brands/:slug`, `/api/brands/:slug/products` | One brand / its products: filters, sorting, pages |
-| POST   | `/api/brands`            | 🔒 Admin: create (also `PUT`, `DELETE` `/:id` and `PATCH` `/:id/status`) |
-| GET    | `/api/users/profile/completion` | 🔒 `completionPercentage`, `completedFields`, `incompleteFields`, `isComplete` |
-| GET    | `/api/wishlist`          | 🔒 Own saved products: `sortBy`, `sortOrder`, `page`, `limit`         |
-| POST   | `/api/wishlist/add`      | 🔒 Body: `productId`                                                  |
-| DELETE | `/api/wishlist/remove/:productId`, `/api/wishlist/clear` | 🔒 Remove one / all                   |
-| POST   | `/api/stock-notifications/subscribe` | Email when a sold-out product is back: `productId`, `email` (guests) |
-| GET    | `/api/stock-notifications/my-subscriptions` | 🔒 Own requests; `DELETE /api/stock-notifications/:id` cancels one |
-| GET    | `/api/notifications`     | 🔒 Own notifications; also `/unread-count`, `/stats`, `PATCH /:id/read`, `/:id/unread`, `/mark-all-read`, `DELETE /:id`, `/clear`: see [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md) |
-| GET    | `/api/admin/messages`    | 🔒 Admin: messages with counts and overview; `POST` (draft), `GET/PATCH/DELETE /:id`, `POST /:id/send`, `/schedule`, `/cancel`, `/retry-failed`, `GET /:id/deliveries`, `POST /preview-recipients`, `GET /recipients?q=`; recipients read `GET /api/messages/:id`, `PATCH /api/messages/:id/read`: see [docs/ADMIN_MESSAGES.md](docs/ADMIN_MESSAGES.md) |
-| GET    | `/api/coupons/my-coupons` | 🔒 Own coupons; `POST /api/coupons/validate` checks a code for a cart |
-| GET    | `/api/admin/coupons`     | 🔒 Admin: every coupon; `GET`, `PUT` `/settings` for the welcome coupon rules |
-| GET, POST | `/api/admin/promo-codes`  | 🔒 Admin: promo codes; `/:id` to change or delete one, `/:id/analytics` for its use |
-| GET    | `/api/referrals/dashboard` | 🔒 Own referral link, limit and numbers; `POST /invite`, `GET /history`, `/rewards`; public: `/validate/:code` |
-| GET    | `/api/guide/progress/:guideType` | 🔒 Own progress in the `customer` or `seller` guide; `PATCH` saves, `POST …/reset` starts over |
-| GET    | `/api/onboarding/status` | 🔒 Customer/seller: welcome dialog, tour and setup checklist; `PATCH /tour`, `POST /tour/restart`, `PATCH /tasks`, `PATCH /welcome`, `PATCH /widget` |
-| GET    | `/api/admin/referrals`   | 🔒 Admin: every referral; `/stats`, `GET`, `PUT` `/settings`, `PATCH /:id` |
-| GET    | `/api/banners`           | Query: `placement` (`hero`, `side`, `promo`, `wide`)                  |
-| POST   | `/api/banners`           |                                                                       |
-| GET    | `/api/testimonials`      |                                                                       |
-| POST   | `/api/testimonials`      |                                                                       |
-| POST   | `/api/newsletter`        | Body: `{ "email": "..." }`                                            |
+| GET    | `/api/v1/stores/:slug`      | A seller's public store; also `/stats`, `/products`, `/reviews`, `/follow` 🔒 and `/view`: see [docs/STORES.md](docs/STORES.md) |
+| PUT    | `/api/v1/reviews`           | 🔒 Review a delivered product of a seller; `GET /mine`, `DELETE /:productId` |
+| GET    | `/api/v1/seller/analytics/overview` | 🔒 Seller: own shop's figures; also `/sales`, `/orders`, `/financial-breakdown`, `/top-products`, `/recent-orders`; admins set the commission at `/api/v1/admin/commission`: see [docs/SELLER_ANALYTICS.md](docs/SELLER_ANALYTICS.md) |
+| GET    | `/api/v1/seller/analytics/categories` | 🔒 Seller: advanced analytics; also `/busy-hours`, `/locations`, `/customer-growth` and `/export?section=` (CSV): see [docs/SELLER_ADVANCED_ANALYTICS.md](docs/SELLER_ADVANCED_ANALYTICS.md) |
+| GET    | `/api/v1/seller/analytics/best-sellers` | 🔒 Seller: performance analytics; also `/top-sellers`, `/product-trends`, `/cancellations`, `/returns`, `/promotions` and CSV export: see [docs/SELLER_PERFORMANCE_ANALYTICS.md](docs/SELLER_PERFORMANCE_ANALYTICS.md) |
+| GET    | `/api/v1/seller/analytics/product-discovery-overview` | 🔒 Seller: product discovery; also `/failed-searches`, `/product-views`, `/wishlists` and `/product-discovery-export?section=` (CSV); admins: `/api/v1/admin/analytics/failed-searches` (+ `/export`); searches are counted at `POST /api/v1/search/results`: see [docs/PRODUCT_DISCOVERY_ANALYTICS.md](docs/PRODUCT_DISCOVERY_ANALYTICS.md) |
+| GET    | `/api/v1/seller/orders`     | 🔒 Seller: own orders; also `/stats`, `/:id`, `/:id/history`, `PATCH /:id/status`, `POST /:id/cancel`: see [docs/SELLER_ORDERS.md](docs/SELLER_ORDERS.md) |
+| POST   | `/api/v1/orders/:id/cancel` | 🔒 Customer: own order or items; also for sellers (`/api/v1/seller/orders/:id/cancel`) and admins (`/api/v1/admin/orders/:id/cancel`, `GET /api/v1/admin/cancellations`): see [docs/CANCELLATIONS.md](docs/CANCELLATIONS.md) |
+| POST   | `/api/v1/orders/:id/returns` | 🔒 Customer: return delivered items; sellers answer at `PATCH /api/v1/seller/orders/:id/returns/:returnId`, admins at `/api/v1/admin/orders/:id/returns/:returnId` (+ `/refund`, `GET /api/v1/admin/returns`): see [docs/RETURNS.md](docs/RETURNS.md) |
+| PATCH  | `/api/v1/orders/:id/payment` | 🔒 Admin: the cash of a delivered order arrived                      |
+| GET    | `/api/v1/categories`, `/api/v1/categories/tree` | Active categories with live `productCount` (flat / nested) |
+| GET    | `/api/v1/categories/slug/:slug` | One category, its breadcrumb and sub-categories                  |
+| GET    | `/api/v1/categories/slug/:slug/products` | Its products: filters, sorting, pages                   |
+| POST   | `/api/v1/categories`        | 🔒 Admin: create (also `PUT`, `DELETE` `/:id` and `PATCH` `/:id/status`) |
+| GET    | `/api/v1/brands`, `/api/v1/brands/search` | Active brands: pages with product counts / names to choose from |
+| GET    | `/api/v1/brands/:slug`, `/api/v1/brands/:slug/products` | One brand / its products: filters, sorting, pages |
+| POST   | `/api/v1/brands`            | 🔒 Admin: create (also `PUT`, `DELETE` `/:id` and `PATCH` `/:id/status`) |
+| GET    | `/api/v1/users/profile/completion` | 🔒 `completionPercentage`, `completedFields`, `incompleteFields`, `isComplete` |
+| GET    | `/api/v1/wishlist`          | 🔒 Own saved products: `sortBy`, `sortOrder`, `page`, `limit`         |
+| POST   | `/api/v1/wishlist/add`      | 🔒 Body: `productId`                                                  |
+| DELETE | `/api/v1/wishlist/remove/:productId`, `/api/v1/wishlist/clear` | 🔒 Remove one / all                   |
+| POST   | `/api/v1/stock-notifications/subscribe` | Email when a sold-out product is back: `productId`, `email` (guests) |
+| GET    | `/api/v1/stock-notifications/my-subscriptions` | 🔒 Own requests; `DELETE /api/v1/stock-notifications/:id` cancels one |
+| GET    | `/api/v1/notifications`     | 🔒 Own notifications; also `/unread-count`, `/stats`, `PATCH /:id/read`, `/:id/unread`, `/mark-all-read`, `DELETE /:id`, `/clear`: see [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md) |
+| GET    | `/api/v1/admin/messages`    | 🔒 Admin: messages with counts and overview; `POST` (draft), `GET/PATCH/DELETE /:id`, `POST /:id/send`, `/schedule`, `/cancel`, `/retry-failed`, `GET /:id/deliveries`, `POST /preview-recipients`, `GET /recipients?q=`; recipients read `GET /api/v1/messages/:id`, `PATCH /api/v1/messages/:id/read`: see [docs/ADMIN_MESSAGES.md](docs/ADMIN_MESSAGES.md) |
+| GET    | `/api/v1/coupons/my-coupons` | 🔒 Own coupons; `POST /api/v1/coupons/validate` checks a code for a cart |
+| GET    | `/api/v1/admin/coupons`     | 🔒 Admin: every coupon; `GET`, `PUT` `/settings` for the welcome coupon rules |
+| GET, POST | `/api/v1/admin/promo-codes`  | 🔒 Admin: promo codes; `/:id` to change or delete one, `/:id/analytics` for its use |
+| GET    | `/api/v1/referrals/dashboard` | 🔒 Own referral link, limit and numbers; `POST /invite`, `GET /history`, `/rewards`; public: `/validate/:code` |
+| GET    | `/api/v1/guide/progress/:guideType` | 🔒 Own progress in the `customer` or `seller` guide; `PATCH` saves, `POST …/reset` starts over |
+| GET    | `/api/v1/onboarding/status` | 🔒 Customer/seller: welcome dialog, tour and setup checklist; `PATCH /tour`, `POST /tour/restart`, `PATCH /tasks`, `PATCH /welcome`, `PATCH /widget` |
+| GET    | `/api/v1/admin/referrals`   | 🔒 Admin: every referral; `/stats`, `GET`, `PUT` `/settings`, `PATCH /:id` |
+| GET    | `/api/v1/banners`           | Query: `placement` (`hero`, `side`, `promo`, `wide`)                  |
+| POST   | `/api/v1/banners`           |                                                                       |
+| GET    | `/api/v1/testimonials`      |                                                                       |
+| POST   | `/api/v1/testimonials`      |                                                                       |
+| POST   | `/api/v1/newsletter`        | Body: `{ "email": "..." }`                                            |
 
 > 🔒 = access token, 🍪 = refresh cookie. How sign-in sessions work: [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md). Two-step sign-in: [docs/TWO_FACTOR.md](docs/TWO_FACTOR.md).
 >

@@ -25,7 +25,7 @@ import { readNotificationsAbout } from './notifications.ts';
 import { escapeRegex } from './productListing.ts';
 import { isViewing, pushToUser, realtimeServer, tabsOf, userRoom } from './realtime.ts';
 
-// Customers and sellers chatting (/api/chat and sockets/chatSocket.ts, docs/CHAT.md).
+// Customers and sellers chatting (/api/v1/chat and sockets/chatSocket.ts, docs/CHAT.md).
 //
 // - One conversation per customer and seller. Only a customer starts one, with an approved seller.
 // - Only its two participants can read or write in a conversation. Who is asking always comes from the access

@@ -15,11 +15,11 @@ import { refusePendingDeletion } from './accountClosureController.ts';
 
 // Optional two-step sign-in by email code (docs/TWO_FACTOR.md):
 //
-//   PATCH /api/auth/two-factor/enable          (signed in) password -> code emailed, still off
-//   POST  /api/auth/two-factor/enable/verify   (signed in) code -> on
-//   PATCH /api/auth/two-factor/disable         (signed in) password -> off
-//   POST  /api/auth/two-factor/verify          token from the sign-in + code -> session
-//   POST  /api/auth/two-factor/resend          token -> another code, the old one stops working
+//   PATCH /api/v1/auth/two-factor/enable          (signed in) password -> code emailed, still off
+//   POST  /api/v1/auth/two-factor/enable/verify   (signed in) code -> on
+//   PATCH /api/v1/auth/two-factor/disable         (signed in) password -> off
+//   POST  /api/v1/auth/two-factor/verify          token from the sign-in + code -> session
+//   POST  /api/v1/auth/two-factor/resend          token -> another code, the old one stops working
 //
 // Signing in itself is in authController and googleAuthController: for an account with two-step sign-in
 // they answer with askForCode() instead of opening a session.
@@ -81,7 +81,7 @@ export const askForCode = async (res: Reply<TwoFactorRequiredResponse>, user: Sa
   });
 };
 
-// POST /api/auth/two-factor/verify   { challengeToken, code }
+// POST /api/v1/auth/two-factor/verify   { challengeToken, code }
 export const verifyTwoFactor = async (req: Request, res: Reply<SignedInResponse>) => {
   const { challengeToken, code } = validated(req, verifyTwoFactorRequest).body;
 
@@ -113,7 +113,7 @@ export const verifyTwoFactor = async (req: Request, res: Reply<SignedInResponse>
   res.json(signedInBody('Login successful', accessToken, user));
 };
 
-// POST /api/auth/two-factor/resend   { challengeToken }
+// POST /api/v1/auth/two-factor/resend   { challengeToken }
 export const resendTwoFactor = async (req: Request, res: Reply<TwoFactorCodeResponse>) => {
   const { challengeToken } = validated(req, resendTwoFactorRequest).body;
 
@@ -150,7 +150,7 @@ const withPassword = async (req: Request, res: Response): Promise<SavedAccount |
   return user;
 };
 
-// PATCH /api/auth/two-factor/enable   { currentPassword }
+// PATCH /api/v1/auth/two-factor/enable   { currentPassword }
 export const enableTwoFactor = async (req: Request, res: Reply<TwoFactorCodeResponse>) => {
   const user = await withPassword(req, res);
   if (!user) return;
@@ -161,7 +161,7 @@ export const enableTwoFactor = async (req: Request, res: Reply<TwoFactorCodeResp
   res.json({ success: true, message: sentMessage(result), data: { challenge: result.challenge } });
 };
 
-// POST /api/auth/two-factor/enable/verify   { challengeToken, code }
+// POST /api/v1/auth/two-factor/enable/verify   { challengeToken, code }
 export const confirmTwoFactor = async (req: Request, res: Reply<TwoFactorChangedResponse>) => {
   const { challengeToken, code } = validated(req, verifyTwoFactorRequest).body;
 
@@ -193,7 +193,7 @@ export const confirmTwoFactor = async (req: Request, res: Reply<TwoFactorChanged
   res.json({ success: true, message: 'Two-step sign-in is on', user: userResponse(user) });
 };
 
-// PATCH /api/auth/two-factor/disable   { currentPassword }
+// PATCH /api/v1/auth/two-factor/disable   { currentPassword }
 export const disableTwoFactor = async (req: Request, res: Reply<TwoFactorChangedResponse>) => {
   const confirmed = await withPassword(req, res);
   if (!confirmed) return;

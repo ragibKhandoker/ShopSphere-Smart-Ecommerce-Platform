@@ -11,7 +11,7 @@ export type ConsentStatus = 'accepted_all' | 'rejected_optional' | 'customized';
 
 export type ConsentChoices = Record<OptionalConsentCategory, boolean>;
 
-/** POST /api/consent: saves this browser's decision (creates the record, or updates it). */
+/** POST /api/v1/consent: saves this browser's decision (creates the record, or updates it). */
 export interface SaveConsentRequest extends ConsentChoices {
   /** Random UUID v4 made by the browser and kept in its consent cookie. */
   consentId: string;
@@ -33,7 +33,7 @@ export type ConsentResponse = ApiOk<{ consent: ConsentRecord }>;
 
 // ---------- Admin ----------
 
-/** GET /api/admin/consent */
+/** GET /api/v1/admin/consent */
 export interface AdminConsentQuery {
   /** The start of a consent id (4+ characters). */
   search?: string;

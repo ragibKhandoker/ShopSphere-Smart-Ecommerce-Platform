@@ -64,7 +64,7 @@ const call = (method: 'get' | 'post' | 'put' | 'patch' | 'delete', url: string, 
 };
 
 const add = async (name: string, extra: Record<string, unknown> = {}) => {
-  const res = await call('post', '/api/categories', 'admin').send({ name, ...extra });
+  const res = await call('post', '/api/v1/categories', 'admin').send({ name, ...extra });
   assert.equal(res.status, 201, JSON.stringify(res.body));
   return res.body.category as CategoryJson;
 };
@@ -122,7 +122,7 @@ beforeEach(async () => {
     { ...base, name: 'Karim Seller', email: 'seller@example.com', role: 'seller', seller: { shopName: 'Karim Gadgets', slug: 'karim', status: 'approved' } },
   ]);
   for (const role of Object.keys(tokens) as Role[]) {
-    const res = await request(app).post('/api/auth/login').send({ email: `${role}@example.com`, password: PASSWORD });
+    const res = await request(app).post('/api/v1/auth/login').send({ email: `${role}@example.com`, password: PASSWORD });
     tokens[role] = res.body.data.accessToken;
   }
 });
@@ -136,13 +136,13 @@ describe('category hierarchy', () => {
     assert.equal(android.path, 'electronics/mobiles/android-phones');
     assert.equal(android.level, 3);
 
-    const tree = await call('get', '/api/categories/tree');
+    const tree = await call('get', '/api/v1/categories/tree');
     assert.deepEqual(tree.body.categories.map((c: CategoryJson) => c.name), ['Electronics', 'Fashion']);
     assert.deepEqual(tree.body.categories[0].children.map((c: CategoryJson) => c.name), ['Mobiles', 'Laptops']);
 
-    const page = await call('get', '/api/categories/slug/android-phones');
+    const page = await call('get', '/api/v1/categories/slug/android-phones');
     assert.deepEqual(page.body.breadcrumbs.map((b: CategoryJson) => b.name), ['Electronics', 'Mobiles', 'Android Phones']);
-    const children = await call('get', `/api/categories/${mobiles.id}/children`);
+    const children = await call('get', `/api/v1/categories/${mobiles.id}/children`);
     assert.deepEqual(children.body.categories.map((c: CategoryJson) => c.slug), ['android-phones']);
   });
 
@@ -150,24 +150,24 @@ describe('category hierarchy', () => {
     const { electronics, fashion } = await addTree();
     assert.equal((await add('Accessories', { parentId: electronics.id })).slug, 'accessories');
     assert.equal((await add('Accessories', { parentId: fashion.id })).slug, 'fashion-accessories');
-    const res = await call('post', '/api/categories', 'admin').send({ name: 'Other', slug: 'fashion' });
+    const res = await call('post', '/api/v1/categories', 'admin').send({ name: 'Other', slug: 'fashion' });
     assert.equal(res.status, 409);
     assert.equal(res.body.code, 'DUPLICATE_SLUG');
-    const twin = await call('post', '/api/categories', 'admin').send({ name: 'fashion' });
+    const twin = await call('post', '/api/v1/categories', 'admin').send({ name: 'fashion' });
     assert.equal(twin.body.code, 'DUPLICATE_NAME');
   });
 
   it('validates the fields', async () => {
-    const res = await call('post', '/api/categories', 'admin').send({
+    const res = await call('post', '/api/v1/categories', 'admin').send({
       name: '<b>', slug: 'Bad Slug!', description: 'x'.repeat(501), parentId: 'nope', displayOrder: -1, isActive: 'yes', image: 'javascript:alert(1)',
     });
     assert.equal(res.status, 400);
     assert.deepEqual(Object.keys(res.body.errors).sort(), ['description', 'displayOrder', 'image', 'isActive', 'name', 'parentId', 'slug']);
-    const bangla = await call('post', '/api/categories', 'admin').send({ name: 'পোশাক' });
+    const bangla = await call('post', '/api/v1/categories', 'admin').send({ name: 'পোশাক' });
     assert.ok(bangla.body.errors.slug, 'asks for a slug when the name has no Latin letters');
     assert.equal((await add('পোশাক', { slug: 'clothing-bd' })).slug, 'clothing-bd');
     // Operators and unknown fields never reach the database.
-    const odd = await call('post', '/api/categories', 'admin').send({ name: { $gt: '' }, slug: { $ne: 1 } });
+    const odd = await call('post', '/api/v1/categories', 'admin').send({ name: { $gt: '' }, slug: { $ne: 1 } });
     assert.equal(odd.status, 400);
   });
 
@@ -175,38 +175,38 @@ describe('category hierarchy', () => {
     const { fashion } = await addTree();
     for (const role of [undefined, 'customer', 'seller'] as const) {
       const status = role ? 403 : 401;
-      assert.equal((await call('post', '/api/categories', role).send({ name: 'New' })).status, status);
-      assert.equal((await call('put', `/api/categories/${fashion.id}`, role).send({ name: 'New' })).status, status);
-      assert.equal((await call('patch', `/api/categories/${fashion.id}/status`, role).send({ isActive: false })).status, status);
-      assert.equal((await call('delete', `/api/categories/${fashion.id}`, role)).status, status);
-      assert.equal((await call('get', '/api/admin/categories', role)).status, status);
+      assert.equal((await call('post', '/api/v1/categories', role).send({ name: 'New' })).status, status);
+      assert.equal((await call('put', `/api/v1/categories/${fashion.id}`, role).send({ name: 'New' })).status, status);
+      assert.equal((await call('patch', `/api/v1/categories/${fashion.id}/status`, role).send({ isActive: false })).status, status);
+      assert.equal((await call('delete', `/api/v1/categories/${fashion.id}`, role)).status, status);
+      assert.equal((await call('get', '/api/v1/admin/categories', role)).status, status);
     }
   });
 
   it('answers unknown and invalid ids', async () => {
-    assert.equal((await call('get', '/api/categories/nope')).status, 400);
-    assert.equal((await call('get', `/api/categories/${new mongoose.Types.ObjectId()}`)).status, 404);
-    assert.equal((await call('get', '/api/categories/slug/nope/products')).status, 404);
+    assert.equal((await call('get', '/api/v1/categories/nope')).status, 400);
+    assert.equal((await call('get', `/api/v1/categories/${new mongoose.Types.ObjectId()}`)).status, 404);
+    assert.equal((await call('get', '/api/v1/categories/slug/nope/products')).status, 404);
   });
 });
 
 describe('editing categories', () => {
   it('refuses itself, a descendant, a missing category, or too deep a level as the parent', async () => {
     const { electronics, mobiles, android, fashion } = await addTree();
-    const move = (id: string, parentId: string) => call('put', `/api/categories/${id}`, 'admin').send({ parentId });
+    const move = (id: string, parentId: string) => call('put', `/api/v1/categories/${id}`, 'admin').send({ parentId });
     for (const parent of [electronics.id, mobiles.id, android.id, String(new mongoose.Types.ObjectId())]) {
       const res = await move(electronics.id, parent);
       assert.equal(res.status, 400);
       assert.equal(res.body.code, 'INVALID_PARENT');
     }
     const level4 = await add('Samsung', { parentId: android.id });
-    const tooDeep = await call('post', '/api/categories', 'admin').send({ name: 'Galaxy', parentId: level4.id });
+    const tooDeep = await call('post', '/api/v1/categories', 'admin').send({ name: 'Galaxy', parentId: level4.id });
     assert.equal(tooDeep.body.code, 'INVALID_PARENT');
     assert.equal((await move(electronics.id, fashion.id)).body.code, 'INVALID_PARENT', 'its sub-categories would be too deep');
 
     const ok = await move(mobiles.id, fashion.id);
     assert.equal(ok.body.category.path, 'fashion/mobiles');
-    const back = await call('put', `/api/categories/${mobiles.id}`, 'admin').send({ parentId: null });
+    const back = await call('put', `/api/v1/categories/${mobiles.id}`, 'admin').send({ parentId: null });
     assert.equal(back.body.category.level, 1);
   });
 
@@ -214,19 +214,19 @@ describe('editing categories', () => {
     const { mobiles } = await addTree();
     const product = await addProduct('Phone', 'mobiles');
     await Banner.create({ placement: 'hero', title: 'B', category: 'mobiles', image: 'https://example.com/b.jpg' });
-    const res = await call('put', `/api/categories/${mobiles.id}`, 'admin').send({ name: 'Smartphones', slug: 'smartphones', seoTitle: 'Buy phones' });
+    const res = await call('put', `/api/v1/categories/${mobiles.id}`, 'admin').send({ name: 'Smartphones', slug: 'smartphones', seoTitle: 'Buy phones' });
     assert.equal(res.status, 200, JSON.stringify(res.body));
 
-    assert.deepEqual(titles(await call('get', '/api/categories/slug/smartphones/products')), ['Phone']);
-    assert.deepEqual(titles(await call('get', '/api/products?category=smartphones')), ['Phone']);
+    assert.deepEqual(titles(await call('get', '/api/v1/categories/slug/smartphones/products')), ['Phone']);
+    assert.deepEqual(titles(await call('get', '/api/v1/products?category=smartphones')), ['Phone']);
     assert.equal((await Product.findById(product._id))?.category, 'smartphones');
     assert.equal((await Banner.findOne())?.category, 'smartphones');
-    assert.equal((await call('get', '/api/categories/slug/smartphones')).body.category.seoTitle, 'Buy phones');
+    assert.equal((await call('get', '/api/v1/categories/slug/smartphones')).body.category.seoTitle, 'Buy phones');
   });
 
   it('a rename without a new slug keeps the link', async () => {
     const { mobiles } = await addTree();
-    const res = await call('put', `/api/categories/${mobiles.id}`, 'admin').send({ name: 'Phones & Tablets' });
+    const res = await call('put', `/api/v1/categories/${mobiles.id}`, 'admin').send({ name: 'Phones & Tablets' });
     assert.equal(res.body.category.slug, 'mobiles');
   });
 
@@ -234,20 +234,20 @@ describe('editing categories', () => {
     const { electronics, mobiles, android } = await addTree();
     await addProduct('Android phone', 'android-phones');
     await addProduct('Laptop', 'laptops');
-    const off = await call('patch', `/api/categories/${mobiles.id}/status`, 'admin').send({ isActive: false });
+    const off = await call('patch', `/api/v1/categories/${mobiles.id}/status`, 'admin').send({ isActive: false });
     assert.equal(off.body.category.isActive, false);
 
-    const list = (await call('get', '/api/categories')).body as CategoryJson[];
+    const list = (await call('get', '/api/v1/categories')).body as CategoryJson[];
     assert.deepEqual(list.map((c) => c.slug), ['electronics', 'laptops', 'fashion']);
     assert.equal(list[0].productCount, 1);
-    assert.equal((await call('get', `/api/categories/${android.id}`)).status, 404);
-    assert.equal((await call('get', '/api/categories/slug/mobiles/products')).status, 404);
-    assert.deepEqual(titles(await call('get', `/api/categories/${electronics.id}/products`)), ['Laptop']);
-    assert.equal((await call('get', '/api/admin/categories', 'admin')).body.categories.length, 5);
+    assert.equal((await call('get', `/api/v1/categories/${android.id}`)).status, 404);
+    assert.equal((await call('get', '/api/v1/categories/slug/mobiles/products')).status, 404);
+    assert.deepEqual(titles(await call('get', `/api/v1/categories/${electronics.id}/products`)), ['Laptop']);
+    assert.equal((await call('get', '/api/v1/admin/categories', 'admin')).body.categories.length, 5);
 
-    await call('patch', `/api/categories/${mobiles.id}/status`, 'admin').send({ isActive: true });
-    assert.equal((await call('get', `/api/categories/${electronics.id}/products`)).body.total, 2);
-    assert.equal((await call('patch', `/api/categories/${mobiles.id}/status`, 'admin').send({ isActive: 'no' })).status, 400);
+    await call('patch', `/api/v1/categories/${mobiles.id}/status`, 'admin').send({ isActive: true });
+    assert.equal((await call('get', `/api/v1/categories/${electronics.id}/products`)).body.total, 2);
+    assert.equal((await call('patch', `/api/v1/categories/${mobiles.id}/status`, 'admin').send({ isActive: 'no' })).status, 400);
   });
 });
 
@@ -256,13 +256,13 @@ describe('editing categories', () => {
 describe('deleting categories', () => {
   it('is blocked by sub-categories and by products, even drafts', async () => {
     const { electronics, laptops } = await addTree();
-    const parent = await call('delete', `/api/categories/${electronics.id}`, 'admin');
+    const parent = await call('delete', `/api/v1/categories/${electronics.id}`, 'admin');
     assert.equal(parent.status, 409);
     assert.equal(parent.body.code, 'CATEGORY_HAS_CHILDREN');
     assert.match(parent.body.message, /2 sub-categories \(Mobiles, Laptops\)/);
 
     await addProduct('Draft laptop', 'laptops', { status: 'draft' });
-    const used = await call('delete', `/api/categories/${laptops.id}`, 'admin');
+    const used = await call('delete', `/api/v1/categories/${laptops.id}`, 'admin');
     assert.equal(used.status, 409);
     assert.equal(used.body.code, 'CATEGORY_HAS_PRODUCTS');
     assert.equal(used.body.productCount, 1);
@@ -273,23 +273,23 @@ describe('deleting categories', () => {
     const { laptops, mobiles } = await addTree();
     await addProduct('Laptop', 'laptops');
     for (const target of [laptops.id, 'nope', String(new mongoose.Types.ObjectId())]) {
-      assert.equal((await call('delete', `/api/categories/${laptops.id}?moveProductsTo=${target}`, 'admin')).status, 400);
+      assert.equal((await call('delete', `/api/v1/categories/${laptops.id}?moveProductsTo=${target}`, 'admin')).status, 400);
     }
-    const res = await call('delete', `/api/categories/${laptops.id}?moveProductsTo=${mobiles.id}`, 'admin');
+    const res = await call('delete', `/api/v1/categories/${laptops.id}?moveProductsTo=${mobiles.id}`, 'admin');
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.equal(res.body.movedProducts, 1);
-    assert.deepEqual(titles(await call('get', '/api/categories/slug/mobiles/products')), ['Laptop']);
+    assert.deepEqual(titles(await call('get', '/api/v1/categories/slug/mobiles/products')), ['Laptop']);
   });
 
   it('deletes an empty category and its picture', async () => {
     const { fashion } = await addTree();
-    await call('put', `/api/categories/${fashion.id}`, 'admin').attach('images', png(), { filename: 'a.png', contentType: 'image/png' });
+    await call('put', `/api/v1/categories/${fashion.id}`, 'admin').attach('images', png(), { filename: 'a.png', contentType: 'image/png' });
     assert.equal(localFiles().length, 1);
     await Banner.create({ placement: 'hero', title: 'B', category: 'fashion', image: 'https://example.com/b.jpg' });
-    assert.equal((await call('delete', `/api/categories/${fashion.id}`, 'admin')).status, 200);
+    assert.equal((await call('delete', `/api/v1/categories/${fashion.id}`, 'admin')).status, 200);
     assert.equal(localFiles().length, 0);
     assert.equal((await Banner.findOne())?.category, '');
-    assert.equal((await call('delete', `/api/categories/${fashion.id}`, 'admin')).status, 404);
+    assert.equal((await call('delete', `/api/v1/categories/${fashion.id}`, 'admin')).status, 404);
   });
 });
 
@@ -303,27 +303,27 @@ describe('category pictures', () => {
   };
 
   it('uploads, replaces and removes the picture', async () => {
-    const res = await upload('post', '/api/categories', { name: 'Toys' }, [png()]);
+    const res = await upload('post', '/api/v1/categories', { name: 'Toys' }, [png()]);
     assert.equal(res.status, 201, JSON.stringify(res.body));
     const { id, image } = res.body.category as CategoryJson;
     assert.match(image, /^\/api\/uploads\/products\/.+\.png$/);
     assert.equal((await request(app).get(image)).status, 200);
 
-    const replaced = await upload('put', `/api/categories/${id}`, {}, [png(0, 60)]);
+    const replaced = await upload('put', `/api/v1/categories/${id}`, {}, [png(0, 60)]);
     assert.notEqual(replaced.body.category.image, image);
     assert.equal(localFiles().length, 1, 'the old file is gone');
 
-    const removed = await call('put', `/api/categories/${id}`, 'admin').send({ image: '' });
+    const removed = await call('put', `/api/v1/categories/${id}`, 'admin').send({ image: '' });
     assert.equal(removed.body.category.image, '');
     assert.equal(localFiles().length, 0);
   });
 
   it('refuses fake, oversized and extra files, saving nothing', async () => {
-    const fake = await upload('post', '/api/categories', { name: 'Toys' }, [Buffer.from('<script>')]);
+    const fake = await upload('post', '/api/v1/categories', { name: 'Toys' }, [Buffer.from('<script>')]);
     assert.equal(fake.status, 415);
-    assert.equal((await upload('post', '/api/categories', { name: 'Toys' }, [Buffer.from('x')], 'image/svg+xml', 'x.svg')).status, 415);
-    assert.equal((await upload('post', '/api/categories', { name: 'Toys' }, [png(60_000)])).status, 413);
-    assert.equal((await upload('post', '/api/categories', { name: 'Toys' }, [png(), png(1)])).status, 400);
+    assert.equal((await upload('post', '/api/v1/categories', { name: 'Toys' }, [Buffer.from('x')], 'image/svg+xml', 'x.svg')).status, 415);
+    assert.equal((await upload('post', '/api/v1/categories', { name: 'Toys' }, [png(60_000)])).status, 413);
+    assert.equal((await upload('post', '/api/v1/categories', { name: 'Toys' }, [png(), png(1)])).status, 400);
     assert.equal(await Category.countDocuments(), 0);
     assert.equal(localFiles().length, 0);
   });
@@ -343,7 +343,7 @@ describe('category products', () => {
     await addProduct('Draft phone', 'mobiles', { status: 'draft' });
     await addProduct('Unlisted phone', 'mobiles', { visibility: 'unlisted' });
   });
-  const get = (query = '', slug = 'electronics') => call('get', `/api/categories/slug/${slug}/products${query}`);
+  const get = (query = '', slug = 'electronics') => call('get', `/api/v1/categories/slug/${slug}/products${query}`);
 
   it('lists the category and its sub-categories, without hidden products', async () => {
     const res = await get();
@@ -387,17 +387,17 @@ describe('category products', () => {
   });
 
   it('the shop filters by a main category, and search still works', async () => {
-    assert.equal((await call('get', '/api/products?category=electronics')).body.total, 5);
-    assert.equal((await call('get', '/api/products?category=unknown')).body.total, 0);
-    assert.deepEqual(titles(await call('get', '/api/products?search=thinkpad')), ['ThinkPad']);
-    assert.equal(titles(await call('get', '/api/products?sort=price_asc'))[0], 'Shirt');
-    const admin = await call('get', '/api/admin/products?category=mobiles', 'admin');
+    assert.equal((await call('get', '/api/v1/products?category=electronics')).body.total, 5);
+    assert.equal((await call('get', '/api/v1/products?category=unknown')).body.total, 0);
+    assert.deepEqual(titles(await call('get', '/api/v1/products?search=thinkpad')), ['ThinkPad']);
+    assert.equal(titles(await call('get', '/api/v1/products?sort=price_asc'))[0], 'Shirt');
+    const admin = await call('get', '/api/v1/admin/products?category=mobiles', 'admin');
     assert.equal(admin.body.total, 5, 'drafts and unlisted ones too, with the sub-category');
   });
 
   it('the product page says where the product sits', async () => {
     const pixel = await Product.findOne({ title: 'Pixel' });
-    const res = await call('get', `/api/products/${pixel!._id}`);
+    const res = await call('get', `/api/v1/products/${pixel!._id}`);
     assert.deepEqual(res.body.categoryPath.map((c: CategoryJson) => c.path), ['electronics', 'electronics/mobiles', 'electronics/mobiles/android-phones']);
   });
 });
@@ -413,20 +413,20 @@ describe('products and their category', () => {
 
   it('creating and editing a product sets its category reference', async () => {
     const { mobiles, laptops } = await addTree();
-    const res = await seller('post', '/api/products', 'mobiles');
+    const res = await seller('post', '/api/v1/products', 'mobiles');
     assert.equal(res.status, 201, JSON.stringify(res.body));
     assert.equal(res.body.product.categoryId, mobiles.id);
-    const moved = await seller('put', `/api/products/${res.body.product.id}`, 'laptops');
+    const moved = await seller('put', `/api/v1/products/${res.body.product.id}`, 'laptops');
     assert.equal(moved.body.product.categoryId, laptops.id);
-    assert.equal((await seller('post', '/api/products', 'nope')).status, 400);
+    assert.equal((await seller('post', '/api/v1/products', 'nope')).status, 400);
   });
 
   it('sellers can’t pick a hidden category, but can still edit a product already in one', async () => {
     const { mobiles } = await addTree();
-    const { id } = (await seller('post', '/api/products', 'mobiles')).body.product;
-    await call('patch', `/api/categories/${mobiles.id}/status`, 'admin').send({ isActive: false });
-    assert.equal((await seller('post', '/api/products', 'mobiles')).status, 400);
-    assert.equal((await seller('put', `/api/products/${id}`, 'mobiles')).status, 200);
+    const { id } = (await seller('post', '/api/v1/products', 'mobiles')).body.product;
+    await call('patch', `/api/v1/categories/${mobiles.id}/status`, 'admin').send({ isActive: false });
+    assert.equal((await seller('post', '/api/v1/products', 'mobiles')).status, 400);
+    assert.equal((await seller('put', `/api/v1/products/${id}`, 'mobiles')).status, 200);
   });
 
   it('links products from before categories had ids, once', async () => {
@@ -437,12 +437,12 @@ describe('products and their category', () => {
     ]);
     assert.equal(await linkProductsToCategories(), 1);
     assert.equal(await linkProductsToCategories(), 0);
-    assert.deepEqual(titles(await call('get', '/api/categories/slug/old/products')), ['Legacy']);
+    assert.deepEqual(titles(await call('get', '/api/v1/categories/slug/old/products')), ['Legacy']);
   });
 
   it('a fresh database gets the demo hierarchy, with every product linked', async () => {
     await seedIfEmpty();
-    const tree = (await call('get', '/api/categories/tree')).body.categories as CategoryJson[];
+    const tree = (await call('get', '/api/v1/categories/tree')).body.categories as CategoryJson[];
     assert.deepEqual(tree[0].children.map((c) => c.slug), ['phones', 'laptops', 'audio']);
     assert.equal(await Product.countDocuments({ categoryId: null }), 0);
   });

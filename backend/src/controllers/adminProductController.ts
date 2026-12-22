@@ -12,7 +12,7 @@ import { skipFor } from '../validators/commonValidator.ts';
 import { listAdminProductsRequest, productRequest, type ADMIN_SORTS } from '../validators/productValidator.ts';
 
 // Admin product management: every product (drafts, archived, unlisted and sellers' too),
-// with the admin-only fields (cost price). Creating / editing goes through /api/products.
+// with the admin-only fields (cost price). Creating / editing goes through /api/v1/products.
 
 const SORTS: Record<(typeof ADMIN_SORTS)[number], Record<string, 1 | -1>> = {
   newest: { createdAt: -1 },
@@ -32,7 +32,7 @@ const withShop = (product: InstanceType<typeof Product>) => {
 
 const threshold = { $ifNull: ['$lowStockThreshold', DEFAULT_LOW_STOCK] };
 
-// GET /api/admin/products?search=&status=&stock=&category=&sort=&page=&limit=
+// GET /api/v1/admin/products?search=&status=&stock=&category=&sort=&page=&limit=
 export const listProducts = async (req: Request, res: Reply<AdminProductListResponse>) => {
   const { status, stock, category, sort, search, page, limit } = validated(req, listAdminProductsRequest).query;
 
@@ -88,7 +88,7 @@ export const listProducts = async (req: Request, res: Reply<AdminProductListResp
   });
 };
 
-// GET /api/admin/products/:id   (fills the edit form)
+// GET /api/v1/admin/products/:id   (fills the edit form)
 export const getProduct = async (req: Request, res: Reply<AdminProductResponse>) => {
   const { id } = validated(req, productRequest).params;
   const product = await Product.findById(id).select('+costPrice').populate('seller', 'seller.shopName');
@@ -97,7 +97,7 @@ export const getProduct = async (req: Request, res: Reply<AdminProductResponse>)
   res.json({ success: true, data: { product: json }, product: json });
 };
 
-// GET /api/admin/product-settings   (photo limits for the form; no secrets)
+// GET /api/v1/admin/product-settings   (photo limits for the form; no secrets)
 export const getProductSettings = (_req: Request, res: Reply<ProductSettingsResponse>) => {
   const cfg = uploadConfig();
   const storage = cfg.provider === 'local' ? 'local' : isCloudinaryConfigured() ? 'cloudinary' : cfg.localFallback ? 'local' : 'none';

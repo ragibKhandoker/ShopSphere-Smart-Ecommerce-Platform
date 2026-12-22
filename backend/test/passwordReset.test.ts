@@ -63,11 +63,11 @@ const GENERIC = 'If an account exists with this email, a password reset code has
 const createUser = (email = EMAIL, extra: Record<string, unknown> = {}) =>
   User.create({ name: 'Rahim Ahmed', email, password: OLD_PASSWORD, isEmailVerified: true, ...extra });
 
-const forgot = (email: string) => request(app).post('/api/auth/forgot-password').send({ email });
-const verify = (email: string, code: string) => request(app).post('/api/auth/verify-reset-code').send({ email, code });
+const forgot = (email: string) => request(app).post('/api/v1/auth/forgot-password').send({ email });
+const verify = (email: string, code: string) => request(app).post('/api/v1/auth/verify-reset-code').send({ email, code });
 const reset = (resetToken: string, newPassword = NEW_PASSWORD, confirmPassword = newPassword) =>
-  request(app).post('/api/auth/reset-password').send({ resetToken, newPassword, confirmPassword });
-const login = (password: string, email = EMAIL) => request(app).post('/api/auth/login').send({ email, password });
+  request(app).post('/api/v1/auth/reset-password').send({ resetToken, newPassword, confirmPassword });
+const login = (password: string, email = EMAIL) => request(app).post('/api/v1/auth/login').send({ email, password });
 
 /** The code in the latest email (to `email`). */
 const lastCode = (email = EMAIL) => {
@@ -309,10 +309,10 @@ describe('reset password', () => {
     assert.equal((await reset(token)).status, 200);
 
     assert.equal(await RefreshToken.countDocuments({ revokedAt: null }), 0);
-    const me = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${before1.body.data.accessToken}`);
+    const me = await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${before1.body.data.accessToken}`);
     assert.equal(me.status, 401);
     const cookie = String(before2.headers['set-cookie']).split(';')[0];
-    const refresh = await request(app).post('/api/auth/refresh').set('X-Requested-With', 'XMLHttpRequest').set('Cookie', cookie).send();
+    const refresh = await request(app).post('/api/v1/auth/refresh').set('X-Requested-With', 'XMLHttpRequest').set('Cookie', cookie).send();
     assert.equal(refresh.status, 401);
   });
 
@@ -365,7 +365,7 @@ describe('reset password', () => {
   });
 
   it('rejects missing and forged reset tokens', async () => {
-    const missing = await request(app).post('/api/auth/reset-password').send({ newPassword: NEW_PASSWORD, confirmPassword: NEW_PASSWORD });
+    const missing = await request(app).post('/api/v1/auth/reset-password').send({ newPassword: NEW_PASSWORD, confirmPassword: NEW_PASSWORD });
     assert.equal(missing.body.code, 'RESET_TOKEN_MISSING');
     const forged = await reset(crypto.randomBytes(32).toString('base64url'));
     assert.equal(forged.status, 400);

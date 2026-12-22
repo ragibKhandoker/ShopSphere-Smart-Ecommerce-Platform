@@ -35,7 +35,7 @@ draft that gets stock sends them when it is published.
 
 | Stock changes in | How it is noticed |
 | --- | --- |
-| Product form of admins and sellers (`PUT /api/products/:id`) | At once |
+| Product form of admins and sellers (`PUT /api/v1/products/:id`) | At once |
 | A cancelled order gives its items back (customer, seller or admin) | At once, after the transaction is saved |
 | Anything else: a seller approved again, a change made in the database, a crash in between | `sweepRestocks()`, every 30 seconds in the API server |
 
@@ -84,9 +84,9 @@ deleted with it; they are also part of the account's data download.
 
 | Method | Endpoint | Notes |
 | --- | --- | --- |
-| POST | `/api/stock-notifications/subscribe` | Everyone. Body `{ productId, email }`. Signed in, `email` is ignored: the account's address is used. 201 when added, 200 when a signed-in customer was on the list already |
-| GET | `/api/stock-notifications/my-subscriptions` | 🔒 Own subscriptions, newest first. `page`, `limit` (10, at most 50) |
-| DELETE | `/api/stock-notifications/:id` | 🔒 Cancels an own one that is still waiting |
+| POST | `/api/v1/stock-notifications/subscribe` | Everyone. Body `{ productId, email }`. Signed in, `email` is ignored: the account's address is used. 201 when added, 200 when a signed-in customer was on the list already |
+| GET | `/api/v1/stock-notifications/my-subscriptions` | 🔒 Own subscriptions, newest first. `page`, `limit` (10, at most 50) |
+| DELETE | `/api/v1/stock-notifications/:id` | 🔒 Cancels an own one that is still waiting |
 
 | Error code | Status | Meaning |
 | --- | --- | --- |

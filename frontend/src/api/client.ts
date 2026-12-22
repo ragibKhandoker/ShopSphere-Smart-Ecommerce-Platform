@@ -34,7 +34,8 @@ import type {
 } from '@shopsphere/shared';
 import { accessToken, sessionHint } from '../utils/accessToken.ts';
 import { hasConsent } from '../utils/consent.ts';
-import { API_BASE_URL, CSRF_HEADER, endSession, refreshAccessToken, sessionEndReason } from './session.ts';
+import { API_BASE_URL } from '../config/api.ts';
+import { CSRF_HEADER, endSession, refreshAccessToken, sessionEndReason } from './session.ts';
 
 /** What a failed call throws. `status` is 0 when the server couldn't be reached. */
 export class ApiError extends Error {

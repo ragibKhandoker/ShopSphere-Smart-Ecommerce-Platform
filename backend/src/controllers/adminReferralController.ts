@@ -7,26 +7,26 @@ import { getReferralSettings, saveReferralSettings } from '../services/referralS
 import { fail, type Reply } from '../utils/apiResponse.ts';
 import { listReferralsRequest, referralSettingsRequest, reviewReferralRequest } from '../validators/referralValidator.ts';
 
-// /api/admin/referrals (docs/REFERRALS.md). Admins only: checked by the router.
+// /api/v1/admin/referrals (docs/REFERRALS.md). Admins only: checked by the router.
 
 const adminId = (req: Request) => (req as Request & { user: { id: string } }).user.id;
 
-// GET /api/admin/referrals?status=&search=&page=&limit=
+// GET /api/v1/admin/referrals?status=&search=&page=&limit=
 export const getReferrals = async (req: Request, res: Reply<AdminReferralListResponse>) => {
   res.json({ success: true, ...(await listReferrals(validated(req, listReferralsRequest).query)) });
 };
 
-// GET /api/admin/referrals/stats
+// GET /api/v1/admin/referrals/stats
 export const getReferralStats = async (_req: Request, res: Reply<AdminReferralStatsResponse>) => {
   res.json({ success: true, stats: await referralTotals() });
 };
 
-// GET /api/admin/referrals/settings
+// GET /api/v1/admin/referrals/settings
 export const getReferralRules = async (_req: Request, res: Reply<ReferralSettingsResponse>) => {
   res.json({ success: true, settings: await getReferralSettings() });
 };
 
-// PUT /api/admin/referrals/settings   Applies from now on. Coupons already given out keep their terms.
+// PUT /api/v1/admin/referrals/settings   Applies from now on. Coupons already given out keep their terms.
 export const updateReferralRules = async (req: Request, res: Reply<SaveReferralSettingsResponse>) => {
   const settings = await saveReferralSettings(validated(req, referralSettingsRequest).body, adminId(req));
   const { enabled, dailyInviteLimit, minQualifyingPurchase, referrerReward, friendReward } = settings;
@@ -40,7 +40,7 @@ export const updateReferralRules = async (req: Request, res: Reply<SaveReferralS
   res.json({ success: true, message: 'Referral settings saved', settings });
 };
 
-// PATCH /api/admin/referrals/:id   body: { action: 'approve' | 'cancel', note? }
+// PATCH /api/v1/admin/referrals/:id   body: { action: 'approve' | 'cancel', note? }
 export const reviewReferral = async (req: Request, res: Reply<ReviewReferralResponse>) => {
   const { params, body } = validated(req, reviewReferralRequest);
   const referral = await reviewAsAdmin(adminId(req), params.id, body.action, body.note);

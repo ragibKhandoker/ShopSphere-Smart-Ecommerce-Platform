@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTheme } from '../../context/ThemeContext.jsx';
 
 // "Continue with Google" button, drawn by Google Identity Services (GIS).
-// GIS hands back an ID token ("credential"), which the backend verifies at POST /api/auth/google.
+// GIS hands back an ID token ("credential"), which the backend verifies at POST /api/v1/auth/google.
 //
 // GIS styles its button with inline styles, which the shop's strict Content-Security-Policy refuses. So the
 // button lives on its own small page, public/google-signin.html (with public/google-signin.js), shown here in a

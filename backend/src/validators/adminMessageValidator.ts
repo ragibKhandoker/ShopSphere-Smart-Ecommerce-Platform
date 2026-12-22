@@ -4,7 +4,7 @@ import { CONTENT_MAX, MAX_PICKED, MESSAGE_CATEGORIES, MESSAGE_ROLES, MESSAGE_SEG
 import { safeHref } from '../utils/messageFormat.ts';
 import { choice, dayInUrl, idInUrl, lineOfText, objectId, optionalInUrl, paging, refuseWith, requiredLine, searchText, withoutTags } from './commonValidator.ts';
 
-// Admin Messages (docs/ADMIN_MESSAGES.md): /api/admin/messages for admins, /api/messages/:id for the recipient.
+// Admin Messages (docs/ADMIN_MESSAGES.md): /api/v1/admin/messages for admins, /api/v1/messages/:id for the recipient.
 
 const messageId = { params: z.object({ id: idInUrl('Message not found', 'MESSAGE_NOT_FOUND', 404) }) };
 
@@ -69,13 +69,13 @@ const saveBody = z.strictObject({
   cta,
 });
 
-// POST /api/admin/messages   (a draft)
+// POST /api/v1/admin/messages   (a draft)
 export const createMessageRequest = { body: saveBody };
 
-// PATCH /api/admin/messages/:id
+// PATCH /api/v1/admin/messages/:id
 export const updateMessageRequest = { ...messageId, body: saveBody };
 
-// GET / DELETE /api/admin/messages/:id, POST /:id/cancel, POST /:id/retry-failed
+// GET / DELETE /api/v1/admin/messages/:id, POST /:id/cancel, POST /:id/retry-failed
 export const messageIdRequest = messageId;
 
 /** Nothing is sent by mistake: the request has to say so. */
@@ -84,10 +84,10 @@ const confirm = z.unknown().refine((v) => v === true, {
   ...refuseWith('MESSAGE_CONFIRM_REQUIRED'),
 });
 
-// POST /api/admin/messages/:id/send   { confirm: true }
+// POST /api/v1/admin/messages/:id/send   { confirm: true }
 export const sendMessageRequest = { ...messageId, body: z.object({ confirm }) };
 
-// POST /api/admin/messages/:id/schedule   { confirm: true, scheduledAt }
+// POST /api/v1/admin/messages/:id/schedule   { confirm: true, scheduledAt }
 export const scheduleMessageRequest = {
   ...messageId,
   body: z.object({
@@ -98,7 +98,7 @@ export const scheduleMessageRequest = {
   }),
 };
 
-// GET /api/admin/messages?status=&q=&from=&to=&page=&limit=
+// GET /api/v1/admin/messages?status=&q=&from=&to=&page=&limit=
 export const listMessagesRequest = {
   query: z.object({
     status: choice('status', ['all', ...MESSAGE_STATUSES] as const, 'all'),
@@ -109,13 +109,13 @@ export const listMessagesRequest = {
   }),
 };
 
-// POST /api/admin/messages/preview-recipients
+// POST /api/v1/admin/messages/preview-recipients
 export const previewRecipientsRequest = { body: z.strictObject({ audience, channels, category }) };
 
-// GET /api/admin/messages/recipients?q=
+// GET /api/v1/admin/messages/recipients?q=
 export const searchRecipientsRequest = { query: z.object({ q: searchText }) };
 
-// GET /api/admin/messages/:id/deliveries?channel=&status=&page=&limit=
+// GET /api/v1/admin/messages/:id/deliveries?channel=&status=&page=&limit=
 export const listDeliveriesRequest = {
   ...messageId,
   query: z.object({
@@ -125,5 +125,5 @@ export const listDeliveriesRequest = {
   }),
 };
 
-// GET /api/messages/:id, PATCH /api/messages/:id/read
+// GET /api/v1/messages/:id, PATCH /api/v1/messages/:id/read
 export const receivedMessageRequest = messageId;

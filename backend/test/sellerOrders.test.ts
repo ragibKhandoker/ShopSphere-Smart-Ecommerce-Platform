@@ -76,7 +76,7 @@ before(async () => {
     });
     ids[who] = String(user._id);
     addresses[who] = String((user.addresses as unknown as { _id: unknown }[])[0]._id);
-    const res = await request(app).post('/api/auth/login').send({ email, password: 'Secret123' });
+    const res = await request(app).post('/api/v1/auth/login').send({ email, password: 'Secret123' });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     tokens[who] = res.body.data.accessToken;
   }
@@ -104,7 +104,7 @@ beforeEach(async () => {
 
 type Method = 'get' | 'post' | 'put' | 'patch';
 const call = (method: Method, url: string, who?: Who, body?: object) => {
-  const req = request(app)[method](`/api${url}`);
+  const req = request(app)[method](`/api/v1${url}`);
   if (who) req.set('Authorization', `Bearer ${tokens[who]}`);
   return body ? req.send(body) : req;
 };

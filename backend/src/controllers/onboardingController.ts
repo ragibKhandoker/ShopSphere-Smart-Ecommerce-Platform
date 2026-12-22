@@ -25,10 +25,10 @@ const otherRole = (req: Request, res: Response, role: OnboardingRole | undefined
   return true;
 };
 
-// GET /api/onboarding/status
+// GET /api/v1/onboarding/status
 export const getStatus = (req: Request, res: Reply<OnboardingResponse>) => reply(req, res);
 
-// PATCH /api/onboarding/tour   body: { role?, currentStep?, tourCompleted?, skippedTour? }
+// PATCH /api/v1/onboarding/tour   body: { role?, currentStep?, tourCompleted?, skippedTour? }
 export const patchTour = async (req: Request, res: Reply<OnboardingResponse>) => {
   const { body } = validated(req, updateTourRequest);
   if (otherRole(req, res, body.role)) return;
@@ -37,7 +37,7 @@ export const patchTour = async (req: Request, res: Reply<OnboardingResponse>) =>
   await reply(req, res);
 };
 
-// POST /api/onboarding/tour/restart
+// POST /api/v1/onboarding/tour/restart
 export const postRestart = async (req: Request, res: Reply<OnboardingResponse>) => {
   if (otherRole(req, res, validated(req, roleOnlyRequest).body?.role)) return;
   const { id, role } = account(req);
@@ -45,7 +45,7 @@ export const postRestart = async (req: Request, res: Reply<OnboardingResponse>) 
   await reply(req, res);
 };
 
-// PATCH /api/onboarding/tasks   body: { role?, taskId, completed }
+// PATCH /api/v1/onboarding/tasks   body: { role?, taskId, completed }
 // Nothing is saved. A page can't say that something is done: the account's own data decides.
 export const patchTask = async (req: Request, res: Reply<OnboardingResponse>) => {
   const { body } = validated(req, checkTaskRequest);
@@ -59,7 +59,7 @@ export const patchTask = async (req: Request, res: Reply<OnboardingResponse>) =>
   res.json({ success: true, onboarding });
 };
 
-// PATCH /api/onboarding/welcome   The welcome dialog was closed.
+// PATCH /api/v1/onboarding/welcome   The welcome dialog was closed.
 export const patchWelcome = async (req: Request, res: Reply<OnboardingResponse>) => {
   if (otherRole(req, res, validated(req, roleOnlyRequest).body?.role)) return;
   const { id, role } = account(req);
@@ -67,7 +67,7 @@ export const patchWelcome = async (req: Request, res: Reply<OnboardingResponse>)
   await reply(req, res);
 };
 
-// PATCH /api/onboarding/widget   body: { role?, dismissed }
+// PATCH /api/v1/onboarding/widget   body: { role?, dismissed }
 export const patchWidget = async (req: Request, res: Reply<OnboardingResponse>) => {
   const { body } = validated(req, updateWidgetRequest);
   if (otherRole(req, res, body.role)) return;

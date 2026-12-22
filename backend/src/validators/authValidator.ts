@@ -3,7 +3,7 @@ import * as z from 'zod';
 import { referralToken } from './referralValidator.ts';
 import { ALWAYS, email, newPassword, oneLine, optionalPhone, personName, refuseWith, samePassword } from './commonValidator.ts';
 
-// What the sign-up and sign-in endpoints (/api/auth) accept.
+// What the sign-up and sign-in endpoints (/api/v1/auth) accept.
 
 const ACCOUNT_TYPES = ['buyer', 'seller'] as const satisfies readonly AccountType[];
 export const BUSINESS_TYPES = ['individual', 'company'] as const satisfies readonly BusinessType[];
@@ -29,7 +29,7 @@ export const shopName = z
 
 export const businessType = z.enum(BUSINESS_TYPES, 'Choose individual or registered business');
 
-// POST /api/auth/register
+// POST /api/v1/auth/register
 // The role comes only from accountType (buyer -> customer, seller -> seller), never admin: a `role`
 // in the body is refused, like any other field that isn't listed here.
 export const registerRequest = {
@@ -72,7 +72,7 @@ export const registerRequest = {
     })),
 };
 
-// POST /api/auth/login
+// POST /api/v1/auth/login
 export const loginRequest = {
   body: z.strictObject({
     email,
@@ -85,7 +85,7 @@ export const loginRequest = {
   }) satisfies z.ZodType<LoginRequest>,
 };
 
-// POST /api/auth/google   (the token itself is verified with Google, see googleAuthController)
+// POST /api/v1/auth/google   (the token itself is verified with Google, see googleAuthController)
 export const googleLoginRequest = {
   body: z.strictObject({
     credential: z.string('Missing Google credential').min(1, 'Missing Google credential').max(8192, 'This Google credential is not valid'),
@@ -95,7 +95,7 @@ export const googleLoginRequest = {
 
 const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// DELETE /api/auth/sessions/:id
+// DELETE /api/v1/auth/sessions/:id
 export const sessionRequest = {
   params: z.object({
     id: z.string('Session not found').refine((v) => SESSION_ID_RE.test(v), { error: 'Session not found', ...refuseWith('NOT_FOUND', 404) }),

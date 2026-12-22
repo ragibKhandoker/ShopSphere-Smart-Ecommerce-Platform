@@ -8,7 +8,7 @@ import type { Product } from './product.ts';
 
 export type ShelfKey = 'flashDeals' | 'newArrivals' | 'trending' | 'bestSellers' | 'under500' | 'forYou';
 
-/** In URLs: /api/homepage/<slug>, /collections/<slug>. */
+/** In URLs: /api/v1/homepage/<slug>, /collections/<slug>. */
 export type ShelfSlug = 'flash-deals' | 'new-arrivals' | 'trending' | 'best-sellers' | 'under-500' | 'for-you';
 
 /**
@@ -32,7 +32,7 @@ export interface Shelf {
   failed?: boolean;
 }
 
-/** GET /api/homepage/shelves */
+/** GET /api/v1/homepage/shelves */
 export interface HomepageShelvesQuery {
   /** Products per shelf, 1-20 (default 12). */
   limit?: number;
@@ -44,7 +44,7 @@ export type HomepageShelvesResponse = ApiOk<{
   serverTime: IsoDate;
 }>;
 
-/** GET /api/homepage/<slug>?page=&limit= */
+/** GET /api/v1/homepage/<slug>?page=&limit= */
 export interface ShelfPageQuery {
   page?: number;
   limit?: number;
@@ -54,7 +54,7 @@ export type ShelfPageResponse = ApiOk<PaginationMeta & Omit<Shelf, 'total'> & { 
 
 export type ProductEventType = 'view' | 'cart';
 
-/** POST /api/homepage/events. Counted only with analytics consent (X-Analytics-Consent: granted). */
+/** POST /api/v1/homepage/events. Counted only with analytics consent (X-Analytics-Consent: granted). */
 export interface ProductEventRequest {
   productId: string;
   type: ProductEventType;

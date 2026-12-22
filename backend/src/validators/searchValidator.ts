@@ -3,7 +3,7 @@ import * as z from 'zod';
 import { MAX_RECENT_SEARCHES } from '../models/RecentSearch.ts';
 import { idInUrl, paging } from './commonValidator.ts';
 
-// Search history and popular searches (/api/search). A keyword is always a text, never an object, so it
+// Search history and popular searches (/api/v1/search). A keyword is always a text, never an object, so it
 // can't be a database operator.
 
 const MIN = 2;
@@ -13,12 +13,12 @@ const MESSAGE = `keyword must be at least ${MIN} characters`;
 /** Cleaned the way ?search= is: what is saved is what was searched for. */
 const clean = (value: string) => value.replace(/[\p{Cc}\s]+/gu, ' ').trim().slice(0, MAX).trim();
 
-// POST /api/search/recent and POST /api/search/events
+// POST /api/v1/search/recent and POST /api/v1/search/events
 export const searchedRequest = {
   body: z.strictObject({ keyword: z.string('keyword is required').overwrite(clean).min(MIN, MESSAGE) }) satisfies z.ZodType<SearchedRequest>,
 };
 
-// POST /api/search/recent/merge
+// POST /api/v1/search/recent/merge
 // The list was kept in a browser: an entry that can't be a search is skipped instead of refusing the others.
 export const mergeSearchesRequest = {
   body: z.strictObject({
@@ -33,13 +33,13 @@ export const mergeSearchesRequest = {
   }) satisfies z.ZodType<MergeSearchesRequest>,
 };
 
-// DELETE /api/search/recent/:id
+// DELETE /api/v1/search/recent/:id
 export const recentSearchRequest = { params: z.object({ id: idInUrl('Invalid search id', 'VALIDATION_ERROR') }) };
 
-// GET /api/search/popular
+// GET /api/v1/search/popular
 export const popularSearchesRequest = { query: z.object({ limit: paging(8, 10).limit }) };
 
-// POST /api/search/results   { keyword, filters }   The filters of the shop's filter panel (docs/PRODUCT_DISCOVERY_ANALYTICS.md).
+// POST /api/v1/search/results   { keyword, filters }   The filters of the shop's filter panel (docs/PRODUCT_DISCOVERY_ANALYTICS.md).
 // Only plain texts and numbers: a filter can't be a database operator, and the API counts the results itself.
 const STOCKS = ['in_stock', 'low_stock', 'out_of_stock'] as const satisfies readonly StockStatus[];
 const DEALS = ['sale', 'flash', 'featured', 'best', 'new'] as const satisfies readonly ProductDeal[];

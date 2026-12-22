@@ -11,10 +11,10 @@ const rate = z
   .max(MAX_COMMISSION_RATE, `The rate must be a number from 0 to ${MAX_COMMISSION_RATE}`)
   .refine((v) => Math.round(v * 100) === v * 100, 'Use at most 2 decimals');
 
-// PUT /api/admin/commission
+// PUT /api/v1/admin/commission
 export const updateCommissionRequest = { body: z.strictObject({ platformRate: rate }) satisfies z.ZodType<UpdateCommissionRequest> };
 
-// PATCH /api/admin/sellers/:id/commission   null: the platform's rate again.
+// PATCH /api/v1/admin/sellers/:id/commission   null: the platform's rate again.
 export const updateSellerCommissionRequest = {
   params: z.object({ id: idInUrl('Seller not found', 'NOT_FOUND', 404) }),
   body: z.strictObject({ rate: rate.nullable() }) satisfies z.ZodType<UpdateSellerCommissionRequest>,

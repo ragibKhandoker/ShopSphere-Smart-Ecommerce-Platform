@@ -77,7 +77,7 @@ const withEnv = async (vars: Record<string, string>, fn: () => Promise<void>) =>
   }
 };
 const tokenOf = async (email: string) => {
-  const res = await request(app).post('/api/auth/login').send({ email, password: PASSWORD });
+  const res = await request(app).post('/api/v1/auth/login').send({ email, password: PASSWORD });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   return res.body.data.accessToken as string;
 };
@@ -85,13 +85,13 @@ const tokenOf = async (email: string) => {
 /** A report in the older report-uri format. */
 const legacyReport = (fields: Record<string, unknown>) =>
   request(app)
-    .post('/api/security/csp-report')
+    .post('/api/v1/security/csp-report')
     .set('Content-Type', 'application/csp-report')
     .send(JSON.stringify({ 'csp-report': fields }));
 /** Reports in the Reporting API format. */
 const reportingApi = (bodies: Record<string, unknown>[], type = 'csp-violation') =>
   request(app)
-    .post('/api/security/csp-report')
+    .post('/api/v1/security/csp-report')
     .set('Content-Type', 'application/reports+json')
     .send(JSON.stringify(bodies.map((body) => ({ type, age: 10, url: PAGE, user_agent: 'Test', body }))));
 
@@ -99,10 +99,10 @@ const reportingApi = (bodies: Record<string, unknown>[], type = 'csp-violation')
 
 describe("the API's security headers", () => {
   it('forbid everything a page could do, on answers and errors alike', async () => {
-    for (const path of ['/api/health', '/api/no-such-thing']) {
+    for (const path of ['/api/v1/health', '/api/v1/no-such-thing']) {
       const res = await request(app).get(path);
       const csp = res.headers['content-security-policy'];
-      for (const d of ["default-src 'none'", "frame-ancestors 'none'", "base-uri 'none'", "form-action 'none'", 'report-uri /api/security/csp-report']) {
+      for (const d of ["default-src 'none'", "frame-ancestors 'none'", "base-uri 'none'", "form-action 'none'", 'report-uri /api/v1/security/csp-report']) {
         assert.ok(csp.includes(d), `${path}: ${d} in ${csp}`);
       }
       assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/);
@@ -125,7 +125,7 @@ describe("the API's security headers", () => {
   });
 
   it('keep credentialed CORS for the frontend', async () => {
-    const res = await request(app).get('/api/health').set('Origin', PAGE);
+    const res = await request(app).get('/api/v1/health').set('Origin', PAGE);
     assert.equal(res.headers['access-control-allow-origin'], PAGE);
     assert.equal(res.headers['access-control-allow-credentials'], 'true');
   });
@@ -173,7 +173,7 @@ describe('HSTS', () => {
 
 // ---------- Violation reports ----------
 
-describe('POST /api/security/csp-report', () => {
+describe('POST /api/v1/security/csp-report', () => {
   it('stores a report-uri report, with query strings and fragments cut off', async () => {
     const res = await legacyReport({
       'document-uri': `${PAGE}/checkout?token=secret#pay`,
@@ -222,7 +222,7 @@ describe('POST /api/security/csp-report', () => {
   });
 
   it('refuses what is not a report (400) and anything over 16 KB (413)', async () => {
-    const bad = await request(app).post('/api/security/csp-report').set('Content-Type', 'application/csp-report').send('{"hello":"world"}');
+    const bad = await request(app).post('/api/v1/security/csp-report').set('Content-Type', 'application/csp-report').send('{"hello":"world"}');
     assert.equal(bad.status, 400);
     const tooMany = await reportingApi(Array.from({ length: 21 }, () => ({ documentURL: `${PAGE}/` })));
     assert.equal(tooMany.status, 400);
@@ -249,7 +249,7 @@ describe('POST /api/security/csp-report', () => {
     try {
       await withEnv({ CSP_REPORT_RATE_LIMIT: '3' }, async () => {
         const send = (ip: string) =>
-          request(app).post('/api/security/csp-report').set('X-Forwarded-For', ip).set('Content-Type', 'application/csp-report')
+          request(app).post('/api/v1/security/csp-report').set('X-Forwarded-For', ip).set('Content-Type', 'application/csp-report')
             .send(JSON.stringify({ 'csp-report': { 'document-uri': `${PAGE}/`, 'blocked-uri': 'inline', 'effective-directive': 'script-src' } }));
         for (let i = 0; i < 3; i++) assert.equal((await send('203.0.113.7')).status, 204);
         const res = await send('203.0.113.7');
@@ -271,29 +271,29 @@ describe('POST /api/security/csp-report', () => {
   });
 });
 
-describe('GET /api/security/csp-reports', () => {
+describe('GET /api/v1/security/csp-reports', () => {
   const seed = async () => {
     await legacyReport({ 'document-uri': `${PAGE}/`, 'blocked-uri': 'https://evil.example/a.js', 'effective-directive': 'script-src-elem', disposition: 'enforce' }).expect(204);
     await reportingApi([{ documentURL: `${PAGE}/cart`, blockedURL: 'inline', effectiveDirective: 'style-src-attr', disposition: 'report' }]).expect(204);
   };
 
   it('is for admins only', async () => {
-    assert.equal((await request(app).get('/api/security/csp-reports')).status, 401);
+    assert.equal((await request(app).get('/api/v1/security/csp-reports')).status, 401);
     const customer = await tokenOf('alice@example.com');
-    assert.equal((await request(app).get('/api/security/csp-reports').set('Authorization', `Bearer ${customer}`)).status, 403);
+    assert.equal((await request(app).get('/api/v1/security/csp-reports').set('Authorization', `Bearer ${customer}`)).status, 403);
   });
 
   it('lists the reports with stats, filters and the header settings, never cached', async () => {
     await seed();
     const token = await tokenOf('admin@example.com');
-    const get = (q = '') => request(app).get(`/api/security/csp-reports${q}`).set('Authorization', `Bearer ${token}`);
+    const get = (q = '') => request(app).get(`/api/v1/security/csp-reports${q}`).set('Authorization', `Bearer ${token}`);
     const res = await get();
     assert.equal(res.status, 200);
     assert.match(res.headers['cache-control'], /no-store/);
     assert.equal(res.body.total, 2);
     assert.deepEqual(res.body.stats, { distinct: 2, occurrences: 2, last24h: 2, enforced: 1, reportOnly: 1 });
     assert.deepEqual(res.body.directives, ['script-src-elem', 'style-src-attr']);
-    assert.equal(res.body.config.reportUri, '/api/security/csp-report');
+    assert.equal(res.body.config.reportUri, '/api/v1/security/csp-report');
     assert.equal(res.body.config.hsts.enabled, false);
     assert.match(res.body.config.permissionsPolicy, /camera=\(\)/);
     assert.equal((await get('?disposition=report')).body.reports[0].directive, 'style-src-attr');
@@ -310,7 +310,7 @@ describe("the frontend's policy (frontend/security-headers.mjs)", () => {
   const API = 'https://shopsphere-api.onrender.com';
 
   it('has no unsafe-inline, no unsafe-eval, no nonce and no wildcard once the API address is known', () => {
-    const policy = frontend.strictPolicy({ apiUrl: API, reportUri: `${API}/api/security/csp-report`, upgrade: true });
+    const policy = frontend.strictPolicy({ apiUrl: API, reportUri: `${API}/api/v1/security/csp-report`, upgrade: true });
     assert.doesNotMatch(policy, /unsafe-inline|unsafe-eval|nonce-|\*/);
     for (const d of [
       "default-src 'self'",
@@ -326,7 +326,7 @@ describe("the frontend's policy (frontend/security-headers.mjs)", () => {
       // The shop's own push service worker only.
       "worker-src 'self';",
       'upgrade-insecure-requests',
-      `report-uri ${API}/api/security/csp-report`,
+      `report-uri ${API}/api/v1/security/csp-report`,
     ]) {
       assert.ok(policy.includes(d), d);
     }
@@ -353,7 +353,7 @@ describe("the frontend's policy (frontend/security-headers.mjs)", () => {
     const rollout = Object.fromEntries(frontend.securityHeaders({ ...frontend.settingsFrom({ VITE_API_URL: API }), https: true }));
     assert.ok(rollout['Content-Security-Policy']);
     assert.ok(rollout['Content-Security-Policy-Report-Only']);
-    assert.match(rollout['Content-Security-Policy-Report-Only'], new RegExp(`report-uri ${API}/api/security/csp-report$`));
+    assert.match(rollout['Content-Security-Policy-Report-Only'], new RegExp(`report-uri ${API}/api/v1/security/csp-report$`));
     const enforced = Object.fromEntries(frontend.securityHeaders({ ...frontend.settingsFrom({ VITE_API_URL: API, CSP_REPORT_ONLY: 'false' }), https: true }));
     assert.equal(enforced['Content-Security-Policy-Report-Only'], undefined);
     assert.doesNotMatch(enforced['Content-Security-Policy'], /unsafe-inline|unsafe-eval/);

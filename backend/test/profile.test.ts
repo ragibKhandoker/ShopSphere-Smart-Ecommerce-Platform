@@ -51,11 +51,11 @@ const tokens = { a: '', b: '' };
 type Who = keyof typeof tokens;
 
 const call = (method: 'get' | 'post' | 'put' | 'patch' | 'delete', url: string, who: Who | null = 'a') => {
-  const req = request(app)[method](`/api/users${url}`);
+  const req = request(app)[method](`/api/v1/users${url}`);
   return who ? req.set('Authorization', `Bearer ${tokens[who]}`) : req;
 };
 const login = async (who: Who) => {
-  const res = await request(app).post('/api/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
+  const res = await request(app).post('/api/v1/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   tokens[who] = res.body.data.accessToken;
 };

@@ -34,7 +34,7 @@ export interface PublicQuestion {
   mine: boolean;
 }
 
-/** GET /api/products/:productId/questions?sort=&search=&page=&limit= */
+/** GET /api/v1/products/:productId/questions?sort=&search=&page=&limit= */
 export interface ProductQuestionQuery {
   sort?: QuestionSort;
   search?: string;
@@ -50,17 +50,17 @@ export type ProductQuestionsResponse = ApiOk<
   }
 >;
 
-/** POST /api/products/:productId/questions */
+/** POST /api/v1/products/:productId/questions */
 export interface AskQuestionRequest {
   question: string;
 }
 
 export type AskQuestionResponse = ApiOk<{ message: string; question: PublicQuestion }>;
 
-/** POST /api/questions/:questionId/helpful : toggles the signed-in customer's vote. */
+/** POST /api/v1/questions/:questionId/helpful : toggles the signed-in customer's vote. */
 export type HelpfulResponse = ApiOk<{ helpful: number; votedByMe: boolean }>;
 
-/** POST /api/questions/:questionId/report */
+/** POST /api/v1/questions/:questionId/report */
 export interface ReportQuestionRequest {
   target: QuestionReportTarget;
   reason: QuestionReportReason;
@@ -81,7 +81,7 @@ export type MyQuestionsResponse = ApiOk<PaginationMeta & { questions: MyQuestion
 
 export type SellerQuestionFilter = 'all' | 'unanswered' | 'answered' | 'recent';
 
-/** GET /api/seller/questions?status=&product=&search=&sort=&page= */
+/** GET /api/v1/seller/questions?status=&product=&search=&sort=&page= */
 export interface SellerQuestionQuery {
   status?: SellerQuestionFilter;
   product?: string;
@@ -124,7 +124,7 @@ export type SellerQuestionsResponse = ApiOk<
   }
 >;
 
-/** POST / PUT /api/seller/questions/:questionId/answer (and /api/admin/questions/... for ShopSphere's own). */
+/** POST / PUT /api/v1/seller/questions/:questionId/answer (and /api/v1/admin/questions/... for ShopSphere's own). */
 export interface AnswerQuestionRequest {
   answer: string;
 }
@@ -163,7 +163,7 @@ export type AdminQuestionsResponse = ApiOk<
 
 export type QuestionModerationAction = 'hide_question' | 'restore_question' | 'hide_answer' | 'restore_answer' | 'dismiss_reports';
 
-/** PATCH /api/admin/questions/:questionId */
+/** PATCH /api/v1/admin/questions/:questionId */
 export interface ModerateQuestionRequest {
   action: QuestionModerationAction;
   note?: string;

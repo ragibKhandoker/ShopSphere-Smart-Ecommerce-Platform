@@ -87,7 +87,7 @@ interface Session {
   token: string;
 }
 const call = (method: 'get' | 'post' | 'put' | 'patch', path: string, who?: Session, body?: object) => {
-  const r = request(app)[method](`/api${path}`);
+  const r = request(app)[method](`/api/v1${path}`);
   if (who) r.set('Authorization', `Bearer ${who.token}`);
   return body ? r.send(body) : r;
 };
@@ -98,7 +98,7 @@ const ok = async (method: 'get' | 'post' | 'put' | 'patch', path: string, who?: 
 };
 const signIn = async (email: string, role = 'customer'): Promise<Session> => {
   const user = await User.create({ name: 'Rahim Ahmed', email, password: PASSWORD, role, isEmailVerified: true, phone: '01700000001' });
-  const res = await request(app).post('/api/auth/login').send({ email, password: PASSWORD });
+  const res = await request(app).post('/api/v1/auth/login').send({ email, password: PASSWORD });
   return { id: user.id, email, token: res.body.data.accessToken };
 };
 
@@ -120,13 +120,13 @@ const tokenFor = async (who = rahim): Promise<string> => (await ok('get', `/refe
 
 const startSignUp = async (email: string, referralToken?: string, extra: object = {}) => {
   const res = await request(app)
-    .post('/api/auth/register')
+    .post('/api/v1/auth/register')
     .send({ accountType: 'customer', name: 'New Friend', email, password: PASSWORD, confirmPassword: PASSWORD, phone: '01800000002', ...(referralToken !== undefined && { referralToken }), ...extra });
   assert.equal(res.status, 202, JSON.stringify(res.body));
   return { email, ticket: res.body.verification.ticket, otp: /\b(\d{6})\b/.exec(outbox.at(-1)!.subject)![1] };
 };
 const finishSignUp = async (code: object): Promise<Session & { referralCoupon: CouponContract | null }> => {
-  const res = await request(app).post('/api/auth/verify-otp').send(code);
+  const res = await request(app).post('/api/v1/auth/verify-otp').send(code);
   assert.equal(res.status, 201, JSON.stringify(res.body));
   await User.updateOne({ _id: res.body.data.user.id }, { $set: { addresses: [ADDRESS] } });
   return { id: res.body.data.user.id, email: res.body.data.user.email, token: res.body.data.accessToken, referralCoupon: res.body.data.referralCoupon };
@@ -430,7 +430,7 @@ describe('joining through a link', () => {
     for (const [i, token] of bad.entries()) assert.equal((await join(`n${i}@example.com`, token)).referralCoupon, null, token);
     assert.equal(await Referral.countDocuments(), 0);
     for (const extra of [{ referredBy: rahim.id }, { referralCode: code }]) {
-      const res = await request(app).post('/api/auth/register').send({ accountType: 'customer', name: 'X Y', email: 'z@example.com', password: PASSWORD, confirmPassword: PASSWORD, ...extra });
+      const res = await request(app).post('/api/v1/auth/register').send({ accountType: 'customer', name: 'X Y', email: 'z@example.com', password: PASSWORD, confirmPassword: PASSWORD, ...extra });
       assert.equal(res.status, 400);
     }
   });
@@ -446,7 +446,7 @@ describe('joining through a link', () => {
   it('gives the same answer for an address that has an account, and changes nothing', async () => {
     const referralToken = await tokenFor();
     const body = (email: string) => ({ accountType: 'customer', name: 'Karim Uddin', email, password: PASSWORD, confirmPassword: PASSWORD, referralToken });
-    const [known, fresh] = [await request(app).post('/api/auth/register').send(body('karim@example.com')), await request(app).post('/api/auth/register').send(body('fresh@example.com'))];
+    const [known, fresh] = [await request(app).post('/api/v1/auth/register').send(body('karim@example.com')), await request(app).post('/api/v1/auth/register').send(body('fresh@example.com'))];
     assert.deepEqual([known.status, Object.keys(known.body.verification)], [fresh.status, Object.keys(fresh.body.verification)]);
     assert.equal(await PendingRegistration.countDocuments({ referredBy: { $exists: true } }), 1);
   });

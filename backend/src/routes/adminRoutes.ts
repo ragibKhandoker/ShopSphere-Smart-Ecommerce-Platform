@@ -128,7 +128,7 @@ router.get('/products', validateRequest(listAdminProductsRequest), listProducts)
 router.get('/products/:id', validateRequest(productRequest), getProduct);
 router.get('/categories', listAdminCategories);
 router.get('/categories/:id', validateRequest(categoryRequest), getAdminCategory);
-// Brands, inactive ones too. Changing them: /api/brands (docs/BRANDS.md).
+// Brands, inactive ones too. Changing them: /api/v1/brands (docs/BRANDS.md).
 router.get('/brands', validateRequest(listAdminBrandsRequest), getAdminBrands);
 router.get('/brands/:id', validateRequest(brandRequest), getBrandForAdmin);
 // Refer a friend (docs/REFERRALS.md).
@@ -155,7 +155,7 @@ router.patch('/promo-codes/:id/status', validateRequest(promoCodeStatusRequest),
 router.get('/promo-codes/:id/analytics', validateRequest(promoCodeAnalyticsRequest), getPromoCodeAnalytics);
 
 // Product analytics (docs/PRODUCT_DISCOVERY_ANALYTICS.md): platform-wide failed searches, most viewed and most
-// wishlisted products. Admins only (the role check above); sellers see only their own shop's under /api/seller.
+// wishlisted products. Admins only (the role check above); sellers see only their own shop's under /api/v1/seller.
 router.use('/analytics', sellerAnalyticsLimiter);
 router.get('/analytics/product-overview', validateRequest(discoveryOverviewRequest), getPlatformProductOverview);
 router.get('/analytics/failed-searches', validateRequest(failedSearchesRequest), getPlatformFailedSearches);
@@ -193,7 +193,7 @@ router.get('/account-deletions/stats', getAccountDeletionStats);
 router.get('/account-deletions/:id', validateRequest(deletionRequest), getAccountDeletion);
 router.post('/account-deletions/:id/retry', deletionRetryLimiter, validateRequest(deletionRequest), retryAccountDeletion);
 
-// Cancelling orders, refunds and stock movements (docs/CANCELLATIONS.md). The orders themselves: /api/orders.
+// Cancelling orders, refunds and stock movements (docs/CANCELLATIONS.md). The orders themselves: /api/v1/orders.
 router.post('/orders/:id/cancel', orderCancelLimiter, validateRequest(adminCancelOrderRequest), adminCancelOrder);
 router.post('/orders/:id/cancellation-request', validateRequest(adminAnswerCancelRequestRequest), adminAnswerCancelRequest);
 router.patch('/orders/:id/cancellations/:cancellationId/refund', validateRequest(updateRefundRequest), adminUpdateRefund);

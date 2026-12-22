@@ -63,7 +63,7 @@ beforeEach(async () => {
   for (const who of ['alice', 'bob'] as Who[]) {
     const user = await User.create({ name: who, email: `${who}@example.com`, password: PASSWORD, role: 'customer', isEmailVerified: true });
     ids[who] = String(user._id);
-    const res = await request(app).post('/api/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
+    const res = await request(app).post('/api/v1/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     tokens[who] = res.body.data.accessToken;
   }
@@ -141,7 +141,7 @@ describe('connecting', () => {
   });
 
   it('refuses a token whose session was signed out', async () => {
-    const res = await request(app).post('/api/auth/logout-all').set('Authorization', `Bearer ${tokens.alice}`);
+    const res = await request(app).post('/api/v1/auth/logout-all').set('Authorization', `Bearer ${tokens.alice}`);
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.equal(await refusal(socketFor(tokens.alice)), 'SESSION_REVOKED');
   });
@@ -155,7 +155,7 @@ describe('connecting', () => {
   it('closes the open connections of a session when it is signed out', async () => {
     const s = await connected('alice');
     const closed = new Promise<string>((resolve) => s.once('disconnect', resolve));
-    await request(app).post('/api/auth/logout-all').set('Authorization', `Bearer ${tokens.alice}`).expect(200);
+    await request(app).post('/api/v1/auth/logout-all').set('Authorization', `Bearer ${tokens.alice}`).expect(200);
     assert.equal(await closed, 'io server disconnect');
   });
 });
@@ -176,8 +176,8 @@ describe('notification:new', () => {
     assert.equal(notification.title, NOTICE.title);
     assert.equal(notification.isRead, false);
     assert.equal(notification.link, '/my-orders');
-    // The same fields as GET /api/notifications, and nothing about the account.
-    const stored = (await request(app).get('/api/notifications').set('Authorization', `Bearer ${tokens.alice}`)).body.notifications[0];
+    // The same fields as GET /api/v1/notifications, and nothing about the account.
+    const stored = (await request(app).get('/api/v1/notifications').set('Authorization', `Bearer ${tokens.alice}`)).body.notifications[0];
     assert.deepEqual(notification, stored);
     assert.ok(!('user' in notification) && !('key' in notification));
   });
@@ -216,7 +216,7 @@ describe('notification:new', () => {
     await wait(100);
 
     assert.equal(got.length, 0);
-    const list = await request(app).get('/api/notifications').set('Authorization', `Bearer ${tokens.alice}`);
+    const list = await request(app).get('/api/v1/notifications').set('Authorization', `Bearer ${tokens.alice}`);
     assert.equal(list.body.total, 1);
     assert.equal(list.body.notifications[0].title, NOTICE.title);
   });
@@ -244,10 +244,10 @@ describe('notification:count', () => {
     const gotOther = collect<NotificationCountEvent>(other, 'notification:count');
     const auth = { Authorization: `Bearer ${tokens.alice}` };
 
-    const [first] = (await request(app).get('/api/notifications').set(auth)).body.notifications;
-    await request(app).patch(`/api/notifications/${first.id}/read`).set(auth).expect(200);
-    await request(app).patch('/api/notifications/mark-all-read').set(auth).expect(200);
-    await request(app).delete(`/api/notifications/${first.id}`).set(auth).expect(200);
+    const [first] = (await request(app).get('/api/v1/notifications').set(auth)).body.notifications;
+    await request(app).patch(`/api/v1/notifications/${first.id}/read`).set(auth).expect(200);
+    await request(app).patch('/api/v1/notifications/mark-all-read').set(auth).expect(200);
+    await request(app).delete(`/api/v1/notifications/${first.id}`).set(auth).expect(200);
     await wait(100);
 
     assert.deepEqual(got.map((e) => e.unread), [1, 0, 0]);
@@ -256,11 +256,11 @@ describe('notification:count', () => {
 
   it("can't read or change somebody else's notification", async () => {
     await notify(ids.alice, 'a', NOTICE);
-    const [mine] = (await request(app).get('/api/notifications').set('Authorization', `Bearer ${tokens.alice}`)).body.notifications;
+    const [mine] = (await request(app).get('/api/v1/notifications').set('Authorization', `Bearer ${tokens.alice}`)).body.notifications;
     const bob = { Authorization: `Bearer ${tokens.bob}` };
-    assert.equal((await request(app).get('/api/notifications').set(bob)).body.total, 0);
-    assert.equal((await request(app).patch(`/api/notifications/${mine.id}/read`).set(bob)).status, 404);
-    assert.equal((await request(app).delete(`/api/notifications/${mine.id}`).set(bob)).status, 404);
+    assert.equal((await request(app).get('/api/v1/notifications').set(bob)).body.total, 0);
+    assert.equal((await request(app).patch(`/api/v1/notifications/${mine.id}/read`).set(bob)).status, 404);
+    assert.equal((await request(app).delete(`/api/v1/notifications/${mine.id}`).set(bob)).status, 404);
     assert.equal((await Notification.findById(mine.id))?.readAt, null);
   });
 });

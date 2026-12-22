@@ -7,14 +7,14 @@ import { cspReportRequest, listCspReportsRequest } from '../validators/securityV
 
 // Content-Security-Policy reports (docs/SECURITY_HEADERS.md).
 
-// POST /api/security/csp-report   (browsers; no sign-in)
+// POST /api/v1/security/csp-report   (browsers; no sign-in)
 // Always 204 for a well-formed report, kept or not: the sender learns nothing about what is stored.
 export const receiveCspReport = async (req: Request, res: Response) => {
   await recordCspReports(validated(req, cspReportRequest).body, `${req.protocol}://${req.get('host') ?? ''}`);
   res.status(204).end();
 };
 
-// GET /api/security/csp-reports?search=&directive=&disposition=&page=&limit=   (admin)
+// GET /api/v1/security/csp-reports?search=&directive=&disposition=&page=&limit=   (admin)
 export const getCspReports = async (req: Request, res: Reply<CspReportListResponse>) => {
   res.json({ success: true, ...(await listCspReports(validated(req, listCspReportsRequest).query)) });
 };

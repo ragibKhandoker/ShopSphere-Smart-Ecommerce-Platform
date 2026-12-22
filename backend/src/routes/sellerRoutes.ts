@@ -87,7 +87,7 @@ import {
 import { discoveryExportRequest, discoveryOverviewRequest, failedSearchesRequest, productViewsRequest, wishlistAnalyticsRequest } from '../validators/sellerAnalyticsValidator.ts';
 
 // Seller Center API: signed-in sellers only (pending ones too, so they can see their status).
-// Adding / editing products goes through /api/products, which also requires an approved shop.
+// Adding / editing products goes through /api/v1/products, which also requires an approved shop.
 const router = Router();
 
 router.use(authMiddleware, authorize('seller'));

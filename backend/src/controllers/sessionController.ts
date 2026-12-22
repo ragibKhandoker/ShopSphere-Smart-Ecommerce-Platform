@@ -25,12 +25,12 @@ import { sessionRequest } from '../validators/authValidator.ts';
 import { userResponse, type SavedUser } from './authController.ts';
 
 // Session endpoints:
-//   POST   /api/auth/refresh        cookie -> new access token + rotated refresh cookie
-//   POST   /api/auth/logout         cookie -> that session revoked, cookie cleared
-//   POST   /api/auth/logout-all     (signed in) every session of the user revoked
-//   GET    /api/auth/sessions       (signed in) where the user is signed in
-//   DELETE /api/auth/sessions/:id   (signed in) sign one of them out
-//   POST   /api/auth/sessions/revoke-others   (signed in) sign out everywhere else
+//   POST   /api/v1/auth/refresh        cookie -> new access token + rotated refresh cookie
+//   POST   /api/v1/auth/logout         cookie -> that session revoked, cookie cleared
+//   POST   /api/v1/auth/logout-all     (signed in) every session of the user revoked
+//   GET    /api/v1/auth/sessions       (signed in) where the user is signed in
+//   DELETE /api/v1/auth/sessions/:id   (signed in) sign one of them out
+//   POST   /api/v1/auth/sessions/revoke-others   (signed in) sign out everywhere else
 
 type AuthedRequest = Request & { user: { id: string; role: string; sessionId: string } };
 
@@ -144,7 +144,7 @@ const noteActivity = async (req: Request, res: Response, userId: string, session
   }
 };
 
-// POST /api/auth/refresh   (cookie: ss_refresh; header: X-Requested-With)
+// POST /api/v1/auth/refresh   (cookie: ss_refresh; header: X-Requested-With)
 export const refresh = async (req: Request, res: Reply<RefreshResponse>) => {
   const raw = readRefreshCookie(req);
   if (!raw) return sessionEnded(res, 'REFRESH_TOKEN_MISSING', 'You are not signed in.');
@@ -185,7 +185,7 @@ export const refresh = async (req: Request, res: Reply<RefreshResponse>) => {
   });
 };
 
-// POST /api/auth/logout   (cookie; works with an expired access token, or none)
+// POST /api/v1/auth/logout   (cookie; works with an expired access token, or none)
 export const logout = async (req: Request, res: Reply<ApiMessage>) => {
   const raw = readRefreshCookie(req);
   const ended = raw ? await revokeSessionByToken(raw, 'logout') : null;
@@ -197,7 +197,7 @@ export const logout = async (req: Request, res: Reply<ApiMessage>) => {
   res.json({ success: true, message: 'Signed out' });
 };
 
-// POST /api/auth/logout-all   (protected)
+// POST /api/v1/auth/logout-all   (protected)
 export const logoutAll = async (req: Request, res: Reply<LogoutAllResponse>) => {
   const count = await revokeAllSessions((req as AuthedRequest).user.id, 'logout_all');
   audit(req, { action: 'auth.logout_all', category: 'authentication', description: `Signed out on all devices (${count} ${count === 1 ? 'session' : 'sessions'})`, resourceType: 'user', resourceId: (req as AuthedRequest).user.id, metadata: { sessionsEnded: count } });
@@ -205,13 +205,13 @@ export const logoutAll = async (req: Request, res: Reply<LogoutAllResponse>) => 
   res.json({ success: true, message: 'Signed out on all devices', data: { sessionsRevoked: count } });
 };
 
-// GET /api/auth/sessions   (protected)
+// GET /api/v1/auth/sessions   (protected)
 export const getSessions = async (req: Request, res: Reply<SessionsResponse>) => {
   const { id, sessionId } = (req as AuthedRequest).user;
   res.json({ success: true, data: { sessions: await listSessions(id, sessionId) } });
 };
 
-// POST /api/auth/sessions/revoke-others   (protected)
+// POST /api/v1/auth/sessions/revoke-others   (protected)
 // The session to keep is the access token's own, never one named by the request.
 export const revokeOtherSessions = async (req: Request, res: Reply<RevokeOtherSessionsResponse>) => {
   const { id, sessionId } = (req as AuthedRequest).user;
@@ -221,7 +221,7 @@ export const revokeOtherSessions = async (req: Request, res: Reply<RevokeOtherSe
   res.json({ success: true, message, data: { sessionsRevoked: count } });
 };
 
-// DELETE /api/auth/sessions/:id   (protected; only the user's own sessions)
+// DELETE /api/v1/auth/sessions/:id   (protected; only the user's own sessions)
 export const revokeSession = async (req: Request, res: Reply<RevokeSessionResponse>) => {
   const { id: userId, sessionId } = (req as AuthedRequest).user;
   const { id } = validated(req, sessionRequest).params;

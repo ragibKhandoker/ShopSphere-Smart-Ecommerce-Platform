@@ -1,4 +1,4 @@
-// Refer a friend (/api/referrals, /api/admin/referrals; docs/REFERRALS.md).
+// Refer a friend (/api/v1/referrals, /api/v1/admin/referrals; docs/REFERRALS.md).
 import type {
   AdminReferralListResponse,
   AdminReferralQuery,

@@ -2,7 +2,7 @@
 //   - frontend/vercel.json, which Vercel serves them from: `npm run headers:write` writes them there, and the
 //     build on Vercel warns when the file and this module disagree (`npm run headers:check`);
 //   - `vite preview` (vite.config.js), so the production build can be tested locally with the real policy.
-// Plain JavaScript without imports: Node and Vite both load it as it is.
+// Plain JavaScript; its only import is api-version.mjs, the same. Node and Vite both load it as it is.
 //
 // Settings, from the environment when the headers are written (never in the browser bundle: none starts
 // with VITE_ except the API address, which the bundle has anyway):
@@ -15,7 +15,7 @@
 //   CSP_REPORT_URI    where reports go (report-uri). Not report-to: Chrome then ignores report-uri and queues the
 //                     reports for the Reporting API, which didn't deliver them in testing; report-uri is sent at
 //                     once by every browser. The API accepts both formats, so report-to can be added later.
-//                     Default: <VITE_API_URL>/api/security/csp-report (none without VITE_API_URL). "off": none.
+//                     Default: <VITE_API_URL>/api/v1/security/csp-report (none without VITE_API_URL). "off": none.
 //
 // No 'unsafe-inline', no 'unsafe-eval', no nonces: the shop has no inline script or style at all (the theme
 // script before the first paint is public/theme-init.js, styles are files, React sets styles through the DOM,
@@ -24,6 +24,8 @@
 // The one exception is Google's sign-in button, whose script styles it inline. It is kept out of the shop's
 // pages: it lives on public/google-signin.html, shown in a same-origin frame, which has its own policy
 // (googleFramePolicy below). That page holds nothing but the button, so there is nothing on it to inject into.
+
+import { API_PREFIX, apiOrigin } from './api-version.mjs';
 
 /** Google sign-in: its script, its styles, its iframe and its calls. Only on the frame page. */
 const GOOGLE_SIGN_IN = 'https://accounts.google.com/gsi/';
@@ -157,11 +159,11 @@ export const googleFramePolicy = ({ reportUri = null, upgrade = false } = {}) =>
 
 /** Reads the settings from an environment object (process.env, or Vite's loadEnv). */
 export const settingsFrom = (env) => {
-  const apiUrl = (env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+  const apiUrl = apiOrigin(env.VITE_API_URL);
   const reportOnly = (env.CSP_REPORT_ONLY ?? 'true').trim().toLowerCase() !== 'false';
   const configured = (env.CSP_REPORT_URI || '').trim();
   // Without the API's address there is nowhere to send them (the pages' host has no /api).
-  const reportUri = configured.toLowerCase() === 'off' ? null : configured || (apiUrl ? `${apiUrl}/api/security/csp-report` : null);
+  const reportUri = configured.toLowerCase() === 'off' ? null : configured || (apiUrl ? `${apiUrl}${API_PREFIX}/security/csp-report` : null);
   return { apiUrl, reportOnly, reportUri };
 };
 

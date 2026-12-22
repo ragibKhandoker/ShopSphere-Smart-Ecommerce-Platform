@@ -2,7 +2,7 @@ import type { ResendTwoFactorRequest, TwoFactorPasswordRequest, VerifyTwoFactorR
 import * as z from 'zod';
 import { emailCode, refuseWith } from './commonValidator.ts';
 
-// Two-step sign-in (/api/auth/two-factor).
+// Two-step sign-in (/api/v1/auth/two-factor).
 
 // base64url of 32 random bytes = 43 characters. It comes from our own reply, so a bad one means the
 // page is stale: the visitor has to enter the password again.
@@ -17,7 +17,7 @@ const challengeToken = z
     ...refuseWith('SESSION_INVALID'),
   });
 
-// PATCH /api/auth/two-factor/enable and /disable
+// PATCH /api/v1/auth/two-factor/enable and /disable
 // Only checked against the account: old passwords may not follow today's rules.
 export const twoFactorPasswordRequest = {
   body: z.strictObject({
@@ -25,13 +25,13 @@ export const twoFactorPasswordRequest = {
   }) satisfies z.ZodType<TwoFactorPasswordRequest>,
 };
 
-// POST /api/auth/two-factor/verify and /enable/verify
+// POST /api/v1/auth/two-factor/verify and /enable/verify
 // The first problem decides the reply: a mistyped code is told as such, even on a stale page.
 export const verifyTwoFactorRequest = {
   body: z.strictObject({ code: emailCode, challengeToken }) satisfies z.ZodType<VerifyTwoFactorRequest>,
 };
 
-// POST /api/auth/two-factor/resend
+// POST /api/v1/auth/two-factor/resend
 export const resendTwoFactorRequest = {
   body: z.strictObject({ challengeToken }) satisfies z.ZodType<ResendTwoFactorRequest>,
 };

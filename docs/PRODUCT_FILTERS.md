@@ -13,7 +13,7 @@ and one service. The database does the filtering, sorting, counting and paging.
 
 ## API
 
-`GET /api/products` and `GET /api/categories/slug/:slug/products` (or `/:id/products`) take:
+`GET /api/v1/products` and `GET /api/v1/categories/slug/:slug/products` (or `/:id/products`) take:
 
 | Parameter | Values |
 | --- | --- |
@@ -26,11 +26,11 @@ and one service. The database does the filtering, sorting, counting and paging.
 | `sort` | See below |
 | `page`, `limit` | `limit` is at most 100 |
 
-`/api/products` also takes `search`, and `facets=true` to get the panel's options with the products (the category
+`/api/v1/products` also takes `search`, and `facets=true` to get the panel's options with the products (the category
 endpoints always send them).
 
 ```
-GET /api/products?brand=Samsung,Apple&category=electronics&minPrice=1000&maxPrice=50000&rating=4&stock=in_stock&deal=sale&sort=price_asc&page=1&limit=12&facets=true
+GET /api/v1/products?brand=Samsung,Apple&category=electronics&minPrice=1000&maxPrice=50000&rating=4&stock=in_stock&deal=sale&sort=price_asc&page=1&limit=12&facets=true
 → { products, total, page, pages, limit, facets: { brands, categories, price, ratings, stock, deals } }
 ```
 

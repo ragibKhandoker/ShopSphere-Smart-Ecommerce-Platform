@@ -4,7 +4,7 @@ import { campaignsChanged, syncLines } from './campaigns.ts';
 
 // Moves campaigns on by the clock (docs/CAMPAIGNS.md): scheduled → active when their start has come,
 // scheduled / active / paused → completed when their end has passed. Started by server.js every
-// CAMPAIGN_SCHEDULER_INTERVAL_SECONDS (default 30); an outside cron can call POST /api/campaigns/schedule/run.
+// CAMPAIGN_SCHEDULER_INTERVAL_SECONDS (default 30); an outside cron can call POST /api/v1/campaigns/schedule/run.
 //
 // Only the saved status is moved on here: prices never wait for it. Whether a campaign gives its prices is
 // always worked out from its window and the server's clock (models/Campaign.ts statusAt), so a sleeping

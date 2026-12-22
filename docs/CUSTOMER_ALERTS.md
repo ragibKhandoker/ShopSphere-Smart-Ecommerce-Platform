@@ -74,7 +74,7 @@ well (`models/Cart.ts`): products and quantities, never prices. That also makes 
 
 Guests see the tags, but get no alerts: there is nobody to tell.
 
-What customers pay never comes from a cart. The cart and checkout ask for the prices (`POST /api/cart/prices`), and
+What customers pay never comes from a cart. The cart and checkout ask for the prices (`POST /api/v1/cart/prices`), and
 placing the order reads the products again ([CAMPAIGNS.md](CAMPAIGNS.md)).
 
 ## Preferences
@@ -87,10 +87,10 @@ settings: [NOTIFICATION_PREFERENCES.md](NOTIFICATION_PREFERENCES.md).
 
 | | |
 | --- | --- |
-| `GET /api/cart` | The signed-in account's cart, with the products as they are now |
-| `PUT /api/cart` | `{ items: [{ productId, quantity }] }`: the whole cart. Up to 100 products |
-| `POST /api/cart/prices` | Each line now also has `stock`, `lowStock`, `status` and `priceDrop` |
-| `GET /api/wishlist` | Each item now also has `priceDrop` (since it was saved) and `lowStock` |
+| `GET /api/v1/cart` | The signed-in account's cart, with the products as they are now |
+| `PUT /api/v1/cart` | `{ items: [{ productId, quantity }] }`: the whole cart. Up to 100 products |
+| `POST /api/v1/cart/prices` | Each line now also has `stock`, `lowStock`, `status` and `priceDrop` |
+| `GET /api/v1/wishlist` | Each item now also has `priceDrop` (since it was saved) and `lowStock` |
 
 Reading the notifications, the unread count and marking them read: [NOTIFICATIONS.md](NOTIFICATIONS.md). Their types are
 `price_drop` and `saved_low_stock` (`low_stock` is the seller's).
@@ -102,6 +102,6 @@ Reading the notifications, the unread count and marking them read: [NOTIFICATION
 | `backend/.env` | |
 | --- | --- |
 | `CUSTOMER_ALERT_EMAILS=off` | No emails, only the notifications on the site |
-| `CART_WRITE_RATE_LIMIT` | `PUT /api/cart` per account per 15 minutes (600) |
+| `CART_WRITE_RATE_LIMIT` | `PUT /api/v1/cart` per account per 15 minutes (600) |
 
 Tests: `backend/test/customerAlerts.test.ts`.

@@ -74,9 +74,9 @@ const protectedUser = (extra: Record<string, unknown> = {}) =>
   createUser({ twoFactorEnabled: true, twoFactorMethod: 'email', twoFactorEnabledAt: new Date(), ...extra });
 
 const login = (extra: Record<string, unknown> = {}) =>
-  request(app).post('/api/auth/login').send({ email: EMAIL, password: PASSWORD, ...extra });
+  request(app).post('/api/v1/auth/login').send({ email: EMAIL, password: PASSWORD, ...extra });
 const twoFactor = (method: 'post' | 'patch') => (path: string, body: object, token?: string) => {
-  const req = request(app)[method](`/api/auth/two-factor/${path}`);
+  const req = request(app)[method](`/api/v1/auth/two-factor/${path}`);
   if (token) req.set('Authorization', `Bearer ${token}`);
   return req.send(body);
 };
@@ -166,10 +166,10 @@ describe('signing in', () => {
     assert.equal(await RefreshToken.countDocuments(), 0);
 
     // The challenge token is neither an access token nor a refresh token.
-    const me = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${challengeToken}`);
+    const me = await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${challengeToken}`);
     assert.equal(me.status, 401);
     const renewed = await request(app)
-      .post('/api/auth/refresh')
+      .post('/api/v1/auth/refresh')
       .set('X-Requested-With', 'XMLHttpRequest')
       .set('Cookie', `ss_refresh=${challengeToken}`);
     assert.equal(renewed.status, 401);
@@ -195,11 +195,11 @@ describe('signing in', () => {
     assert.equal(res.body.data.user.email, EMAIL);
     assert.equal(res.body.data.user.role, 'admin');
     assert.match(String(res.headers['set-cookie']), /ss_refresh=.*HttpOnly/);
-    const me = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${res.body.data.accessToken}`);
+    const me = await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${res.body.data.accessToken}`);
     assert.equal(me.status, 200);
 
     const cookie = /ss_refresh=[^;]+/.exec(String(res.headers['set-cookie']))![0];
-    const renewed = await request(app).post('/api/auth/refresh').set('X-Requested-With', 'XMLHttpRequest').set('Cookie', cookie);
+    const renewed = await request(app).post('/api/v1/auth/refresh').set('X-Requested-With', 'XMLHttpRequest').set('Cookie', cookie);
     assert.equal(renewed.status, 200);
   });
 
@@ -240,7 +240,7 @@ describe('signing in', () => {
   it('asks for the code after Google too', async () => {
     await protectedUser({ googleId: 'g-1' });
     googleProfile = { sub: 'g-1', email: EMAIL, email_verified: true, name: 'Test Shopper' };
-    const res = await request(app).post('/api/auth/google').send({ credential: 'x' });
+    const res = await request(app).post('/api/v1/auth/google').send({ credential: 'x' });
     assert.equal(res.status, 202);
     noSession(res);
     const done = await post('verify', { challengeToken: res.body.data.challenge.challengeToken, code: lastCode() });
@@ -529,7 +529,7 @@ describe('turning it on', () => {
     await createUser();
     const token = await signedInToken();
     const res = await request(app)
-      .put('/api/users/profile')
+      .put('/api/v1/users/profile')
       .set('Authorization', `Bearer ${token}`)
       .send({ name: 'Test Shopper', email: EMAIL, phone: '', twoFactorEnabled: true });
     refused(res, 400, 'VALIDATION_ERROR');
@@ -573,7 +573,7 @@ describe('turning it off', () => {
     await protectedUser();
     const token = await protectedToken();
     const save = (email: string) =>
-      request(app).put('/api/users/profile').set('Authorization', `Bearer ${token}`).send({ name: 'New Name', email, phone: '' });
+      request(app).put('/api/v1/users/profile').set('Authorization', `Bearer ${token}`).send({ name: 'New Name', email, phone: '' });
     const res = await save('thief@example.com');
     refused(res, 409, 'CONFLICT');
     assert.ok(res.body.errors.email);
@@ -585,11 +585,11 @@ describe('a new password', () => {
   it('ends sign-ins waiting for a code and leaves two-step sign-in on', async () => {
     await protectedUser();
     const waiting = await challenge();
-    await request(app).post('/api/auth/forgot-password').send({ email: EMAIL });
+    await request(app).post('/api/v1/auth/forgot-password').send({ email: EMAIL });
     const resetCode = /code is: (\d{6})/.exec(outbox.at(-1)!.text)![1];
-    const { resetToken } = (await request(app).post('/api/auth/verify-reset-code').send({ email: EMAIL, code: resetCode })).body.data;
+    const { resetToken } = (await request(app).post('/api/v1/auth/verify-reset-code').send({ email: EMAIL, code: resetCode })).body.data;
     const reset = await request(app)
-      .post('/api/auth/reset-password')
+      .post('/api/v1/auth/reset-password')
       .send({ resetToken, newPassword: 'Better1234', confirmPassword: 'Better1234' });
     assert.equal(reset.status, 200);
     refused(await post('verify', { challengeToken: waiting.challengeToken, code: waiting.code }), 400, 'SESSION_INVALID');

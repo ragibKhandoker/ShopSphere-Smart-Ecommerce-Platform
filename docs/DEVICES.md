@@ -9,7 +9,7 @@ devices**, where access can be revoked.
 A random token (32 bytes) in the `ss_device` cookie, and nothing else. The user agent only describes the device ("Chrome
 on Windows"), because a sender can put anything in it. There is no browser fingerprinting.
 
-- The cookie is `HttpOnly`, has the same `Secure`, `SameSite` and path (`/api/auth`) as the refresh cookie, and lasts 180
+- The cookie is `HttpOnly`, has the same `Secure`, `SameSite` and path (`/api/v1/auth`) as the refresh cookie, and lasts 180
   days from the latest sign-in. It stays after signing out.
 - The database has only the token's SHA-256 hash. The token is never in a reply, an email or a log.
 - It opens nothing: the password, and the emailed code if [two-step sign-in](TWO_FACTOR.md) is on, are always needed.
@@ -55,16 +55,16 @@ No migration is needed: missing fields count as empty, and the indexes are creat
 ## API
 
 All need an access token and only see the caller's own devices: an unknown id, a malformed one and someone else's all
-answer the same `404`. Limit: 100 requests per account per 15 minutes, shared with `/api/auth/sessions`.
+answer the same `404`. Limit: 100 requests per account per 15 minutes, shared with `/api/v1/auth/sessions`.
 
 | Method | Path | |
 |---|---|---|
-| GET | `/api/auth/devices` | `{ data: { devices } }`, this device first |
-| GET | `/api/auth/devices/:deviceId` | `{ data: { device } }`, with its `sessions` |
-| POST | `/api/auth/devices/:deviceId/sign-out` | ends its sessions; it stays recognised |
-| POST | `/api/auth/devices/:deviceId/revoke` | ends its sessions, and it is no longer recognised; stays in the list |
-| DELETE | `/api/auth/devices/:deviceId` | the same, and it leaves the list |
-| POST | `/api/auth/devices/revoke-all` | revokes every device except this one; `{ data: { devicesRevoked, sessionsRevoked } }` |
+| GET | `/api/v1/auth/devices` | `{ data: { devices } }`, this device first |
+| GET | `/api/v1/auth/devices/:deviceId` | `{ data: { device } }`, with its `sessions` |
+| POST | `/api/v1/auth/devices/:deviceId/sign-out` | ends its sessions; it stays recognised |
+| POST | `/api/v1/auth/devices/:deviceId/revoke` | ends its sessions, and it is no longer recognised; stays in the list |
+| DELETE | `/api/v1/auth/devices/:deviceId` | the same, and it leaves the list |
+| POST | `/api/v1/auth/devices/revoke-all` | revokes every device except this one; `{ data: { devicesRevoked, sessionsRevoked } }` |
 
 The changes to one device answer `{ data: { current } }`; `current: true` means the caller is signed out too.
 

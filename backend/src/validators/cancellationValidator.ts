@@ -46,19 +46,19 @@ const EXPLAIN: [(form: { reason?: unknown; description?: unknown }) => boolean, 
   { error: 'Please tell us the reason', path: ['description'], ...ALWAYS },
 ];
 
-// POST /api/orders/:id/cancel
+// POST /api/v1/orders/:id/cancel
 export const cancelOrderRequest = {
   params: orderParams,
   body: z.strictObject({ ...fields, reason: reasonFrom(CUSTOMER_CANCEL_REASONS) }).refine(...EXPLAIN) satisfies z.ZodType<CancelOrderRequest>,
 };
 
-// POST /api/seller/orders/:id/cancel
+// POST /api/v1/seller/orders/:id/cancel
 export const cancelSellerOrderRequest = {
   params: orderParams,
   body: z.strictObject({ ...fields, reason: reasonFrom(SELLER_CANCEL_REASONS) }).refine(...EXPLAIN) satisfies z.ZodType<CancelSellerOrderRequest>,
 };
 
-// POST /api/admin/orders/:id/cancel
+// POST /api/v1/admin/orders/:id/cancel
 export const adminCancelOrderRequest = {
   params: orderParams,
   body: z
@@ -71,7 +71,7 @@ export const adminCancelOrderRequest = {
     }) satisfies z.ZodType<AdminCancelOrderRequest>,
 };
 
-// POST /api/orders/:id/cancellation-requests
+// POST /api/v1/orders/:id/cancellation-requests
 export const askToCancelRequest = {
   params: orderParams,
   body: z
@@ -88,13 +88,13 @@ const NEEDS_ANSWER: [(form: { decision?: unknown; answer?: unknown }) => boolean
   { error: 'Please tell the customer why', path: ['answer'], ...ALWAYS },
 ];
 
-// POST /api/seller/orders/:id/cancellation-request
+// POST /api/v1/seller/orders/:id/cancellation-request
 export const answerCancelRequestRequest = {
   params: orderParams,
   body: z.strictObject(answerFields).refine(...NEEDS_ANSWER) satisfies z.ZodType<AnswerCancelRequest>,
 };
 
-// POST /api/admin/orders/:id/cancellation-request
+// POST /api/v1/admin/orders/:id/cancellation-request
 export const adminAnswerCancelRequestRequest = {
   params: orderParams,
   body: z
@@ -102,7 +102,7 @@ export const adminAnswerCancelRequestRequest = {
     .refine(...NEEDS_ANSWER) satisfies z.ZodType<AdminAnswerCancelRequest>,
 };
 
-// PATCH /api/admin/orders/:id/cancellations/:cancellationId/refund
+// PATCH /api/v1/admin/orders/:id/cancellations/:cancellationId/refund
 export const updateRefundRequest = {
   params: orderParams.extend({ cancellationId: idInUrl('Cancellation not found', 'NOT_FOUND', 404) }),
   body: z.strictObject({
@@ -113,7 +113,7 @@ export const updateRefundRequest = {
 
 // ---------- Lists ----------
 
-// GET /api/admin/cancellations
+// GET /api/v1/admin/cancellations
 export const listCancellationsRequest = {
   query: z
     .object({
@@ -129,15 +129,15 @@ export const listCancellationsRequest = {
 };
 export type CancellationFilters = z.output<typeof listCancellationsRequest.query>;
 
-// GET /api/orders/my-cancellations
+// GET /api/v1/orders/my-cancellations
 export const myCancellationsRequest = { query: z.object(paging(10)) };
 
-// GET /api/admin/cancellation-requests
+// GET /api/v1/admin/cancellation-requests
 export const listCancelRequestsRequest = {
   query: z.object({ status: choice('status', ['all', ...CANCEL_REQUEST_STATUSES], 'open'), ...paging(20) }),
 };
 
-// GET /api/seller/inventory/transactions and GET /api/admin/inventory/transactions
+// GET /api/v1/seller/inventory/transactions and GET /api/v1/admin/inventory/transactions
 export const listInventoryTransactionsRequest = {
   query: z.object({ type: choice('type', ['all', ...INVENTORY_TRANSACTION_TYPES], 'all'), search: searchText, ...paging(20) }),
 };

@@ -1,4 +1,4 @@
-// The audit log (/api/audit-logs). Read only: records are written by the server. Admins read every record;
+// The audit log (/api/v1/audit-logs). Read only: records are written by the server. Admins read every record;
 // my-activity is the signed-in account's own, the server takes whose from the session.
 import type { AuditLogQuery, AuditLogResponse, AuditLogsResponse, MyActivityQuery, MyActivityResponse, UserAuditLogsResponse } from '@shopsphere/shared';
 import { request, toQuery } from './client.ts';

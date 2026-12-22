@@ -1,5 +1,5 @@
-// Admin product management. Lists and details come from /api/admin/products (every product,
-// drafts too, with the cost price); saving goes to /api/products, as multipart/form-data
+// Admin product management. Lists and details come from /api/v1/admin/products (every product,
+// drafts too, with the cost price); saving goes to /api/v1/products, as multipart/form-data
 // so photos can be uploaded with progress. The server checks the admin role on every call.
 import type {
   AdminProductListResponse,

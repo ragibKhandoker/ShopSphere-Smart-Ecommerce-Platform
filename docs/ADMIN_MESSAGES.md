@@ -162,24 +162,24 @@ Admins are only reached when the *Admins* role is chosen.
 
 ## API
 
-Admins only under `/api/admin/messages`; the role is checked on every call.
+Admins only under `/api/v1/admin/messages`; the role is checked on every call.
 
 | Method | Path | |
 | --- | --- | --- |
-| GET | `/api/admin/messages?status=&q=&from=&to=&page=&limit=` | List, newest first: `messages`, `counts` per status, `overview`, paging. `status=sent` includes old announcements. |
-| POST | `/api/admin/messages` | Save a draft: `{ title, subject?, content, category, channels: {inApp, email}, audience: {type, roles?, segment?, userIds?}, cta? }`. Returns `201`. |
-| GET | `/api/admin/messages/:id` | One message, with `selectedUsers`. |
-| PATCH | `/api/admin/messages/:id` | Same body. Only for draft, scheduled or cancelled messages; otherwise `409 MESSAGE_LOCKED`. |
-| DELETE | `/api/admin/messages/:id` | Drafts and cancelled messages only. |
-| POST | `/api/admin/messages/preview-recipients` | `{ audience, channels, category }` → `preview {eligible, inApp {reach, optedOut}, email {reach, optedOut, noVerifiedEmail}, excluded, preference}`. |
-| GET | `/api/admin/messages/recipients?q=` | Up to 10 active accounts by name, email or id (2+ characters). |
-| POST | `/api/admin/messages/:id/send` | `{ confirm: true }`. Otherwise `400 MESSAGE_CONFIRM_REQUIRED`; nobody reachable gives `422 MESSAGE_NO_RECIPIENTS`. Returns `202`; sending continues in the background. |
-| POST | `/api/admin/messages/:id/schedule` | `{ confirm: true, scheduledAt }`: an ISO time with offset, at least 30 seconds ahead. |
-| POST | `/api/admin/messages/:id/cancel` | Scheduled messages only. |
-| POST | `/api/admin/messages/:id/retry-failed` | Failed deliveries only → `retried {inApp, email}`. |
-| GET | `/api/admin/messages/:id/deliveries?channel=&status=&page=&limit=` | Delivery rows; emails are masked. |
-| GET | `/api/messages/:id` | Signed-in recipient: their copy (`title`, `content`, `category`, `cta`, `receivedAt`, `notificationId`, `isRead`). Not sent to them: `404 MESSAGE_NOT_FOUND`. |
-| PATCH | `/api/messages/:id/read` | Marks its notification read → `unread`. |
+| GET | `/api/v1/admin/messages?status=&q=&from=&to=&page=&limit=` | List, newest first: `messages`, `counts` per status, `overview`, paging. `status=sent` includes old announcements. |
+| POST | `/api/v1/admin/messages` | Save a draft: `{ title, subject?, content, category, channels: {inApp, email}, audience: {type, roles?, segment?, userIds?}, cta? }`. Returns `201`. |
+| GET | `/api/v1/admin/messages/:id` | One message, with `selectedUsers`. |
+| PATCH | `/api/v1/admin/messages/:id` | Same body. Only for draft, scheduled or cancelled messages; otherwise `409 MESSAGE_LOCKED`. |
+| DELETE | `/api/v1/admin/messages/:id` | Drafts and cancelled messages only. |
+| POST | `/api/v1/admin/messages/preview-recipients` | `{ audience, channels, category }` → `preview {eligible, inApp {reach, optedOut}, email {reach, optedOut, noVerifiedEmail}, excluded, preference}`. |
+| GET | `/api/v1/admin/messages/recipients?q=` | Up to 10 active accounts by name, email or id (2+ characters). |
+| POST | `/api/v1/admin/messages/:id/send` | `{ confirm: true }`. Otherwise `400 MESSAGE_CONFIRM_REQUIRED`; nobody reachable gives `422 MESSAGE_NO_RECIPIENTS`. Returns `202`; sending continues in the background. |
+| POST | `/api/v1/admin/messages/:id/schedule` | `{ confirm: true, scheduledAt }`: an ISO time with offset, at least 30 seconds ahead. |
+| POST | `/api/v1/admin/messages/:id/cancel` | Scheduled messages only. |
+| POST | `/api/v1/admin/messages/:id/retry-failed` | Failed deliveries only → `retried {inApp, email}`. |
+| GET | `/api/v1/admin/messages/:id/deliveries?channel=&status=&page=&limit=` | Delivery rows; emails are masked. |
+| GET | `/api/v1/messages/:id` | Signed-in recipient: their copy (`title`, `content`, `category`, `cta`, `receivedAt`, `notificationId`, `isRead`). Not sent to them: `404 MESSAGE_NOT_FOUND`. |
+| PATCH | `/api/v1/messages/:id/read` | Marks its notification read → `unread`. |
 
 Every create, edit, delete, schedule, cancel, send and retry is written to the audit log as `message.created`,
 `message.updated`, `message.deleted`, `message.scheduled`, `message.cancelled`, `message.sent` or `message.retried`

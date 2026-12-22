@@ -37,7 +37,7 @@ const userId = (req: Request) => account(req).id;
 
 const limitText = `Your wishlist is full (${MAX_WISHLIST_ITEMS} products). Remove some to save new ones.`;
 
-// GET /api/wishlist?sortBy=addedAt|name|price|discount|rating&sortOrder=asc|desc&page&limit
+// GET /api/v1/wishlist?sortBy=addedAt|name|price|discount|rating&sortOrder=asc|desc&page&limit
 export const getWishlist = async (req: Request, res: Reply<WishlistResponse>) => {
   const { sortBy, sortOrder, page, limit } = validated(req, listWishlistRequest).query;
   const result = await wishlistPage(userId(req), {
@@ -49,24 +49,24 @@ export const getWishlist = async (req: Request, res: Reply<WishlistResponse>) =>
   res.json({ success: true, ...result });
 };
 
-// GET /api/wishlist/ids   Every saved id in one call: which hearts are filled, and the count.
+// GET /api/v1/wishlist/ids   Every saved id in one call: which hearts are filled, and the count.
 export const getWishlistIds = async (req: Request, res: Reply<WishlistIdsResponse>) => {
   const productIds = await savedProductIds(userId(req));
   res.json({ success: true, productIds, count: productIds.length });
 };
 
-// GET /api/wishlist/count
+// GET /api/v1/wishlist/count
 export const getWishlistCount = async (req: Request, res: Reply<WishlistCountResponse>) => {
   res.json({ success: true, count: (await savedProductIds(userId(req))).length });
 };
 
-// GET /api/wishlist/check/:productId
+// GET /api/v1/wishlist/check/:productId
 export const checkWishlist = async (req: Request, res: Reply<WishlistCheckResponse>) => {
   const { productId } = validated(req, savedProductRequest).params;
   res.json({ success: true, productId, saved: await isSaved(userId(req), productId) });
 };
 
-// POST /api/wishlist/add   { productId }   201 when added, 200 when it was saved already
+// POST /api/v1/wishlist/add   { productId }   201 when added, 200 when it was saved already
 export const addToWishlist = async (req: Request, res: Reply<AddToWishlistResponse>) => {
   const { productId } = validated(req, addToWishlistRequest).body;
   const { added, addedIds, skipped, full } = await addProducts(userId(req), [productId]);
@@ -83,7 +83,7 @@ export const addToWishlist = async (req: Request, res: Reply<AddToWishlistRespon
   });
 };
 
-// POST /api/wishlist/merge   { productIds }   Products saved on a device before signing in.
+// POST /api/v1/wishlist/merge   { productIds }   Products saved on a device before signing in.
 // Ids that are invalid, already saved or no longer on sale are skipped.
 export const mergeWishlist = async (req: Request, res: Reply<MergeWishlistResponse>) => {
   const { added, addedIds } = await addProducts(userId(req), validated(req, mergeWishlistRequest).body.productIds);
@@ -92,7 +92,7 @@ export const mergeWishlist = async (req: Request, res: Reply<MergeWishlistRespon
   res.json({ success: true, added, productIds, count: productIds.length });
 };
 
-// DELETE /api/wishlist/remove/:productId   Also fine when it isn't there (e.g. removed on another device).
+// DELETE /api/v1/wishlist/remove/:productId   Also fine when it isn't there (e.g. removed on another device).
 export const removeFromWishlist = async (req: Request, res: Reply<RemoveFromWishlistResponse>) => {
   const { productId } = validated(req, savedProductRequest).params;
   const removed = await removeProduct(userId(req), productId);
@@ -106,7 +106,7 @@ export const removeFromWishlist = async (req: Request, res: Reply<RemoveFromWish
   });
 };
 
-// DELETE /api/wishlist/clear
+// DELETE /api/v1/wishlist/clear
 export const emptyWishlist = async (req: Request, res: Reply<ClearWishlistResponse>) => {
   await recordWishlistActivity(account(req), 'remove', await clearWishlist(userId(req)));
   res.json({ success: true, message: 'Your wishlist is empty now', count: 0 });

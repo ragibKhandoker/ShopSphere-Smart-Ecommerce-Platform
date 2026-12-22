@@ -1,5 +1,5 @@
-// Seller Store Analytics (docs/SELLER_ANALYTICS.md): GET /api/seller/analytics/*, and the platform commission
-// that admins set (GET/PUT /api/admin/commission, PATCH /api/admin/sellers/:id/commission).
+// Seller Store Analytics (docs/SELLER_ANALYTICS.md): GET /api/v1/seller/analytics/*, and the platform commission
+// that admins set (GET/PUT /api/v1/admin/commission, PATCH /api/v1/admin/sellers/:id/commission).
 import type { ApiOk, IsoDate } from './common.ts';
 import type { BucketUnit, Change, SalesPoint } from './dashboard.ts';
 import type { FulfillmentStatus, PaymentStatus } from './order.ts';
@@ -10,7 +10,7 @@ import type { FulfillmentStatus, PaymentStatus } from './order.ts';
  */
 export type AnalyticsRange = 'today' | 'yesterday' | '7d' | '30d' | '90d' | 'this_month' | 'last_month' | 'this_year' | 'all' | 'custom';
 
-/** Query of every /api/seller/analytics endpoint. `from`/`to` (YYYY-MM-DD, Bangladesh days) only with range=custom. */
+/** Query of every /api/v1/seller/analytics endpoint. `from`/`to` (YYYY-MM-DD, Bangladesh days) only with range=custom. */
 export interface AnalyticsQuery {
   range?: AnalyticsRange;
   from?: string;

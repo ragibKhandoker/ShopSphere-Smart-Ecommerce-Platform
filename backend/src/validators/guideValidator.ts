@@ -8,10 +8,10 @@ const guideType = z
   .refine((v) => (GUIDE_TYPES as readonly string[]).includes(v), { error: 'There are two guides: customer and seller', ...refuseWith('NOT_FOUND', 404) })
   .transform((v) => v as GuideType);
 
-// GET /api/guide/progress/:guideType, POST /api/guide/progress/:guideType/reset
+// GET /api/v1/guide/progress/:guideType, POST /api/v1/guide/progress/:guideType/reset
 export const guideRequest = { params: z.object({ guideType }) };
 
-// PATCH /api/guide/progress/:guideType
+// PATCH /api/v1/guide/progress/:guideType
 // Which steps and tasks exist depends on the guide in the address: guideProblem() checks that.
 const MOST = 50;
 const id = z.string('Must be the name of a step').max(40, 'Must be the name of a step');

@@ -1,4 +1,4 @@
-// Coupons (/api/coupons). The server knows whose they are from the access token.
+// Coupons (/api/v1/coupons). The server knows whose they are from the access token.
 import type {
   AdminCouponListResponse,
   AdminCouponQuery,

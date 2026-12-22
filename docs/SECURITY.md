@@ -12,9 +12,11 @@ request
   → trust proxy (TRUST_PROXY hops)          req.ip = the real visitor behind Render's proxy
   → securityHeaders()                      Helmet, Permissions-Policy, HSTS (HTTPS only): every response, errors and 429s included
   → cors(corsOptions)                       credentials only for CLIENT_URL (config/cors.ts)
-  → /api generalApiLimiter                  before any body is read: a flood costs little
+  → /api generalApiLimiter                  before any body is read: a flood costs little (every version, and the old paths)
   → express.json({ limit: JSON_BODY_LIMIT }) 100 KB, strict JSON; bad JSON → 400, too big → 413
   → rejectUnsafeInput                       prototype keys, $-keys in the URL, deep nesting → 400
+  → /api routes/index.ts                    the API version: /api/v1 (API-Version header), unsupported version → 404,
+                                            old /api/... paths → the same v1 routers (docs/API_VERSIONING.md)
   → route: [authMiddleware] → [endpoint limiter] → validateRequest(zodSchema, then no $-keys left) → controller
   → notFound / errorHandler                 the same error shape, never stack traces or internals
 ```
@@ -43,38 +45,38 @@ message limits (docs/CHAT.md, docs/NOTIFICATIONS.md).
 | Endpoint(s) | Default | Per | Variable |
 |---|---|---|---|
 | Every `/api` request (not photos, `/api/health`, CORS preflights) | 600 / 15 min | IP | `RATE_LIMIT_MAX_REQUESTS`, `RATE_LIMIT_WINDOW_MS` |
-| `POST /api/auth/login`, **failed** sign-ins only | 5 / 15 min | IP | `LOGIN_RATE_LIMIT` |
-| `POST /api/auth/login`, wrong passwords for one email | 15 / 24 h | IP + email | `LOGIN_GUESS_DAILY_LIMIT` |
-| `POST /api/auth/google`, failed only | 20 / 15 min | IP | `GOOGLE_LOGIN_RATE_LIMIT` |
-| `POST /api/auth/register` | 10 / 15 min | IP | `REGISTER_RATE_LIMIT` |
-| `POST /api/auth/verify-otp`, `/api/users/profile/email/verify` | 30 / 15 min | IP | `OTP_VERIFY_RATE_LIMIT` |
-| `POST /api/auth/resend-otp`, `/api/users/profile/email/send-code` | 10 / 15 min | IP | `OTP_RESEND_RATE_LIMIT` |
-| `POST /api/auth/forgot-password` | 10 / 15 min | IP | `FORGOT_PASSWORD_RATE_LIMIT` |
-| `POST /api/auth/verify-reset-code` | 30 / 15 min | IP | `RESET_VERIFY_RATE_LIMIT` |
-| `POST /api/auth/reset-password` | 10 / 15 min | IP | `RESET_PASSWORD_RATE_LIMIT` |
-| `POST /api/auth/two-factor/verify`, `/enable/verify` | 30 / 15 min | IP | `TWO_FACTOR_VERIFY_RATE_LIMIT` |
-| `PATCH /api/auth/two-factor/enable`, `/disable` | 10 / 15 min | account | `TWO_FACTOR_SETTINGS_RATE_LIMIT` |
-| `PUT /api/users/change-password` | 5 / 15 min | account | `PASSWORD_CHANGE_RATE_LIMIT` |
-| `POST /api/auth/refresh` | 60 / 15 min | IP | `REFRESH_RATE_LIMIT` |
+| `POST /api/v1/auth/login`, **failed** sign-ins only | 5 / 15 min | IP | `LOGIN_RATE_LIMIT` |
+| `POST /api/v1/auth/login`, wrong passwords for one email | 15 / 24 h | IP + email | `LOGIN_GUESS_DAILY_LIMIT` |
+| `POST /api/v1/auth/google`, failed only | 20 / 15 min | IP | `GOOGLE_LOGIN_RATE_LIMIT` |
+| `POST /api/v1/auth/register` | 10 / 15 min | IP | `REGISTER_RATE_LIMIT` |
+| `POST /api/v1/auth/verify-otp`, `/api/v1/users/profile/email/verify` | 30 / 15 min | IP | `OTP_VERIFY_RATE_LIMIT` |
+| `POST /api/v1/auth/resend-otp`, `/api/v1/users/profile/email/send-code` | 10 / 15 min | IP | `OTP_RESEND_RATE_LIMIT` |
+| `POST /api/v1/auth/forgot-password` | 10 / 15 min | IP | `FORGOT_PASSWORD_RATE_LIMIT` |
+| `POST /api/v1/auth/verify-reset-code` | 30 / 15 min | IP | `RESET_VERIFY_RATE_LIMIT` |
+| `POST /api/v1/auth/reset-password` | 10 / 15 min | IP | `RESET_PASSWORD_RATE_LIMIT` |
+| `POST /api/v1/auth/two-factor/verify`, `/enable/verify` | 30 / 15 min | IP | `TWO_FACTOR_VERIFY_RATE_LIMIT` |
+| `PATCH /api/v1/auth/two-factor/enable`, `/disable` | 10 / 15 min | account | `TWO_FACTOR_SETTINGS_RATE_LIMIT` |
+| `PUT /api/v1/users/change-password` | 5 / 15 min | account | `PASSWORD_CHANGE_RATE_LIMIT` |
+| `POST /api/v1/auth/refresh` | 60 / 15 min | IP | `REFRESH_RATE_LIMIT` |
 | Sessions and devices | 100 / 15 min | account | `DEVICE_RATE_LIMIT` |
 | Profile photo | 30 / 15 min | account | `PROFILE_PHOTO_RATE_LIMIT` |
-| `POST /api/orders` (placing an order: the payment step) | 60 / 15 min | account | `ORDER_PLACE_RATE_LIMIT` |
+| `POST /api/v1/orders` (placing an order: the payment step) | 60 / 15 min | account | `ORDER_PLACE_RATE_LIMIT` |
 | Cancelling orders | 60 / 15 min | account | `ORDER_CANCEL_RATE_LIMIT` |
-| `POST /api/coupons/validate` | 120 / 15 min | IP | `COUPON_CHECK_RATE_LIMIT` |
-| `POST /api/newsletter` | 10 / 15 min | IP | `NEWSLETTER_RATE_LIMIT` |
-| `POST /api/consent` (cookie choices, docs/COOKIE_CONSENT.md) | 60 / 15 min | IP | `CONSENT_RATE_LIMIT` |
+| `POST /api/v1/coupons/validate` | 120 / 15 min | IP | `COUPON_CHECK_RATE_LIMIT` |
+| `POST /api/v1/newsletter` | 10 / 15 min | IP | `NEWSLETTER_RATE_LIMIT` |
+| `POST /api/v1/consent` (cookie choices, docs/COOKIE_CONSENT.md) | 60 / 15 min | IP | `CONSENT_RATE_LIMIT` |
 | Data downloads: requesting and fetching files (docs/ACCOUNT_DATA.md) | 30 / hour | account | `DATA_EXPORT_RATE_LIMIT` |
-| `POST /api/account/closure/code`, `/closure/request` | 10 / 15 min | account | `ACCOUNT_CLOSURE_RATE_LIMIT` |
-| `POST /api/account/closure/cancel` (not signed in) | 10 / 15 min | IP | `ACCOUNT_RESTORE_RATE_LIMIT` |
-| `POST /api/admin/account-deletions/:id/retry` | 30 / 15 min | account | `DELETION_RETRY_RATE_LIMIT` |
+| `POST /api/v1/account/closure/code`, `/closure/request` | 10 / 15 min | account | `ACCOUNT_CLOSURE_RATE_LIMIT` |
+| `POST /api/v1/account/closure/cancel` (not signed in) | 10 / 15 min | IP | `ACCOUNT_RESTORE_RATE_LIMIT` |
+| `POST /api/v1/admin/account-deletions/:id/retry` | 30 / 15 min | account | `DELETION_RETRY_RATE_LIMIT` |
 | Products / categories / brands (write) | 120 / 15 min | IP | `PRODUCT_WRITE_RATE_LIMIT`, `CATEGORY_WRITE_RATE_LIMIT`, `BRAND_WRITE_RATE_LIMIT` |
 | Wishlist (write) | 300 / 15 min | IP | `WISHLIST_WRITE_RATE_LIMIT` |
-| `POST /api/stock-notifications/subscribe` (docs/STOCK_NOTIFICATIONS.md) | 30 / 15 min | account; IP for guests | `STOCK_NOTIFICATION_RATE_LIMIT` |
-| `PATCH /api/seller/products/:id/low-stock-threshold` (docs/INVENTORY_ALERTS.md) | 100 / 15 min | account | `STOCK_THRESHOLD_RATE_LIMIT` |
-| `PUT /api/cart` (docs/CUSTOMER_ALERTS.md) | 600 / 15 min | account | `CART_WRITE_RATE_LIMIT` |
-| `PATCH /api/notifications/preferences` (docs/NOTIFICATION_PREFERENCES.md) | 120 / 15 min | account | `NOTIFICATION_PREFERENCES_RATE_LIMIT` |
-| `POST /api/referrals/invite` (docs/REFERRALS.md; the daily limit comes on top) | 30 / hour | account | `REFERRAL_INVITE_RATE_LIMIT` |
-| `GET /api/referrals/validate/:code` | 60 / 15 min | IP | `REFERRAL_CHECK_RATE_LIMIT` |
+| `POST /api/v1/stock-notifications/subscribe` (docs/STOCK_NOTIFICATIONS.md) | 30 / 15 min | account; IP for guests | `STOCK_NOTIFICATION_RATE_LIMIT` |
+| `PATCH /api/v1/seller/products/:id/low-stock-threshold` (docs/INVENTORY_ALERTS.md) | 100 / 15 min | account | `STOCK_THRESHOLD_RATE_LIMIT` |
+| `PUT /api/v1/cart` (docs/CUSTOMER_ALERTS.md) | 600 / 15 min | account | `CART_WRITE_RATE_LIMIT` |
+| `PATCH /api/v1/notifications/preferences` (docs/NOTIFICATION_PREFERENCES.md) | 120 / 15 min | account | `NOTIFICATION_PREFERENCES_RATE_LIMIT` |
+| `POST /api/v1/referrals/invite` (docs/REFERRALS.md; the daily limit comes on top) | 30 / hour | account | `REFERRAL_INVITE_RATE_LIMIT` |
+| `GET /api/v1/referrals/validate/:code` | 60 / 15 min | IP | `REFERRAL_CHECK_RATE_LIMIT` |
 | Reviews, shop settings, seller orders, notifications, chat, admin actions | see `.env.example` | account | `*_RATE_LIMIT` |
 
 Why these numbers:
@@ -112,7 +114,7 @@ In short:
   COOP `same-origin-allow-popups` (Google sign-in) and CORP `same-origin`.
 - **Google sign-in** runs on its own frame page (`public/google-signin.html`), the only page whose policy allows
   inline styles (Google's button needs them); the shop's pages never load Google's script.
-- **Violation reports**: `POST /api/security/csp-report` (validated, 16 KB, rate limited, cleaned, de-duplicated,
+- **Violation reports**: `POST /api/v1/security/csp-report` (validated, 16 KB, rate limited, cleaned, de-duplicated,
   capped); admins read them on **Admin → Security headers**.
 
 ## 3. Request checks
@@ -179,18 +181,18 @@ rely on it, so it wasn't changed to another shape.
 
 ## 4. Testing with Postman
 
-Base URL `http://localhost:3000/api` (or your `PORT`). For limits, lower them in `backend/.env` first and restart, e.g.
+Base URL `http://localhost:3000/api/v1` (or your `PORT`; docs/API_VERSIONING.md). For limits, lower them in `backend/.env` first and restart, e.g.
 `RATE_LIMIT_MAX_REQUESTS=5`, `LOGIN_RATE_LIMIT=3`.
 
 | Test | Request | Expect |
 |---|---|---|
-| Headers | `GET /api/products` → *Headers* tab | `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `RateLimit`, no `X-Powered-By`; no `Strict-Transport-Security` locally |
-| General limit | `GET /api/products` 6× (Runner, 6 iterations) | 6th: `429`, `RATE_LIMITED`, `Retry-After` |
-| Sign-in limit | `POST /api/auth/login` `{"email":"you@example.com","password":"Wrong123"}` 4× | 4th: `429 "Too many failed sign-in attempts…"`; a correct password doesn't count |
-| Operator injection | `POST /api/auth/login` `{"email":{"$ne":null},"password":{"$ne":null}}` | `400 VALIDATION_ERROR`, `errors.email`; nobody is signed in |
-| Query operator | `GET /api/products?$where=sleep(5000)` | `400` |
+| Headers | `GET /api/v1/products` → *Headers* tab | `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `RateLimit`, no `X-Powered-By`; no `Strict-Transport-Security` locally |
+| General limit | `GET /api/v1/products` 6× (Runner, 6 iterations) | 6th: `429`, `RATE_LIMITED`, `Retry-After` |
+| Sign-in limit | `POST /api/v1/auth/login` `{"email":"you@example.com","password":"Wrong123"}` 4× | 4th: `429 "Too many failed sign-in attempts…"`; a correct password doesn't count |
+| Operator injection | `POST /api/v1/auth/login` `{"email":{"$ne":null},"password":{"$ne":null}}` | `400 VALIDATION_ERROR`, `errors.email`; nobody is signed in |
+| Query operator | `GET /api/v1/products?$where=sleep(5000)` | `400` |
 | Prototype key | raw body `{"email":"a@b.co","password":"x","__proto__":{"isAdmin":true}}` | `400` |
-| Invalid email / types | `POST /api/auth/register` `{"name":123,"email":"nope","password":"1","confirmPassword":"1","accountType":"customer"}` | `400`, `errors.name`, `errors.email`, `errors.password` |
+| Invalid email / types | `POST /api/v1/auth/register` `{"name":123,"email":"nope","password":"1","confirmPassword":"1","accountType":"customer"}` | `400`, `errors.name`, `errors.email`, `errors.password` |
 | Unknown field | add `"role":"admin"` to the register body | `400`, `errors.role` |
 | Markup in a name | `"name":"<img src=x onerror=alert(1)>"` | `400 "Full name contains invalid characters"` |
 | Tags in free text | send a chat message `"<b>Hi</b><script>x()</script> price < 500"` | saved as `Hi price < 500` |

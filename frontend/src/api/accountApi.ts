@@ -1,4 +1,4 @@
-// My Account calls (/api/users, /api/auth/sessions and /devices). Every one is protected: `request` sends the access token.
+// My Account calls (/api/v1/users, /api/v1/auth/sessions and /devices). Every one is protected: `request` sends the access token.
 import type {
   AddressesChangedResponse,
   AddressesResponse,
@@ -49,13 +49,13 @@ export const accountApi = {
   /** Also signs the user out on their other devices (signedOutSessions of them). */
   changePassword: (data: ChangePasswordRequest) => send<ChangePasswordResponse>('PUT', '/users/change-password', data),
 
-  // Where the user is signed in (/api/auth/sessions).
+  // Where the user is signed in (/api/v1/auth/sessions).
   getSessions: async (): Promise<SignInSession[]> => (await request<SessionsResponse>('/auth/sessions')).data.sessions,
   revokeSession: (id: string) => send<RevokeSessionResponse>('DELETE', `/auth/sessions/${encodeURIComponent(id)}`),
   /** Signs out everywhere except here. */
   revokeOtherSessions: () => send<RevokeOtherSessionsResponse>('POST', '/auth/sessions/revoke-others'),
 
-  // The devices the account has signed in from (/api/auth/devices).
+  // The devices the account has signed in from (/api/v1/auth/devices).
   getDevices: async (): Promise<RecognizedDevice[]> => (await request<DevicesResponse>('/auth/devices')).data.devices,
   getDevice: async (id: string): Promise<DeviceDetails> => (await request<DeviceResponse>(`/auth/devices/${encodeURIComponent(id)}`)).data.device,
   /** It stays recognised. */

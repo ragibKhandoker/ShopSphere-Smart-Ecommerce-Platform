@@ -24,7 +24,7 @@ const timeOf = (iso: string) =>
   new Date(iso).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true });
 
 // /admin/dashboard: store performance at a glance. Every figure comes from the server
-// (GET /api/admin/dashboard/stats) and follows the date range picked at the top.
+// (GET /api/v1/admin/dashboard/stats) and follows the date range picked at the top.
 export default function AdminDashboardPage() {
   const [range, setRange] = useState<DashboardRange>('30d');
   const [data, setData] = useState<DashboardStats | null>(null);

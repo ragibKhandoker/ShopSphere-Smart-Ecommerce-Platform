@@ -36,11 +36,11 @@ npm run organize-categories
 
 | Method | Endpoint | Returns |
 | --- | --- | --- |
-| GET | `/api/categories` | Flat array, parents before their children |
-| GET | `/api/categories/tree` | `{ categories }`, each with `children` |
-| GET | `/api/categories/slug/:slug`, `/api/categories/:id` | `{ category, breadcrumbs, children }` |
-| GET | `/api/categories/:id/children` | Sub-categories |
-| GET | `/api/categories/slug/:slug/products`, `/api/categories/:id/products` | `{ products, total, page, pages, limit, facets }` |
+| GET | `/api/v1/categories` | Flat array, parents before their children |
+| GET | `/api/v1/categories/tree` | `{ categories }`, each with `children` |
+| GET | `/api/v1/categories/slug/:slug`, `/api/v1/categories/:id` | `{ category, breadcrumbs, children }` |
+| GET | `/api/v1/categories/:id/children` | Sub-categories |
+| GET | `/api/v1/categories/slug/:slug/products`, `/api/v1/categories/:id/products` | `{ products, total, page, pages, limit, facets }` |
 
 The product list takes the filters and sort orders in [PRODUCT_FILTERS.md](PRODUCT_FILTERS.md).
 
@@ -48,11 +48,11 @@ The product list takes the filters and sort orders in [PRODUCT_FILTERS.md](PRODU
 
 | Method | Endpoint | Notes |
 | --- | --- | --- |
-| GET | `/api/admin/categories`, `/api/admin/categories/:id` | Hidden ones too, with counts |
-| POST | `/api/categories` | JSON, or multipart with `data` (JSON) and `images` (one file) |
-| PUT | `/api/categories/:id` | Only the fields sent change; `image: ""` removes the picture |
-| PATCH | `/api/categories/:id/status` | `{ "isActive": false }` |
-| DELETE | `/api/categories/:id?moveProductsTo=<id>` | `409 CATEGORY_HAS_CHILDREN` or `409 CATEGORY_HAS_PRODUCTS` when blocked |
+| GET | `/api/v1/admin/categories`, `/api/v1/admin/categories/:id` | Hidden ones too, with counts |
+| POST | `/api/v1/categories` | JSON, or multipart with `data` (JSON) and `images` (one file) |
+| PUT | `/api/v1/categories/:id` | Only the fields sent change; `image: ""` removes the picture |
+| PATCH | `/api/v1/categories/:id/status` | `{ "isActive": false }` |
+| DELETE | `/api/v1/categories/:id?moveProductsTo=<id>` | `409 CATEGORY_HAS_CHILDREN` or `409 CATEGORY_HAS_PRODUCTS` when blocked |
 
 Fields: `name`, `slug`, `description`, `parentId`, `displayOrder`, `isActive`, `seoTitle`, `seoDescription`.
 Without a `slug`, a free one is made from the name. Problems with a field come back in `errors`.

@@ -1,4 +1,4 @@
-// Two-step sign-in calls (/api/auth/two-factor). `enable`, `confirm` and `disable` need the user signed in;
+// Two-step sign-in calls (/api/v1/auth/two-factor). `enable`, `confirm` and `disable` need the user signed in;
 // `verify` finishes a sign-in, so it belongs to useAuth().verifyTwoFactor.
 import type {
   ResendTwoFactorRequest,

@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { API_BASE } from './apiVersion.ts';
 
 // Product photo uploads: where they are stored and the limits that apply.
 // Read from the environment on every call, so tests (and a restart) pick up changes.
@@ -7,8 +8,11 @@ import { fileURLToPath } from 'node:url';
 /** The backend folder: a relative LOCAL_UPLOAD_DIR is resolved from here, not from the shell's cwd. */
 const BACKEND_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-/** The URL path local photos are served from (through the /api proxy, like every other API URL). */
-export const LOCAL_URL_PREFIX = '/api/uploads/products';
+/**
+ * The URL path local photos are served from (through the /api proxy, like every other API URL). Saved in the
+ * products themselves, so it is permanent and has no version: routes/assetRoutes.ts serves it whatever the version.
+ */
+export const LOCAL_URL_PREFIX = `${API_BASE}/uploads/products`;
 
 export const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export type ImageMimeType = (typeof IMAGE_MIME_TYPES)[number];

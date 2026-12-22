@@ -24,14 +24,14 @@ Every route needs `Authorization: Bearer <access token>`.
 
 | Method | Endpoint | Notes |
 | --- | --- | --- |
-| GET | `/api/wishlist` | One page of products. Query: `sortBy`, `sortOrder`, `page`, `limit` (default 12, at most 100) |
-| GET | `/api/wishlist/ids` | Every saved product id and the count, for the hearts and the badge |
-| GET | `/api/wishlist/count` | `{ count }` |
-| GET | `/api/wishlist/check/:productId` | `{ saved }` |
-| POST | `/api/wishlist/add` | Body `{ productId }`. 201 when added, 200 when it was saved already |
-| POST | `/api/wishlist/merge` | Body `{ productIds }`. Skips ids that are invalid, saved already or not on sale |
-| DELETE | `/api/wishlist/remove/:productId` | Also succeeds when the product isn't there |
-| DELETE | `/api/wishlist/clear` | Removes everything |
+| GET | `/api/v1/wishlist` | One page of products. Query: `sortBy`, `sortOrder`, `page`, `limit` (default 12, at most 100) |
+| GET | `/api/v1/wishlist/ids` | Every saved product id and the count, for the hearts and the badge |
+| GET | `/api/v1/wishlist/count` | `{ count }` |
+| GET | `/api/v1/wishlist/check/:productId` | `{ saved }` |
+| POST | `/api/v1/wishlist/add` | Body `{ productId }`. 201 when added, 200 when it was saved already |
+| POST | `/api/v1/wishlist/merge` | Body `{ productIds }`. Skips ids that are invalid, saved already or not on sale |
+| DELETE | `/api/v1/wishlist/remove/:productId` | Also succeeds when the product isn't there |
+| DELETE | `/api/v1/wishlist/clear` | Removes everything |
 
 `sortBy` is `addedAt` (default), `name`, `price`, `discount` or `rating`; `sortOrder` is `asc` or `desc`.
 Products that are off sale have no price or rating and come last in those orders.

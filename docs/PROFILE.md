@@ -35,15 +35,15 @@ Every route needs `Authorization: Bearer <access token>` and acts on that user o
 
 | Method | Endpoint | Notes |
 | --- | --- | --- |
-| GET | `/api/users/profile` | `{ user, hasPassword }` |
-| PUT | `/api/users/profile` | `name`, `email`, `phone`, `dateOfBirth` (`YYYY-MM-DD`, `''` removes it, left out = unchanged) |
-| GET | `/api/users/profile/completion` | `completionPercentage`, `completedFields`, `incompleteFields`, `isComplete`, `fields` (with `weight`, `required`, `gain`) |
-| PATCH | `/api/users/profile/avatar` | The image itself as the body: JPEG, PNG or WebP, at most 300 KB. Same as `PUT /profile/photo` |
-| DELETE | `/api/users/profile/photo` | Removes the photo |
-| POST | `/api/users/profile/email/send-code` | Emails a code to the account's address |
-| POST | `/api/users/profile/email/verify` | Body `{ code }` |
+| GET | `/api/v1/users/profile` | `{ user, hasPassword }` |
+| PUT | `/api/v1/users/profile` | `name`, `email`, `phone`, `dateOfBirth` (`YYYY-MM-DD`, `''` removes it, left out = unchanged) |
+| GET | `/api/v1/users/profile/completion` | `completionPercentage`, `completedFields`, `incompleteFields`, `isComplete`, `fields` (with `weight`, `required`, `gain`) |
+| PATCH | `/api/v1/users/profile/avatar` | The image itself as the body: JPEG, PNG or WebP, at most 300 KB. Same as `PUT /profile/photo` |
+| DELETE | `/api/v1/users/profile/photo` | Removes the photo |
+| POST | `/api/v1/users/profile/email/send-code` | Emails a code to the account's address |
+| POST | `/api/v1/users/profile/email/verify` | Body `{ code }` |
 
-Addresses use `/api/users/addresses`.
+Addresses use `/api/v1/users/addresses`.
 
 ## Photos
 

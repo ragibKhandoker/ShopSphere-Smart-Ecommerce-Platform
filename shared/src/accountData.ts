@@ -1,8 +1,8 @@
 // Account data download and account closing (docs/ACCOUNT_DATA.md).
 //
-//   /api/account/data-export…   a copy of everything the account has, as JSON, CSV or a ZIP of both
-//   /api/account/closure…       closing the account: a grace period, then deletion or anonymization
-//   /api/admin/account-deletions…  admins follow the deletions and retry failed ones
+//   /api/v1/account/data-export…   a copy of everything the account has, as JSON, CSV or a ZIP of both
+//   /api/v1/account/closure…       closing the account: a grace period, then deletion or anonymization
+//   /api/v1/admin/account-deletions…  admins follow the deletions and retry failed ones
 import type { ApiOk, IsoDate, PaginatedResponse } from './common.ts';
 import type { TwoFactorChallengeInfo } from './auth.ts';
 
@@ -30,7 +30,7 @@ export interface DataExport {
   errorCode: string | null;
 }
 
-/** POST /api/account/data-export */
+/** POST /api/v1/account/data-export */
 export interface DataExportRequest {
   format: DataExportFormat;
 }
@@ -45,9 +45,9 @@ export interface DataExportLimits {
 }
 
 export type DataExportResponse = ApiOk<{ export: DataExport; message: string }>;
-/** GET /api/account/data-export/status: the newest export, or null. */
+/** GET /api/v1/account/data-export/status: the newest export, or null. */
 export type DataExportStatusResponse = ApiOk<{ export: DataExport | null; limits: DataExportLimits }>;
-/** GET /api/account/data-export/history: the last 20. */
+/** GET /api/v1/account/data-export/history: the last 20. */
 export type DataExportHistoryResponse = ApiOk<{ exports: DataExport[] }>;
 
 // ---------- Account closure ----------
@@ -87,7 +87,7 @@ export interface RetainedCategory {
   description: string;
 }
 
-/** GET /api/account/closure/dependencies */
+/** GET /api/v1/account/closure/dependencies */
 export interface ClosureCheck {
   canClose: boolean;
   dependencies: ClosureDependency[];
@@ -100,10 +100,10 @@ export interface ClosureCheck {
 }
 export type ClosureCheckResponse = ApiOk<ClosureCheck>;
 
-/** POST /api/account/closure/code: an emailed code, when verification.emailCode is true. */
+/** POST /api/v1/account/closure/code: an emailed code, when verification.emailCode is true. */
 export type ClosureCodeResponse = ApiOk<{ message: string; data: { challenge: TwoFactorChallengeInfo } }>;
 
-/** POST /api/account/closure/request */
+/** POST /api/v1/account/closure/request */
 export interface ClosureRequest {
   /** Exactly "DELETE MY ACCOUNT". */
   confirmation: string;
@@ -130,10 +130,10 @@ export interface ClosureStatus {
 }
 
 export type ClosureRequestResponse = ApiOk<{ message: string; closure: ClosureStatus }>;
-/** GET /api/account/closure/status: the latest closure request of this account, or null. */
+/** GET /api/v1/account/closure/status: the latest closure request of this account, or null. */
 export type ClosureStatusResponse = ApiOk<{ closure: ClosureStatus | null; graceDays: number }>;
 
-/** POST /api/account/closure/cancel: from the sign-in page, with the token its refusal gave. */
+/** POST /api/v1/account/closure/cancel: from the sign-in page, with the token its refusal gave. */
 export interface CancelClosureRequest {
   restoreToken: string;
 }

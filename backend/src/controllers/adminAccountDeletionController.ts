@@ -6,29 +6,29 @@ import { deletionStats, getDeletion, listDeletions, retryDeletion } from '../ser
 import { fail, type Reply } from '../utils/apiResponse.ts';
 import { deletionRequest, listDeletionsRequest } from '../validators/accountDataValidator.ts';
 
-// Account deletions, for admins (/api/admin/account-deletions). They show when and how each deletion
+// Account deletions, for admins (/api/v1/admin/account-deletions). They show when and how each deletion
 // went, never who the person was; a failed one can be started again. Nothing deleted can be restored.
 
 const notFound = (res: Response) => fail(res, 404, 'NOT_FOUND', 'Deletion request not found');
 
-// GET /api/admin/account-deletions?status=&search=&sortOrder=&page=&limit=
+// GET /api/v1/admin/account-deletions?status=&search=&sortOrder=&page=&limit=
 export const getAccountDeletions = async (req: Request, res: Reply<AdminDeletionListResponse>) => {
   res.json({ success: true, ...(await listDeletions(validated(req, listDeletionsRequest).query)) });
 };
 
-// GET /api/admin/account-deletions/stats
+// GET /api/v1/admin/account-deletions/stats
 export const getAccountDeletionStats = async (_req: Request, res: Reply<AdminDeletionStatsResponse>) => {
   res.json({ success: true, stats: await deletionStats() });
 };
 
-// GET /api/admin/account-deletions/:id
+// GET /api/v1/admin/account-deletions/:id
 export const getAccountDeletion = async (req: Request, res: Reply<AdminDeletionResponse>) => {
   const request = await getDeletion(validated(req, deletionRequest).params.id);
   if (!request) return notFound(res);
   res.json({ success: true, request });
 };
 
-// POST /api/admin/account-deletions/:id/retry   Only a failed one; the admin is recorded on it.
+// POST /api/v1/admin/account-deletions/:id/retry   Only a failed one; the admin is recorded on it.
 export const retryAccountDeletion = async (req: Request, res: Reply<AdminDeletionRetryResponse>) => {
   const admin = (req as Request & { user: AuthUser }).user.id;
   const result = await retryDeletion(validated(req, deletionRequest).params.id, admin);

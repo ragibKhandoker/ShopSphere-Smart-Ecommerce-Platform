@@ -22,27 +22,27 @@ const notFound = (res: Response) => fail(res, 404, 'CAMPAIGN_NOT_FOUND', 'This c
 // Shared caches (a CDN) may keep it 10 seconds; browsers ask again, so a countdown reaching zero sees the new state.
 const shortCache = (res: Response) => res.set('Cache-Control', 'public, max-age=0, s-maxage=10');
 
-// GET /api/campaigns   Active and upcoming together.
+// GET /api/v1/campaigns   Active and upcoming together.
 export const getOverview = async (_req: Request, res: Reply<CampaignOverviewResponse>) => {
   shortCache(res);
   res.json({ success: true, ...(await campaignOverview()), serverTime: serverTime() });
 };
 
-// GET /api/campaigns/active
+// GET /api/v1/campaigns/active
 export const getActive = async (_req: Request, res: Reply<CampaignOverviewResponse>) => {
   const { active } = await campaignOverview();
   shortCache(res);
   res.json({ success: true, campaigns: active, serverTime: serverTime() } as never);
 };
 
-// GET /api/campaigns/upcoming
+// GET /api/v1/campaigns/upcoming
 export const getUpcoming = async (_req: Request, res: Reply<CampaignOverviewResponse>) => {
   const { upcoming } = await campaignOverview();
   shortCache(res);
   res.json({ success: true, campaigns: upcoming, serverTime: serverTime() } as never);
 };
 
-// GET /api/campaigns/:slug
+// GET /api/v1/campaigns/:slug
 export const getPublicCampaign = async (req: Request, res: Reply<CampaignResponse>) => {
   const { slug } = validated(req, publicCampaignRequest).params;
   const found = await publicCampaign(slug);
@@ -51,7 +51,7 @@ export const getPublicCampaign = async (req: Request, res: Reply<CampaignRespons
   res.json({ success: true, campaign: found.view, serverTime: serverTime() });
 };
 
-// GET /api/campaigns/:slug/products?category=&search=&sort=&page=&limit=
+// GET /api/v1/campaigns/:slug/products?category=&search=&sort=&page=&limit=
 export const getPublicCampaignProducts = async (req: Request, res: Reply<CampaignProductsResponse>) => {
   const { params, query } = validated(req, publicCampaignProductsRequest);
   const found = await publicCampaign(params.slug);
@@ -61,7 +61,7 @@ export const getPublicCampaignProducts = async (req: Request, res: Reply<Campaig
   res.json({ success: true, ...result, serverTime: serverTime() });
 };
 
-// POST /api/cart/prices   { items }   What every line of the cart costs now, from the database. The cart and
+// POST /api/v1/cart/prices   { items }   What every line of the cart costs now, from the database. The cart and
 // the checkout page show these; placing the order works them out once more.
 export const postCartPrices = async (req: Request, res: Reply<CartPricesResponse>) => {
   const { items } = validated(req, cartPricesRequest).body;
@@ -95,7 +95,7 @@ const sameSecret = (given: string, expected: string) => {
   return a.length === b.length && timingSafeEqual(a, b);
 };
 
-// POST /api/campaigns/schedule/run   Authorization: Bearer <CAMPAIGN_CRON_SECRET>
+// POST /api/v1/campaigns/schedule/run   Authorization: Bearer <CAMPAIGN_CRON_SECRET>
 // For hosts that sleep or run without a long-lived server: an outside cron moves campaigns on. Without
 // CAMPAIGN_CRON_SECRET this endpoint doesn't exist.
 export const runSchedule = async (req: Request, res: Reply<ApiOk<{ started: number; completed: number }>>) => {

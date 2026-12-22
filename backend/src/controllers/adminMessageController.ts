@@ -45,8 +45,8 @@ import {
   updateMessageRequest,
 } from '../validators/adminMessageValidator.ts';
 
-// Admin Messages (docs/ADMIN_MESSAGES.md). Admins write and send them under /api/admin/messages; a recipient opens
-// their own copy under /api/messages/:id (the link of the notification and of the email).
+// Admin Messages (docs/ADMIN_MESSAGES.md). Admins write and send them under /api/v1/admin/messages; a recipient opens
+// their own copy under /api/v1/messages/:id (the link of the notification and of the email).
 
 const userId = (req: Request) => (req as Request & { user: { id: string } }).user.id;
 
@@ -67,19 +67,19 @@ const refuse = (res: Response, problem: Problem) => {
 
 const people = (n: number) => `${n} ${n === 1 ? 'account' : 'accounts'}`;
 
-// GET /api/admin/messages?status=&q=&from=&to=&page=&limit=
+// GET /api/v1/admin/messages?status=&q=&from=&to=&page=&limit=
 export const getMessages = async (req: Request, res: Reply<AdminMessageListResponse>) => {
   res.json({ success: true, ...(await listMessages(validated(req, listMessagesRequest).query)) });
 };
 
-// GET /api/admin/messages/:id
+// GET /api/v1/admin/messages/:id
 export const getOneMessage = async (req: Request, res: Reply<AdminMessageResponse>) => {
   const message = await getMessage(validated(req, messageIdRequest).params.id);
   if (!message) return notFound(res);
   res.json({ success: true, message });
 };
 
-// POST /api/admin/messages   A draft: nothing is sent yet.
+// POST /api/v1/admin/messages   A draft: nothing is sent yet.
 export const postMessage = async (req: Request, res: Reply<AdminMessageActionResponse>) => {
   const { body } = validated(req, createMessageRequest);
   const message = await createMessage(userId(req), body);
@@ -94,7 +94,7 @@ export const postMessage = async (req: Request, res: Reply<AdminMessageActionRes
   res.status(201).json({ success: true, notice: 'Draft saved', message });
 };
 
-// PATCH /api/admin/messages/:id   Only while nothing was sent.
+// PATCH /api/v1/admin/messages/:id   Only while nothing was sent.
 export const patchMessage = async (req: Request, res: Reply<AdminMessageActionResponse>) => {
   const { params, body } = validated(req, updateMessageRequest);
   const result = await updateMessage(userId(req), params.id, body);
@@ -110,7 +110,7 @@ export const patchMessage = async (req: Request, res: Reply<AdminMessageActionRe
   res.json({ success: true, notice: result.value.status === 'scheduled' ? 'Scheduled message saved' : 'Draft saved', message: result.value });
 };
 
-// DELETE /api/admin/messages/:id   Drafts and cancelled messages only.
+// DELETE /api/v1/admin/messages/:id   Drafts and cancelled messages only.
 export const removeMessage = async (req: Request, res: Reply<ApiMessage>) => {
   const { id } = validated(req, messageIdRequest).params;
   const result = await deleteMessage(id);
@@ -126,18 +126,18 @@ export const removeMessage = async (req: Request, res: Reply<ApiMessage>) => {
   res.json({ success: true, message: 'Message deleted' });
 };
 
-// POST /api/admin/messages/preview-recipients   { audience, channels, category }
+// POST /api/v1/admin/messages/preview-recipients   { audience, channels, category }
 export const postPreviewRecipients = async (req: Request, res: Reply<RecipientPreviewResponse>) => {
   res.json({ success: true, preview: await previewRecipients(validated(req, previewRecipientsRequest).body) });
 };
 
-// GET /api/admin/messages/recipients?q=
+// GET /api/v1/admin/messages/recipients?q=
 export const getRecipientOptions = async (req: Request, res: Reply<MessageUserSearchResponse>) => {
   const { q } = validated(req, searchRecipientsRequest).query;
   res.json({ success: true, users: q.length < 2 ? [] : await searchRecipients(q) });
 };
 
-// POST /api/admin/messages/:id/send   { confirm: true }   Sending runs in the background.
+// POST /api/v1/admin/messages/:id/send   { confirm: true }   Sending runs in the background.
 export const postSend = async (req: Request, res: Reply<AdminMessageActionResponse>) => {
   const { params } = validated(req, sendMessageRequest);
   const result = await sendMessage(userId(req), params.id);
@@ -154,7 +154,7 @@ export const postSend = async (req: Request, res: Reply<AdminMessageActionRespon
   res.status(202).json({ success: true, notice: 'Sending started. The numbers update as it goes.', message: result.value });
 };
 
-// POST /api/admin/messages/:id/schedule   { confirm: true, scheduledAt }
+// POST /api/v1/admin/messages/:id/schedule   { confirm: true, scheduledAt }
 export const postSchedule = async (req: Request, res: Reply<AdminMessageActionResponse>) => {
   const { params, body } = validated(req, scheduleMessageRequest);
   const result = await scheduleMessage(userId(req), params.id, body.scheduledAt);
@@ -170,7 +170,7 @@ export const postSchedule = async (req: Request, res: Reply<AdminMessageActionRe
   res.json({ success: true, notice: 'Message scheduled', message: result.value });
 };
 
-// POST /api/admin/messages/:id/cancel   Scheduled ones only.
+// POST /api/v1/admin/messages/:id/cancel   Scheduled ones only.
 export const postCancel = async (req: Request, res: Reply<AdminMessageActionResponse>) => {
   const { id } = validated(req, messageIdRequest).params;
   const result = await cancelMessage(userId(req), id);
@@ -185,7 +185,7 @@ export const postCancel = async (req: Request, res: Reply<AdminMessageActionResp
   res.json({ success: true, notice: 'Schedule cancelled. The message is kept, and can be edited and sent later.', message: result.value });
 };
 
-// POST /api/admin/messages/:id/retry-failed   Failed deliveries only.
+// POST /api/v1/admin/messages/:id/retry-failed   Failed deliveries only.
 export const postRetryFailed = async (req: Request, res: Reply<RetryFailedResponse>) => {
   const { id } = validated(req, messageIdRequest).params;
   const result = await retryFailed(userId(req), id);
@@ -208,7 +208,7 @@ export const postRetryFailed = async (req: Request, res: Reply<RetryFailedRespon
   });
 };
 
-// GET /api/admin/messages/:id/deliveries?channel=&status=&page=&limit=
+// GET /api/v1/admin/messages/:id/deliveries?channel=&status=&page=&limit=
 export const getDeliveries = async (req: Request, res: Reply<MessageDeliveryListResponse>) => {
   const { params, query } = validated(req, listDeliveriesRequest);
   if (!(await getMessage(params.id))) return notFound(res);
@@ -217,7 +217,7 @@ export const getDeliveries = async (req: Request, res: Reply<MessageDeliveryList
 
 // ---------- The recipient ----------
 
-// GET /api/messages/:id   Only a message sent to this account.
+// GET /api/v1/messages/:id   Only a message sent to this account.
 export const getReceivedMessage = async (req: Request, res: Reply<ReceivedMessageResponse>) => {
   const message = await receivedMessage(userId(req), validated(req, receivedMessageRequest).params.id);
   if (!message) return notFound(res);
@@ -225,7 +225,7 @@ export const getReceivedMessage = async (req: Request, res: Reply<ReceivedMessag
   res.json({ success: true, message });
 };
 
-// PATCH /api/messages/:id/read
+// PATCH /api/v1/messages/:id/read
 export const patchMessageRead = async (req: Request, res: Reply<ReadMessageResponse>) => {
   const result = await markMessageRead(userId(req), validated(req, receivedMessageRequest).params.id);
   if (!result) return notFound(res);

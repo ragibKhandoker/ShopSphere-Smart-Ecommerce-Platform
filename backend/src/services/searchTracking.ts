@@ -1,7 +1,7 @@
 // Recording what searches find, for failed-search analytics (docs/PRODUCT_DISCOVERY_ANALYTICS.md).
 //
 // The page only says what was searched for and with which filters; the result count is worked out here, with the same
-// rules as the shop's product list (GET /api/products), so a page can't make a search look failed or successful.
+// rules as the shop's product list (GET /api/v1/products), so a page can't make a search look failed or successful.
 // A search is FAILED when the search together with its filters finds no listed product. Nobody clicking a result
 // doesn't make it failed. Each searcher's same search with the same filters counts once a day.
 import type { SearchResultFilters } from '@shopsphere/shared';

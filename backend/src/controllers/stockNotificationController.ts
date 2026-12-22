@@ -9,7 +9,7 @@ import { myStockNotificationsRequest, stockNotificationRequest, subscribeStockRe
 
 const account = (req: Request) => (req as Request & { user?: { id: string } }).user?.id;
 
-// POST /api/stock-notifications/subscribe   { productId, email? }
+// POST /api/v1/stock-notifications/subscribe   { productId, email? }
 // Guests get the same answer whether the address was on the list already or not.
 export const subscribe = async (req: Request, res: Reply<SubscribeStockResponse>) => {
   const { productId, email: typed } = validated(req, subscribeStockRequest).body;
@@ -42,12 +42,12 @@ export const subscribe = async (req: Request, res: Reply<SubscribeStockResponse>
   });
 };
 
-// GET /api/stock-notifications/my-subscriptions?page=&limit=
+// GET /api/v1/stock-notifications/my-subscriptions?page=&limit=
 export const getMySubscriptions = async (req: Request, res: Reply<MyStockNotificationsResponse>) => {
   res.json({ success: true, ...(await listOwn(account(req)!, validated(req, myStockNotificationsRequest).query)) });
 };
 
-// DELETE /api/stock-notifications/:id   Somebody else's is answered like one that doesn't exist.
+// DELETE /api/v1/stock-notifications/:id   Somebody else's is answered like one that doesn't exist.
 export const cancelSubscription = async (req: Request, res: Reply<CancelStockNotificationResponse>) => {
   const result = await cancelOwn(account(req)!, validated(req, stockNotificationRequest).params.id);
   if (result === 'not_found') return fail(res, 404, 'NOT_FOUND', 'Notification request not found');

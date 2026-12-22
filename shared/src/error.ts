@@ -14,6 +14,7 @@ type GeneralCode =
   | 'BAD_REQUEST' // 4xx without a better name, e.g. a body that isn't JSON
   | 'FORBIDDEN' // 403
   | 'NOT_FOUND' // 404
+  | 'UNSUPPORTED_API_VERSION' // 404: /api/v2/... and other versions this server doesn't have, with `supportedVersions`
   | 'CONFLICT' // 409
   | 'PAYLOAD_TOO_LARGE' // 413
   | 'RATE_LIMITED' // 429, with `retryAfter`
@@ -180,6 +181,8 @@ export type ApiErrorCode =
 /** Facts that come with certain codes. */
 export interface ApiErrorDetails {
   errors?: ValidationErrors;
+  /** UNSUPPORTED_API_VERSION: the versions that do exist, e.g. ["v1"]. */
+  supportedVersions?: string[];
   /** Seconds to wait before trying again. */
   retryAfter?: number;
   /** Tries left for the emailed code, or for the password before sign-in is paused. */

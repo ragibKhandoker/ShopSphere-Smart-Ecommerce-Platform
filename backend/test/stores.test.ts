@@ -55,7 +55,7 @@ type Who = keyof typeof tokens;
 type Method = 'get' | 'post' | 'put' | 'delete';
 
 const call = (method: Method, url: string, who?: Who) => {
-  const req = request(app)[method](`/api${url}`).set('X-Requested-With', 'XMLHttpRequest');
+  const req = request(app)[method](`/api/v1${url}`).set('X-Requested-With', 'XMLHttpRequest');
   return who ? req.set('Authorization', `Bearer ${tokens[who]}`) : req;
 };
 const ok = async (method: Method, url: string, who?: Who, body?: object) => {
@@ -158,7 +158,7 @@ before(async () => {
   for (const who of WHO) {
     const user = await User.create({ email: `${who}@example.com`, password: PASSWORD, isEmailVerified: true, ...people[who] });
     ids[who] = user._id as mongoose.Types.ObjectId;
-    const res = await request(app).post('/api/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
+    const res = await request(app).post('/api/v1/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
     tokens[who] = res.body.data.accessToken;
   }
   await Category.create([
@@ -378,7 +378,7 @@ describe('visits', () => {
   });
 
   it('are refused without the website’s header, and for stores that don’t exist', async () => {
-    assert.equal((await request(app).post('/api/stores/gadget-house/view')).status, 403);
+    assert.equal((await request(app).post('/api/v1/stores/gadget-house/view')).status, 403);
     await refused(404, 'STORE_NOT_FOUND', 'post', '/stores/nobody/view');
   });
 

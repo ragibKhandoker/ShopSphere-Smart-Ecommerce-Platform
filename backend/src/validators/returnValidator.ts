@@ -13,7 +13,7 @@ const ITEMS = 'Please choose what to return';
 
 const returnParams = orderParams.extend({ returnId: idInUrl('Return not found', 'NOT_FOUND', 404) });
 
-// POST /api/orders/:id/returns
+// POST /api/v1/orders/:id/returns
 export const requestReturnRequest = {
   params: orderParams,
   body: z
@@ -35,7 +35,7 @@ export const requestReturnRequest = {
     }) satisfies z.ZodType<RequestReturnRequest>,
 };
 
-// PATCH /api/seller/orders/:id/returns/:returnId and /api/admin/orders/:id/returns/:returnId
+// PATCH /api/v1/seller/orders/:id/returns/:returnId and /api/v1/admin/orders/:id/returns/:returnId
 export const answerReturnRequest = {
   params: returnParams,
   body: z
@@ -52,7 +52,7 @@ export const answerReturnRequest = {
     }) satisfies z.ZodType<AnswerReturnRequest>,
 };
 
-// PATCH /api/admin/orders/:id/returns/:returnId/refund
+// PATCH /api/v1/admin/orders/:id/returns/:returnId/refund
 export const updateReturnRefundRequest = {
   params: returnParams,
   body: z.strictObject({
@@ -61,7 +61,7 @@ export const updateReturnRefundRequest = {
   }) satisfies z.ZodType<UpdateReturnRefundRequest>,
 };
 
-// GET /api/admin/returns
+// GET /api/v1/admin/returns
 export const listReturnsRequest = {
   query: z.object({ status: choice('status', ['all', ...RETURN_STATUSES], 'all'), ...paging(20) }),
 };

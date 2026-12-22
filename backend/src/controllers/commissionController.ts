@@ -17,12 +17,12 @@ const settings = async () => {
   return { platformRate: rate, updatedAt, sellersWithOwnRate: own };
 };
 
-// GET /api/admin/commission
+// GET /api/v1/admin/commission
 export const getCommission = async (_req: Request, res: Reply<CommissionSettingsResponse>) => {
   res.json({ success: true, commission: await settings() });
 };
 
-// PUT /api/admin/commission   { platformRate }
+// PUT /api/v1/admin/commission   { platformRate }
 export const updateCommission = async (req: Request, res: Reply<CommissionSettingsResponse>) => {
   const { platformRate } = validated(req, updateCommissionRequest).body;
   const before = (await platformCommission()).rate;
@@ -42,7 +42,7 @@ export const updateCommission = async (req: Request, res: Reply<CommissionSettin
   res.json({ success: true, commission: await settings() });
 };
 
-// PATCH /api/admin/sellers/:id/commission   { rate: number | null }
+// PATCH /api/v1/admin/sellers/:id/commission   { rate: number | null }
 export const updateSellerCommission = async (req: Request, res: Reply<SellerCommissionResponse>) => {
   const { params, body } = validated(req, updateSellerCommissionRequest);
   const before = (await User.findOne({ _id: params.id, role: 'seller' }).select('seller.shopName seller.commissionRate').lean()) as {

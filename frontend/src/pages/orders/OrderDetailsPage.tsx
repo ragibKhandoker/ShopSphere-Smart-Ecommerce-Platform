@@ -42,7 +42,7 @@ import {
 const REFRESH_MS = 30_000;
 
 // /my-orders/:id: one order with its tracking timeline, items, address and payment.
-// Data comes from GET /api/orders/:id, which only returns the signed-in customer's own orders.
+// Data comes from GET /api/v1/orders/:id, which only returns the signed-in customer's own orders.
 export default function OrderDetailsPage() {
   const { id = '' } = useParams();
   const location = useLocation();

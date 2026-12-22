@@ -19,12 +19,12 @@ const ticket = z
 
 // The first problem decides the reply: a mistyped code is told as such, even on a stale page.
 
-// POST /api/auth/verify-otp
+// POST /api/v1/auth/verify-otp
 export const verifyOtpRequest = {
   body: z.strictObject({ otp: emailCode, ticket, email }) satisfies z.ZodType<VerifyEmailRequest>,
 };
 
-// POST /api/auth/resend-otp
+// POST /api/v1/auth/resend-otp
 export const resendOtpRequest = {
   body: z.strictObject({ ticket, email }) satisfies z.ZodType<ResendCodeRequest>,
 };

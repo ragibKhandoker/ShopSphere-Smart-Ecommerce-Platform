@@ -1,4 +1,4 @@
-// /api/products, and the admin's lists under /api/admin/products
+// /api/v1/products, and the admin's lists under /api/v1/admin/products
 import type { ProductBrand } from './brand.ts';
 import type { ProductCampaign } from './campaign.ts';
 import type { Breadcrumb } from './category.ts';

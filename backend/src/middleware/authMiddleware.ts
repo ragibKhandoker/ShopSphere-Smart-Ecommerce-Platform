@@ -66,7 +66,7 @@ export const authenticateAccessToken = async (token: string | undefined): Promis
   };
 };
 
-/** The path without its query string or ids: "/api/orders/:id". Enough to see what was tried. */
+/** The path without its query string or ids: "/api/v1/orders/:id". Enough to see what was tried. */
 const routeOf = (req: Request) =>
   (req.originalUrl || req.url).split('?')[0].replace(/[0-9a-f]{24}/gi, ':id').slice(0, 120);
 
@@ -127,9 +127,13 @@ export const optionalAuth = async (req: Request, res: Response, next: NextFuncti
   next();
 };
 
-// Use after authMiddleware to restrict a route to certain roles, e.g. authorize('admin').
-export const authorize =
-  (...roles: UserRole[]) =>
+// Use after authMiddleware to restrict a route to certain roles, e.g. authorize('admin'). The check carries its
+// `roles`, so the endpoint list (scripts/apiRoutes.ts, docs/API_ENDPOINTS.md) can say who may call each route.
+export const authorize = (...roles: UserRole[]) =>
+  Object.assign(roleCheck(roles), { roles });
+
+const roleCheck =
+  (roles: UserRole[]) =>
   (req: Request, res: Response, next: NextFunction) => {
     const { user } = req as AuthedRequest;
     if (!user || !roles.includes(user.role)) {

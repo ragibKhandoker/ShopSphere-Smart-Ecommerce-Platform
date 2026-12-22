@@ -1,4 +1,4 @@
-// /api/brands and /api/admin/brands
+// /api/v1/brands and /api/v1/admin/brands
 import type { ApiOk, FilterOptions, IsoDate, PageOptions, PaginatedResponse } from './common.ts';
 import type { ProductFacets, ProductList } from './product.ts';
 

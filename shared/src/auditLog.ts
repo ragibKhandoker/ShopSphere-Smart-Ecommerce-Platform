@@ -101,7 +101,7 @@ export interface AuditLogEntry {
   createdAt: IsoDate;
 }
 
-/** GET /api/audit-logs, /security-events and /user/:userId */
+/** GET /api/v1/audit-logs, /security-events and /user/:userId */
 export interface AuditLogQuery {
   /** Part of the user's name or email. */
   search?: string;
@@ -137,7 +137,7 @@ export type UserAuditLogsResponse = PaginatedResponse<'logs', AuditLogEntry> & {
 
 // ---------- The signed-in user's own activity ----------
 
-/** GET /api/audit-logs/my-activity. Without other users, metadata or user agents. */
+/** GET /api/v1/audit-logs/my-activity. Without other users, metadata or user agents. */
 export interface MyActivityEntry {
   id: string;
   action: AuditAction;

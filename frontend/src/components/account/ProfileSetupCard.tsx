@@ -18,7 +18,7 @@ interface ProfileSetupCardProps {
 }
 
 // "Complete your profile" on the account overview: how far along the profile is, what is missing, and a dialog for
-// each missing part. The numbers come from GET /api/users/profile/completion.
+// each missing part. The numbers come from GET /api/v1/users/profile/completion.
 //
 // For a new customer it is the welcome card of the onboarding (docs/ONBOARDING.md), with the site tour, until the
 // profile and the tour are done or the card is put away. Accounts from before keep the plain card.

@@ -6,7 +6,7 @@ import { liveProduct } from '../services/productListing.ts';
 import { productPageRequest } from '../validators/productValidator.ts';
 import { missingProductPage, productLinkPreviewPage } from '../views/pages/productLinkPreview.ts';
 
-// GET /api/products/:id/link-preview
+// GET /api/v1/products/:id/link-preview
 // The product as a small HTML page with Open Graph tags. Facebook, WhatsApp, X, Telegram… don't run the React app,
 // so the website hands them this page for /product/:id (frontend/vercel.json). The same products as GET /products/:id.
 export const getProductLinkPreview = async (req: Request, res: Response) => {

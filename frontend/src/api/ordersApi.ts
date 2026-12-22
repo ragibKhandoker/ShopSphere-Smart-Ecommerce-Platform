@@ -1,4 +1,4 @@
-// Order calls (/api/orders). All protected: `request` sends the access token.
+// Order calls (/api/v1/orders). All protected: `request` sends the access token.
 import type {
   AdminOrderListResponse,
   AdminOrderQuery,

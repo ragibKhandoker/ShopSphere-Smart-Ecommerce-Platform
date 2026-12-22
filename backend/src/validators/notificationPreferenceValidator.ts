@@ -12,7 +12,7 @@ const channels = (category: string) => {
 
 const categories = Object.fromEntries(PREFERENCE_KEYS.map((c) => [c, channels(c)])) as Record<NotificationPreferenceCategory, ReturnType<typeof channels>>;
 
-// PATCH /api/notifications/preferences   Only known categories and channels, and only real booleans.
+// PATCH /api/v1/notifications/preferences   Only known categories and channels, and only real booleans.
 export const updatePreferencesRequest = {
   body: z
     .strictObject(categories)

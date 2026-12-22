@@ -74,32 +74,32 @@ const exportSection = (scopeOf: (req: Request) => Scope, prefix: string) => asyn
 
 // ---------- Sellers: their own shop ----------
 
-// GET /api/seller/analytics/product-discovery-overview?range=&from=&to=
+// GET /api/v1/seller/analytics/product-discovery-overview?range=&from=&to=
 export const getDiscoveryOverview = overview(me);
-// GET /api/seller/analytics/failed-searches?range=&sort=frequent|recent|growth&category=&q=&device=&page=&limit=
+// GET /api/v1/seller/analytics/failed-searches?range=&sort=frequent|recent|growth&category=&q=&device=&page=&limit=
 // Only searches related to the shop's categories or brands.
 export const getFailedSearches = failedSearches(me);
-// GET /api/seller/analytics/product-views?range=&sort=views|least|unique|growth|conversion|wishlist&product=&category=&device=&source=&page=&limit=
+// GET /api/v1/seller/analytics/product-views?range=&sort=views|least|unique|growth|conversion|wishlist&product=&category=&device=&source=&page=&limit=
 export const getProductViews = productViews(me);
-// GET /api/seller/analytics/wishlists?range=&sort=active|least|growth|additions|sales|stock&product=&category=&page=&limit=
+// GET /api/v1/seller/analytics/wishlists?range=&sort=active|least|growth|additions|sales|stock&product=&category=&page=&limit=
 export const getWishlistAnalytics = wishlists(me);
-// GET /api/seller/analytics/product-discovery-export?section=failed-searches|product-views|wishlists&... (CSV)
+// GET /api/v1/seller/analytics/product-discovery-export?section=failed-searches|product-views|wishlists&... (CSV)
 export const exportDiscovery = exportSection(me, '');
 
 // ---------- Admins: the whole platform ----------
 
-// GET /api/admin/analytics/product-overview?range=&from=&to=
+// GET /api/v1/admin/analytics/product-overview?range=&from=&to=
 export const getPlatformProductOverview = overview(platform);
-// GET /api/admin/analytics/failed-searches?range=&sort=&category=&q=&device=&page=&limit=
+// GET /api/v1/admin/analytics/failed-searches?range=&sort=&category=&q=&device=&page=&limit=
 export const getPlatformFailedSearches = failedSearches(platform);
-// GET /api/admin/analytics/most-viewed?range=&sort=&product=&category=&device=&source=&page=&limit=
+// GET /api/v1/admin/analytics/most-viewed?range=&sort=&product=&category=&device=&source=&page=&limit=
 export const getPlatformProductViews = productViews(platform);
-// GET /api/admin/analytics/most-wishlisted?range=&sort=&product=&category=&page=&limit=
+// GET /api/v1/admin/analytics/most-wishlisted?range=&sort=&product=&category=&page=&limit=
 export const getPlatformWishlists = wishlists(platform);
-// GET /api/admin/analytics/product-export?section=failed-searches|product-views|wishlists&... (CSV)
+// GET /api/v1/admin/analytics/product-export?section=failed-searches|product-views|wishlists&... (CSV)
 export const exportPlatformProducts = exportSection(platform, 'platform-');
 
-// GET /api/admin/analytics/failed-searches/export?range=&sort=&category=&q=&device= (CSV), kept for existing links.
+// GET /api/v1/admin/analytics/failed-searches/export?range=&sort=&category=&q=&device= (CSV), kept for existing links.
 export const exportPlatformFailedSearches = async (req: Request, res: Response) => {
   const { range, from, to, page: _page, limit: _limit, ...f } = validated(req, failedSearchesRequest).query;
   const w = await discoveryWindow(range, { from, to });

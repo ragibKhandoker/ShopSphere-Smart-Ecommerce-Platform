@@ -247,7 +247,7 @@ const recentOrders = async () => {
   }));
 };
 
-// GET /api/admin/dashboard/stats?range=7d|30d|90d|year   (admin only)
+// GET /api/v1/admin/dashboard/stats?range=7d|30d|90d|year   (admin only)
 export const getDashboardStats = async (req: Request, res: Reply<DashboardStatsResponse>) => {
   const { range } = validated(req, dashboardStatsRequest).query;
 

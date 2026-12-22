@@ -1,5 +1,5 @@
-// Admin Messages (docs/ADMIN_MESSAGES.md): admins write and send them under /api/admin/messages (the server checks
-// the role on every call); a recipient opens their own copy under /api/messages/:id.
+// Admin Messages (docs/ADMIN_MESSAGES.md): admins write and send them under /api/v1/admin/messages (the server checks
+// the role on every call); a recipient opens their own copy under /api/v1/messages/:id.
 import type {
   AdminMessageActionResponse,
   AdminMessageListResponse,

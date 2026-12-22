@@ -76,14 +76,14 @@ const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KH
 const fcmToken = (n = crypto.randomBytes(8).toString('hex')) => `fcm_${n}:APA91b${'x'.repeat(120)}`;
 
 const signIn = async (who: Who) => {
-  const res = await request(app).post('/api/auth/login').set('User-Agent', CHROME).send({ email: `${who}@example.com`, password: PASSWORD });
+  const res = await request(app).post('/api/v1/auth/login').set('User-Agent', CHROME).send({ email: `${who}@example.com`, password: PASSWORD });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   return res.body.data.accessToken as string;
 };
 
 type Method = 'get' | 'post' | 'delete';
 const call = (method: Method, url: string, who?: Who | string, body?: object) => {
-  const req = request(app)[method](`/api/notifications${url}`).set('User-Agent', CHROME);
+  const req = request(app)[method](`/api/v1/notifications${url}`).set('User-Agent', CHROME);
   if (who) req.set('Authorization', `Bearer ${who in tokens ? tokens[who as Who] : who}`);
   return body ? req.send(body) : req;
 };
@@ -278,7 +278,7 @@ describe('sending', () => {
 
   it('pushes nothing that the account switched off', async () => {
     await register('rahim');
-    await request(app).patch('/api/notifications/preferences').set('Authorization', `Bearer ${tokens.rahim}`).send({ orderUpdates: { inApp: false } });
+    await request(app).patch('/api/v1/notifications/preferences').set('Authorization', `Bearer ${tokens.rahim}`).send({ orderUpdates: { inApp: false } });
     await notify(ids.rahim, 'order:1:shipped', notice());
     await flush();
     assert.equal(sent.length, 0);
@@ -332,7 +332,7 @@ describe('sending', () => {
 
   it('sends nothing to a device whose session was signed out', async () => {
     const { token } = await register('rahim');
-    const res = await request(app).post('/api/auth/logout-all').set('Authorization', `Bearer ${tokens.rahim}`);
+    const res = await request(app).post('/api/v1/auth/logout-all').set('Authorization', `Bearer ${tokens.rahim}`);
     assert.ok(res.status < 300, JSON.stringify(res.body));
     await notify(ids.rahim, 'order:1:shipped', notice());
     await flush();

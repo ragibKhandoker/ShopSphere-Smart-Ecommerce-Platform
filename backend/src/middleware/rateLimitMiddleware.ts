@@ -48,28 +48,28 @@ const limiter = (
     },
   });
 
-/** POST /api/auth/register: 10 sign-up attempts per IP per 15 minutes. */
+/** POST /api/v1/auth/register: 10 sign-up attempts per IP per 15 minutes. */
 export const registerLimiter = limiter(
   'REGISTER_RATE_LIMIT',
   10,
   'Too many sign-up attempts from this network. Please wait 15 minutes and try again.',
 );
 
-/** POST /api/auth/verify-otp: 30 code checks per IP per 15 minutes. */
+/** POST /api/v1/auth/verify-otp: 30 code checks per IP per 15 minutes. */
 export const verifyOtpLimiter = limiter(
   'OTP_VERIFY_RATE_LIMIT',
   30,
   'Too many verification attempts from this network. Please wait a few minutes and try again.',
 );
 
-/** POST /api/auth/resend-otp: 10 resends per IP per 15 minutes. */
+/** POST /api/v1/auth/resend-otp: 10 resends per IP per 15 minutes. */
 export const resendOtpLimiter = limiter(
   'OTP_RESEND_RATE_LIMIT',
   10,
   'Too many code requests from this network. Please wait a few minutes and try again.',
 );
 
-/** POST /api/auth/login: 5 failed sign-ins per IP per 15 minutes (successful ones don't count). */
+/** POST /api/v1/auth/login: 5 failed sign-ins per IP per 15 minutes (successful ones don't count). */
 export const loginLimiter = limiter(
   'LOGIN_RATE_LIMIT',
   5,
@@ -80,7 +80,7 @@ export const loginLimiter = limiter(
 const guessKey = (req: Request, email: string) => `${ipKeyGenerator(req.ip ?? '')}|${email}`;
 
 /**
- * POST /api/auth/login: 15 wrong passwords per IP for one email per 24 hours. services/signInLock.ts pauses
+ * POST /api/v1/auth/login: 15 wrong passwords per IP for one email per 24 hours. services/signInLock.ts pauses
  * an account whoever is guessing; this keeps one attacker from pausing it again and again, as their tries
  * stop reaching it. Goes after validateRequest(loginRequest). The controller says what was a wrong password:
  * tries refused during a pause don't count.
@@ -100,14 +100,14 @@ export const accountGuessLimiter = limiter(
 /** After a password reset from this IP. */
 export const forgetGuesses = (req: Request, email: string) => accountGuessLimiter.resetKey(guessKey(req, email));
 
-/** POST /api/auth/two-factor/verify and /enable/verify: 30 code checks per IP per 15 minutes. */
+/** POST /api/v1/auth/two-factor/verify and /enable/verify: 30 code checks per IP per 15 minutes. */
 export const twoFactorVerifyLimiter = limiter(
   'TWO_FACTOR_VERIFY_RATE_LIMIT',
   30,
   'Too many verification attempts from this network. Please wait a few minutes and try again.',
 );
 
-/** POST /api/auth/two-factor/resend: 10 resends per IP per 15 minutes. */
+/** POST /api/v1/auth/two-factor/resend: 10 resends per IP per 15 minutes. */
 export const twoFactorResendLimiter = limiter(
   'TWO_FACTOR_RESEND_RATE_LIMIT',
   10,
@@ -115,7 +115,7 @@ export const twoFactorResendLimiter = limiter(
 );
 
 /**
- * PATCH /api/auth/two-factor/enable and /disable: 10 per account per 15 minutes, whatever the network,
+ * PATCH /api/v1/auth/two-factor/enable and /disable: 10 per account per 15 minutes, whatever the network,
  * so a stolen session can't be used to guess the password. Goes after authMiddleware.
  */
 export const twoFactorSettingsLimiter = limiter(
@@ -125,68 +125,68 @@ export const twoFactorSettingsLimiter = limiter(
   { keyGenerator: (req) => (req as Request & { user: { id: string } }).user.id },
 );
 
-/** /api/auth/sessions and /api/auth/devices: 100 per account per 15 minutes. Goes after authMiddleware. */
+/** /api/v1/auth/sessions and /api/v1/auth/devices: 100 per account per 15 minutes. Goes after authMiddleware. */
 export const deviceLimiter = limiter('DEVICE_RATE_LIMIT', 100, 'Too many requests. Please wait a few minutes and try again.', {
   keyGenerator: (req) => (req as Request & { user: { id: string } }).user.id,
 });
 
-/** POST /api/auth/refresh: 60 per IP per 15 minutes (a tab refreshes about every 15 minutes). */
+/** POST /api/v1/auth/refresh: 60 per IP per 15 minutes (a tab refreshes about every 15 minutes). */
 export const refreshLimiter = limiter(
   'REFRESH_RATE_LIMIT',
   60,
   'Too many session refreshes from this network. Please wait a few minutes and try again.',
 );
 
-/** POST /api/auth/forgot-password: 10 code requests per IP per 15 minutes. */
+/** POST /api/v1/auth/forgot-password: 10 code requests per IP per 15 minutes. */
 export const forgotPasswordLimiter = limiter(
   'FORGOT_PASSWORD_RATE_LIMIT',
   10,
   'Too many password reset requests from this network. Please wait 15 minutes and try again.',
 );
 
-/** POST /api/auth/verify-reset-code: 30 code checks per IP per 15 minutes. */
+/** POST /api/v1/auth/verify-reset-code: 30 code checks per IP per 15 minutes. */
 export const verifyResetCodeLimiter = limiter(
   'RESET_VERIFY_RATE_LIMIT',
   30,
   'Too many verification attempts from this network. Please wait a few minutes and try again.',
 );
 
-/** POST /api/auth/reset-password: 10 per IP per 15 minutes. */
+/** POST /api/v1/auth/reset-password: 10 per IP per 15 minutes. */
 export const resetPasswordLimiter = limiter(
   'RESET_PASSWORD_RATE_LIMIT',
   10,
   'Too many password reset attempts from this network. Please wait a few minutes and try again.',
 );
 
-/** POST / PUT / PATCH / DELETE /api/categories: 120 category changes per IP per 15 minutes. */
+/** POST / PUT / PATCH / DELETE /api/v1/categories: 120 category changes per IP per 15 minutes. */
 export const categoryWriteLimiter = limiter(
   'CATEGORY_WRITE_RATE_LIMIT',
   120,
   'Too many category changes from this network. Please wait a few minutes and try again.',
 );
 
-/** POST / PUT / PATCH / DELETE /api/brands: 120 brand changes per IP per 15 minutes. */
+/** POST / PUT / PATCH / DELETE /api/v1/brands: 120 brand changes per IP per 15 minutes. */
 export const brandWriteLimiter = limiter(
   'BRAND_WRITE_RATE_LIMIT',
   120,
   'Too many brand changes from this network. Please wait a few minutes and try again.',
 );
 
-/** POST / PUT / DELETE /api/products: 120 product changes per IP per 15 minutes. */
+/** POST / PUT / DELETE /api/v1/products: 120 product changes per IP per 15 minutes. */
 export const productWriteLimiter = limiter(
   'PRODUCT_WRITE_RATE_LIMIT',
   120,
   'Too many product changes from this network. Please wait a few minutes and try again.',
 );
 
-/** POST /api/coupons/validate: 120 per IP per 15 minutes (the checkout asks again when the cart changes). */
+/** POST /api/v1/coupons/validate: 120 per IP per 15 minutes (the checkout asks again when the cart changes). */
 export const couponCheckLimiter = limiter(
   'COUPON_CHECK_RATE_LIMIT',
   120,
   'Too many coupon attempts from this network. Please wait a few minutes and try again.',
 );
 
-/** POST / DELETE /api/wishlist: 300 wishlist changes per IP per 15 minutes. */
+/** POST / DELETE /api/v1/wishlist: 300 wishlist changes per IP per 15 minutes. */
 export const wishlistWriteLimiter = limiter(
   'WISHLIST_WRITE_RATE_LIMIT',
   300,
@@ -194,7 +194,7 @@ export const wishlistWriteLimiter = limiter(
 );
 
 /**
- * POST /api/stock-notifications/subscribe: 30 per account, or per IP for guests, per 15 minutes. Goes after
+ * POST /api/v1/stock-notifications/subscribe: 30 per account, or per IP for guests, per 15 minutes. Goes after
  * optionalAuth.
  */
 export const stockSubscribeLimiter = limiter(
@@ -204,14 +204,14 @@ export const stockSubscribeLimiter = limiter(
   { keyGenerator: (req) => (req as Request & { user?: { id: string } }).user?.id ?? ipKeyGenerator(req.ip ?? '') },
 );
 
-/** POST /api/search/events: 100 searches of guests per IP per 15 minutes. */
+/** POST /api/v1/search/events: 100 searches of guests per IP per 15 minutes. */
 export const searchEventLimiter = limiter(
   'SEARCH_EVENT_RATE_LIMIT',
   100,
   'Too many searches from this network. Please wait a few minutes and try again.',
 );
 
-/** POST /api/search/results: 200 search results per IP per 15 minutes. Each search counts once a day anyway. */
+/** POST /api/v1/search/results: 200 search results per IP per 15 minutes. Each search counts once a day anyway. */
 export const searchResultLimiter = limiter(
   'SEARCH_RESULT_RATE_LIMIT',
   200,
@@ -221,7 +221,7 @@ export const searchResultLimiter = limiter(
 const byAccount = { keyGenerator: (req: Request) => (req as Request & { user: { id: string } }).user.id };
 
 /**
- * POST /api/referrals/invite: 30 requests per account per hour, whatever the answer. How many invitations may be
+ * POST /api/v1/referrals/invite: 30 requests per account per hour, whatever the answer. How many invitations may be
  * sent a day is a setting (services/referralQuota.ts). Goes after authMiddleware.
  */
 export const referralInviteLimiter = limiter(
@@ -231,21 +231,21 @@ export const referralInviteLimiter = limiter(
   { ...byAccount, windowMs: 60 * 60_000 },
 );
 
-/** GET /api/referrals/validate/:code: 60 per IP per 15 minutes, so codes can't be guessed. */
+/** GET /api/v1/referrals/validate/:code: 60 per IP per 15 minutes, so codes can't be guessed. */
 export const referralCheckLimiter = limiter(
   'REFERRAL_CHECK_RATE_LIMIT',
   60,
   'Too many requests from this network. Please wait a few minutes and try again.',
 );
 
-/** POST /api/stores/:slug/view: 120 visits per IP per 15 minutes, to all stores together. */
+/** POST /api/v1/stores/:slug/view: 120 visits per IP per 15 minutes, to all stores together. */
 export const storeViewLimiter = limiter(
   'STORE_VIEW_RATE_LIMIT',
   120,
   'Too many requests from this network. Please wait a few minutes and try again.',
 );
 
-/** /api/stores/:slug/follow: 200 per account per 15 minutes. Goes after authMiddleware. */
+/** /api/v1/stores/:slug/follow: 200 per account per 15 minutes. Goes after authMiddleware. */
 export const followLimiter = limiter(
   'STORE_FOLLOW_RATE_LIMIT',
   200,
@@ -253,7 +253,7 @@ export const followLimiter = limiter(
   byAccount,
 );
 
-/** PUT / DELETE /api/reviews: 60 per account per 15 minutes. Goes after authMiddleware. */
+/** PUT / DELETE /api/v1/reviews: 60 per account per 15 minutes. Goes after authMiddleware. */
 export const reviewWriteLimiter = limiter(
   'REVIEW_WRITE_RATE_LIMIT',
   60,
@@ -261,7 +261,7 @@ export const reviewWriteLimiter = limiter(
   byAccount,
 );
 
-/** Changing /api/seller/shop and its photos: 60 per account per 15 minutes. Goes after authMiddleware. */
+/** Changing /api/v1/seller/shop and its photos: 60 per account per 15 minutes. Goes after authMiddleware. */
 export const shopWriteLimiter = limiter(
   'SHOP_WRITE_RATE_LIMIT',
   60,
@@ -269,7 +269,7 @@ export const shopWriteLimiter = limiter(
   byAccount,
 );
 
-/** PATCH /api/seller/products/:id/low-stock-threshold: 100 per account per 15 minutes. Goes after authMiddleware. */
+/** PATCH /api/v1/seller/products/:id/low-stock-threshold: 100 per account per 15 minutes. Goes after authMiddleware. */
 export const stockThresholdLimiter = limiter(
   'STOCK_THRESHOLD_RATE_LIMIT',
   100,
@@ -277,7 +277,7 @@ export const stockThresholdLimiter = limiter(
   byAccount,
 );
 
-/** POST /api/orders: 60 per account per 15 minutes. Goes after authMiddleware. */
+/** POST /api/v1/orders: 60 per account per 15 minutes. Goes after authMiddleware. */
 export const orderPlaceLimiter = limiter(
   'ORDER_PLACE_RATE_LIMIT',
   60,
@@ -293,7 +293,7 @@ export const orderCancelLimiter = limiter(
   byAccount,
 );
 
-/** Changing /api/seller/orders: 300 per account per 15 minutes. Goes after authMiddleware. */
+/** Changing /api/v1/seller/orders: 300 per account per 15 minutes. Goes after authMiddleware. */
 export const sellerOrderLimiter = limiter(
   'SELLER_ORDER_RATE_LIMIT',
   300,
@@ -301,7 +301,7 @@ export const sellerOrderLimiter = limiter(
   byAccount,
 );
 
-/** /api/seller/analytics: 300 reads per account per 15 minutes (a page load is about 10). Goes after authMiddleware. */
+/** /api/v1/seller/analytics: 300 reads per account per 15 minutes (a page load is about 10). Goes after authMiddleware. */
 export const sellerAnalyticsLimiter = limiter(
   'SELLER_ANALYTICS_RATE_LIMIT',
   300,
@@ -309,10 +309,10 @@ export const sellerAnalyticsLimiter = limiter(
   byAccount,
 );
 
-/** /api/seller/analytics/export: 30 CSV downloads per account per 15 minutes. */
+/** /api/v1/seller/analytics/export: 30 CSV downloads per account per 15 minutes. */
 export const analyticsExportLimiter = limiter('ANALYTICS_EXPORT_RATE_LIMIT', 30, 'Too many downloads in a short time. Please wait a few minutes and try again.', byAccount);
 
-/** /api/search/recent: 300 per account per 15 minutes. Goes after authMiddleware. */
+/** /api/v1/search/recent: 300 per account per 15 minutes. Goes after authMiddleware. */
 export const recentSearchLimiter = limiter(
   'RECENT_SEARCH_RATE_LIMIT',
   300,
@@ -320,7 +320,7 @@ export const recentSearchLimiter = limiter(
   { keyGenerator: (req) => (req as Request & { user: { id: string } }).user.id },
 );
 
-/** Changing /api/notifications: 600 per account per 15 minutes. Goes after authMiddleware. */
+/** Changing /api/v1/notifications: 600 per account per 15 minutes. Goes after authMiddleware. */
 export const notificationWriteLimiter = limiter(
   'NOTIFICATION_WRITE_RATE_LIMIT',
   600,
@@ -329,7 +329,7 @@ export const notificationWriteLimiter = limiter(
 );
 
 /**
- * Push notification devices (POST/DELETE /api/notifications/push/devices): 30 per account per 15 minutes. A browser
+ * Push notification devices (POST/DELETE /api/v1/notifications/push/devices): 30 per account per 15 minutes. A browser
  * registers once per sign-in and again when its token is renewed, so this only stops a script filling the table.
  */
 export const pushDeviceLimiter = limiter(
@@ -339,7 +339,7 @@ export const pushDeviceLimiter = limiter(
   byAccount,
 );
 
-/** POST /api/notifications/push/test: 5 per account per 15 minutes. */
+/** POST /api/v1/notifications/push/test: 5 per account per 15 minutes. */
 export const pushTestLimiter = limiter('PUSH_TEST_RATE_LIMIT', 5, 'Too many test notifications. Please wait a few minutes and try again.', byAccount);
 
 /**
@@ -359,10 +359,10 @@ export const messageWriteLimiter = limiter('MESSAGE_WRITE_RATE_LIMIT', 120, 'Too
 /** Counting recipients and searching accounts while writing a message: 300 per admin per 15 minutes. */
 export const messageReadLimiter = limiter('MESSAGE_PREVIEW_RATE_LIMIT', 300, 'Too many recipient lookups in a short time. Please wait a few minutes.', byAccount);
 
-/** POST /api/admin/email-logs/:id/retry: 60 per admin per 15 minutes. Each email is sent again once anyway. */
+/** POST /api/v1/admin/email-logs/:id/retry: 60 per admin per 15 minutes. Each email is sent again once anyway. */
 export const emailRetryLimiter = limiter('EMAIL_RETRY_RATE_LIMIT', 60, 'Too many emails sent again in a short time. Please wait a few minutes.', byAccount);
 
-/** Writing to /api/chat: 600 per account per 15 minutes. Messages also have a per-minute limit (services/chat.ts). */
+/** Writing to /api/v1/chat: 600 per account per 15 minutes. Messages also have a per-minute limit (services/chat.ts). */
 export const chatWriteLimiter = limiter('CHAT_WRITE_RATE_LIMIT', 600, 'Too many messages in a short time. Please wait a few minutes.', byAccount);
 
 /** Blocking and unblocking accounts: 120 per admin per 15 minutes. */
@@ -370,8 +370,11 @@ export const userStatusLimiter = limiter('USER_STATUS_RATE_LIMIT', 120, 'Too man
 
 // ---------- The whole API ----------
 
-/** Pictures, the health check and CORS preflights don't count: a product grid alone loads dozens of photos. */
-const NOT_COUNTED = /^\/(health$|uploads\/|users\/[^/]+\/photo$)/;
+/**
+ * Pictures, the health check and CORS preflights don't count: a product grid alone loads dozens of photos.
+ * The path is the one under /api, with or without the version: "/v1/health", "/uploads/products/<file>".
+ */
+const NOT_COUNTED = /^\/(v\d+\/)?(health$|uploads\/|users\/[^/]+\/photo$)/;
 
 /**
  * Every /api request: RATE_LIMIT_MAX_REQUESTS (default 600) per IP per RATE_LIMIT_WINDOW_MS (default 15 minutes).
@@ -385,7 +388,7 @@ export const generalApiLimiter = limiter('RATE_LIMIT_MAX_REQUESTS', 600, 'Too ma
 
 // ---------- More sensitive endpoints ----------
 
-/** POST /api/auth/google: 20 failed Google sign-ins per IP per 15 minutes (successful ones don't count). */
+/** POST /api/v1/auth/google: 20 failed Google sign-ins per IP per 15 minutes (successful ones don't count). */
 export const googleLoginLimiter = limiter(
   'GOOGLE_LOGIN_RATE_LIMIT',
   20,
@@ -393,7 +396,7 @@ export const googleLoginLimiter = limiter(
   { skipSuccessfulRequests: true },
 );
 
-/** PUT /api/users/change-password: 5 per account per 15 minutes, so a stolen session can't guess the password. */
+/** PUT /api/v1/users/change-password: 5 per account per 15 minutes, so a stolen session can't guess the password. */
 export const passwordChangeLimiter = limiter(
   'PASSWORD_CHANGE_RATE_LIMIT',
   5,
@@ -409,19 +412,19 @@ export const profilePhotoLimiter = limiter(
   byAccount,
 );
 
-/** POST /api/newsletter: 10 sign-ups per IP per 15 minutes. */
+/** POST /api/v1/newsletter: 10 sign-ups per IP per 15 minutes. */
 export const newsletterLimiter = limiter(
   'NEWSLETTER_RATE_LIMIT',
   10,
   'Too many newsletter sign-ups from this network. Please wait 15 minutes and try again.',
 );
 
-/** /api/consent: 60 per IP per 15 minutes. A visitor saves a decision now and then, not every second. */
+/** /api/v1/consent: 60 per IP per 15 minutes. A visitor saves a decision now and then, not every second. */
 /**
- * POST /api/security/csp-report: browsers send one report per blocked resource, so a broken page can send
+ * POST /api/v1/security/csp-report: browsers send one report per blocked resource, so a broken page can send
  * many; more than this per IP address in 15 minutes is a script, not a page.
  */
-// Product views and add-to-carts (POST /api/homepage/events): a shopper sends one per product page or cart
+// Product views and add-to-carts (POST /api/v1/homepage/events): a shopper sends one per product page or cart
 // addition; repeats are counted once anyway.
 export const productEventLimiter = limiter('PRODUCT_EVENT_RATE_LIMIT', 300, 'Too many requests.');
 
@@ -432,7 +435,7 @@ export const consentLimiter = limiter('CONSENT_RATE_LIMIT', 60, 'Too many reques
 // ---------- Account data and closing (docs/ACCOUNT_DATA.md) ----------
 
 /**
- * POST /api/account/data-export and the downloads: 30 per account per hour. How many files can be made a
+ * POST /api/v1/account/data-export and the downloads: 30 per account per hour. How many files can be made a
  * day is DATA_EXPORT_DAILY_LIMIT (services/dataExports.ts); this one stops a script fetching the file over
  * and over.
  */
@@ -444,21 +447,21 @@ export const dataExportLimiter = limiter('DATA_EXPORT_RATE_LIMIT', 30, 'Too many
 /** Asking for a closing code and closing: 10 per account per 15 minutes, so the password can't be guessed. */
 export const closureLimiter = limiter('ACCOUNT_CLOSURE_RATE_LIMIT', 10, 'Too many attempts. Please wait 15 minutes and try again.', byAccount);
 
-/** POST /api/account/closure/cancel (not signed in): 10 per IP per 15 minutes. */
+/** POST /api/v1/account/closure/cancel (not signed in): 10 per IP per 15 minutes. */
 export const restoreLimiter = limiter('ACCOUNT_RESTORE_RATE_LIMIT', 10, 'Too many attempts from this network. Please wait 15 minutes and try again.');
 
-/** POST /api/admin/account-deletions/:id/retry: 30 per admin per 15 minutes. */
+/** POST /api/v1/admin/account-deletions/:id/retry: 30 per admin per 15 minutes. */
 export const deletionRetryLimiter = limiter('DELETION_RETRY_RATE_LIMIT', 30, 'Too many retries in a short time. Please wait a few minutes.', byAccount);
 
 // ---------- Product questions and answers (docs/PRODUCT_QA.md) ----------
 
-/** POST /api/products/:productId/questions: 10 questions per account per 15 minutes. */
+/** POST /api/v1/products/:productId/questions: 10 questions per account per 15 minutes. */
 export const questionAskLimiter = limiter('QUESTION_RATE_LIMIT', 10, 'Too many questions in a short time. Please wait a few minutes and try again.', byAccount);
 
-/** POST /api/questions/:questionId/helpful: 120 votes per account per 15 minutes. */
+/** POST /api/v1/questions/:questionId/helpful: 120 votes per account per 15 minutes. */
 export const questionVoteLimiter = limiter('QUESTION_VOTE_RATE_LIMIT', 120, 'Too many votes in a short time. Please wait a few minutes.', byAccount);
 
-/** POST /api/questions/:questionId/report: 20 reports per account per 15 minutes. */
+/** POST /api/v1/questions/:questionId/report: 20 reports per account per 15 minutes. */
 export const questionReportLimiter = limiter('QUESTION_REPORT_RATE_LIMIT', 20, 'Too many reports in a short time. Please wait a few minutes.', byAccount);
 
 /** Answering and editing answers (sellers and admins): 120 per account per 15 minutes. */
@@ -469,11 +472,11 @@ export const answerLimiter = limiter('ANSWER_RATE_LIMIT', 120, 'Too many answers
 /** Creating, changing, pausing, cancelling and deleting campaigns: 120 per admin per 15 minutes. */
 export const campaignWriteLimiter = limiter('CAMPAIGN_WRITE_RATE_LIMIT', 120, 'Too many campaign changes in a short time. Please wait a few minutes.', byAccount);
 
-/** POST /api/cart/prices: 240 per IP per 15 minutes (the cart and checkout ask again when the cart changes). */
+/** POST /api/v1/cart/prices: 240 per IP per 15 minutes (the cart and checkout ask again when the cart changes). */
 export const cartPricesLimiter = limiter('CART_PRICES_RATE_LIMIT', 240, 'Too many price checks from this network. Please wait a few minutes.');
 
-/** PUT /api/cart: 600 per account per 15 minutes (sent a moment after the cart changes). Goes after authMiddleware. */
+/** PUT /api/v1/cart: 600 per account per 15 minutes (sent a moment after the cart changes). Goes after authMiddleware. */
 export const cartWriteLimiter = limiter('CART_WRITE_RATE_LIMIT', 600, 'Too many cart changes in a short time. Please wait a few minutes.', byAccount);
 
-/** PATCH /api/notifications/preferences: 120 per account per 15 minutes. Goes after authMiddleware. */
+/** PATCH /api/v1/notifications/preferences: 120 per account per 15 minutes. Goes after authMiddleware. */
 export const notificationPreferencesLimiter = limiter('NOTIFICATION_PREFERENCES_RATE_LIMIT', 120, 'Too many changes to your notification settings. Please wait a few minutes and try again.', byAccount);

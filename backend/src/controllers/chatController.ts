@@ -29,7 +29,7 @@ import {
   startConversationRequest,
 } from '../validators/chatValidator.ts';
 
-// Customer–seller chat (/api/chat, docs/CHAT.md). The same things can be done over the live connection
+// Customer–seller chat (/api/v1/chat, docs/CHAT.md). The same things can be done over the live connection
 // (sockets/chatSocket.ts); both go through services/chat.ts.
 
 const me = (req: Request) => (req as Request & { user: { id: string } }).user.id;
@@ -46,46 +46,46 @@ const answer =
     }
   };
 
-// GET /api/chat/conversations?search=&filter=&page=&limit=
+// GET /api/v1/chat/conversations?search=&filter=&page=&limit=
 export const getConversations = answer(async (req: Request, res: Reply<ConversationListResponse>) => {
   res.json({ success: true, ...(await listConversations(me(req), validated(req, listConversationsRequest).query)) });
 });
 
-// POST /api/chat/conversations   { sellerId, productId? }
+// POST /api/v1/chat/conversations   { sellerId, productId? }
 export const openConversation = answer(async (req: Request, res: Reply<StartConversationResponse>) => {
   const { conversation, created } = await startConversation(me(req), validated(req, startConversationRequest).body);
   res.status(created ? 201 : 200).json({ success: true, conversation, created });
 });
 
-// GET /api/chat/conversations/:id
+// GET /api/v1/chat/conversations/:id
 export const getConversationById = answer(async (req: Request, res: Reply<ConversationResponse>) => {
   res.json({ success: true, conversation: await getConversation(me(req), validated(req, conversationRequest).params.id) });
 });
 
-// GET /api/chat/conversations/:id/messages?before=&limit=
+// GET /api/v1/chat/conversations/:id/messages?before=&limit=
 export const getMessages = answer(async (req: Request, res: Reply<MessageListResponse>) => {
   const { params, query } = validated(req, listMessagesRequest);
   res.json({ success: true, ...(await listMessages(me(req), params.id, query)) });
 });
 
-// POST /api/chat/conversations/:id/messages   { content, clientId?, productId? }
+// POST /api/v1/chat/conversations/:id/messages   { content, clientId?, productId? }
 export const postMessage = answer(async (req: Request, res: Reply<SendMessageResponse>) => {
   const { params, body } = validated(req, sendMessageRequest);
   const { message, conversation, repeated } = await sendMessage(me(req), params.id, body);
   res.status(repeated ? 200 : 201).json({ success: true, message, conversation });
 });
 
-// PATCH /api/chat/conversations/:id/read
+// PATCH /api/v1/chat/conversations/:id/read
 export const readConversation = answer(async (req: Request, res: Reply<ReadConversationResponse>) => {
   res.json({ success: true, ...(await markConversationRead(me(req), validated(req, conversationRequest).params.id)) });
 });
 
-// PATCH /api/chat/conversations/:id/close
+// PATCH /api/v1/chat/conversations/:id/close
 export const endConversation = answer(async (req: Request, res: Reply<ConversationResponse>) => {
   res.json({ success: true, conversation: await closeConversation(me(req), validated(req, conversationRequest).params.id) });
 });
 
-// GET /api/chat/unread-count
+// GET /api/v1/chat/unread-count
 export const getChatUnreadCount = answer(async (req: Request, res: Reply<ChatUnreadCountResponse>) => {
   res.json({ success: true, unread: await unreadCount(me(req)) });
 });

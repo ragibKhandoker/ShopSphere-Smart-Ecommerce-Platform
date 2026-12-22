@@ -79,7 +79,7 @@ const createUser = (email = 'shopper@example.com', extra: Record<string, unknown
   User.create({ name: 'Test Shopper', email, password: PASSWORD, isEmailVerified: true, ...extra });
 
 const login = async (email = 'shopper@example.com', { remember, userAgent }: { remember?: boolean; userAgent?: string } = {}) => {
-  const req = request(app).post('/api/auth/login');
+  const req = request(app).post('/api/v1/auth/login');
   if (userAgent) req.set('User-Agent', userAgent);
   const res = await req.send({ email, password: PASSWORD, ...(remember !== undefined && { remember }) });
   assert.equal(res.status, 200, JSON.stringify(res.body));
@@ -87,12 +87,12 @@ const login = async (email = 'shopper@example.com', { remember, userAgent }: { r
 };
 
 const refresh = (cookie?: string, headers: Record<string, string> = XHR) => {
-  const req = request(app).post('/api/auth/refresh').set(headers);
+  const req = request(app).post('/api/v1/auth/refresh').set(headers);
   if (cookie) req.set('Cookie', cookie);
   return req.send();
 };
 
-const me = (accessToken: string) => request(app).get('/api/auth/me').set('Authorization', `Bearer ${accessToken}`);
+const me = (accessToken: string) => request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${accessToken}`);
 
 /** Runs `fn` with some environment variables changed, then puts them back. */
 const withEnv = async (vars: Record<string, string | undefined>, fn: () => Promise<void>) => {
@@ -141,13 +141,13 @@ describe('registration', () => {
   };
 
   it('1. creates the account after the emailed code and starts a session', async () => {
-    const reg = await request(app).post('/api/auth/register').send(form);
+    const reg = await request(app).post('/api/v1/auth/register').send(form);
     assert.equal(reg.status, 202, JSON.stringify(reg.body));
     const otp = /\b(\d{6})\b/.exec(outbox.at(-1)!.subject)?.[1];
     assert.ok(otp, 'a 6-digit code was emailed');
 
     const res = await request(app)
-      .post('/api/auth/verify-otp')
+      .post('/api/v1/auth/verify-otp')
       .send({ email: form.email, ticket: reg.body.verification.ticket, otp });
     assert.equal(res.status, 201, JSON.stringify(res.body));
     assert.equal(res.body.data.user.email, form.email);
@@ -165,7 +165,7 @@ describe('registration', () => {
 
   it('2. never creates a second account for a registered email (and does not reveal it)', async () => {
     await createUser(form.email);
-    const res = await request(app).post('/api/auth/register').send(form);
+    const res = await request(app).post('/api/v1/auth/register').send(form);
     assert.equal(res.status, 202, 'same reply as a new email');
     assert.match(outbox.at(-1)!.subject, /already have/i, 'the owner is told instead');
     assert.equal(refreshSetCookie(res), undefined);
@@ -195,8 +195,8 @@ describe('login', () => {
 
   it('4. rejects a wrong password with the same message as an unknown email', async () => {
     await createUser();
-    const wrong = await request(app).post('/api/auth/login').send({ email: 'shopper@example.com', password: 'Wrong1234' });
-    const unknown = await request(app).post('/api/auth/login').send({ email: 'nobody@example.com', password: 'Wrong1234' });
+    const wrong = await request(app).post('/api/v1/auth/login').send({ email: 'shopper@example.com', password: 'Wrong1234' });
+    const unknown = await request(app).post('/api/v1/auth/login').send({ email: 'nobody@example.com', password: 'Wrong1234' });
     assert.equal(wrong.status, 401);
     assert.equal(unknown.status, 401);
     assert.equal(wrong.body.message, unknown.body.message);
@@ -205,7 +205,7 @@ describe('login', () => {
   });
 
   it('5. rejects missing credentials', async () => {
-    const res = await request(app).post('/api/auth/login').send({});
+    const res = await request(app).post('/api/v1/auth/login').send({});
     assert.equal(res.status, 400);
     assert.ok(res.body.errors.email && res.body.errors.password);
   });
@@ -216,7 +216,7 @@ describe('login', () => {
 describe('admin sign-in', () => {
   const ADMIN = { ADMIN_EMAIL: 'Boss@Example.com', ADMIN_PASSWORD: 'AdminPass1@', ADMIN_NAME: undefined };
   const signIn = (email: string, password: string) =>
-    request(app).post('/api/auth/login').send({ email, password, loginAs: 'admin' });
+    request(app).post('/api/v1/auth/login').send({ email, password, loginAs: 'admin' });
 
   it('creates the admin from the environment once, and lets it use the admin API', async () => {
     await withEnv(ADMIN, async () => {
@@ -230,7 +230,7 @@ describe('admin sign-in', () => {
     const res = await signIn('boss@example.com', 'AdminPass1@');
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.equal(res.body.data.user.role, 'admin');
-    const stats = await request(app).get('/api/admin/dashboard/stats').set('Authorization', `Bearer ${res.body.data.accessToken}`);
+    const stats = await request(app).get('/api/v1/admin/dashboard/stats').set('Authorization', `Bearer ${res.body.data.accessToken}`);
     assert.equal(stats.status, 200);
   });
 
@@ -297,13 +297,13 @@ describe('access tokens', () => {
   });
 
   it('15. blocks protected routes without a token, and keeps role checks', async () => {
-    const none = await request(app).get('/api/users/profile');
+    const none = await request(app).get('/api/v1/users/profile');
     assert.equal(none.status, 401);
     assert.equal(none.body.code, 'NO_TOKEN');
 
     await createUser();
     const { accessToken } = await login();
-    const admin = await request(app).get('/api/admin/dashboard/stats').set('Authorization', `Bearer ${accessToken}`);
+    const admin = await request(app).get('/api/v1/admin/dashboard/stats').set('Authorization', `Bearer ${accessToken}`);
     assert.equal(admin.status, 403, 'a customer is not an admin');
   });
 
@@ -406,7 +406,7 @@ describe('logout and sessions', () => {
   it('12. revokes the session even without an access token, and clears the cookie', async () => {
     await createUser();
     const { cookie, accessToken } = await login();
-    const res = await request(app).post('/api/auth/logout').set(XHR).set('Cookie', cookie).send();
+    const res = await request(app).post('/api/v1/auth/logout').set(XHR).set('Cookie', cookie).send();
     assert.equal(res.status, 200);
     assert.match(refreshSetCookie(res) ?? '', /ss_refresh=;.*Expires=Thu, 01 Jan 1970/);
 
@@ -418,7 +418,7 @@ describe('logout and sessions', () => {
     await createUser();
     const laptop = await login();
     const phone = await login();
-    const res = await request(app).post('/api/auth/logout-all').set('Authorization', `Bearer ${laptop.accessToken}`).send();
+    const res = await request(app).post('/api/v1/auth/logout-all').set('Authorization', `Bearer ${laptop.accessToken}`).send();
     assert.equal(res.status, 200);
     assert.equal(res.body.data.sessionsRevoked, 2);
     assert.equal((await refresh(laptop.cookie)).status, 401);
@@ -434,7 +434,7 @@ describe('logout and sessions', () => {
     const stranger = await login('other@example.com');
     const auth = { Authorization: `Bearer ${laptop.accessToken}` };
 
-    const list = await request(app).get('/api/auth/sessions').set(auth);
+    const list = await request(app).get('/api/v1/auth/sessions').set(auth);
     assert.equal(list.status, 200);
     const sessions = list.body.data.sessions as { id: string; current: boolean; device: { browser: string; os: string; type: string } }[];
     assert.equal(sessions.length, 2, "only the user's own sessions");
@@ -444,10 +444,10 @@ describe('logout and sessions', () => {
     assert.deepEqual(other.device, { browser: 'Safari', os: 'iOS', type: 'mobile' });
 
     const strangerSid = (jwt.decode(stranger.accessToken) as jwt.JwtPayload).sid;
-    assert.equal((await request(app).delete(`/api/auth/sessions/${strangerSid}`).set(auth)).status, 404, "can't touch another user's session");
-    assert.equal((await request(app).delete(`/api/auth/sessions/${crypto.randomUUID()}`).set(auth)).status, 404);
+    assert.equal((await request(app).delete(`/api/v1/auth/sessions/${strangerSid}`).set(auth)).status, 404, "can't touch another user's session");
+    assert.equal((await request(app).delete(`/api/v1/auth/sessions/${crypto.randomUUID()}`).set(auth)).status, 404);
 
-    const revoke = await request(app).delete(`/api/auth/sessions/${other.id}`).set(auth);
+    const revoke = await request(app).delete(`/api/v1/auth/sessions/${other.id}`).set(auth);
     assert.equal(revoke.status, 200);
     assert.equal(revoke.body.data.current, false);
     assert.equal((await refresh(phone.cookie)).status, 401);
@@ -460,7 +460,7 @@ describe('logout and sessions', () => {
     const here = await login();
     const elsewhere = await login();
     const res = await request(app)
-      .put('/api/users/change-password')
+      .put('/api/v1/users/change-password')
       .set('Authorization', `Bearer ${here.accessToken}`)
       .send({ currentPassword: PASSWORD, newPassword: 'NewSecret456', confirmPassword: 'NewSecret456' });
     assert.equal(res.status, 200, JSON.stringify(res.body));
@@ -478,7 +478,7 @@ describe('cookie and request security', () => {
     const { res } = await login();
     const header = refreshSetCookie(res)!;
     assert.match(header, /; HttpOnly/);
-    assert.match(header, /; Path=\/api\/auth/);
+    assert.match(header, /; Path=\/api\/v1\/auth/);
     assert.match(header, /; SameSite=Lax/);
     assert.doesNotMatch(header, /; Secure/, 'plain http works locally');
     const maxAge = Number(/Max-Age=(\d+)/.exec(header)?.[1]);
@@ -514,7 +514,7 @@ describe('cookie and request security', () => {
     const evil = await refresh(cookie, { ...XHR, Origin: 'https://evil.example' });
     assert.equal(evil.status, 403);
 
-    const logout = await request(app).post('/api/auth/logout').set('Cookie', cookie).send();
+    const logout = await request(app).post('/api/v1/auth/logout').set('Cookie', cookie).send();
     assert.equal(logout.status, 403, 'logout is guarded too');
 
     const local = await refresh(cookie, { ...XHR, Origin: 'http://localhost:5173' });
@@ -525,7 +525,7 @@ describe('cookie and request security', () => {
     await withEnv({ CLIENT_URL: 'https://shop.example.com' }, async () => {
       const preflight = (origin: string) =>
         request(app)
-          .options('/api/auth/refresh')
+          .options('/api/v1/auth/refresh')
           .set('Origin', origin)
           .set('Access-Control-Request-Method', 'POST')
           .set('Access-Control-Request-Headers', 'x-requested-with,content-type');

@@ -15,7 +15,7 @@ import { followLimiter, storeViewLimiter } from '../middleware/rateLimitMiddlewa
 import { validateRequest } from '../middleware/validateMiddleware.ts';
 import { storeProductsRequest, storeRequest, storeReviewsRequest } from '../validators/storeValidator.ts';
 
-// Public stores. A seller manages theirs under /api/seller/shop.
+// Public stores. A seller manages theirs under /api/v1/seller/shop.
 const router = Router();
 
 router.get('/:slug', validateRequest(storeRequest), getStore);

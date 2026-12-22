@@ -1,4 +1,4 @@
-// The home page's content: /api/banners, /api/testimonials and /api/newsletter. All sent bare.
+// The home page's content: /api/v1/banners, /api/v1/testimonials and /api/v1/newsletter. All sent bare.
 
 export type BannerPlacement = 'hero' | 'side' | 'promo' | 'wide';
 

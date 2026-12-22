@@ -14,7 +14,7 @@ const TASKS: Record<OnboardingRole, readonly OnboardingTaskKey[]> = {
 };
 const yesOrNo = (field: string) => z.boolean(`${field} must be true or false`);
 
-// PATCH /api/onboarding/tour
+// PATCH /api/v1/onboarding/tour
 const MOST = Math.max(...Object.values(TOUR_STEPS));
 const step = 'currentStep must be a whole number';
 export const updateTourRequest = {
@@ -29,7 +29,7 @@ export const updateTourRequest = {
     .refine((b) => !(b.tourCompleted && b.skippedTour), { error: 'A tour is completed or skipped, not both', path: ['skippedTour'] }) satisfies z.ZodType<UpdateTourRequest>,
 };
 
-// PATCH /api/onboarding/tasks
+// PATCH /api/v1/onboarding/tasks
 export const checkTaskRequest = {
   body: z.strictObject({
     role,
@@ -38,10 +38,10 @@ export const checkTaskRequest = {
   }) satisfies z.ZodType<CheckTaskRequest>,
 };
 
-// PATCH /api/onboarding/widget
+// PATCH /api/v1/onboarding/widget
 export const updateWidgetRequest = {
   body: z.strictObject({ role, dismissed: yesOrNo('dismissed') }) satisfies z.ZodType<UpdateWidgetRequest>,
 };
 
-// PATCH /api/onboarding/welcome, POST /api/onboarding/tour/restart: the body may be left out.
+// PATCH /api/v1/onboarding/welcome, POST /api/v1/onboarding/tour/restart: the body may be left out.
 export const roleOnlyRequest = { body: z.strictObject({ role }).optional() };

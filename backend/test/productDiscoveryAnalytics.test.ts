@@ -75,7 +75,7 @@ const PHONE = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTM
 
 type Method = 'get' | 'post' | 'patch' | 'put' | 'delete';
 const call = (method: Method, url: string, who?: Who, body?: object) => {
-  const req = request(app)[method](`/api${url}`).set('User-Agent', BROWSER);
+  const req = request(app)[method](`/api/v1${url}`).set('User-Agent', BROWSER);
   if (who) req.set('Authorization', `Bearer ${tokens[who]}`);
   return body ? req.send(body) : req;
 };
@@ -95,7 +95,7 @@ type Visitor = { who?: Who; agent?: ReturnType<typeof request.agent>; consent?: 
 const guest = (): Visitor => ({ agent: request.agent(app) });
 const track = (v: Visitor, url: string, body: object) => {
   const base = v.agent ?? request(app);
-  const req = base.post(`/api${url}`).set('User-Agent', v.ua ?? BROWSER).set('X-Requested-With', 'XMLHttpRequest');
+  const req = base.post(`/api/v1${url}`).set('User-Agent', v.ua ?? BROWSER).set('X-Requested-With', 'XMLHttpRequest');
   if (v.consent !== false) req.set('X-Analytics-Consent', 'granted');
   if (v.who) req.set('Authorization', `Bearer ${tokens[v.who]}`);
   return req.send(body);
@@ -150,7 +150,7 @@ beforeEach(async () => {
     });
     ids[who] = String(user._id);
     addresses[who] = String((user.addresses as unknown as { _id: unknown }[])[0]._id);
-    const res = await request(app).post('/api/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
+    const res = await request(app).post('/api/v1/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     tokens[who] = res.body.data.accessToken;
   }

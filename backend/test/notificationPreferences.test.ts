@@ -106,7 +106,7 @@ const people: Record<Who, Record<string, unknown>> = {
 
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 const call = (method: Method, url: string, who?: Who, body?: object) => {
-  const req = request(app)[method](`/api${url}`);
+  const req = request(app)[method](`/api/v1${url}`);
   if (who) req.set('Authorization', `Bearer ${tokens[who]}`);
   return body ? req.send(body) : req;
 };
@@ -158,7 +158,7 @@ before(async () => {
   for (const who of Object.keys(people) as Who[]) {
     const user = await User.create({ email: `${who}@example.com`, password: PASSWORD, isEmailVerified: true, ...people[who] });
     ids[who] = user._id;
-    const res = await request(app).post('/api/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
+    const res = await request(app).post('/api/v1/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     tokens[who] = res.body.data.accessToken;
   }
@@ -236,7 +236,7 @@ describe('settings', () => {
 
   it('signing in again doesn’t reset them', async () => {
     await prefer('rahim', { orderUpdates: { email: false } });
-    await request(app).post('/api/auth/login').send({ email: 'rahim@example.com', password: PASSWORD }).expect(200);
+    await request(app).post('/api/v1/auth/login').send({ email: 'rahim@example.com', password: PASSWORD }).expect(200);
     assert.deepEqual((await settings('rahim')).orderUpdates, SITE);
   });
 
@@ -435,7 +435,7 @@ describe('back in stock', () => {
 
   it('a guest has no settings and always gets the email they asked for', async () => {
     const p = await product({ stock: 0, inventoryAlertStatus: 'sold_out' });
-    await request(app).post('/api/stock-notifications/subscribe').send({ productId: String(p._id), email: 'guest@example.com' }).expect(201);
+    await request(app).post('/api/v1/stock-notifications/subscribe').send({ productId: String(p._id), email: 'guest@example.com' }).expect(201);
     await ok('put', `/products/${p._id}`, 'gazi', { stock: 10 });
     await settle();
     assert.equal(inbox.filter((m) => m.to === 'guest@example.com').length, 1);

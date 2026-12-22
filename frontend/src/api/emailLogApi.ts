@@ -1,4 +1,4 @@
-// The email log (/api/admin/email-logs): admins only, the server checks it on every call. It shows how
+// The email log (/api/v1/admin/email-logs): admins only, the server checks it on every call. It shows how
 // each email's delivery went and can send a failed one again, to its own recipient only.
 import type { EmailLogListResponse, EmailLogQuery, EmailLogResponse, EmailLogStatsResponse, RetryEmailResponse } from '@shopsphere/shared';
 import { request, send, toQuery } from './client.ts';

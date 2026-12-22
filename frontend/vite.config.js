@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
+import { API_PREFIX } from './api-version.mjs';
 import { productPreview } from './link-preview.mjs';
 import { headersFor, settingsFrom } from './security-headers.mjs';
 
@@ -41,7 +42,7 @@ const linkPreviews = (apiUrl) => {
 
 export default defineConfig(({ mode }) => {
   const settings = settingsFrom(loadEnv(mode, import.meta.dirname, ''));
-  const reportUri = settings.reportUri ?? (settings.apiUrl ? null : '/api/security/csp-report');
+  const reportUri = settings.reportUri ?? (settings.apiUrl ? null : `${API_PREFIX}/security/csp-report`);
   return {
     plugins: [react(), securityHeaders({ ...settings, reportUri, https: false }), linkPreviews(settings.apiUrl || 'http://localhost:3000')],
     server: {
@@ -49,7 +50,8 @@ export default defineConfig(({ mode }) => {
       // Listen on IPv4 too: on Windows "localhost" resolves to ::1 only, which the
       // Android emulator (adb reverse / 10.0.2.2) cannot reach.
       host: '127.0.0.1',
-      // Forward /api calls to the Express backend during development.
+      // Forward /api calls (/api/v1/..., and the saved picture URLs /api/uploads/..., /api/users/:id/photo) to the
+      // Express backend during development.
       proxy: {
         '/api': 'http://localhost:3000',
         // Live notifications (Socket.IO), WebSocket included.

@@ -7,8 +7,8 @@ import { OBJECT_ID_RE, skipFor } from '../validators/commonValidator.ts';
 import type { ProductFilterQuery } from '../validators/productValidator.ts';
 import { sumCounts, visibleSubtree, type CategoryNode, type CategoryTree } from './categoryTree.ts';
 
-// Filtering, sorting, counting and paging of product lists, shared by the shop (GET /api/products)
-// and the category pages (GET /api/categories/.../products). See docs/PRODUCT_FILTERS.md.
+// Filtering, sorting, counting and paging of product lists, shared by the shop (GET /api/v1/products)
+// and the category pages (GET /api/v1/categories/.../products). See docs/PRODUCT_FILTERS.md.
 //
 // Choices within one filter are alternatives (Apple OR Samsung); the filters themselves all have to
 // match (brand AND price AND rating...).

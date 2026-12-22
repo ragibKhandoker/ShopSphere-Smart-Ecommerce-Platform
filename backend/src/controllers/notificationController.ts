@@ -26,18 +26,18 @@ import { listNotificationsRequest, notificationRequest } from '../validators/not
 const userId = (req: Request) => (req as Request & { user: { id: string } }).user.id;
 const notFound = (res: Response) => fail(res, 404, 'NOT_FOUND', 'This notification no longer exists');
 
-// GET /api/notifications?status=&category=&search=&sort=&from=&to=&page=&limit=
+// GET /api/v1/notifications?status=&category=&search=&sort=&from=&to=&page=&limit=
 export const getNotifications = async (req: Request, res: Reply<NotificationListResponse>) => {
   const { query } = validated(req, listNotificationsRequest);
   res.json({ success: true, ...(await listNotifications(userId(req), query)) });
 };
 
-// GET /api/notifications/unread-count
+// GET /api/v1/notifications/unread-count
 export const getUnreadCount = async (req: Request, res: Reply<UnreadNotificationsResponse>) => {
   res.json({ success: true, ...(await unreadSummary(userId(req))) });
 };
 
-// GET /api/notifications/stats
+// GET /api/v1/notifications/stats
 export const getNotificationStats = async (req: Request, res: Reply<NotificationStatsResponse>) => {
   res.json({ success: true, stats: await notificationStats(userId(req)) });
 };
@@ -48,24 +48,24 @@ const change = (read: boolean) => async (req: Request, res: Reply<UpdateNotifica
   res.json({ success: true, ...result });
 };
 
-// PATCH /api/notifications/:id/read
+// PATCH /api/v1/notifications/:id/read
 export const markRead = change(true);
-// PATCH /api/notifications/:id/unread
+// PATCH /api/v1/notifications/:id/unread
 export const markUnread = change(false);
 
-// PATCH /api/notifications/mark-all-read
+// PATCH /api/v1/notifications/mark-all-read
 export const markAllAsRead = async (req: Request, res: Reply<MarkAllNotificationsResponse>) => {
   res.json({ success: true, message: 'All notifications are marked as read', ...(await markAllRead(userId(req))) });
 };
 
-// DELETE /api/notifications/:id
+// DELETE /api/v1/notifications/:id
 export const removeNotification = async (req: Request, res: Reply<DeleteNotificationResponse>) => {
   const result = await deleteNotification(userId(req), validated(req, notificationRequest).params.id);
   if (!result) return notFound(res);
   res.json({ success: true, message: 'Notification deleted', ...result });
 };
 
-// DELETE /api/notifications/clear-all
+// DELETE /api/v1/notifications/clear-all
 export const removeAllNotifications = async (req: Request, res: Reply<ClearNotificationsResponse>) => {
   res.json({ success: true, message: 'All notifications are deleted', ...(await clearNotifications(userId(req))) });
 };

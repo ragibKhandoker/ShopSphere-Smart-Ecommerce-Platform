@@ -54,12 +54,12 @@ const plural = (n: number) => `${n} ${n === 1 ? 'product' : 'products'}`;
 
 // ---------- Reading ----------
 
-// GET /api/admin/brands?search=&status=&page=&limit=
+// GET /api/v1/admin/brands?search=&status=&page=&limit=
 export const getAdminBrands = async (req: Request, res: Reply<AdminBrandListResponse>) => {
   res.json({ success: true, ...(await listAdminBrands(validated(req, listAdminBrandsRequest).query)) });
 };
 
-// GET /api/admin/brands/:id   (fills the edit form)
+// GET /api/v1/admin/brands/:id   (fills the edit form)
 export const getBrandForAdmin = async (req: Request, res: Reply<AdminBrandResponse>) => {
   const brand = await getAdminBrand(validated(req, brandRequest).params.id);
   if (!brand) return notFound(res);
@@ -131,7 +131,7 @@ const pictureFields = (stored: Stored, links: Partial<Record<Picture, string>>, 
 
 // ---------- Changing ----------
 
-// POST /api/brands   JSON, or multipart/form-data with the fields in "data" and files in "logo" and "banner".
+// POST /api/v1/brands   JSON, or multipart/form-data with the fields in "data" and files in "logo" and "banner".
 export const createBrand = async (req: Request, res: Reply<SaveBrandResponse>) => {
   const { name, slug, logo, banner, ...fields } = validated(req, createBrandRequest).body;
   const nameKey = brandKey(name);
@@ -160,7 +160,7 @@ export const createBrand = async (req: Request, res: Reply<SaveBrandResponse>) =
   await sendSaved(res, 201, brand._id, 'Brand created', { linkedProducts, warning: pictures.warning });
 };
 
-// PUT /api/brands/:id   Only the fields sent are changed. logo / banner: '' removes the picture.
+// PUT /api/v1/brands/:id   Only the fields sent are changed. logo / banner: '' removes the picture.
 export const updateBrand = async (req: Request, res: Reply<SaveBrandResponse>) => {
   const { params, body } = validated(req, updateBrandRequest);
   const { slug, logo, banner, ...fields } = body;
@@ -209,7 +209,7 @@ export const updateBrand = async (req: Request, res: Reply<SaveBrandResponse>) =
   await sendSaved(res, 200, before._id, 'Brand updated', { linkedProducts, warning: pictures.warning });
 };
 
-// PATCH /api/brands/:id/status   body: { isActive }   Its products stay in the shop either way.
+// PATCH /api/v1/brands/:id/status   body: { isActive }   Its products stay in the shop either way.
 export const updateBrandStatus = async (req: Request, res: Reply<SaveBrandResponse>) => {
   const { params, body } = validated(req, brandStatusRequest);
   const brand = await Brand.findByIdAndUpdate(params.id, { $set: { isActive: body.isActive } }, { returnDocument: 'after' }).lean<BrandDoc>();
@@ -219,7 +219,7 @@ export const updateBrandStatus = async (req: Request, res: Reply<SaveBrandRespon
   await sendSaved(res, 200, brand._id, `Brand ${done}`);
 };
 
-// DELETE /api/brands/:id?moveProductsTo=<brand id> | ?removeFromProducts=true
+// DELETE /api/v1/brands/:id?moveProductsTo=<brand id> | ?removeFromProducts=true
 // Refused while products belong to it, unless the request says what happens to them. No product is deleted.
 export const deleteBrand = async (req: Request, res: Reply<DeleteBrandResponse>) => {
   const { params, query } = validated(req, deleteBrandRequest);

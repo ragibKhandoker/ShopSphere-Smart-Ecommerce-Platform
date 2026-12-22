@@ -10,7 +10,7 @@ Change a field there and TypeScript points at every place, on both sides, that n
 | The contract | `shared/src/*.ts`, one file per module (`auth`, `user`, `product`, `category`, `order`, `coupon`, `promoCode`, `wishlist`, `search`, `seller`, `dashboard`, `content`) |
 | Building blocks | `shared/src/common.ts` (`ApiOk`, `ApiResponse`, `PaginatedResponse`, `SortOptions`, `FilterOptions`), `shared/src/error.ts` (`ApiError`, `ApiErrorCode`, `ValidationErrors`) |
 | Backend helpers | `backend/src/utils/apiResponse.ts` (`Reply`, `fail`, `validationError`), `backend/src/utils/modelJson.ts` (database document → contract type) |
-| Frontend API layer | `frontend/src/api/*.ts` (`request<T>`, `send<T>`, `ApiError`) |
+| Frontend API layer | `frontend/src/api/v1/*.ts` (`request<T>`, `send<T>`, `ApiError`) |
 | Check of the real replies | `backend/test/contracts.test.ts` |
 
 `shared` is the package `@shopsphere/shared`, linked into both apps as a dev dependency (`"file:../shared"`).
@@ -93,7 +93,7 @@ under the app's own names (`PlaceOrderInput` = `CreateOrderRequest`), next to ty
 
 ## Adding or changing a contract
 
-Example: `POST /api/products/:id/reviews`.
+Example: `POST /api/v1/products/:id/reviews`.
 
 1. **Contract.** Add the types to the module's file in `shared/src`, or to a new file exported from `index.ts`:
 
@@ -106,7 +106,7 @@ Example: `POST /api/products/:id/reviews`.
    Use `IsoDate` for moments: the backend may pass a `Date`, the frontend gets ISO text. A new error code goes in `error.ts`.
 2. **Validator.** Write `createReviewRequest` and put `validateRequest(createReviewRequest)` on the route: see [VALIDATION.md](VALIDATION.md).
 3. **Controller.** `res: Reply<SaveReviewResponse>`. If it sends a whole document, add a `reviewJson` to `modelJson.ts`.
-4. **Frontend.** Add the call to `frontend/src/api/`.
+4. **Frontend.** Add the call to `frontend/src/api/v1/`.
 5. **Test.** Add the shape to `backend/test/contracts.test.ts` and call the endpoint. This matters most for
    documents from the database: TypeScript can't see what `toJSON` sends.
 

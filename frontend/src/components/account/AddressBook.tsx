@@ -16,7 +16,7 @@ const TYPE_ICONS = { home: Home, office: Building2, other: MapPin } as const;
 type Editor = { mode: 'add' } | { mode: 'edit'; address: Address } | null;
 
 // Saved delivery addresses: list, add, edit, delete and pick the default.
-// All data comes from /api/users/addresses; every change returns the updated list.
+// All data comes from /api/v1/users/addresses; every change returns the updated list.
 export default function AddressBook() {
   const { user } = useAuth();
   const { notify } = useShop();

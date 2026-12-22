@@ -41,7 +41,7 @@ ss_consent cookie ──▶ utils/consent.ts (store) ──▶ hasConsent('funct
                           │                           ├─ hooks useRecentSearches / useStore (analytics calls)
                           │                           └─ utils/consentScripts.ts        (optional third-party scripts)
                           ▼
-              context/ConsentContext.tsx (React: banner, panel, server sync) ──▶ POST /api/consent
+              context/ConsentContext.tsx (React: banner, panel, server sync) ──▶ POST /api/v1/consent
 ```
 
 ### The consent cookie
@@ -77,8 +77,8 @@ how many decisions each version has.
 - **Analytics:** enforced on the server, not only in the page. The frontend and the API run on different sites
   (Vercel / Render), so the consent cookie never reaches the API. Instead `api/client.ts` adds
   `X-Analytics-Consent: granted` to API calls while analytics is allowed.
-  - `POST /api/search/events`, `POST /api/search/recent`, `POST /api/search/results`, `POST /api/homepage/events` and
-    `POST /api/stores/:slug/view` count only with that
+  - `POST /api/v1/search/events`, `POST /api/v1/search/recent`, `POST /api/v1/search/results`, `POST /api/v1/homepage/events` and
+    `POST /api/v1/stores/:slug/view` count only with that
     header. Without it, history is still saved and the answer is the same, but nothing is counted and no `ss_guest`
     cookie is set.
   - The frontend also skips those calls without consent.
@@ -96,7 +96,7 @@ how many decisions each version has.
 ### Several tabs, failed saves
 
 - Another tab's decision is picked up when this tab gets focus again.
-- Every decision is sent to `POST /api/consent`, one request at a time and always the latest decision. If the send
+- Every decision is sent to `POST /api/v1/consent`, one request at a time and always the latest decision. If the send
   fails, the cookie keeps `synced: false` and the decision is sent again on the next visit, on `online`, or on focus.
   What runs in the browser depends on the cookie only.
 
@@ -121,7 +121,7 @@ Indexes: `consentId` (unique), `consentedAt`, `{ status, consentedAt }`, `versio
 
 All answers use the usual `{ success, … }` / `{ success: false, code, message, errors }` shapes.
 
-### `POST /api/consent`: save this browser's decision
+### `POST /api/v1/consent`: save this browser's decision
 
 Public. Rate limit `CONSENT_RATE_LIMIT` (60 per 15 minutes per IP).
 
@@ -134,12 +134,12 @@ Public. Rate limit `CONSENT_RATE_LIMIT` (60 per 15 minutes per IP).
 - `400 VALIDATION_ERROR` for a bad id or version, a missing or non-boolean choice, or unknown fields.
 - With `analytics: false` the `ss_guest` cookie is cleared.
 
-### `GET /api/consent/:consentId`: one browser's current decision
+### `GET /api/v1/consent/:consentId`: one browser's current decision
 
 Public, same limit. `404 NOT_FOUND` for an unknown or malformed id. The full id acts as the key, so only the
 browser that made it knows it.
 
-### `GET /api/admin/consent`: records (admins only)
+### `GET /api/v1/admin/consent`: records (admins only)
 
 | Query | Values |
 |---|---|
@@ -154,7 +154,7 @@ Answer: `{ success, records: [{ idPrefix, functional, analytics, marketing, stat
 changes }], total, page, pages }`. `idPrefix` is the first 8 characters only: an admin can tell records
 apart, but can't look up or change a visitor's choice. `401` without sign-in, `403` for non-admins.
 
-### `GET /api/admin/consent/stats` (admins only)
+### `GET /api/v1/admin/consent/stats` (admins only)
 
 `{ success, stats: { total, acceptedAll, rejectedOptional, customized, functionalEnabled, analyticsEnabled,
 marketingEnabled, byVersion: [{ version, count }] } }`, newest version first.

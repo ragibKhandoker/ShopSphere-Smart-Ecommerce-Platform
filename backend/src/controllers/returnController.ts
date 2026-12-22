@@ -42,7 +42,7 @@ const ANSWERED = {
   complete: 'Return completed. The refund is on its way to ShopSphere’s refund list.',
 } as const;
 
-// POST /api/orders/:id/returns   body: { fulfillmentId, items, reason, description?, requestId? }
+// POST /api/v1/orders/:id/returns   body: { fulfillmentId, items, reason, description?, requestId? }
 export const createReturn = async (req: Request, res: Reply<SaveOrderResponse>) => {
   const { params, body } = validated(req, requestReturnRequest);
   const result = await requestReturn(userOf(req).id, params.id, body);
@@ -50,7 +50,7 @@ export const createReturn = async (req: Request, res: Reply<SaveOrderResponse>) 
   await replyWithOrder(req, res, result, 'Your return request was sent');
 };
 
-// PATCH /api/seller/orders/:id/returns/:returnId   body: { decision, note?, restock? }
+// PATCH /api/v1/seller/orders/:id/returns/:returnId   body: { decision, note?, restock? }
 export const answerMyReturn = async (req: Request, res: Reply<SaveSellerOrderResponse>) => {
   const { params, body } = validated(req, answerReturnRequest);
   const me = userOf(req).id;
@@ -62,7 +62,7 @@ export const answerMyReturn = async (req: Request, res: Reply<SaveSellerOrderRes
   res.json({ success: true, message: ANSWERED[body.decision], order });
 };
 
-// PATCH /api/admin/orders/:id/returns/:returnId   body: { decision, note?, restock? }
+// PATCH /api/v1/admin/orders/:id/returns/:returnId   body: { decision, note?, restock? }
 export const adminAnswerReturn = async (req: Request, res: Reply<SaveOrderResponse>) => {
   const { params, body } = validated(req, answerReturnRequest);
   const result = await answerReturn({ id: userOf(req).id, role: 'admin' }, params.id, params.returnId, body);
@@ -70,7 +70,7 @@ export const adminAnswerReturn = async (req: Request, res: Reply<SaveOrderRespon
   await replyWithOrder(req, res, result, ANSWERED[body.decision].replace(' The refund is on its way to ShopSphere’s refund list.', ' Send the refund when you can.'));
 };
 
-// PATCH /api/admin/orders/:id/returns/:returnId/refund   body: { status, reference? }
+// PATCH /api/v1/admin/orders/:id/returns/:returnId/refund   body: { status, reference? }
 export const adminUpdateReturnRefund = async (req: Request, res: Reply<SaveOrderResponse>) => {
   const { params, body } = validated(req, updateReturnRefundRequest);
   const result = await updateReturnRefund(userOf(req).id, params.id, params.returnId, body);
@@ -79,7 +79,7 @@ export const adminUpdateReturnRefund = async (req: Request, res: Reply<SaveOrder
   await replyWithOrder(req, res, result, `Refund marked as ${body.status}`);
 };
 
-// GET /api/admin/returns?status=&page=&limit=
+// GET /api/v1/admin/returns?status=&page=&limit=
 export const getReturns = async (req: Request, res: Reply<ReturnListResponse>) => {
   res.json({ success: true, ...(await listReturns(validated(req, listReturnsRequest).query)) });
 };

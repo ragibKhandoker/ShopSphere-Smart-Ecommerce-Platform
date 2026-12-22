@@ -36,7 +36,7 @@ router
 router.get('/my-orders', validateRequest(myOrdersRequest), getMyOrders);
 router.get('/my-cancellations', validateRequest(myCancellationsRequest), getMyCancellations);
 router.get('/:id', validateRequest(orderRequest), getOrderById);
-// The customer's own orders only, whoever is signed in; admins cancel with /api/admin/orders.
+// The customer's own orders only, whoever is signed in; admins cancel with /api/v1/admin/orders.
 router.post('/:id/cancel', orderCancelLimiter, validateRequest(cancelOrderRequest), cancelOrder);
 router.post('/:id/cancellation-requests', orderCancelLimiter, validateRequest(askToCancelRequest), requestCancellation);
 router.get('/:id/cancellation-history', validateRequest(orderRequest), getCancellationHistory);

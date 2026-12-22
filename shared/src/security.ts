@@ -1,5 +1,5 @@
 // Content-Security-Policy violation reports (docs/SECURITY_HEADERS.md). Browsers post them to
-// /api/security/csp-report when a policy blocks something (or would, in Report-Only mode). The server keeps
+// /api/v1/security/csp-report when a policy blocks something (or would, in Report-Only mode). The server keeps
 // one record per kind of violation with a count, without query strings, code samples or anything personal.
 import type { IsoDate, PaginatedResponse } from './common.ts';
 
@@ -50,7 +50,7 @@ export interface SecurityHeadersConfig {
   maxDistinct: number;
 }
 
-/** GET /api/security/csp-reports */
+/** GET /api/v1/security/csp-reports */
 export interface CspReportQuery {
   /** Part of the blocked address, page or file. */
   search?: string;

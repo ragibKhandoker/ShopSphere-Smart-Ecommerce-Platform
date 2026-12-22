@@ -9,13 +9,13 @@ import { saveCartRequest } from '../validators/customerAlertValidator.ts';
 
 const userId = (req: Request) => (req as Request & { user: { id: string } }).user.id;
 
-// GET /api/cart
+// GET /api/v1/cart
 export const getCart = async (req: Request, res: Reply<CartResponse>) => {
   res.set('Cache-Control', 'no-store');
   res.json({ success: true, items: await readCart(userId(req)) });
 };
 
-// PUT /api/cart   { items }   The whole cart as the browser has it now.
+// PUT /api/v1/cart   { items }   The whole cart as the browser has it now.
 export const putCart = async (req: Request, res: Reply<SaveCartResponse>) => {
   res.json({ success: true, items: await saveCart(userId(req), validated(req, saveCartRequest).body.items) });
 };

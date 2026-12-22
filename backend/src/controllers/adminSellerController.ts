@@ -32,7 +32,7 @@ const ownRate = (seller: unknown) => {
   return typeof rate === 'number' ? rate : null;
 };
 
-// GET /api/admin/sellers?status=pending|approved|rejected&search=&page=&limit=
+// GET /api/v1/admin/sellers?status=pending|approved|rejected&search=&page=&limit=
 export const listSellers = async (req: Request, res: Reply<SellerApplicationListResponse>) => {
   const { status, search, page, limit } = validated(req, listSellersRequest).query;
 
@@ -82,7 +82,7 @@ export const listSellers = async (req: Request, res: Reply<SellerApplicationList
   });
 };
 
-// PATCH /api/admin/sellers/:id/status   body: { status: 'approved' | 'rejected', reason? }
+// PATCH /api/v1/admin/sellers/:id/status   body: { status: 'approved' | 'rejected', reason? }
 export const reviewSeller = async (req: Request, res: Reply<SellerInfoResponse>) => {
   const { params, body: data } = validated(req, reviewSellerRequest);
 

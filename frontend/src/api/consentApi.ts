@@ -1,4 +1,4 @@
-// Cookie consent (/api/consent): saves this browser's anonymous decision so the shop can show admins the
+// Cookie consent (/api/v1/consent): saves this browser's anonymous decision so the shop can show admins the
 // totals (docs/COOKIE_CONSENT.md). The consent cookie decides what runs; this copy is only a record.
 import type {
   AdminConsentListResponse,

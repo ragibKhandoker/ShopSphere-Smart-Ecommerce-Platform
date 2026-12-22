@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { Request, Response } from 'express';
 import { ipKeyGenerator } from 'express-rate-limit';
+import { API_BASE } from '../config/apiVersion.ts';
 import { accessTokenSecret, authConfig } from '../config/authConfig.ts';
 import { verifyAccessToken } from './accessToken.ts';
 
@@ -11,7 +12,8 @@ import { verifyAccessToken } from './accessToken.ts';
 // ignored. Deleting the cookie gives a new id, so the counters limit each network as well.
 
 const GUEST_COOKIE = 'ss_guest';
-const COOKIE_PATH = '/api';
+// Every version of the API: the guest is the same guest on /api/v1/v1 and later versions.
+const COOKIE_PATH = API_BASE;
 const COOKIE_MAX_AGE = 30 * 86_400_000;
 
 type Counted = 'search' | 'store' | 'product' | 'wishlist';

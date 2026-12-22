@@ -34,11 +34,11 @@ const tokens = { a: '', b: '', admin: '' };
 type Who = keyof typeof tokens;
 
 const call = (method: 'get' | 'post' | 'delete', url: string, who?: Who) => {
-  const req = request(app)[method](`/api/wishlist${url}`);
+  const req = request(app)[method](`/api/v1/wishlist${url}`);
   return who ? req.set('Authorization', `Bearer ${tokens[who]}`) : req;
 };
 const login = async (who: Who) => {
-  const res = await request(app).post('/api/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
+  const res = await request(app).post('/api/v1/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
   tokens[who] = res.body.data.accessToken;
 };
 const product = async (title: string, extra: Record<string, unknown> = {}) =>
@@ -172,7 +172,7 @@ describe('one wishlist per account', () => {
   it('is still there after signing out and in again', async () => {
     const id = await product('Galaxy Phone');
     await add('a', id);
-    await request(app).post('/api/auth/logout-all').set('Authorization', `Bearer ${tokens.a}`).set('X-Requested-With', 'XMLHttpRequest');
+    await request(app).post('/api/v1/auth/logout-all').set('Authorization', `Bearer ${tokens.a}`).set('X-Requested-With', 'XMLHttpRequest');
     await login('a');
     assert.deepEqual(titles(await list('a')), ['Galaxy Phone']);
   });
@@ -298,7 +298,7 @@ describe('products that change', () => {
       await add(who, id);
       await add(who, other);
     }
-    const res = await request(app).delete(`/api/products/${id}`).set('Authorization', `Bearer ${tokens.admin}`);
+    const res = await request(app).delete(`/api/v1/products/${id}`).set('Authorization', `Bearer ${tokens.admin}`);
     assert.equal(res.status, 200);
     for (const doc of await Wishlist.find().lean()) assert.deepEqual(doc.items.map((i) => String(i.productId)), [other]);
   });

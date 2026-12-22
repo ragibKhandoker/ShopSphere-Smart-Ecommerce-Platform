@@ -9,6 +9,7 @@
 // - Lost connections (network, server restart) come back by themselves, waiting longer each time.
 import type { ApiErrorCode, ChatClientEvents, ChatServerEvents, NotificationServerEvents } from '@shopsphere/shared';
 import { io, type Socket } from 'socket.io-client';
+import { API_ORIGIN } from '../config/api.ts';
 import { accessToken } from '../utils/accessToken.ts';
 import { endSession, refreshAccessToken, sessionEndReason } from './session.ts';
 
@@ -44,8 +45,11 @@ const SESSION_GONE: string[] = ['SESSION_REVOKED', 'ACCOUNT_DISABLED', 'USER_NOT
 /** Renewing the token and trying again more often than this in a row means something else is wrong. */
 const MAX_RENEWALS = 3;
 
-/** The API's origin: VITE_API_URL when the API is elsewhere, otherwise this site (the dev server forwards it). */
-const SERVER_URL = import.meta.env.VITE_API_URL || undefined;
+/**
+ * The API's origin: VITE_API_URL when the API is elsewhere, otherwise this site (the dev server forwards it).
+ * Socket.IO has its own path (/socket.io), outside the versioned /api paths.
+ */
+const SERVER_URL = API_ORIGIN || undefined;
 
 /** Opens the connection. Call the returned function to close it (sign-out, another account). */
 export const connectLive = (handlers: LiveHandlers): (() => void) => {

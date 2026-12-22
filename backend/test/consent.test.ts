@@ -48,7 +48,7 @@ before(async () => {
     isEmailVerified: true,
     seller: { shopName: 'Gadget House', slug: 'gadget-house', status: 'approved', businessType: 'individual', appliedAt: new Date() },
   });
-  const login = async (email: string) => (await request(app).post('/api/auth/login').send({ email, password: PASSWORD })).body.data.accessToken as string;
+  const login = async (email: string) => (await request(app).post('/api/v1/auth/login').send({ email, password: PASSWORD })).body.data.accessToken as string;
   adminToken = await login('admin@example.com');
   customerToken = await login('rahim@example.com');
 });
@@ -63,11 +63,11 @@ beforeEach(async () => {
 const id = () => crypto.randomUUID();
 const choices = (functional: boolean, analytics: boolean, marketing: boolean) => ({ functional, analytics, marketing });
 const save = (consentId: string, c = choices(true, true, true), version = '2026-12', cookie?: string) => {
-  const req = request(app).post('/api/consent');
+  const req = request(app).post('/api/v1/consent');
   if (cookie) req.set('Cookie', cookie);
   return req.send({ consentId, version, ...c });
 };
-const admin = (path: string, token = adminToken) => request(app).get(`/api/admin/consent${path}`).set('Authorization', `Bearer ${token}`);
+const admin = (path: string, token = adminToken) => request(app).get(`/api/v1/admin/consent${path}`).set('Authorization', `Bearer ${token}`);
 
 describe('saving a decision', () => {
   it('creates an anonymous record with the status worked out from the choices', async () => {
@@ -105,10 +105,10 @@ describe('saving a decision', () => {
   it('can be read back with its id, and only with a valid one', async () => {
     const consentId = id();
     await save(consentId, choices(false, true, false));
-    const res = await request(app).get(`/api/consent/${consentId}`);
+    const res = await request(app).get(`/api/v1/consent/${consentId}`);
     assert.deepEqual([res.status, res.body.consent.analytics, res.body.consent.functional], [200, true, false]);
-    assert.equal((await request(app).get(`/api/consent/${id()}`)).status, 404);
-    assert.equal((await request(app).get('/api/consent/not-a-uuid')).status, 404);
+    assert.equal((await request(app).get(`/api/v1/consent/${id()}`)).status, 404);
+    assert.equal((await request(app).get('/api/v1/consent/not-a-uuid')).status, 404);
   });
 
   it('refuses anything but the four choices, a random id and a version', async () => {
@@ -122,7 +122,7 @@ describe('saving a decision', () => {
       ['email', { ...good, email: 'someone@example.com' }],
       ['necessary', { ...good, necessary: false }],
     ] as const) {
-      const res = await request(app).post('/api/consent').send(body);
+      const res = await request(app).post('/api/v1/consent').send(body);
       assert.equal(res.status, 400, field);
       assert.ok(res.body.errors[field], `${field}: ${JSON.stringify(res.body)}`);
     }
@@ -132,27 +132,27 @@ describe('saving a decision', () => {
 
 describe('analytics follow consent', () => {
   it('a guest search is counted, and the counting cookie set, only with consent', async () => {
-    const denied = await request(app).post('/api/search/events').set('X-Requested-With', 'XMLHttpRequest').send({ keyword: 'shoes' });
+    const denied = await request(app).post('/api/v1/search/events').set('X-Requested-With', 'XMLHttpRequest').send({ keyword: 'shoes' });
     assert.equal(denied.status, 202);
     assert.equal(denied.headers['set-cookie'], undefined, 'no guest cookie without consent');
     assert.equal(await SearchClaim.countDocuments(), 0);
 
-    const granted = await request(app).post('/api/search/events').set('X-Requested-With', 'XMLHttpRequest').set('X-Analytics-Consent', 'granted').send({ keyword: 'shoes' });
+    const granted = await request(app).post('/api/v1/search/events').set('X-Requested-With', 'XMLHttpRequest').set('X-Analytics-Consent', 'granted').send({ keyword: 'shoes' });
     assert.match(granted.headers['set-cookie']?.[0] ?? '', /^ss_guest=.*HttpOnly/i);
     assert.equal(await SearchClaim.countDocuments(), 1);
   });
 
   it('a signed-in search is saved to the history but counted only with consent', async () => {
-    const res = await request(app).post('/api/search/recent').set('Authorization', `Bearer ${customerToken}`).send({ keyword: 'lamp' });
+    const res = await request(app).post('/api/v1/search/recent').set('Authorization', `Bearer ${customerToken}`).send({ keyword: 'lamp' });
     assert.deepEqual([res.status, res.body.searches.map((s: { keyword: string }) => s.keyword)], [200, ['lamp']]);
     await new Promise((r) => setTimeout(r, 50));
     assert.equal(await SearchClaim.countDocuments(), 0);
   });
 
   it('a store visit is counted only with consent', async () => {
-    assert.equal((await request(app).post('/api/stores/gadget-house/view').set('X-Requested-With', 'XMLHttpRequest')).status, 202);
+    assert.equal((await request(app).post('/api/v1/stores/gadget-house/view').set('X-Requested-With', 'XMLHttpRequest')).status, 202);
     assert.equal(await StoreVisit.countDocuments(), 0);
-    await request(app).post('/api/stores/gadget-house/view').set('X-Requested-With', 'XMLHttpRequest').set('X-Analytics-Consent', 'granted');
+    await request(app).post('/api/v1/stores/gadget-house/view').set('X-Requested-With', 'XMLHttpRequest').set('X-Analytics-Consent', 'granted');
     assert.equal(await StoreVisit.countDocuments(), 1);
   });
 
@@ -218,8 +218,8 @@ describe('admin', () => {
   });
 
   it('is for admins only', async () => {
-    assert.equal((await request(app).get('/api/admin/consent')).status, 401);
-    assert.equal((await request(app).get('/api/admin/consent/stats')).status, 401);
+    assert.equal((await request(app).get('/api/v1/admin/consent')).status, 401);
+    assert.equal((await request(app).get('/api/v1/admin/consent/stats')).status, 401);
     assert.equal((await admin('', customerToken)).status, 403);
     assert.equal((await admin('/stats', customerToken)).status, 403);
   });

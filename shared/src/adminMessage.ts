@@ -1,6 +1,6 @@
 // Admin Messages (docs/ADMIN_MESSAGES.md): an admin writes one message and sends it to chosen accounts, as an in-app
-// notification, an email or both, now or at a set time. Admins only under /api/admin/messages; a recipient reads their
-// own copy under /api/messages. They replace the earlier Announcements, whose history they keep showing.
+// notification, an email or both, now or at a set time. Admins only under /api/v1/admin/messages; a recipient reads their
+// own copy under /api/v1/messages. They replace the earlier Announcements, whose history they keep showing.
 import type { ApiOk, IsoDate, PaginationMeta } from './common.ts';
 
 export type MessageCategory =

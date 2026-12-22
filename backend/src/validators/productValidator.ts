@@ -28,7 +28,7 @@ import {
   withoutTags,
 } from './commonValidator.ts';
 
-// What the product endpoints (/api/products, /api/admin/products) accept. Rating, reviews, sold,
+// What the product endpoints (/api/v1/products, /api/v1/admin/products) accept. Rating, reviews, sold,
 // seller, slug and isActive are never read from a request: sending them is refused.
 
 const MAX_PRICE = 10_000_000;
@@ -233,24 +233,24 @@ const inUrl = z.object({ id: idInUrl('Invalid product id', 'INVALID_PRODUCT_ID')
 
 // Both are picked per request, so they go after authMiddleware and the photo upload.
 
-// POST /api/products
+// POST /api/v1/products
 export const createProductRequest = (req: Request): { body: z.ZodType<ProductChanges> } => ({
   body: !isAdmin(req) ? createBySeller : req.is('multipart/form-data') ? createByAdminForm : createByAdmin,
 });
 
-// PUT /api/products/:id   Only the fields sent are changed.
+// PUT /api/v1/products/:id   Only the fields sent are changed.
 export const updateProductRequest = (req: Request): { params: typeof inUrl; body: z.ZodType<ProductChanges> } => ({
   params: inUrl,
   body: isAdmin(req) ? updateByAdmin : updateBySeller,
 });
 
-// DELETE /api/products/:id and GET /api/admin/products/:id
+// DELETE /api/v1/products/:id and GET /api/v1/admin/products/:id
 export const productRequest = { params: inUrl };
 
 /** A product's id or its slug. */
 const PRODUCT_REF_RE = /^(?:[a-f\d]{24}|[a-z\d]+(?:-[a-z\d]+)*)$/;
 
-// GET /api/products/:id   An id, or the slug in shared links. To customers, a malformed one is a product that doesn't exist.
+// GET /api/v1/products/:id   An id, or the slug in shared links. To customers, a malformed one is a product that doesn't exist.
 export const productPageRequest = {
   params: z.object({
     id: z
@@ -313,7 +313,7 @@ export const productFilterQuery = (defaultLimit: number) =>
 
 export type ProductFilterQuery = z.output<ReturnType<typeof productFilterQuery>>;
 
-// GET /api/products
+// GET /api/v1/products
 export const listProductsRequest = {
   query: withPriceRange(
     z.object({
@@ -341,12 +341,12 @@ export const listProductsRequest = {
   ),
 };
 
-// GET /api/stores/:slug/products
+// GET /api/v1/stores/:slug/products
 export const storeProductQuery = withPriceRange(
   z.object({ search: searchText, facets: yesOrNo('facets'), ...filterFields, ...paging(24, 100) }),
 );
 
-// GET /api/products/search-suggestions
+// GET /api/v1/products/search-suggestions
 export const suggestionsRequest = {
   query: z.object({ search: searchText, category: filterFields.category, limit: paging(8, 10).limit }),
 };
@@ -355,7 +355,7 @@ const STATUS_FILTERS = ['all', 'active', 'draft', 'archived'] as const satisfies
 const STOCK_FILTERS = ['all', 'in_stock', 'low_stock', 'out_of_stock'] as const satisfies readonly AdminProductQuery['stock'][];
 export const ADMIN_SORTS = ['newest', 'oldest', 'name', 'price_asc', 'price_desc', 'stock_asc', 'stock_desc'] as const;
 
-// GET /api/admin/products
+// GET /api/v1/admin/products
 export const listAdminProductsRequest = {
   query: z.object({
     search: searchText,

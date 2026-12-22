@@ -1,4 +1,4 @@
-// /api/guide: how far somebody is in the "How It Works" guides (docs/HOW_IT_WORKS.md).
+// /api/v1/guide: how far somebody is in the "How It Works" guides (docs/HOW_IT_WORKS.md).
 import type { ApiOk, IsoDate } from './common.ts';
 
 export type GuideType = 'customer' | 'seller';

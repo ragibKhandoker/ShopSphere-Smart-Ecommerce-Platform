@@ -37,24 +37,24 @@ const orderNotFound = (res: Response) => fail(res, 404, 'NOT_FOUND', 'Order not 
 const notSaved = (res: Response, result: { problem: 'not_found' } | { problem: 'refused'; message: string }) =>
   result.problem === 'not_found' ? orderNotFound(res) : validationError(res, { status: result.message }, 409);
 
-// GET /api/seller/orders?status=&payment=&range=&from=&to=&search=&sort=&page=&limit=
+// GET /api/v1/seller/orders?status=&payment=&range=&from=&to=&search=&sort=&page=&limit=
 export const getSellerOrders = async (req: Request, res: Reply<SellerOrderListResponse>) => {
   const { query } = validated(req, listSellerOrdersRequest);
   res.json({ success: true, ...(await listSellerOrders(sellerId(req), query)) });
 };
 
-// GET /api/seller/order-notes?status=all|open&search=&page=&limit=   What customers wrote with their orders.
+// GET /api/v1/seller/order-notes?status=all|open&search=&page=&limit=   What customers wrote with their orders.
 export const getSellerOrderNotes = async (req: Request, res: Reply<SellerOrderNoteListResponse>) => {
   const { query } = validated(req, listSellerNotesRequest);
   res.json({ success: true, ...(await listSellerNotes(sellerId(req), query)) });
 };
 
-// GET /api/seller/orders/stats
+// GET /api/v1/seller/orders/stats
 export const getSellerOrderStats = async (req: Request, res: Reply<SellerOrderStatsResponse>) => {
   res.json({ success: true, stats: await sellerOrderStats(sellerId(req)) });
 };
 
-// GET /api/seller/orders/:id
+// GET /api/v1/seller/orders/:id
 export const getSellerOrder = async (req: Request, res: Reply<SellerOrderResponse>) => {
   const { id } = validated(req, sellerOrderRequest).params;
   const order = await findSellerOrder(sellerId(req), id);
@@ -62,7 +62,7 @@ export const getSellerOrder = async (req: Request, res: Reply<SellerOrderRespons
   res.json({ success: true, order });
 };
 
-// GET /api/seller/orders/:id/history
+// GET /api/v1/seller/orders/:id/history
 export const getSellerOrderHistory = async (req: Request, res: Reply<SellerOrderHistoryResponse>) => {
   const { id } = validated(req, sellerOrderRequest).params;
   const history = await sellerOrderHistory(sellerId(req), id);
@@ -70,7 +70,7 @@ export const getSellerOrderHistory = async (req: Request, res: Reply<SellerOrder
   res.json({ success: true, history });
 };
 
-// PATCH /api/seller/orders/:id/status   body: { status, note?, shipment? }
+// PATCH /api/v1/seller/orders/:id/status   body: { status, note?, shipment? }
 export const updateSellerOrder = async (req: Request, res: Reply<SaveSellerOrderResponse>) => {
   const { params, body } = validated(req, updateSellerOrderRequest);
   const result = await moveSellerOrder(sellerId(req), params.id, body);

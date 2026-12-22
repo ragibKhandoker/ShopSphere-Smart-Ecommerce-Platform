@@ -9,12 +9,12 @@ import { deleteReviewRequest, myReviewsRequest, saveReviewRequest } from '../val
 
 const userId = (req: Request) => (req as Request & { user: { id: string } }).user.id;
 
-// GET /api/reviews/mine?productIds=a,b
+// GET /api/v1/reviews/mine?productIds=a,b
 export const getMyReviews = async (req: Request, res: Reply<MyReviewsResponse>) => {
   res.json({ success: true, reviews: await reviewsBy(userId(req), validated(req, myReviewsRequest).query.productIds) });
 };
 
-// PUT /api/reviews   { productId, rating, comment? }   201 for a new review, 200 for a changed one
+// PUT /api/v1/reviews   { productId, rating, comment? }   201 for a new review, 200 for a changed one
 export const putReview = async (req: Request, res: Reply<SaveReviewResponse>) => {
   const result = await saveReview(userId(req), validated(req, saveReviewRequest).body);
   if ('problem' in result) {
@@ -29,7 +29,7 @@ export const putReview = async (req: Request, res: Reply<SaveReviewResponse>) =>
   });
 };
 
-// DELETE /api/reviews/:productId
+// DELETE /api/v1/reviews/:productId
 export const removeReview = async (req: Request, res: Reply<ApiOk<{ message: string }>>) => {
   const deleted = await deleteReview(userId(req), validated(req, deleteReviewRequest).params.productId);
   if (!deleted) return fail(res, 404, 'NOT_FOUND', 'Review not found');

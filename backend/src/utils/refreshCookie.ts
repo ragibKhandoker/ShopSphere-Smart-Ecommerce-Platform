@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import { authConfig, REFRESH_COOKIE } from '../config/authConfig.ts';
 
 // The refresh token travels only in this cookie: httpOnly (JavaScript can't read it), Secure in
-// production, limited to /api/auth, never in a JSON body.
+// production, limited to /api/v1/auth (REFRESH_COOKIE_PATH), never in a JSON body.
 
 // Refresh tokens are 48 random bytes in base64url (64 characters).
 const TOKEN_RE = /^[A-Za-z0-9_-]{64}$/;

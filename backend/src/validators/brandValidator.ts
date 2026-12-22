@@ -20,11 +20,11 @@ import {
 } from './commonValidator.ts';
 import { productFilterQuery } from './productValidator.ts';
 
-// What the brand endpoints (/api/brands, /api/admin/brands) accept.
+// What the brand endpoints (/api/v1/brands, /api/v1/admin/brands) accept.
 
 const MAX_SLUG = 80;
 const BAD_SLUG = 'Slug can only have lowercase letters, numbers and single dashes (e.g. samsung)';
-/** Parts of the API's own addresses: GET /api/brands/search. */
+/** Parts of the API's own addresses: GET /api/v1/brands/search. */
 export const RESERVED_SLUGS = ['search'];
 
 const pictureLink = z.literal('').or(webLink('Enter an image link starting with https://')).optional();
@@ -54,7 +54,7 @@ const fields = {
 
 const UNREADABLE = 'The brand data could not be read';
 
-// POST /api/brands
+// POST /api/v1/brands
 export const createBrandRequest = {
   body: formWithFiles(
     z.strictObject(fields).refine(({ name, slug }) => typeof name !== 'string' || !name || Boolean(slug) || slugFromName(name) !== '', {
@@ -77,7 +77,7 @@ const slugInUrl = z.object({
     .refine((v) => v.length <= MAX_SLUG && SLUG_RE.test(v), { error: NOT_FOUND, ...refuseWith('BRAND_NOT_FOUND', 404) }),
 });
 
-// PUT /api/brands/:id   Only the fields sent are changed.
+// PUT /api/v1/brands/:id   Only the fields sent are changed.
 export const updateBrandRequest = {
   params: inUrl,
   body: formWithFiles(
@@ -89,13 +89,13 @@ export const updateBrandRequest = {
   ),
 };
 
-// PATCH /api/brands/:id/status
+// PATCH /api/v1/brands/:id/status
 export const brandStatusRequest = {
   params: inUrl,
   body: z.strictObject({ isActive: z.boolean('isActive must be true or false') }) satisfies z.ZodType<UpdateBrandStatusRequest>,
 };
 
-// DELETE /api/brands/:id?moveProductsTo=<brand id> or ?removeFromProducts=true
+// DELETE /api/v1/brands/:id?moveProductsTo=<brand id> or ?removeFromProducts=true
 export const deleteBrandRequest = {
   params: inUrl,
   query: z.object({
@@ -104,24 +104,24 @@ export const deleteBrandRequest = {
   }),
 };
 
-// GET /api/admin/brands/:id
+// GET /api/v1/admin/brands/:id
 export const brandRequest = { params: inUrl };
 
-// GET /api/brands
+// GET /api/v1/brands
 export const listBrandsRequest = { query: z.object({ search: searchText, ...paging(24, 60) }) };
 
-// GET /api/brands/search?q=
+// GET /api/v1/brands/search?q=
 export const searchBrandsRequest = { query: z.object({ q: searchText, limit: paging(10, 30).limit }) };
 
-// GET /api/brands/:slug
+// GET /api/v1/brands/:slug
 export const brandBySlugRequest = { params: slugInUrl };
 
-// GET /api/brands/:slug/products
+// GET /api/v1/brands/:slug/products
 export const brandProductsRequest = { params: slugInUrl, query: productFilterQuery(12) };
 
 const STATUS_FILTERS = ['all', 'active', 'inactive'] as const satisfies readonly BrandStatusFilter[];
 
-// GET /api/admin/brands
+// GET /api/v1/admin/brands
 export const listAdminBrandsRequest = {
   query: z.object({ search: searchText, status: choice('status', STATUS_FILTERS, 'all'), ...paging(20) }),
 };

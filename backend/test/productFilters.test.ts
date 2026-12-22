@@ -21,7 +21,7 @@ const { default: Category } = await import('../src/models/Category.js');
 
 let mongod: MongoMemoryServer;
 
-const get = (query = '', path = '/api/products') => request(app).get(`${path}${query && `?${query}`}`);
+const get = (query = '', path = '/api/v1/products') => request(app).get(`${path}${query && `?${query}`}`);
 const titles = async (query: string, path?: string): Promise<string[]> => {
   const res = await get(query, path);
   assert.equal(res.status, 200, `${query}: ${JSON.stringify(res.body)}`);
@@ -121,7 +121,7 @@ describe('filters together', () => {
   });
 
   it('on a category page, `category` narrows it down and can’t leave it', async () => {
-    const page = '/api/categories/slug/electronics/products';
+    const page = '/api/v1/categories/slug/electronics/products';
     assert.deepEqual(await found('category=audio', page), ['Buds']);
     assert.deepEqual(await found('category=fashion', page), []);
     assert.deepEqual(await found('stock=out_of_stock&sort=newest', page), ['iPhone']);
@@ -200,7 +200,7 @@ describe('the options of the filter panel', () => {
   });
 
   it('on a category page, stay inside the category', async () => {
-    const f = await facets('', '/api/categories/slug/electronics/products');
+    const f = await facets('', '/api/v1/categories/slug/electronics/products');
     assert.deepEqual(countsOf(f.categories), { electronics: 6, phones: 5, audio: 1 });
     assert.ok(!f.brands.some((b) => b.name === 'Aarong'));
   });

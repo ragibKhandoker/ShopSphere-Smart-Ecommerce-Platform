@@ -5,26 +5,26 @@ import { CLOSURE_REASONS, DELETION_STATUSES } from '../models/AccountDeletion.ts
 import { EXPORT_FORMATS } from '../models/DataExport.ts';
 import { choice, emailCode, idInUrl, lineOfText, paging, refuseWith, searchText, sortOrder } from './commonValidator.ts';
 
-// Data downloads and closing an account (/api/account), and the deletions admins follow
-// (/api/admin/account-deletions). docs/ACCOUNT_DATA.md
+// Data downloads and closing an account (/api/v1/account), and the deletions admins follow
+// (/api/v1/admin/account-deletions). docs/ACCOUNT_DATA.md
 
 // base64url of 32 random bytes: tokens come from our own replies.
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 
-// POST /api/account/data-export   { format }
+// POST /api/v1/account/data-export   { format }
 export const dataExportRequest = {
   body: z.strictObject({
     format: z.enum(EXPORT_FORMATS satisfies readonly DataExportFormat[], 'Choose JSON, CSV or ZIP'),
   }) satisfies z.ZodType<DataExportRequest>,
 };
 
-// GET /api/account/data-export/download/:exportId
+// GET /api/v1/account/data-export/download/:exportId
 // Any id that isn't one of this account's exports is "not found": nothing tells whether it exists.
 export const dataExportFileRequest = {
   params: z.object({ exportId: idInUrl('Export not found', 'NOT_FOUND', 404) }),
 };
 
-// POST /api/account/closure/request
+// POST /api/v1/account/closure/request
 // The order of the checks is the controller's: dependencies, then the password, then the code.
 export const closureRequest = {
   body: z.strictObject({
@@ -45,7 +45,7 @@ export const closureRequest = {
   }),
 };
 
-// POST /api/account/closure/cancel   { restoreToken } (not signed in: the token is the proof)
+// POST /api/v1/account/closure/cancel   { restoreToken } (not signed in: the token is the proof)
 export const cancelClosureRequest = {
   body: z.strictObject({
     restoreToken: z
@@ -60,7 +60,7 @@ export const cancelClosureRequest = {
 
 const STATUS_FILTERS = ['all', ...DELETION_STATUSES] as const satisfies readonly ('all' | DeletionStatus)[];
 
-// GET /api/admin/account-deletions?status=&search=&sortOrder=&page=&limit=
+// GET /api/v1/admin/account-deletions?status=&search=&sortOrder=&page=&limit=
 export const listDeletionsRequest = {
   query: z.object({
     status: choice('status', STATUS_FILTERS, 'all'),
@@ -70,5 +70,5 @@ export const listDeletionsRequest = {
   }) satisfies z.ZodType<AdminDeletionQuery>,
 };
 
-// GET /api/admin/account-deletions/:id, POST /api/admin/account-deletions/:id/retry
+// GET /api/v1/admin/account-deletions/:id, POST /api/v1/admin/account-deletions/:id/retry
 export const deletionRequest = { params: z.object({ id: idInUrl('Deletion request not found', 'NOT_FOUND', 404) }) };

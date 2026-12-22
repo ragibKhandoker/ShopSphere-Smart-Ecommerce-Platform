@@ -6,7 +6,7 @@ import mongoose from 'mongoose';
 //                        ↘ failed     (errorCode says why, never the data)
 //   completed → expired               (the file is removed once expiresAt has passed)
 //
-// The file is kept in this document, not on disk or at a public URL: only GET /api/account/data-export/
+// The file is kept in this document, not on disk or at a public URL: only GET /api/v1/account/data-export/
 // download/:id, for the signed-in owner, can read it. The row itself (without the file) stays for the
 // download history and disappears after 90 days (TTL on deleteAt).
 

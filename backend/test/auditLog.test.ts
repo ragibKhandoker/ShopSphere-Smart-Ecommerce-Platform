@@ -81,13 +81,13 @@ const recorded = async (filter: Record<string, unknown>, count = 1): Promise<Doc
 const settle = () => new Promise((r) => setTimeout(r, 150));
 
 const signIn = async (email: string, agent = request.agent(app)) => {
-  const res = await agent.post('/api/auth/login').send({ email, password: PASSWORD });
+  const res = await agent.post('/api/v1/auth/login').send({ email, password: PASSWORD });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   return { token: res.body.data.accessToken as string, agent };
 };
 const as = (token: string) => ({
-  get: (path: string) => request(app).get(`/api${path}`).set('Authorization', `Bearer ${token}`),
-  put: (path: string, body: object = {}) => request(app).put(`/api${path}`).set('Authorization', `Bearer ${token}`).send(body),
+  get: (path: string) => request(app).get(`/api/v1${path}`).set('Authorization', `Bearer ${token}`),
+  put: (path: string, body: object = {}) => request(app).put(`/api/v1${path}`).set('Authorization', `Bearer ${token}`).send(body),
 });
 
 const at = (iso: string, extra: Record<string, unknown> = {}) => ({
@@ -112,7 +112,7 @@ const at = (iso: string, extra: Record<string, unknown> = {}) => ({
 
 describe('authentication events', () => {
   it('records a successful sign-in with who, where and how', async () => {
-    await request(app).post('/api/auth/login').set('User-Agent', 'Mozilla/5.0 (Windows NT 10.0) Chrome/131.0').send({ email: 'alice@example.com', password: PASSWORD }).expect(200);
+    await request(app).post('/api/v1/auth/login').set('User-Agent', 'Mozilla/5.0 (Windows NT 10.0) Chrome/131.0').send({ email: 'alice@example.com', password: PASSWORD }).expect(200);
     const [log] = await recorded({ action: 'auth.login' });
     assert.equal(String(log.userId), String(ids.alice));
     assert.equal(log.userEmail, 'alice@example.com');
@@ -124,7 +124,7 @@ describe('authentication events', () => {
   });
 
   it('records a wrong password as a failed event, shown among the security events', async () => {
-    await request(app).post('/api/auth/login').send({ email: 'alice@example.com', password: 'Wrong999' }).expect(401);
+    await request(app).post('/api/v1/auth/login').send({ email: 'alice@example.com', password: 'Wrong999' }).expect(401);
     const [log] = await recorded({ action: 'auth.login_failed' });
     assert.equal(log.status, 'FAILED');
     assert.equal(String(log.userId), String(ids.alice));
@@ -136,7 +136,7 @@ describe('authentication events', () => {
   });
 
   it('keeps an unknown email masked, with no user', async () => {
-    await request(app).post('/api/auth/login').send({ email: 'nobody@example.com', password: 'Wrong999' }).expect(401);
+    await request(app).post('/api/v1/auth/login').send({ email: 'nobody@example.com', password: 'Wrong999' }).expect(401);
     const [log] = await recorded({ action: 'auth.login_failed' });
     assert.equal(log.userId, null);
     assert.equal(log.userEmail, '');
@@ -144,7 +144,7 @@ describe('authentication events', () => {
   });
 
   it('records repeated wrong passwords and the pause as security events', async () => {
-    for (let i = 0; i < 5; i++) await request(app).post('/api/auth/login').send({ email: 'bilal@example.com', password: 'Wrong999' });
+    for (let i = 0; i < 5; i++) await request(app).post('/api/v1/auth/login').send({ email: 'bilal@example.com', password: 'Wrong999' });
     const [multiple] = await recorded({ action: 'auth.multiple_failed_logins' });
     assert.equal(multiple.category, 'security');
     assert.equal(multiple.status, 'WARNING');
@@ -155,7 +155,7 @@ describe('authentication events', () => {
 
   it('records signing out, with the user taken from the stored session', async () => {
     const { agent } = await signIn('alice@example.com');
-    await agent.post('/api/auth/logout').set('X-Requested-With', 'XMLHttpRequest').expect(200);
+    await agent.post('/api/v1/auth/logout').set('X-Requested-With', 'XMLHttpRequest').expect(200);
     const [log] = await recorded({ action: 'auth.logout' });
     assert.equal(String(log.userId), String(ids.alice));
     assert.equal(log.resourceType, 'session');
@@ -196,8 +196,8 @@ describe('account events', () => {
 
   it('records an admin blocking and unblocking an account', async () => {
     const { token } = await signIn('admin@example.com');
-    await request(app).patch(`/api/admin/users/${ids.bilal}/block`).set('Authorization', `Bearer ${token}`).send({ reason: 'Spam' }).expect(200);
-    await request(app).patch(`/api/admin/users/${ids.bilal}/unblock`).set('Authorization', `Bearer ${token}`).expect(200);
+    await request(app).patch(`/api/v1/admin/users/${ids.bilal}/block`).set('Authorization', `Bearer ${token}`).send({ reason: 'Spam' }).expect(200);
+    await request(app).patch(`/api/v1/admin/users/${ids.bilal}/unblock`).set('Authorization', `Bearer ${token}`).expect(200);
     const [blocked] = await recorded({ action: 'user.deactivated' });
     assert.equal(String(blocked.userId), String(ids.admin), 'the admin did it');
     assert.equal(blocked.resourceId, String(ids.bilal));
@@ -207,12 +207,12 @@ describe('account events', () => {
 
 describe('security events', () => {
   it('records a forged token, once per minute for the same source', async () => {
-    for (let i = 0; i < 3; i++) await request(app).get('/api/users/profile').set('Authorization', 'Bearer not.a.token').expect(401);
+    for (let i = 0; i < 3; i++) await request(app).get('/api/v1/users/profile').set('Authorization', 'Bearer not.a.token').expect(401);
     await settle();
     const logs = await recorded({ action: 'security.token_invalid' });
     assert.equal(logs.length, 1, 'throttled');
     assert.equal(logs[0].category, 'security');
-    assert.equal(logs[0].metadata?.path, '/api/users/profile');
+    assert.equal(logs[0].metadata?.path, '/api/v1/users/profile');
   });
 
   it('records a normal user trying an admin page as permission denied', async () => {
@@ -256,7 +256,7 @@ describe('who can read the audit log', () => {
       assert.equal(res.status, 403, path);
       assert.equal(res.body.code, 'FORBIDDEN');
     }
-    await request(app).get('/api/audit-logs').expect(401);
+    await request(app).get('/api/v1/audit-logs').expect(401);
   });
 
   it('shows users their own activity and nobody else’s, whatever they send', async () => {
@@ -346,9 +346,9 @@ describe('filters', () => {
 describe('safety', () => {
   it('never stores passwords, tokens, codes or card numbers', async () => {
     const { token, agent } = await signIn('alice@example.com');
-    await request(app).post('/api/auth/login').send({ email: 'alice@example.com', password: 'Wrong-Password-1' });
+    await request(app).post('/api/v1/auth/login').send({ email: 'alice@example.com', password: 'Wrong-Password-1' });
     await as(token).put('/users/change-password', { currentPassword: PASSWORD, newPassword: NEW_PASSWORD, confirmPassword: NEW_PASSWORD }).expect(200);
-    await agent.post('/api/auth/logout').set('X-Requested-With', 'XMLHttpRequest');
+    await agent.post('/api/v1/auth/logout').set('X-Requested-With', 'XMLHttpRequest');
     await audit.recordAudit(null, {
       action: 'user.profile_updated',
       category: 'user',
@@ -390,14 +390,14 @@ describe('safety', () => {
   it('has no endpoint that writes', async () => {
     const { token } = await signIn('admin@example.com');
     const [log] = await AuditLog.create([at('2026-12-01T05:00:00Z')]);
-    for (const [method, path] of [['post', '/api/audit-logs'], ['patch', `/api/audit-logs/${log._id}`], ['delete', `/api/audit-logs/${log._id}`], ['put', `/api/audit-logs/${log._id}`]] as const) {
+    for (const [method, path] of [['post', '/api/v1/audit-logs'], ['patch', `/api/v1/audit-logs/${log._id}`], ['delete', `/api/v1/audit-logs/${log._id}`], ['put', `/api/v1/audit-logs/${log._id}`]] as const) {
       const res = await request(app)[method](path).set('Authorization', `Bearer ${token}`).send({ status: 'SUCCESS' });
       assert.equal(res.status, 404, `${method} ${path}`);
     }
   });
 
   it('uses the server’s IP, not a forwarded header, without a trusted proxy', async () => {
-    await request(app).post('/api/auth/login').set('X-Forwarded-For', '1.2.3.4').send({ email: 'alice@example.com', password: PASSWORD }).expect(200);
+    await request(app).post('/api/v1/auth/login').set('X-Forwarded-For', '1.2.3.4').send({ email: 'alice@example.com', password: PASSWORD }).expect(200);
     const [log] = await recorded({ action: 'auth.login' });
     assert.notEqual(log.ipAddress, '1.2.3.4');
   });
@@ -427,7 +427,7 @@ describe('safety', () => {
       throw new Error('database down');
     };
     try {
-      await request(app).post('/api/auth/login').send({ email: 'alice@example.com', password: PASSWORD }).expect(200);
+      await request(app).post('/api/v1/auth/login').send({ email: 'alice@example.com', password: PASSWORD }).expect(200);
       await audit.recordAudit(null, { action: 'user.deleted', category: 'user', description: 'x' }, { critical: true });
     } finally {
       (AuditLog as unknown as { create: unknown }).create = original;

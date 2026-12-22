@@ -3,7 +3,7 @@ import * as z from 'zod';
 import { EMAIL_JOB_STATUSES } from '../models/EmailJob.ts';
 import { choice, idInUrl, paging, searchText } from './commonValidator.ts';
 
-// The email log (/api/admin/email-logs, admins only).
+// The email log (/api/v1/admin/email-logs, admins only).
 
 export const EMAIL_TYPES = [
   'order_received',
@@ -34,7 +34,7 @@ export const EMAIL_TYPES = [
 const STATUS_FILTERS = ['all', ...EMAIL_JOB_STATUSES] as const satisfies readonly (EmailLogStatus | 'all')[];
 const TYPE_FILTERS = ['all', ...EMAIL_TYPES] as const;
 
-// GET /api/admin/email-logs?status=&type=&search=&page=&limit=
+// GET /api/v1/admin/email-logs?status=&type=&search=&page=&limit=
 export const listEmailLogsRequest = {
   query: z.object({
     status: choice('status', STATUS_FILTERS, 'all'),
@@ -46,5 +46,5 @@ export const listEmailLogsRequest = {
 
 export type EmailLogFilters = z.output<typeof listEmailLogsRequest.query>;
 
-// GET /api/admin/email-logs/:id, POST /api/admin/email-logs/:id/retry
+// GET /api/v1/admin/email-logs/:id, POST /api/v1/admin/email-logs/:id/retry
 export const emailLogRequest = { params: z.object({ id: idInUrl('Email not found', 'NOT_FOUND', 404) }) };

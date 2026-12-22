@@ -24,24 +24,24 @@ export interface FrequentlyBoughtTogether {
   basis: 'history' | 'related' | 'mixed';
 }
 
-/** GET /api/recommendations/:productId : every section at once, without a product twice across them. */
+/** GET /api/v1/recommendations/:productId : every section at once, without a product twice across them. */
 export type ProductRecommendationsResponse = ApiOk<{
   frequentlyBoughtTogether: FrequentlyBoughtTogether;
   similar: RecommendedProduct[];
   customersAlsoBought: RecommendedProduct[];
 }>;
 
-/** GET /api/recommendations/:productId/frequently-bought-together */
+/** GET /api/v1/recommendations/:productId/frequently-bought-together */
 export type FrequentlyBoughtTogetherResponse = ApiOk<FrequentlyBoughtTogether>;
 
-/** GET /api/recommendations/:productId/similar and /customers-also-bought */
+/** GET /api/v1/recommendations/:productId/similar and /customers-also-bought */
 export type RecommendationListResponse = ApiOk<{ items: RecommendedProduct[] }>;
 
 export interface RecommendationQuery {
   limit?: number;
 }
 
-/** POST /api/recommendations/cart-check : before adding several products to the cart at once. */
+/** POST /api/v1/recommendations/cart-check : before adding several products to the cart at once. */
 export interface CartCheckRequest {
   productIds: string[];
 }

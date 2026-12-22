@@ -1,4 +1,4 @@
-// /api/notifications
+// /api/v1/notifications
 import type { ApiOk, IsoDate, PageOptions, PaginatedResponse } from './common.ts';
 
 export type NotificationCategory = 'orders' | 'payments' | 'products' | 'account' | 'marketplace' | 'promotions' | 'system';

@@ -27,7 +27,7 @@ const cleanName = (name: string | undefined, email: string) => {
   return fromEmail.length >= 2 ? fromEmail : 'ShopSphere Shopper';
 };
 
-// POST /api/auth/google   body: { credential, referralToken? }   (the ID token from Google Identity Services)
+// POST /api/v1/auth/google   body: { credential, referralToken? }   (the ID token from Google Identity Services)
 // Signs in the Google account's user, linking it to an existing account with the same
 // email, or creates a new customer account.
 export const googleAuth = async (req: Request, res: Reply<GoogleLoginResponse>) => {

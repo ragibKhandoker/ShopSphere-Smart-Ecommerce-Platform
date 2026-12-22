@@ -48,7 +48,7 @@ type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 const IMAGE = 'https://example.com/p.jpg';
 
 const call = (method: Method, url: string, role?: Role) => {
-  const req = request(app)[method](`/api${url}`);
+  const req = request(app)[method](`/api/v1${url}`);
   return role ? req.set('Authorization', `Bearer ${tokens[role]}`) : req;
 };
 const ok = async (method: Method, url: string, role?: Role, body?: object) => {

@@ -1,5 +1,5 @@
 // What an account wants to be told about, and how (docs/NOTIFICATION_PREFERENCES.md).
-// /api/notifications/preferences: always the signed-in account's own.
+// /api/v1/notifications/preferences: always the signed-in account's own.
 import type { ApiOk } from './common.ts';
 
 /** On the site (the bell and the notifications page) and by email. Neither ever changes the other. */

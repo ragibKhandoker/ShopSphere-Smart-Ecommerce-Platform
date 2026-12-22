@@ -8,7 +8,7 @@ import { emailTypeOf } from '../views/emails/index.ts';
 import { MAX_EMAIL_ATTEMPTS, retryEmailJob, type RetryResult } from './emailService.ts';
 import { escapeRegex } from './productListing.ts';
 
-// The email log for admins (/api/admin/email-logs): the email jobs as they are, without their contents.
+// The email log for admins (/api/v1/admin/email-logs): the email jobs as they are, without their contents.
 // What a job was sent with (`data`: names, addresses, order lines) never leaves the server.
 
 interface JobDoc {

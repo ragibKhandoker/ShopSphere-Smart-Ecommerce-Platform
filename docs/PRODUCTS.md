@@ -80,7 +80,7 @@ the saved product. Photo links (`external`) are never deleted.
 | `MAX_IMAGE_SIZE_MB` | `5` | Per photo |
 | `PRODUCT_WRITE_RATE_LIMIT` | `120` | Product create / edit / delete requests per IP per 15 min |
 
-The frontend needs nothing new. It reads the limits from `GET /api/admin/product-settings`.
+The frontend needs nothing new. It reads the limits from `GET /api/v1/admin/product-settings`.
 
 ## Product fields (MongoDB)
 
@@ -127,7 +127,7 @@ All write endpoints need `Authorization: Bearer <access token>` (see
 their own products with JSON and a photo link (`image`), as before; admin-only fields
 (`costPrice`, `isFeatured`, `status`, `visibility`, promotions) are refused with `400 VALIDATION_ERROR` when a seller sends them.
 
-### `POST /api/products`: create
+### `POST /api/v1/products`: create
 
 `multipart/form-data`:
 
@@ -171,12 +171,12 @@ file first and as the main photo:
 `storage` is present only when the fallback was used. `product` is also repeated at the top
 level for the older Seller Center client.
 
-### `GET /api/products/:id`
+### `GET /api/v1/products/:id`
 
 Public. Returns only live products (not drafts / archived, not from unapproved sellers;
 unlisted ones are included). The response never contains `costPrice`. `404` for anything else.
 
-### `PUT /api/products/:id`: edit
+### `PUT /api/v1/products/:id`: edit
 
 Same body as create; every field is optional (only the fields sent change).
 
@@ -191,7 +191,7 @@ Same body as create; every field is optional (only the fields sent change).
 Returns `200` with the same shape as create (`message: "Product updated successfully"`).
 Sellers get `404` for products that aren't theirs.
 
-### `DELETE /api/products/:id`
+### `DELETE /api/v1/products/:id`
 
 Deletes the product, then its photos from Cloudinary / the disk, except photos another
 product or a past order still shows. Returns `{ "success": true, "message": "Product deleted" }`.
@@ -200,9 +200,9 @@ product or a past order still shows. Returns `{ "success": true, "message": "Pro
 
 | Endpoint | Notes |
 | -------- | ----- |
-| `GET /api/admin/products` | Query: `search` (name, brand, SKU, tag), `status` (`all`/`active`/`draft`/`archived`), `stock` (`all`/`in_stock`/`low_stock`/`out_of_stock`), `category`, `sort` (`newest`, `oldest`, `name`, `price_asc`, `price_desc`, `stock_asc`, `stock_desc`), `page`, `limit` (≤ 50). Returns `products`, `total`, `page`, `pages`, `counts { all, active, draft, archived }`. |
-| `GET /api/admin/products/:id` | Any product, with `costPrice`: fills the edit form. |
-| `GET /api/admin/product-settings` | `images { maxImages, maxBytes, types, storage }`. No secrets. |
+| `GET /api/v1/admin/products` | Query: `search` (name, brand, SKU, tag), `status` (`all`/`active`/`draft`/`archived`), `stock` (`all`/`in_stock`/`low_stock`/`out_of_stock`), `category`, `sort` (`newest`, `oldest`, `name`, `price_asc`, `price_desc`, `stock_asc`, `stock_desc`), `page`, `limit` (≤ 50). Returns `products`, `total`, `page`, `pages`, `counts { all, active, draft, archived }`. |
+| `GET /api/v1/admin/products/:id` | Any product, with `costPrice`: fills the edit form. |
+| `GET /api/v1/admin/product-settings` | `images { maxImages, maxBytes, types, storage }`. No secrets. |
 
 ## Error codes
 

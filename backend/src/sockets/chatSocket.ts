@@ -19,7 +19,7 @@ import { roomEvent, sendEvent } from '../validators/chatValidator.ts';
 // - Who sends an event is the account of the connection (config/socket.ts checked its token), never a field
 //   of the event. Each payload is checked like a request body; a conversation must be joined (which checks that
 //   the account is in it) before typing shows there.
-// - Messages go through services/chat.ts, like POST /api/chat/conversations/:id/messages: saved, then sent on.
+// - Messages go through services/chat.ts, like POST /api/v1/chat/conversations/:id/messages: saved, then sent on.
 // - Typing is never saved. It is passed on at most once a second, and stops by itself after a few seconds.
 // - Online: from the first open tab of an account to a few seconds after its last one closed (a reload or a new
 //   token is not "offline").

@@ -384,26 +384,26 @@ export const auditStats = async (base: Filter = {}): Promise<AuditLogStats> => {
   };
 };
 
-/** GET /api/audit-logs */
+/** GET /api/v1/audit-logs */
 export const getAuditLogs = async (f: AuditLogFilters) => {
   const [list, stats] = await Promise.all([page(filterFor(f), f), auditStats(filterFor(f, { withStatus: false }))]);
   return { ...list, stats };
 };
 
-/** GET /api/audit-logs/:id */
+/** GET /api/v1/audit-logs/:id */
 export const getAuditLogById = async (id: string) => {
   const doc = (await AuditLog.findById(id).lean()) as unknown as AuditDoc | null;
   return doc ? view(doc) : null;
 };
 
-/** GET /api/audit-logs/security-events */
+/** GET /api/v1/audit-logs/security-events */
 export const getSecurityEvents = async (f: AuditLogFilters) => {
   const filter = { $and: [SECURITY_EVENTS, filterFor(f)] };
   const [list, stats] = await Promise.all([page(filter, f), auditStats({ $and: [SECURITY_EVENTS, filterFor(f, { withStatus: false })] })]);
   return { ...list, stats };
 };
 
-/** GET /api/audit-logs/user/:userId: everything about one account, for admins. */
+/** GET /api/v1/audit-logs/user/:userId: everything about one account, for admins. */
 export const getUserAuditLogs = async (userId: string, f: AuditLogFilters) => {
   const id = new mongoose.Types.ObjectId(userId);
   const [list, user] = await Promise.all([
@@ -414,7 +414,7 @@ export const getUserAuditLogs = async (userId: string, f: AuditLogFilters) => {
 };
 
 /**
- * GET /api/audit-logs/my-activity: the signed-in user's own records, and only theirs (the id is the access
+ * GET /api/v1/audit-logs/my-activity: the signed-in user's own records, and only theirs (the id is the access
  * token's). Without metadata or the raw user agent: what a person needs to spot something they didn't do.
  */
 export const myActivity = async (userId: string, f: MyActivityFilters) => {

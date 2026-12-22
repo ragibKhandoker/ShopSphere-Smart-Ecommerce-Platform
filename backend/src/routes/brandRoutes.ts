@@ -18,7 +18,7 @@ import {
 
 const router = Router();
 
-// Anyone can browse the active brands; only admins change them. The admin's own list: /api/admin/brands.
+// Anyone can browse the active brands; only admins change them. The admin's own list: /api/v1/admin/brands.
 const adminOnly = [brandWriteLimiter, authMiddleware, authorize('admin')];
 
 router

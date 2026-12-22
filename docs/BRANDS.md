@@ -48,26 +48,26 @@ Public; only active brands, anything else is `404 BRAND_NOT_FOUND`:
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /api/brands?search=&page=&limit=` | Brands by name with `productCount`; 24 a page |
-| `GET /api/brands/search?q=&limit=` | Names to choose from |
-| `GET /api/brands/:slug` | One brand |
-| `GET /api/brands/:slug/products` | Its products, 12 a page. Filters, orders and `facets` as in [PRODUCT_FILTERS.md](PRODUCT_FILTERS.md) |
+| `GET /api/v1/brands?search=&page=&limit=` | Brands by name with `productCount`; 24 a page |
+| `GET /api/v1/brands/search?q=&limit=` | Names to choose from |
+| `GET /api/v1/brands/:slug` | One brand |
+| `GET /api/v1/brands/:slug/products` | Its products, 12 a page. Filters, orders and `facets` as in [PRODUCT_FILTERS.md](PRODUCT_FILTERS.md) |
 
 Admin only:
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /api/admin/brands?search=&status=&page=&limit=` | All brands (`status`: `all`, `active`, `inactive`) |
-| `GET /api/admin/brands/:id` | One brand |
-| `POST /api/brands` | Create |
-| `PUT /api/brands/:id` | Change; only the fields sent |
-| `PATCH /api/brands/:id/status` | `{ "isActive": false }` |
-| `DELETE /api/brands/:id` | With products: `?moveProductsTo=<brand id>` or `?removeFromProducts=true` |
+| `GET /api/v1/admin/brands?search=&status=&page=&limit=` | All brands (`status`: `all`, `active`, `inactive`) |
+| `GET /api/v1/admin/brands/:id` | One brand |
+| `POST /api/v1/brands` | Create |
+| `PUT /api/v1/brands/:id` | Change; only the fields sent |
+| `PATCH /api/v1/brands/:id/status` | `{ "isActive": false }` |
+| `DELETE /api/v1/brands/:id` | With products: `?moveProductsTo=<brand id>` or `?removeFromProducts=true` |
 
 `POST` and `PUT` take JSON, or `multipart/form-data` with the fields as JSON in `data` and files in `logo` and `banner`
 (JPG, PNG or WEBP, up to `MAX_IMAGE_SIZE_MB`). `"logo": ""` removes the logo.
 
-Product endpoints take `brandId` (an id, or `null` for no brand). `GET /api/products/:id` also returns `brandPage`
+Product endpoints take `brandId` (an id, or `null` for no brand). `GET /api/v1/products/:id` also returns `brandPage`
 (`{ name, slug, logo }`, or `null` when the brand has no page).
 
 ## Pages

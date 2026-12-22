@@ -79,13 +79,13 @@ beforeEach(async () => {
 // ---------- Helpers ----------
 
 const signIn = async (email: string) => {
-  const res = await request(app).post('/api/auth/login').send({ email, password: PASSWORD });
+  const res = await request(app).post('/api/v1/auth/login').send({ email, password: PASSWORD });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   return res.body.data.accessToken as string;
 };
 
 const admin = (method: 'get' | 'patch', path: string, token = adminToken) =>
-  request(app)[method](`/api/admin/users${path}`).set('Authorization', `Bearer ${token}`);
+  request(app)[method](`/api/v1/admin/users${path}`).set('Authorization', `Bearer ${token}`);
 
 const list = async (query = '') => {
   const res = await admin('get', query);
@@ -207,7 +207,7 @@ describe('user details', () => {
 describe('blocking and unblocking', () => {
   it('a blocked account is signed out everywhere and can’t sign in or use the API', async () => {
     const token = await signIn('alice@example.com');
-    await request(app).get('/api/users/profile').set('Authorization', `Bearer ${token}`).expect(200);
+    await request(app).get('/api/v1/users/profile').set('Authorization', `Bearer ${token}`).expect(200);
 
     const res = await admin('patch', `/${ids.alice}/block`).send({ reason: '  Fake orders \n again ' });
     assert.equal(res.status, 200, JSON.stringify(res.body));
@@ -217,9 +217,9 @@ describe('blocking and unblocking', () => {
     assert.equal(res.body.user.activity.activeSessions, 0);
     assert.equal(res.body.stats.blocked, 2);
 
-    const used = await request(app).get('/api/users/profile').set('Authorization', `Bearer ${token}`);
+    const used = await request(app).get('/api/v1/users/profile').set('Authorization', `Bearer ${token}`);
     assert.deepEqual([used.status, used.body.code], [401, 'ACCOUNT_DISABLED']);
-    const login = await request(app).post('/api/auth/login').send({ email: 'alice@example.com', password: PASSWORD });
+    const login = await request(app).post('/api/v1/auth/login').send({ email: 'alice@example.com', password: PASSWORD });
     assert.deepEqual([login.status, login.body.code], [403, 'ACCOUNT_DISABLED']);
     assert.match(login.body.message, /blocked/);
     assert.equal(await RefreshToken.countDocuments({ user: ids.alice, revokedAt: null }), 0);
@@ -265,7 +265,7 @@ describe('blocking and unblocking', () => {
       assert.equal((await admin('get', `/${ids.bilal}`, token)).status, 403);
       assert.equal((await admin('patch', `/${ids.bilal}/block`, token).send({})).status, 403);
     }
-    assert.equal((await request(app).get('/api/admin/users')).status, 401);
+    assert.equal((await request(app).get('/api/v1/admin/users')).status, 401);
     assert.equal((await User.findById(ids.bilal).lean())?.isActive, true);
   });
 

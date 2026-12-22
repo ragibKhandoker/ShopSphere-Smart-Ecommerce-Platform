@@ -1,4 +1,4 @@
-// /api/auth: sign-up, sign-in, sessions, forgot password.
+// /api/v1/auth: sign-up, sign-in, sessions, forgot password.
 import type { ApiOk, ApiResponse, IsoDate } from './common.ts';
 import type { Coupon } from './coupon.ts';
 import type { BusinessType, User } from './user.ts';

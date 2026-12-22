@@ -84,12 +84,12 @@ access token; a `role` in a body must be the account's own (else `403`). Every a
 
 | Method | Endpoint | Body |
 | --- | --- | --- |
-| GET | `/api/onboarding/status` | – |
-| PATCH | `/api/onboarding/tour` | `{ role?, currentStep? (1–8), tourCompleted?, skippedTour? }`, at least one. A completed tour stays completed |
-| POST | `/api/onboarding/tour/restart` | – |
-| PATCH | `/api/onboarding/tasks` | `{ role?, taskId, completed }`. Saves nothing: checks the account's data, `409 CONFLICT` when it isn't done |
-| PATCH | `/api/onboarding/welcome` | – (the dialog was closed). A seller who isn't approved keeps theirs |
-| PATCH | `/api/onboarding/widget` | `{ role?, dismissed }` |
+| GET | `/api/v1/onboarding/status` | – |
+| PATCH | `/api/v1/onboarding/tour` | `{ role?, currentStep? (1–8), tourCompleted?, skippedTour? }`, at least one. A completed tour stays completed |
+| POST | `/api/v1/onboarding/tour/restart` | – |
+| PATCH | `/api/v1/onboarding/tasks` | `{ role?, taskId, completed }`. Saves nothing: checks the account's data, `409 CONFLICT` when it isn't done |
+| PATCH | `/api/v1/onboarding/welcome` | – (the dialog was closed). A seller who isn't approved keeps theirs |
+| PATCH | `/api/v1/onboarding/widget` | `{ role?, dismissed }` |
 
 ## Notification settings
 

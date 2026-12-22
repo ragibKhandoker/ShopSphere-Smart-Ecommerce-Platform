@@ -25,7 +25,7 @@ POST /two-factor/verify { challengeToken, code } ──> 200 { data: { accessTok
 
 ## Endpoints
 
-All under `/api/auth/two-factor`. Types: `shared/src/auth.ts`.
+All under `/api/v1/auth/two-factor`. Types: `shared/src/auth.ts`.
 
 | Method | Path | Auth | Body | Success |
 |---|---|---|---|---|

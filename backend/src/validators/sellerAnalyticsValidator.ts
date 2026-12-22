@@ -24,7 +24,7 @@ import { dayOf, DAY_MS } from '../utils/days.ts';
 import { RETURN_STATUSES } from '../models/Order.ts';
 import { choice, listInUrl, OBJECT_ID_RE, objectId, optionalInUrl, paging } from './commonValidator.ts';
 
-// GET /api/seller/analytics/* (docs/SELLER_ANALYTICS.md). Whose analytics they are comes only from the access token:
+// GET /api/v1/seller/analytics/* (docs/SELLER_ANALYTICS.md). Whose analytics they are comes only from the access token:
 // there is no seller id to send. Strict: a filter the page doesn't know is refused.
 
 export const ANALYTICS_RANGES = ['today', 'yesterday', '7d', '30d', '90d', 'this_month', 'last_month', 'this_year', 'custom'] as const satisfies readonly AnalyticsRange[];

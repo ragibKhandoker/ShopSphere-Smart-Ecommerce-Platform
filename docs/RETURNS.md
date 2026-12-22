@@ -92,11 +92,11 @@ setting. Emails go through the same outbox as order emails.
 
 | Method | Path | Who | Body |
 | --- | --- | --- | --- |
-| POST | `/api/orders/:id/returns` | Customer (own order) | `{ fulfillmentId, items: [{ productId, quantity }], reason, description?, requestId? }` |
-| PATCH | `/api/seller/orders/:id/returns/:returnId` | Seller of the package | `{ decision: 'approve' \| 'reject' \| 'complete', note?, restock? }` |
-| PATCH | `/api/admin/orders/:id/returns/:returnId` | Admin | same |
-| PATCH | `/api/admin/orders/:id/returns/:returnId/refund` | Admin | `{ status: 'processing' \| 'refunded' \| 'failed', reference? }` |
-| GET | `/api/admin/returns?status=all\|requested\|approved\|rejected\|completed&page=&limit=` | Admin | — (`open` counts requested + approved) |
+| POST | `/api/v1/orders/:id/returns` | Customer (own order) | `{ fulfillmentId, items: [{ productId, quantity }], reason, description?, requestId? }` |
+| PATCH | `/api/v1/seller/orders/:id/returns/:returnId` | Seller of the package | `{ decision: 'approve' \| 'reject' \| 'complete', note?, restock? }` |
+| PATCH | `/api/v1/admin/orders/:id/returns/:returnId` | Admin | same |
+| PATCH | `/api/v1/admin/orders/:id/returns/:returnId/refund` | Admin | `{ status: 'processing' \| 'refunded' \| 'failed', reference? }` |
+| GET | `/api/v1/admin/returns?status=all\|requested\|approved\|rejected\|completed&page=&limit=` | Admin | — (`open` counts requested + approved) |
 
 Each answer is written to the audit log as `order.return_updated`. Requests are limited like cancellations
 (`ORDER_CANCEL_RATE_LIMIT`, `SELLER_ORDER_RATE_LIMIT`).

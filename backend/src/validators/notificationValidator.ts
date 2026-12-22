@@ -2,9 +2,9 @@ import * as z from 'zod';
 import { NOTIFICATION_CATEGORIES } from '../models/Notification.ts';
 import { choice, dayInUrl, idInUrl, paging, searchText } from './commonValidator.ts';
 
-// The signed-in user's notifications (/api/notifications). Whose they are always comes from the access token.
+// The signed-in user's notifications (/api/v1/notifications). Whose they are always comes from the access token.
 
-// GET /api/notifications
+// GET /api/v1/notifications
 export const listNotificationsRequest = {
   query: z
     .object({
@@ -21,5 +21,5 @@ export const listNotificationsRequest = {
 };
 export type NotificationFilters = z.output<typeof listNotificationsRequest.query>;
 
-// PATCH /api/notifications/:id/read and /unread, DELETE /api/notifications/:id
+// PATCH /api/v1/notifications/:id/read and /unread, DELETE /api/v1/notifications/:id
 export const notificationRequest = { params: z.object({ id: idInUrl('Invalid notification id', 'BAD_REQUEST') }) };

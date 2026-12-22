@@ -1,4 +1,5 @@
 import type { HelmetOptions } from 'helmet';
+import { API_PREFIX } from './apiVersion.ts';
 import { isProduction } from './authConfig.ts';
 
 // The security headers of every API response (middleware/securityHeaders.ts, docs/SECURITY_HEADERS.md).
@@ -16,10 +17,10 @@ import { isProduction } from './authConfig.ts';
 // HSTS_PRELOAD             "true" asks to be in browsers' preload list: only for a domain you own, on purpose,
 //                          and only together with includeSubDomains and a max-age of a year or more
 // CSP_REPORT_URI           where browsers send reports of what a policy blocked (default: this API's own
-//                          /api/security/csp-report). "off" sends none.
+//                          /api/v1/security/csp-report). "off" sends none.
 
 /** The endpoint of routes/securityRoutes.ts. */
-export const CSP_REPORT_PATH = '/api/security/csp-report';
+export const CSP_REPORT_PATH = `${API_PREFIX}/security/csp-report`;
 
 const YEAR = 31_536_000;
 

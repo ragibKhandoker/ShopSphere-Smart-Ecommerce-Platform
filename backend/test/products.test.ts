@@ -126,7 +126,7 @@ let customerToken = '';
 let sellerToken = '';
 
 const login = async (email: string) => {
-  const res = await request(app).post('/api/auth/login').send({ email, password: PASSWORD });
+  const res = await request(app).post('/api/v1/auth/login').send({ email, password: PASSWORD });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   return res.body.data.accessToken as string;
 };
@@ -157,9 +157,9 @@ const send = (method: 'post' | 'put', url: string, data: Record<string, unknown>
 };
 
 const create = (data: Record<string, unknown> = PRODUCT, photos: Photo[] = [], token = adminToken) =>
-  send('post', '/api/products', data, photos, token);
+  send('post', '/api/v1/products', data, photos, token);
 const update = (id: string, data: Record<string, unknown>, photos: Photo[] = [], token = adminToken) =>
-  send('put', `/api/products/${id}`, data, photos, token);
+  send('put', `/api/v1/products/${id}`, data, photos, token);
 
 /** Creates a product with `n` Cloudinary photos and returns its JSON. */
 const productWithPhotos = async (n = 3, extra: Record<string, unknown> = {}) => {
@@ -233,7 +233,7 @@ beforeEach(async () => {
 
 // ---------- Creating ----------
 
-describe('POST /api/products', () => {
+describe('POST /api/v1/products', () => {
   it('1. creates a draft without photos, but an active product needs one', async () => {
     const draft = await create({ ...PRODUCT, status: 'draft' });
     assert.equal(draft.status, 201, JSON.stringify(draft.body));
@@ -244,9 +244,9 @@ describe('POST /api/products', () => {
     assert.equal(active.status, 400);
     assert.match(active.body.errors.images, /at least one product photo/);
     // Drafts never show in the shop.
-    const shop = await request(app).get('/api/products');
+    const shop = await request(app).get('/api/v1/products');
     assert.equal(shop.body.total, 0);
-    assert.equal((await request(app).get(`/api/products/${draft.body.data.product.id}`)).status, 404);
+    assert.equal((await request(app).get(`/api/v1/products/${draft.body.data.product.id}`)).status, 404);
   });
 
   it('2 + 6. creates a product with several photos on Cloudinary, in order, with the chosen primary', async () => {
@@ -279,7 +279,7 @@ describe('POST /api/products', () => {
     assert.equal(cloud.uploads, 3);
 
     // The shop never sees the cost price.
-    const shop = await request(app).get(`/api/products/${p.id}`);
+    const shop = await request(app).get(`/api/v1/products/${p.id}`);
     assert.equal(shop.status, 200);
     assert.equal(shop.body.costPrice, undefined);
     assert.equal(shop.body.images.length, 3);
@@ -430,7 +430,7 @@ describe('POST /api/products', () => {
   it('16. a customer cannot add a product', async () => {
     const res = await create(PRODUCT, [photo(1)], customerToken);
     assert.equal(res.status, 403);
-    const anonymous = await request(app).post('/api/products').field('data', JSON.stringify(PRODUCT));
+    const anonymous = await request(app).post('/api/v1/products').field('data', JSON.stringify(PRODUCT));
     assert.equal(anonymous.status, 401);
     assert.equal(cloud.uploads, 0);
     assert.equal(await Product.countDocuments(), 0);
@@ -443,7 +443,7 @@ describe('POST /api/products', () => {
 
     await Brand.create({ name: 'Sound', nameKey: 'sound', slug: 'sound' }); // sellers choose from the brand list
     const earbuds = { title: 'Seller earbuds', brand: 'Sound', category: 'audio', price: 999, stock: 3, image: 'https://example.com/e.jpg' };
-    const sellerSends = (data: object) => request(app).post('/api/products').set('Authorization', `Bearer ${sellerToken}`).send(data);
+    const sellerSends = (data: object) => request(app).post('/api/v1/products').set('Authorization', `Bearer ${sellerToken}`).send(data);
     // Admin-only fields are refused for sellers.
     const promoted = await sellerSends({ ...earbuds, isFeatured: true, costPrice: 1 });
     assert.equal(promoted.status, 400);
@@ -460,7 +460,7 @@ describe('POST /api/products', () => {
 
 // ---------- Editing ----------
 
-describe('PUT /api/products/:id', () => {
+describe('PUT /api/v1/products/:id', () => {
   it('9. edits the details and keeps the photos untouched', async () => {
     const p = await productWithPhotos(2);
     const res = await update(p.id, { title: 'Premium Tee v2', regularPrice: 1400, discountPrice: '', stock: 0, status: 'archived', tags: 'cotton, basics' });
@@ -599,14 +599,14 @@ describe('PUT /api/products/:id', () => {
     const p = await productWithPhotos(1);
     const res = await update(p.id, { title: 'Hacked' }, [], customerToken);
     assert.equal(res.status, 403);
-    const json = await request(app).put(`/api/products/${p.id}`).set('Authorization', `Bearer ${customerToken}`).send({ title: 'Hacked' });
+    const json = await request(app).put(`/api/v1/products/${p.id}`).set('Authorization', `Bearer ${customerToken}`).send({ title: 'Hacked' });
     assert.equal(json.status, 403);
     assert.equal((await Product.findById(p.id).lean())?.title, PRODUCT.title);
   });
 
   it('a seller cannot edit an admin’s product', async () => {
     const p = await productWithPhotos(1);
-    const res = await request(app).put(`/api/products/${p.id}`).set('Authorization', `Bearer ${sellerToken}`).send({ title: 'Mine now' });
+    const res = await request(app).put(`/api/v1/products/${p.id}`).set('Authorization', `Bearer ${sellerToken}`).send({ title: 'Mine now' });
     assert.equal(res.status, 404);
   });
 
@@ -616,9 +616,9 @@ describe('PUT /api/products/:id', () => {
     assert.equal(bad.body.code, 'INVALID_PRODUCT_ID');
     const missing = await update(new mongoose.Types.ObjectId().toString(), { title: 'Nothing here' });
     assert.equal(missing.status, 404);
-    const del = await request(app).delete('/api/products/123').set('Authorization', `Bearer ${adminToken}`);
+    const del = await request(app).delete('/api/v1/products/123').set('Authorization', `Bearer ${adminToken}`);
     assert.equal(del.status, 400);
-    const admin = await request(app).get('/api/admin/products/zzz').set('Authorization', `Bearer ${adminToken}`);
+    const admin = await request(app).get('/api/v1/admin/products/zzz').set('Authorization', `Bearer ${adminToken}`);
     assert.equal(admin.status, 400);
   });
 
@@ -634,7 +634,7 @@ describe('PUT /api/products/:id', () => {
     const [old] = await Product.collection.insertMany([
       { title: 'Old phone', brand: 'X', category: 'audio', price: 100, stock: 1, image: 'https://example.com/old.jpg', isActive: true },
     ]).then((r) => Object.values(r.insertedIds));
-    const fetched = await request(app).get(`/api/admin/products/${old}`).set('Authorization', `Bearer ${adminToken}`);
+    const fetched = await request(app).get(`/api/v1/admin/products/${old}`).set('Authorization', `Bearer ${adminToken}`);
     assert.equal(fetched.body.product.images[0].id, 'legacy');
     const res = await update(String(old), { imageLayout: [{ id: 'legacy' }, { file: 0, primary: true }] }, [photo(60)]);
     assert.equal(res.status, 200, JSON.stringify(res.body));
@@ -646,7 +646,7 @@ describe('PUT /api/products/:id', () => {
 
 // ---------- Deleting ----------
 
-describe('DELETE /api/products/:id', () => {
+describe('DELETE /api/v1/products/:id', () => {
   it('15. deletes the product and its photos, but keeps photos another product still uses', async () => {
     const p = await productWithPhotos(2);
     const [a, b] = p.images;
@@ -660,7 +660,7 @@ describe('DELETE /api/products/:id', () => {
       image: b.secure_url,
       images: [{ ...b, _id: new mongoose.Types.ObjectId(), isPrimary: true, order: 0 }],
     });
-    const res = await request(app).delete(`/api/products/${p.id}`).set('Authorization', `Bearer ${adminToken}`);
+    const res = await request(app).delete(`/api/v1/products/${p.id}`).set('Authorization', `Bearer ${adminToken}`);
     assert.equal(res.status, 200);
     assert.equal(await Product.exists({ _id: p.id }), null);
     assert.deepEqual(cloud.destroyed, [a.public_id]);
@@ -670,13 +670,13 @@ describe('DELETE /api/products/:id', () => {
     process.env.IMAGE_STORAGE_PROVIDER = 'local';
     const p = await productWithPhotos(2);
     assert.equal(localFiles().length, 2);
-    await request(app).delete(`/api/products/${p.id}`).set('Authorization', `Bearer ${adminToken}`).expect(200);
+    await request(app).delete(`/api/v1/products/${p.id}`).set('Authorization', `Bearer ${adminToken}`).expect(200);
     assert.equal(localFiles().length, 0);
   });
 
   it('a customer cannot delete a product', async () => {
     const p = await productWithPhotos(1);
-    const res = await request(app).delete(`/api/products/${p.id}`).set('Authorization', `Bearer ${customerToken}`);
+    const res = await request(app).delete(`/api/v1/products/${p.id}`).set('Authorization', `Bearer ${customerToken}`);
     assert.equal(res.status, 403);
     assert.equal(cloud.destroyed.length, 0);
   });
@@ -690,29 +690,29 @@ describe('admin product list and local photo files', () => {
     await create({ ...PRODUCT, title: 'Draft hoodie', status: 'draft' });
     await productWithPhotos(1, { title: 'Old jacket', status: 'archived' });
 
-    const list = await request(app).get('/api/admin/products').set('Authorization', `Bearer ${adminToken}`);
+    const list = await request(app).get('/api/v1/admin/products').set('Authorization', `Bearer ${adminToken}`);
     assert.equal(list.status, 200);
     assert.deepEqual(list.body.counts, { all: 3, active: 1, draft: 1, archived: 1 });
     assert.equal(list.body.products[0].costPrice, 600);
 
-    const drafts = await request(app).get('/api/admin/products?status=draft').set('Authorization', `Bearer ${adminToken}`);
+    const drafts = await request(app).get('/api/v1/admin/products?status=draft').set('Authorization', `Bearer ${adminToken}`);
     assert.deepEqual(drafts.body.products.map((p: ProductJson) => p.title), ['Draft hoodie']);
-    const bySku = await request(app).get('/api/admin/products?search=a-1').set('Authorization', `Bearer ${adminToken}`);
+    const bySku = await request(app).get('/api/v1/admin/products?search=a-1').set('Authorization', `Bearer ${adminToken}`);
     assert.equal(bySku.body.total, 1);
 
-    const shop = await request(app).get('/api/products');
+    const shop = await request(app).get('/api/v1/products');
     assert.equal(shop.body.total, 1);
 
-    const denied = await request(app).get('/api/admin/products').set('Authorization', `Bearer ${customerToken}`);
+    const denied = await request(app).get('/api/v1/admin/products').set('Authorization', `Bearer ${customerToken}`);
     assert.equal(denied.status, 403);
   });
 
   it('tells the admin form the photo limits, without any secret', async () => {
-    const res = await request(app).get('/api/admin/product-settings').set('Authorization', `Bearer ${adminToken}`);
+    const res = await request(app).get('/api/v1/admin/product-settings').set('Authorization', `Bearer ${adminToken}`);
     assert.equal(res.status, 200);
     assert.deepEqual(res.body.images, { maxImages: 5, maxBytes: Math.round(0.05 * 1024 * 1024), types: ['image/jpeg', 'image/png', 'image/webp'], storage: 'cloudinary' });
     assert.ok(!JSON.stringify(res.body).toLowerCase().includes('secret'));
-    const denied = await request(app).get('/api/admin/product-settings').set('Authorization', `Bearer ${customerToken}`);
+    const denied = await request(app).get('/api/v1/admin/product-settings').set('Authorization', `Bearer ${customerToken}`);
     assert.equal(denied.status, 403);
   });
 

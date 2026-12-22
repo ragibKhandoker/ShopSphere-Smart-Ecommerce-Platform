@@ -8,12 +8,12 @@ import { clearRefreshCookie } from '../utils/refreshCookie.ts';
 import { deviceRequest } from '../validators/deviceValidator.ts';
 
 // The devices an account has signed in from (docs/DEVICES.md). All protected, and only the user's own.
-//   GET    /api/auth/devices
-//   GET    /api/auth/devices/:deviceId             with its sessions
-//   POST   /api/auth/devices/:deviceId/sign-out    ends its sessions; still recognised
-//   POST   /api/auth/devices/:deviceId/revoke      ... and no longer recognised
-//   DELETE /api/auth/devices/:deviceId             ... and gone from the list
-//   POST   /api/auth/devices/revoke-all            revokes every device except this one
+//   GET    /api/v1/auth/devices
+//   GET    /api/v1/auth/devices/:deviceId             with its sessions
+//   POST   /api/v1/auth/devices/:deviceId/sign-out    ends its sessions; still recognised
+//   POST   /api/v1/auth/devices/:deviceId/revoke      ... and no longer recognised
+//   DELETE /api/v1/auth/devices/:deviceId             ... and gone from the list
+//   POST   /api/v1/auth/devices/revoke-all            revokes every device except this one
 
 const caller = (req: Request) => (req as Request & { user: AuthUser }).user;
 

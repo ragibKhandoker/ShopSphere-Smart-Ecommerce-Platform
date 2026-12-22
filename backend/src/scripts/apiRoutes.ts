@@ -1,0 +1,177 @@
+// Writes docs/API_ENDPOINTS.md: every endpoint of the current API version, read from the routers themselves
+// (routes/v1/index.ts), so the list can't drift from the code (docs/API_VERSIONING.md).
+//
+//   npm run api:routes            write the file
+//   npm run api:routes -- --check  only say whether the file is up to date (exit code 1 when not)
+//
+// For each route: the method, the full path, who may call it (from the middleware in front of it) and the fields
+// its validator reads from the URL, the query and the body. What each one answers is typed in @shopsphere/shared.
+
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import type { Router } from 'express';
+import * as z from 'zod';
+
+// The routers read these when a request comes, never at import; set so nothing complains if a module looks early.
+process.env.JWT_ACCESS_SECRET ||= 'api-routes-script';
+
+const { API_BASE, API_PREFIX, CURRENT_API_VERSION } = await import('../config/apiVersion.ts');
+const { schemaOf } = await import('../middleware/validateMiddleware.ts');
+const { V1_MOUNTS } = await import('../routes/v1/index.ts');
+
+const OUT = fileURLToPath(new URL('../../../docs/API_ENDPOINTS.md', import.meta.url));
+
+interface Layer {
+  name: string;
+  handle: ((...args: unknown[]) => unknown) & { roles?: string[]; stack?: Layer[] };
+  route?: { path: string | string[]; stack: Layer[] };
+  method?: string;
+  match(path: string): boolean;
+}
+
+type Access = { signedIn: boolean; optional: boolean; roles: string[]; seller: boolean; csrf: boolean };
+
+/** What the middleware in `layers` asks for. */
+const accessOf = (layers: Layer[], start: Access): Access =>
+  layers.reduce<Access>((a, l) => {
+    const name = l.handle?.name ?? l.name;
+    if (name === 'authMiddleware') return { ...a, signedIn: true };
+    if (name === 'optionalAuth') return { ...a, optional: true };
+    if (name === 'requireApprovedSeller') return { ...a, signedIn: true, seller: true };
+    if (name === 'requireCsrfHeader') return { ...a, csrf: true };
+    if (Array.isArray(l.handle?.roles)) return { ...a, roles: l.handle.roles };
+    return a;
+  }, start);
+
+const accessText = (a: Access) => {
+  if (a.seller) return 'Approved seller';
+  if (a.roles.length) return a.roles.map((r) => r[0].toUpperCase() + r.slice(1)).join(' / ');
+  if (a.signedIn) return 'Signed in';
+  if (a.csrf) return 'Refresh cookie + `X-Requested-With`';
+  if (a.optional) return 'Public (account optional)';
+  return 'Public';
+};
+
+/** The fields of one part of a request schema: `name`, `name?` when optional. */
+const fieldsOf = (schema: unknown): string => {
+  if (!schema) return '';
+  const zod = schema as z.ZodType & { shape?: Record<string, z.ZodType>; _zod?: { def?: { in?: { shape?: Record<string, z.ZodType> } } } };
+  const shape = zod.shape ?? zod._zod?.def?.in?.shape;
+  if (!shape) return '(see validator)';
+  return Object.entries(shape)
+    .map(([name, field]) => {
+      let optional = false;
+      try {
+        optional = field.safeParse(undefined).success;
+      } catch {
+        // An async rule: it is required.
+      }
+      return `\`${name}${optional ? '?' : ''}\``;
+    })
+    .join(', ');
+};
+
+interface Endpoint {
+  method: string;
+  path: string;
+  access: string;
+  params: string;
+  query: string;
+  body: string;
+}
+
+const NO_ACCESS: Access = { signedIn: false, optional: false, roles: [], seller: false, csrf: false };
+
+const walk = (router: Router, prefix: string): Endpoint[] => {
+  const out: Endpoint[] = [];
+  const stack = router.stack as unknown as Layer[];
+  stack.forEach((layer, i) => {
+    if (!layer.route) return;
+    const route = layer.route;
+    const paths = Array.isArray(route.path) ? route.path : [route.path];
+    for (const routePath of paths) {
+      // Router-level middleware before this route that applies to its path (router.use(authMiddleware), ...).
+      const before = stack.slice(0, i).filter((l) => !l.route && l.match(routePath.replace(/:[A-Za-z]+/g, 'x')));
+      const methods = [...new Set(route.stack.map((h) => h.method!).filter(Boolean))];
+      for (const method of methods) {
+        const handlers = route.stack.filter((h) => h.method === method);
+        const access = accessOf(handlers, accessOf(before, NO_ACCESS));
+        const schema = handlers.map((h) => schemaOf(h.handle)).find(Boolean);
+        const parts = typeof schema === 'function' ? null : schema;
+        out.push({
+          method: method.toUpperCase(),
+          path: `${prefix}${routePath === '/' ? '' : routePath}`,
+          access: accessText(access),
+          params: parts ? fieldsOf(parts.params) : typeof schema === 'function' ? '(per request)' : '',
+          query: parts ? fieldsOf(parts.query) : '',
+          body: parts ? fieldsOf(parts.body) : '',
+        });
+      }
+    }
+  });
+  return out;
+};
+
+const cell = (text: string) => text.replace(/\|/g, '\\|') || '—';
+
+const lines: string[] = [
+  `# API endpoints (${CURRENT_API_VERSION})`,
+  '',
+  '<!-- Generated by `npm run api:routes` in backend (src/scripts/apiRoutes.ts) from the routers. Do not edit by hand. -->',
+  '',
+  `Every endpoint of version ${CURRENT_API_VERSION}, by module. Base URL: \`${API_PREFIX}\` (locally \`http://localhost:3000${API_PREFIX}\`;`,
+  'in production `<VITE_API_URL>' + API_PREFIX + '`). How versions work, the old unversioned paths and how to add a version:',
+  '[API_VERSIONING.md](API_VERSIONING.md).',
+  '',
+  '- **Access**: *Public* needs nothing. *Signed in* needs `Authorization: Bearer <access token>` (from `POST ' + API_PREFIX + '/auth/login`',
+  '  or `/auth/refresh`). *Admin*, *Seller*, *Customer*: signed in with that role, else `403 FORBIDDEN`. *Approved seller*: a',
+  '  seller whose shop is approved. *Refresh cookie*: the httpOnly `ss_refresh` cookie (path `' + API_PREFIX + '/auth`) plus the',
+  '  `X-Requested-With: XMLHttpRequest` header (CSRF protection).',
+  '- **Params / Query / Body**: the fields the route\'s Zod validator reads (`name?` = optional). Anything else in a body is',
+  '  refused with `400 VALIDATION_ERROR`. Exact rules: `backend/src/validators/`. *(per request)*: the schema depends on',
+  '  who is calling (e.g. an admin\'s multipart form or a seller\'s JSON).',
+  '- **Responses**: JSON, typed in `@shopsphere/shared` (`shared/src/`; docs/API_CONTRACTS.md). Successful replies carry',
+  '  `success: true`; every error is `{ success: false, code, message, errors? }`.',
+  '- **Errors on every endpoint**: `400 VALIDATION_ERROR` (with `errors` by field), `401 NO_TOKEN` / `TOKEN_EXPIRED` /',
+  '  `TOKEN_INVALID` / `SESSION_REVOKED`, `403 FORBIDDEN`, `404 NOT_FOUND` (or a precise `*_NOT_FOUND`), `429 RATE_LIMITED`',
+  '  (with `retryAfter` and a `Retry-After` header), `500 INTERNAL_ERROR` (never with internals). A version that doesn\'t',
+  '  exist (`' + API_BASE + '/v2/...`): `404 UNSUPPORTED_API_VERSION`. All codes: `shared/src/error.ts`.',
+  '',
+  '## The API itself',
+  '',
+  '| Method | Path | Access | Notes |',
+  '| --- | --- | --- | --- |',
+  `| GET | \`${API_BASE}\` | Public | Name, current version, base path (unversioned) |`,
+  `| GET | \`${API_BASE}/health\` | Public | Server and database status, for the host (unversioned; also \`${API_PREFIX}/health\`) |`,
+  `| GET | \`${API_PREFIX}/version\` | Public | Current and supported versions, legacy paths (also \`${API_PREFIX}\`) |`,
+  `| GET | \`${API_BASE}/uploads/products/:file\` | Public | Product photos kept on this server: saved URL, unversioned |`,
+  `| GET | \`${API_BASE}/users/:userId/photo\` | Public | Profile photo: saved URL, unversioned (also \`${API_PREFIX}/users/:userId/photo\`) |`,
+  '',
+];
+
+let total = 0;
+for (const [mount, router] of V1_MOUNTS) {
+  const endpoints = walk(router, `${API_PREFIX}${mount}`);
+  if (!endpoints.length) continue;
+  total += endpoints.length;
+  lines.push(`## ${mount.slice(1)}`, '', '| Method | Path | Access | Params | Query | Body |', '| --- | --- | --- | --- | --- | --- |');
+  for (const e of endpoints) {
+    lines.push(`| ${e.method} | \`${e.path}\` | ${cell(e.access)} | ${cell(e.params)} | ${cell(e.query)} | ${cell(e.body)} |`);
+  }
+  lines.push('');
+}
+lines.splice(4, 0, `${total} endpoints under \`${API_PREFIX}\`, plus the five of the API itself.`, '');
+
+const text = `${lines.join('\n').trimEnd()}\n`;
+if (process.argv.includes('--check')) {
+  const current = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8').replace(/\r\n/g, '\n') : '';
+  if (current === text) console.log('[api:routes] docs/API_ENDPOINTS.md is up to date.');
+  else {
+    console.error('[api:routes] docs/API_ENDPOINTS.md is out of date: run npm run api:routes');
+    process.exitCode = 1;
+  }
+} else {
+  fs.writeFileSync(OUT, text);
+  console.log(`[api:routes] wrote docs/API_ENDPOINTS.md: ${total} endpoints.`);
+}
+process.exit();

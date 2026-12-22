@@ -4,7 +4,7 @@ import { MAX_REVIEW_LENGTH } from '../models/Review.ts';
 import { OBJECT_ID_RE, objectId, optionalInUrl, paging, refuseWith, wholeNumber } from './commonValidator.ts';
 import { storeProductQuery } from './productValidator.ts';
 
-// Public stores (/api/stores) and reviews (/api/reviews).
+// Public stores (/api/v1/stores) and reviews (/api/v1/reviews).
 
 // Letters of any language (a shop with a Bangla name has a Bangla address) and numbers, with single dashes.
 const SLUG_RE = /^[\p{L}\p{M}\p{N}]+(-[\p{L}\p{M}\p{N}]+)*$/u;
@@ -30,15 +30,15 @@ export const storeSlug = z
   .max(MAX_SLUG, SLUG_LENGTH)
   .regex(SLUG_RE, 'Use letters and numbers, with single dashes between words');
 
-// GET /api/stores/:slug and /stats; /follow; POST /view
+// GET /api/v1/stores/:slug and /stats; /follow; POST /view
 export const storeRequest = { params };
 
-// GET /api/stores/:slug/products
+// GET /api/v1/stores/:slug/products
 export const storeProductsRequest = { params, query: storeProductQuery };
 
 const STARS = 'rating must be a whole number from 1 to 5';
 
-// GET /api/stores/:slug/reviews
+// GET /api/v1/stores/:slug/reviews
 export const storeReviewsRequest = {
   params,
   query: z.object({
@@ -51,7 +51,7 @@ export const storeReviewsRequest = {
 
 const CHOOSE_PRODUCT = 'Choose a product to review';
 
-// PUT /api/reviews
+// PUT /api/v1/reviews
 export const saveReviewRequest = {
   body: z.strictObject({
     productId: objectId(CHOOSE_PRODUCT),
@@ -71,10 +71,10 @@ export const saveReviewRequest = {
   } satisfies Record<keyof SaveReviewRequest, z.ZodType>),
 };
 
-// DELETE /api/reviews/:productId
+// DELETE /api/v1/reviews/:productId
 export const deleteReviewRequest = { params: z.object({ productId: objectId(CHOOSE_PRODUCT) }) };
 
-// GET /api/reviews/mine
+// GET /api/v1/reviews/mine
 export const myReviewsRequest = {
   query: z.object({
     productIds: z

@@ -5,7 +5,7 @@ itself; nobody has to unlock anything.
 
 ## How it works
 
-`POST /api/auth/login` → IP limit → validation → limit per IP and email → controller:
+`POST /api/v1/auth/login` → IP limit → validation → limit per IP and email → controller:
 
 1. `takeAttempt()` (`services/signInLock.ts`) counts the try in one atomic update, **before** the password is compared.
    During a pause it refuses instead: `423`, and the password isn't looked at.

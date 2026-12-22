@@ -27,7 +27,7 @@ All responses use the standard envelope: `{ success: true, ... }` or `{ success:
 
 ### Product page
 
-`GET /api/products/:productId/questions?sort=newest|oldest|answered|unanswered&search=&page=1&limit=5` (public; with a token it also fills in `votedByMe` and `mine`)
+`GET /api/v1/products/:productId/questions?sort=newest|oldest|answered|unanswered&search=&page=1&limit=5` (public; with a token it also fills in `votedByMe` and `mine`)
 
 ```json
 {
@@ -50,9 +50,9 @@ All responses use the standard envelope: `{ success: true, ... }` or `{ success:
 
 The response never includes an email address, an account id or the list of voters.
 
-`GET /api/products/:productId/questions/search?q=battery` returns the same response, filtered by `q`.
+`GET /api/v1/products/:productId/questions/search?q=battery` returns the same response, filtered by `q`.
 
-`POST /api/products/:productId/questions` with body `{ "question": "…" }` (customer only). It returns 201 with `{ message, question }`. Errors:
+`POST /api/v1/products/:productId/questions` with body `{ "question": "…" }` (customer only). It returns 201 with `{ message, question }`. Errors:
 
 | Status | Code | When |
 | --- | --- | --- |
@@ -65,29 +65,29 @@ The response never includes an email address, an account id or the list of voter
 
 ### One question
 
-- `POST /api/questions/:questionId/helpful` turns the caller's vote on or off and returns `{ helpful, votedByMe }`.
+- `POST /api/v1/questions/:questionId/helpful` turns the caller's vote on or off and returns `{ helpful, votedByMe }`.
   - Each account has one vote. The toggle is atomic, so double clicks can't count twice.
   - The client can't set the count.
   - Hidden questions return 404.
-- `POST /api/questions/:questionId/report` with body `{ "target": "question" | "answer", "reason": "spam" | "offensive" | "irrelevant" | "misleading" | "other", "note"?: "…" }`.
+- `POST /api/v1/questions/:questionId/report` with body `{ "target": "question" | "answer", "reason": "spam" | "offensive" | "irrelevant" | "misleading" | "other", "note"?: "…" }`.
   - Returns 201 when the report is saved.
   - The same account reporting the same target again gets 409.
   - Reporting your own content gets 403.
-- `GET /api/questions/my-questions?page=&limit=` (customer) returns the caller's questions, newest first.
+- `GET /api/v1/questions/my-questions?page=&limit=` (customer) returns the caller's questions, newest first.
   - Questions a moderator hid are included, marked `hidden: true`.
   - `product.id` is null when the product is no longer on sale.
 
 ### Seller Center
 
-- `GET /api/seller/questions?status=all|unanswered|answered|recent&product=&search=&sort=newest|oldest&question=&page=&limit=`
+- `GET /api/v1/seller/questions?status=all|unanswered|answered|recent&product=&search=&sort=newest|oldest&question=&page=&limit=`
   - Returns `{ questions, total, page, pages, stats: { total, unanswered, answered, recent }, products: [{ id, title }] }`.
   - `recent` means the last 7 days.
   - Hidden questions are left out.
-- `GET /api/seller/questions/unanswered` returns the same list, unanswered questions only.
-- `POST /api/seller/questions/:questionId/answer` with body `{ "answer": "…" }` (5–2000 characters) publishes the answer.
+- `GET /api/v1/seller/questions/unanswered` returns the same list, unanswered questions only.
+- `POST /api/v1/seller/questions/:questionId/answer` with body `{ "answer": "…" }` (5–2000 characters) publishes the answer.
   - The status becomes `answered` and the customer is notified.
   - Returns 409 if the question is already answered.
-- `PUT /api/seller/questions/:questionId/answer` edits the answer.
+- `PUT /api/v1/seller/questions/:questionId/answer` edits the answer.
   - Sets `isEdited`.
   - The earlier text is added to `answerRevisions` (the last 20 versions are kept).
   - Sends no new notification.
@@ -97,15 +97,15 @@ Answering needs an approved shop: 403 `SELLER_NOT_APPROVED` otherwise.
 
 ### Admin
 
-- `GET /api/admin/questions?status=reported|unanswered|hidden|all&search=&question=&page=&limit=`
+- `GET /api/v1/admin/questions?status=reported|unanswered|hidden|all&search=&question=&page=&limit=`
   - Returns every question, with `shop` (null for ShopSphere's own), the open `reports`, the `moderation` history, and `counts` for each tab.
-- `PATCH /api/admin/questions/:questionId` with body `{ "action": "…", "note"?: "…" }`. The actions are:
+- `PATCH /api/v1/admin/questions/:questionId` with body `{ "action": "…", "note"?: "…" }`. The actions are:
   - `hide_question`
   - `restore_question`
   - `hide_answer`
   - `restore_answer`
   - `dismiss_reports`
-- `POST` and `PUT /api/admin/questions/:questionId/answer` answer or edit questions about ShopSphere's own products. Questions about a seller's product return 403.
+- `POST` and `PUT /api/v1/admin/questions/:questionId/answer` answer or edit questions about ShopSphere's own products. Questions about a seller's product return 403.
 
 What moderation does:
 

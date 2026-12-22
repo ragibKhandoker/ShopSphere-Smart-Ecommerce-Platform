@@ -113,7 +113,7 @@ export const accountExistsEmail = ({ name }: { name: string }) => {
   };
 };
 
-/** The 6-digit password reset code (POST /api/auth/forgot-password). */
+/** The 6-digit password reset code (POST /api/v1/auth/forgot-password). */
 export const passwordResetCodeEmail = ({ name, otp, expiresInMinutes }: Omit<OtpEmailInput, 'role'>) => {
   const body = `
     <h1 style="margin:0 0 12px;font-size:22px;line-height:30px;color:#0F172A;">Reset your password</h1>

@@ -1,4 +1,4 @@
-// /api/chat and the chat events on the live connection (docs/CHAT.md).
+// /api/v1/chat and the chat events on the live connection (docs/CHAT.md).
 //
 // A conversation is between one customer and one seller, never more: the same two always talk in the same
 // conversation, whichever product it started from. Who is asking always comes from the access token.
@@ -104,7 +104,7 @@ export interface ConversationDetail extends Conversation {
 
 export type ConversationFilter = 'all' | 'unread';
 
-/** GET /api/chat/conversations?search=&filter=&page=&limit= */
+/** GET /api/v1/chat/conversations?search=&filter=&page=&limit= */
 export interface ConversationQuery extends PageOptions {
   /** A shop name (customers) or a customer name (sellers). */
   search?: string;
@@ -113,7 +113,7 @@ export interface ConversationQuery extends PageOptions {
 export type ConversationListResponse = PaginatedResponse<'conversations', Conversation>;
 
 /**
- * POST /api/chat/conversations   Customers only. Opens the conversation with a seller, made the first time.
+ * POST /api/v1/chat/conversations   Customers only. Opens the conversation with a seller, made the first time.
  * Give the seller by one of: `store` (the store's address, from a store page), `productId` (its seller, from a
  * product page) or `sellerId`. With `productId` and another, the product must be that seller's.
  */
@@ -127,7 +127,7 @@ export type ConversationResponse = ApiOk<{ conversation: ConversationDetail }>;
 /** created: false when it was there already. */
 export type StartConversationResponse = ApiOk<{ conversation: ConversationDetail; created: boolean }>;
 
-/** GET /api/chat/conversations/:id/messages?before=&limit=   The newest first page, then older ones. */
+/** GET /api/v1/chat/conversations/:id/messages?before=&limit=   The newest first page, then older ones. */
 export interface MessageQuery {
   /** A message id: only messages older than it. */
   before?: string;
@@ -136,7 +136,7 @@ export interface MessageQuery {
 /** messages: oldest first. hasMore: there are older ones. */
 export type MessageListResponse = ApiOk<{ messages: ChatMessage[]; hasMore: boolean }>;
 
-/** POST /api/chat/conversations/:id/messages, and message:send on the live connection. */
+/** POST /api/v1/chat/conversations/:id/messages, and message:send on the live connection. */
 export interface SendMessageBody {
   /** 1 to 2000 characters. Line breaks are kept. */
   content: string;
@@ -147,11 +147,11 @@ export interface SendMessageBody {
 }
 export type SendMessageResponse = ApiOk<{ message: ChatMessage; conversation: Conversation }>;
 
-/** PATCH /api/chat/conversations/:id/read */
+/** PATCH /api/v1/chat/conversations/:id/read */
 /** read: how many were marked read now. */
 export type ReadConversationResponse = ApiOk<{ read: number; unread: ChatUnreadCount }>;
 
-/** GET /api/chat/unread-count */
+/** GET /api/v1/chat/unread-count */
 export interface ChatUnreadCount {
   /** Unread messages, in all conversations. */
   messages: number;

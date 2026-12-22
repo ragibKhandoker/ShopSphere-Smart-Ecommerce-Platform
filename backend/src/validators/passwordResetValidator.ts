@@ -2,14 +2,14 @@ import type { ForgotPasswordRequest, VerifyResetCodeRequest } from '@shopsphere/
 import * as z from 'zod';
 import { email, emailCode, newPassword, refuseWith, samePassword } from './commonValidator.ts';
 
-// The three steps of a forgotten password (/api/auth).
+// The three steps of a forgotten password (/api/v1/auth).
 
-// POST /api/auth/forgot-password
+// POST /api/v1/auth/forgot-password
 export const forgotPasswordRequest = {
   body: z.strictObject({ email }) satisfies z.ZodType<ForgotPasswordRequest>,
 };
 
-// POST /api/auth/verify-reset-code
+// POST /api/v1/auth/verify-reset-code
 export const verifyResetCodeRequest = {
   body: z.strictObject({ email, code: emailCode }) satisfies z.ZodType<VerifyResetCodeRequest>,
 };
@@ -17,7 +17,7 @@ export const verifyResetCodeRequest = {
 // Reset tokens are 32 random bytes in base64url (43 characters).
 const RESET_TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 
-// POST /api/auth/reset-password
+// POST /api/v1/auth/reset-password
 export const resetPasswordRequest = {
   body: z
     .strictObject({

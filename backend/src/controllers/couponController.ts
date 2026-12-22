@@ -46,18 +46,18 @@ const currentUserId = (req: Request) => (req as Request & { user: { id: string }
 export const couponRefused = (res: Response, { status, code, message }: CouponProblem) =>
   fail(res, status, code, message, { errors: { couponCode: message } });
 
-// GET /api/coupons/welcome-offer   (public) What a new member gets, for the sign-up page. Null: nothing.
+// GET /api/v1/coupons/welcome-offer   (public) What a new member gets, for the sign-up page. Null: nothing.
 export const getWelcomeOffer = async (_req: Request, res: Reply<WelcomeOfferResponse>) => {
   const { enabled, ...offer } = await getWelcomeRules();
   res.json({ success: true, offer: enabled ? offer : null });
 };
 
-// GET /api/coupons/my-coupons   Newest first.
+// GET /api/v1/coupons/my-coupons   Newest first.
 export const getMyCoupons = async (req: Request, res: Reply<CouponListResponse>) => {
   res.json({ success: true, coupons: (await couponsOf(currentUserId(req))).map(couponView) });
 };
 
-// GET /api/coupons/:id   Someone else's coupon answers exactly like a missing one.
+// GET /api/v1/coupons/:id   Someone else's coupon answers exactly like a missing one.
 export const getCoupon = async (req: Request, res: Reply<CouponResponse>) => {
   const { id } = validated(req, couponRequest).params;
   const coupon = (await couponsOf(currentUserId(req))).find((c) => String(c._id) === id);
@@ -65,7 +65,7 @@ export const getCoupon = async (req: Request, res: Reply<CouponResponse>) => {
   res.json({ success: true, coupon: couponView(coupon) });
 };
 
-// POST /api/coupons/validate   body: { code, items: [{ productId, quantity }] }
+// POST /api/v1/coupons/validate   body: { code, items: [{ productId, quantity }] }
 // Tells what the coupon would take off this cart, with the prices from the database. The coupon is not
 // used up: that happens when the order is placed, where everything is checked again.
 export const validateCoupon = async (req: Request, res: Reply<ValidateCouponResponse>) => {
@@ -114,7 +114,7 @@ type AdminCoupon = Omit<CouponDoc, 'user' | 'redeemedOrder'> & {
   redeemedOrder?: { _id: mongoose.Types.ObjectId; orderNumber: string } | null;
 };
 
-// GET /api/admin/coupons?status=all|active|used|expired&search=&page=&limit=
+// GET /api/v1/admin/coupons?status=all|active|used|expired&search=&page=&limit=
 // search: part of a coupon code or an email, or a whole user id.
 export const listCoupons = async (req: Request, res: Reply<AdminCouponListResponse>) => {
   const { status: state, search, page, limit } = validated(req, listCouponsRequest).query;
@@ -164,12 +164,12 @@ export const listCoupons = async (req: Request, res: Reply<AdminCouponListRespon
   });
 };
 
-// GET /api/admin/coupons/settings
+// GET /api/v1/admin/coupons/settings
 export const getCouponSettings = async (_req: Request, res: Reply<CouponSettingsResponse>) => {
   res.json({ success: true, settings: await getWelcomeRules() });
 };
 
-// PUT /api/admin/coupons/settings   body: { enabled, discountPercent, maxDiscount, minPurchase, validityDays }
+// PUT /api/v1/admin/coupons/settings   body: { enabled, discountPercent, maxDiscount, minPurchase, validityDays }
 // Applies to coupons created from now on.
 export const updateCouponSettings = async (req: Request, res: Reply<SaveCouponSettingsResponse>) => {
   const { body: rules } = validated(req, couponSettingsRequest);

@@ -5,29 +5,29 @@ import { emailLogStats, getEmailLog, listEmailLogs, retryEmailLog } from '../ser
 import { fail, type Reply } from '../utils/apiResponse.ts';
 import { emailLogRequest, listEmailLogsRequest } from '../validators/emailLogValidator.ts';
 
-// The email log, for admins (/api/admin/email-logs). It shows how each email's delivery went; nobody can
+// The email log, for admins (/api/v1/admin/email-logs). It shows how each email's delivery went; nobody can
 // send an email to an address of their choice from here, only send a failed one again to its own recipient.
 
 const notFound = (res: Response) => fail(res, 404, 'NOT_FOUND', 'Email not found');
 
-// GET /api/admin/email-logs?status=&type=&search=&page=&limit=
+// GET /api/v1/admin/email-logs?status=&type=&search=&page=&limit=
 export const getEmailLogs = async (req: Request, res: Reply<EmailLogListResponse>) => {
   res.json({ success: true, ...(await listEmailLogs(validated(req, listEmailLogsRequest).query)) });
 };
 
-// GET /api/admin/email-logs/statistics
+// GET /api/v1/admin/email-logs/statistics
 export const getEmailLogStats = async (_req: Request, res: Reply<EmailLogStatsResponse>) => {
   res.json({ success: true, stats: await emailLogStats() });
 };
 
-// GET /api/admin/email-logs/:id
+// GET /api/v1/admin/email-logs/:id
 export const getEmailLogById = async (req: Request, res: Reply<EmailLogResponse>) => {
   const log = await getEmailLog(validated(req, emailLogRequest).params.id);
   if (!log) return notFound(res);
   res.json({ success: true, log });
 };
 
-// POST /api/admin/email-logs/:id/retry   Only a failed email, once however often it is clicked.
+// POST /api/v1/admin/email-logs/:id/retry   Only a failed email, once however often it is clicked.
 export const retryEmail = async (req: Request, res: Reply<RetryEmailResponse>) => {
   const { result, log } = await retryEmailLog(validated(req, emailLogRequest).params.id);
   if (!result.ok) {

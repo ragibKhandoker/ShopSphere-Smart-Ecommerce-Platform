@@ -21,7 +21,7 @@ interface ProfileEditFormProps {
   onCancel: () => void;
 }
 
-// Name, email, phone and date of birth. Saves with PUT /api/users/profile.
+// Name, email, phone and date of birth. Saves with PUT /api/v1/users/profile.
 export default function ProfileEditForm({ only, onSaved, onCancel }: ProfileEditFormProps) {
   const { user, updateUser } = useAuth();
   const { notify } = useShop();

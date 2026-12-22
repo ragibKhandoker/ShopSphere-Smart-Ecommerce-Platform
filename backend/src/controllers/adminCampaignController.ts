@@ -29,7 +29,7 @@ import {
   updateCampaignRequest,
 } from '../validators/campaignValidator.ts';
 
-// Admin: flash sales and campaigns (docs/CAMPAIGNS.md), at /api/admin/campaigns. Only admins get here
+// Admin: flash sales and campaigns (docs/CAMPAIGNS.md), at /api/v1/admin/campaigns. Only admins get here
 // (authMiddleware + authorize('admin') on the router); who did it always comes from the access token.
 
 const me = (req: Request) => (req as Request & { user: AuthUser }).user;
@@ -45,7 +45,7 @@ const detailsReply = async (res: Reply<SaveCampaignResponse>, id: string, status
   res.status(status).json({ success: true, message, campaign, serverTime: new Date().toISOString(), ...(warning && { warning }) } as never);
 };
 
-// GET /api/admin/campaigns?status=&type=&search=&page=&limit=
+// GET /api/v1/admin/campaigns?status=&type=&search=&page=&limit=
 export const listCampaigns = async (req: Request, res: Reply<AdminCampaignListResponse>) => {
   const { query } = validated(req, adminCampaignsRequest);
   const result = await adminCampaigns(query);
@@ -53,13 +53,13 @@ export const listCampaigns = async (req: Request, res: Reply<AdminCampaignListRe
   res.json({ success: true, ...result, serverTime: new Date().toISOString() });
 };
 
-// GET /api/admin/campaigns/product-options?search=&category=&startAt=&endAt=&exclude=&page=&limit=
+// GET /api/v1/admin/campaigns/product-options?search=&category=&startAt=&endAt=&exclude=&page=&limit=
 export const listProductOptions = async (req: Request, res: Reply<CampaignProductOptionsResponse>) => {
   const { query } = validated(req, campaignProductOptionsRequest);
   res.json({ success: true, ...(await campaignProductOptions(query)) });
 };
 
-// GET /api/admin/campaigns/:id
+// GET /api/v1/admin/campaigns/:id
 export const getCampaign = async (req: Request, res: Reply<AdminCampaignResponse>) => {
   const { id } = validated(req, campaignRequest).params;
   const campaign = await adminCampaignDetails(id);
@@ -68,7 +68,7 @@ export const getCampaign = async (req: Request, res: Reply<AdminCampaignResponse
   res.json({ success: true, campaign, serverTime: new Date().toISOString() });
 };
 
-// POST /api/admin/campaigns
+// POST /api/v1/admin/campaigns
 export const postCampaign = async (req: Request, res: Reply<SaveCampaignResponse>) => {
   const { body } = validated(req, createCampaignRequest);
   const result = await createCampaign(body, me(req).id);
@@ -84,7 +84,7 @@ export const postCampaign = async (req: Request, res: Reply<SaveCampaignResponse
   await detailsReply(res, result.id, 201, body.status === 'scheduled' ? 'Campaign scheduled' : 'Draft saved');
 };
 
-// PUT /api/admin/campaigns/:id
+// PUT /api/v1/admin/campaigns/:id
 export const putCampaign = async (req: Request, res: Reply<SaveCampaignResponse>) => {
   const { params, body } = validated(req, updateCampaignRequest);
   const result = await updateCampaign(params.id, body, me(req).id);
@@ -105,7 +105,7 @@ export const putCampaign = async (req: Request, res: Reply<SaveCampaignResponse>
 const ACTION_DONE: Record<CampaignAction, string> = { pause: 'Campaign paused', resume: 'Campaign resumed', cancel: 'Campaign cancelled' };
 const ACTION_AUDIT = { pause: 'campaign.paused', resume: 'campaign.resumed', cancel: 'campaign.cancelled' } as const;
 
-/** PATCH /api/admin/campaigns/:id/pause | resume | cancel   { note? } */
+/** PATCH /api/v1/admin/campaigns/:id/pause | resume | cancel   { note? } */
 export const campaignAction = (action: CampaignAction) => async (req: Request, res: Reply<SaveCampaignResponse>) => {
   const { params, body } = validated(req, campaignActionRequest);
   const result = await changeCampaignStatus(params.id, action, me(req).id, body?.note ?? '');
@@ -122,7 +122,7 @@ export const campaignAction = (action: CampaignAction) => async (req: Request, r
   await detailsReply(res, params.id, 200, ACTION_DONE[action]);
 };
 
-// DELETE /api/admin/campaigns/:id   Drafts and cancelled campaigns without orders.
+// DELETE /api/v1/admin/campaigns/:id   Drafts and cancelled campaigns without orders.
 export const removeCampaign = async (req: Request, res: Reply<ApiMessage>) => {
   const { id } = validated(req, campaignRequest).params;
   const result = await deleteCampaign(id);
@@ -139,7 +139,7 @@ export const removeCampaign = async (req: Request, res: Reply<ApiMessage>) => {
   res.json({ success: true, message: 'Campaign deleted' });
 };
 
-// PUT /api/admin/campaigns/:id/banner   multipart/form-data, one JPG / PNG / WEBP in "images".
+// PUT /api/v1/admin/campaigns/:id/banner   multipart/form-data, one JPG / PNG / WEBP in "images".
 export const putCampaignBanner = async (req: Request, res: Reply<SaveCampaignResponse>) => {
   const { id } = validated(req, campaignBannerRequest).params;
   const cfg = { ...uploadConfig(), maxImages: 1, cloudinaryFolder: 'campaigns' };

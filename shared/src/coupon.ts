@@ -1,4 +1,4 @@
-// /api/coupons and /api/admin/coupons
+// /api/v1/coupons and /api/v1/admin/coupons
 import type { ApiOk, FilterOptions, IsoDate, PaginatedResponse } from './common.ts';
 import type { CartLine, CurrentPrice } from './order.ts';
 import type { PromoCodeType } from './promoCode.ts';

@@ -1,4 +1,4 @@
-// /api/categories and /api/admin/categories
+// /api/v1/categories and /api/v1/admin/categories
 import type { ApiOk, IsoDate, PageOptions, SortOptions } from './common.ts';
 import type { ProductFacets, ProductFilters, ProductList, ProductSort } from './product.ts';
 

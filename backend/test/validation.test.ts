@@ -169,56 +169,31 @@ interface Endpoint {
   schema: ReturnType<typeof schemaOf>;
 }
 
-const ROUTERS: Record<string, string> = {
-  '/api/auth': 'authRoutes.js',
-  '/api/users': 'userRoutes.ts',
-  '/api/orders': 'orderRoutes.ts',
-  '/api/wishlist': 'wishlistRoutes.ts',
-  '/api/stock-notifications': 'stockNotificationRoutes.ts',
-  '/api/notifications': 'notificationRoutes.ts',
-  '/api/messages': 'messageRoutes.ts',
-  '/api/chat': 'chatRoutes.ts',
-  '/api/coupons': 'couponRoutes.ts',
-  '/api/referrals': 'referralRoutes.ts',
-  '/api/guide': 'guideRoutes.ts',
-  '/api/onboarding': 'onboardingRoutes.ts',
-  '/api/admin': 'adminRoutes.ts',
-  '/api/seller': 'sellerRoutes.ts',
-  '/api/stores': 'storeRoutes.ts',
-  '/api/reviews': 'reviewRoutes.ts',
-  '/api/products': 'productRoutes.js',
-  '/api/search': 'searchRoutes.ts',
-  '/api/categories': 'categoryRoutes.ts',
-  '/api/brands': 'brandRoutes.ts',
-  '/api/banners': 'bannerRoutes.js',
-  '/api/testimonials': 'testimonialRoutes.js',
-  '/api/newsletter': 'newsletterRoutes.js',
-  '/api/consent': 'consentRoutes.ts',
-  '/api/account': 'accountRoutes.ts',
-  '/api/audit-logs': 'auditLogRoutes.ts',
-  '/api/security': 'securityRoutes.ts',
-  '/api/homepage': 'homepageRoutes.ts',
-  '/api/recommendations': 'recommendationRoutes.ts',
-  '/api/products/:productId/questions': 'productQuestionRoutes.ts',
-  '/api/questions': 'questionRoutes.ts',
-  '/api/seller/questions': 'sellerQuestionRoutes.ts',
-  '/api/admin/questions': 'adminQuestionRoutes.ts',
-  '/api/admin/campaigns': 'adminCampaignRoutes.ts',
-  '/api/campaigns': 'campaignRoutes.ts',
-  '/api/cart': 'cartRoutes.ts',
-  // Serves files; it only accepts the file names this app makes (see the file itself).
-  '/api/uploads/products': 'uploadRoutes.ts',
-};
+// Every router of the API, by the path it answers at (routes/index.ts, routes/v1/index.ts).
+const { default: apiRouter } = await import('../src/routes/index.ts');
+const { default: v1Router, V1_MOUNTS } = await import('../src/routes/v1/index.ts');
+const { default: assetRouter } = await import('../src/routes/assetRoutes.ts');
+const ROUTERS: [string, Router][] = [
+  // Their own routes: the front door, the version and the health check.
+  ['/api', apiRouter],
+  ['/api/v1', v1Router],
+  // Saved picture URLs, unversioned. The product photos router serves files; it only accepts the file names this
+  // app makes (see uploadRoutes.ts).
+  ['/api', assetRouter],
+  ...V1_MOUNTS.map(([path, router]) => [`/api/v1${path}`, router] as [string, Router]),
+];
 
 const endpoints: Endpoint[] = [];
-for (const [prefix, file] of Object.entries(ROUTERS)) {
-  const router = (await import(`../src/routes/${file}`)).default as Router;
+for (const [prefix, router] of ROUTERS) {
   for (const { route } of router.stack) {
     if (!route) continue;
     const handlers = route.stack as unknown as { method: string; handle: unknown }[];
-    for (const method of new Set(handlers.map((h) => h.method))) {
-      const schema = handlers.filter((h) => h.method === method).map((h) => schemaOf(h.handle)).find(Boolean);
-      endpoints.push({ name: `${method.toUpperCase()} ${prefix}${route.path === '/' ? '' : route.path}`, schema });
+    const paths = Array.isArray(route.path) ? route.path : [route.path];
+    for (const path of paths as string[]) {
+      for (const method of new Set(handlers.map((h) => h.method))) {
+        const schema = handlers.filter((h) => h.method === method).map((h) => schemaOf(h.handle)).find(Boolean);
+        endpoints.push({ name: `${method.toUpperCase()} ${prefix}${path === '/' ? '' : path}`, schema });
+      }
     }
   }
 }
@@ -226,105 +201,113 @@ for (const [prefix, file] of Object.entries(ROUTERS)) {
 // These read nothing from the URL, the query or the body. Sign-in routes use the refresh cookie, whose
 // format is checked in utils/refreshCookie.ts.
 const NO_INPUT = [
-  'GET /api/admin/commission',
-  'GET /api/onboarding/status',
-  'GET /api/referrals/dashboard',
-  'GET /api/referrals/rewards',
-  'GET /api/admin/referrals/stats',
-  'GET /api/admin/referrals/settings',
-  'GET /api/notifications/preferences',
-  'GET /api/notifications/push',
+  'GET /api',
+  'GET /api/health',
+  'GET /api/v1',
+  'GET /api/v1/version',
+  'GET /api/v1/health',
+  'GET /api/v1/admin/commission',
+  'GET /api/v1/onboarding/status',
+  'GET /api/v1/referrals/dashboard',
+  'GET /api/v1/referrals/rewards',
+  'GET /api/v1/admin/referrals/stats',
+  'GET /api/v1/admin/referrals/settings',
+  'GET /api/v1/notifications/preferences',
+  'GET /api/v1/notifications/push',
   // Sends a test to the signed-in account's own devices.
-  'POST /api/notifications/push/test',
-  'POST /api/auth/refresh',
-  'POST /api/auth/logout',
-  'GET /api/auth/me',
-  'POST /api/auth/logout-all',
-  'GET /api/auth/sessions',
-  'POST /api/auth/sessions/revoke-others',
-  'GET /api/auth/devices',
-  'POST /api/auth/devices/revoke-all',
-  'GET /api/users/profile',
-  'GET /api/users/profile/completion',
-  'DELETE /api/users/profile/photo',
-  'POST /api/users/profile/email/send-code',
-  'GET /api/users/addresses',
-  'GET /api/wishlist/ids',
-  'GET /api/wishlist/count',
-  'DELETE /api/wishlist/clear',
-  'GET /api/notifications/unread-count',
-  'GET /api/chat/unread-count',
-  'GET /api/notifications/stats',
-  'PATCH /api/notifications/mark-all-read',
-  'DELETE /api/notifications/clear-all',
-  'GET /api/search/recent',
-  'DELETE /api/search/recent/clear',
-  'GET /api/coupons/welcome-offer',
-  'GET /api/coupons/my-coupons',
-  'GET /api/admin/product-settings',
-  'GET /api/admin/promo-codes/analytics',
-  'GET /api/admin/email-logs/statistics',
-  'GET /api/admin/users/stats',
-  'GET /api/admin/consent/stats',
-  'GET /api/admin/categories',
-  'GET /api/admin/coupons/settings',
-  'GET /api/seller/overview',
-  'GET /api/seller/shop/stats',
-  'GET /api/seller/inventory-alerts/summary',
-  'PATCH /api/seller/inventory-alerts/read-all',
-  'GET /api/seller/orders/stats',
-  'GET /api/products/brands',
-  'GET /api/categories',
-  'GET /api/categories/tree',
-  'GET /api/testimonials',
-  'GET /api/account/data-export/status',
-  'GET /api/account/data-export/history',
-  'GET /api/account/closure/dependencies',
+  'POST /api/v1/notifications/push/test',
+  'POST /api/v1/auth/refresh',
+  'POST /api/v1/auth/logout',
+  'GET /api/v1/auth/me',
+  'POST /api/v1/auth/logout-all',
+  'GET /api/v1/auth/sessions',
+  'POST /api/v1/auth/sessions/revoke-others',
+  'GET /api/v1/auth/devices',
+  'POST /api/v1/auth/devices/revoke-all',
+  'GET /api/v1/users/profile',
+  'GET /api/v1/users/profile/completion',
+  'DELETE /api/v1/users/profile/photo',
+  'POST /api/v1/users/profile/email/send-code',
+  'GET /api/v1/users/addresses',
+  'GET /api/v1/wishlist/ids',
+  'GET /api/v1/wishlist/count',
+  'DELETE /api/v1/wishlist/clear',
+  'GET /api/v1/notifications/unread-count',
+  'GET /api/v1/chat/unread-count',
+  'GET /api/v1/notifications/stats',
+  'PATCH /api/v1/notifications/mark-all-read',
+  'DELETE /api/v1/notifications/clear-all',
+  'GET /api/v1/search/recent',
+  'DELETE /api/v1/search/recent/clear',
+  'GET /api/v1/coupons/welcome-offer',
+  'GET /api/v1/coupons/my-coupons',
+  'GET /api/v1/admin/product-settings',
+  'GET /api/v1/admin/promo-codes/analytics',
+  'GET /api/v1/admin/email-logs/statistics',
+  'GET /api/v1/admin/users/stats',
+  'GET /api/v1/admin/consent/stats',
+  'GET /api/v1/admin/categories',
+  'GET /api/v1/admin/coupons/settings',
+  'GET /api/v1/seller/overview',
+  'GET /api/v1/seller/shop/stats',
+  'GET /api/v1/seller/inventory-alerts/summary',
+  'PATCH /api/v1/seller/inventory-alerts/read-all',
+  'GET /api/v1/seller/orders/stats',
+  'GET /api/v1/products/brands',
+  'GET /api/v1/categories',
+  'GET /api/v1/categories/tree',
+  'GET /api/v1/testimonials',
+  'GET /api/v1/account/data-export/status',
+  'GET /api/v1/account/data-export/history',
+  'GET /api/v1/account/closure/dependencies',
   // The code goes to the account's own address.
-  'POST /api/account/closure/code',
-  'GET /api/account/closure/status',
-  'GET /api/admin/account-deletions/stats',
-  'GET /api/campaigns',
-  'GET /api/campaigns/active',
-  'GET /api/campaigns/upcoming',
-  'GET /api/cart',
+  'POST /api/v1/account/closure/code',
+  'GET /api/v1/account/closure/status',
+  'GET /api/v1/admin/account-deletions/stats',
+  'GET /api/v1/campaigns',
+  'GET /api/v1/campaigns/active',
+  'GET /api/v1/campaigns/upcoming',
+  'GET /api/v1/cart',
   // Only a bearer secret, compared in the controller.
-  'POST /api/campaigns/schedule/run',
+  'POST /api/v1/campaigns/schedule/run',
 ];
 // They change something, but everything they need is in the URL.
 const NO_BODY = [
   'DELETE',
-  'PATCH /api/users/addresses/:addressId/default',
-  'POST /api/auth/devices/:deviceId/',
-  'POST /api/stores/:slug/',
-  'PATCH /api/notifications/:id/',
-  'PATCH /api/seller/inventory-alerts/:id/read',
+  'PATCH /api/v1/users/addresses/:addressId/default',
+  'POST /api/v1/auth/devices/:deviceId/',
+  'POST /api/v1/stores/:slug/',
+  'PATCH /api/v1/notifications/:id/',
+  'PATCH /api/v1/seller/inventory-alerts/:id/read',
   // Marks read or closes the conversation in the URL.
-  'PATCH /api/chat/conversations/:id/',
+  'PATCH /api/v1/chat/conversations/:id/',
   // Marks read the message in the URL; cancels it, or tries its failed deliveries again.
-  'PATCH /api/messages/:id/read',
-  'POST /api/admin/messages/:id/cancel',
-  'POST /api/admin/messages/:id/retry-failed',
+  'PATCH /api/v1/messages/:id/read',
+  'POST /api/v1/admin/messages/:id/cancel',
+  'POST /api/v1/admin/messages/:id/retry-failed',
   // Sends a failed email again: which one is in the URL.
-  'POST /api/admin/email-logs/:id/retry',
+  'POST /api/v1/admin/email-logs/:id/retry',
   // Starts a failed deletion again: which one is in the URL.
-  'POST /api/admin/account-deletions/:id/retry',
+  'POST /api/v1/admin/account-deletions/:id/retry',
   // Unblocks the account in the URL.
-  'PATCH /api/admin/users/:id/unblock',
+  'PATCH /api/v1/admin/users/:id/unblock',
   // A photo: checked by services/imageStorage.ts.
-  'PUT /api/seller/shop/photos/:photo',
+  'PUT /api/v1/seller/shop/photos/:photo',
   // Turns the signed-in account's vote on the question in the URL on or off.
-  'POST /api/questions/:questionId/helpful',
+  'POST /api/v1/questions/:questionId/helpful',
   // A picture: checked by services/imageStorage.ts.
-  'PUT /api/admin/campaigns/:id/banner',
+  'PUT /api/v1/admin/campaigns/:id/banner',
   // Starts the guide in the URL over.
-  'POST /api/guide/progress/:guideType/reset',
+  'POST /api/v1/guide/progress/:guideType/reset',
 ];
 
 describe('every route', () => {
   it('belongs to a router this test knows', () => {
-    const mounted = (app as unknown as { router: Router }).router.stack.filter((l) => l.name === 'router').length;
-    assert.equal(mounted, Object.keys(ROUTERS).length, 'a router was added: list it in ROUTERS');
+    // app.js mounts only the API router; it mounts the saved pictures and the versions; version 1 mounts V1_MOUNTS.
+    const routers = (router: Router) => router.stack.filter((l) => l.name === 'router').length;
+    assert.equal(routers((app as unknown as { router: Router }).router), 1, 'mount API routers in routes/index.ts or routes/v1/index.ts');
+    assert.equal(routers(apiRouter), 2, 'a router was added to routes/index.ts: list it here');
+    assert.equal(routers(v1Router), V1_MOUNTS.length, 'version 1 mounts only the routers in V1_MOUNTS');
   });
 
   it('checks its input with a schema, or has none', () => {
@@ -360,7 +343,7 @@ const ids = { product: '', sellerProduct: '', category: '', order: '', address: 
 const NOBODY = 'f'.repeat(24);
 
 const call = (method: 'get' | 'post' | 'put' | 'patch' | 'delete', url: string, who?: Who) => {
-  const req = request(app)[method](`/api${url}`);
+  const req = request(app)[method](`/api/v1${url}`);
   return who ? req.set('Authorization', `Bearer ${tokens[who]}`) : req;
 };
 

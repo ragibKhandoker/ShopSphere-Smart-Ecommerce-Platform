@@ -34,10 +34,10 @@ const publicQuery = {
   ...paging(5, 20),
 };
 
-// GET /api/products/:productId/questions?sort=&search=&page=&limit=
+// GET /api/v1/products/:productId/questions?sort=&search=&page=&limit=
 export const productQuestionsRequest = { params: productParams, query: z.object(publicQuery) };
 
-// GET /api/products/:productId/questions/search?q=&sort=&page=&limit=  (q is the same as search)
+// GET /api/v1/products/:productId/questions/search?q=&sort=&page=&limit=  (q is the same as search)
 export const searchProductQuestionsRequest = {
   params: productParams,
   query: z
@@ -45,16 +45,16 @@ export const searchProductQuestionsRequest = {
     .transform(({ q, search, ...rest }) => ({ ...rest, search: q || search })),
 };
 
-// POST /api/products/:productId/questions
+// POST /api/v1/products/:productId/questions
 export const askQuestionRequest = {
   params: productParams,
   body: z.strictObject({ question: multiline('Your question', QUESTION_MIN, QUESTION_MAX) } satisfies Record<keyof AskQuestionRequest, z.ZodType>),
 };
 
-// POST /api/questions/:questionId/helpful
+// POST /api/v1/questions/:questionId/helpful
 export const helpfulRequest = { params: questionParams };
 
-// POST /api/questions/:questionId/report
+// POST /api/v1/questions/:questionId/report
 export const reportQuestionRequest = {
   params: questionParams,
   body: z.strictObject({
@@ -64,7 +64,7 @@ export const reportQuestionRequest = {
   } satisfies Record<keyof ReportQuestionRequest, z.ZodType>),
 };
 
-// GET /api/questions/my-questions?page=&limit=
+// GET /api/v1/questions/my-questions?page=&limit=
 export const myQuestionsRequest = { query: z.object(paging(10, 50)) };
 
 // ---------- Seller Center ----------
@@ -79,15 +79,15 @@ const sellerQuery = {
   ...paging(10, 50),
 };
 
-// GET /api/seller/questions
+// GET /api/v1/seller/questions
 export const sellerQuestionsRequest = { query: z.object(sellerQuery) };
 
-// GET /api/seller/questions/unanswered : the same list, unanswered only.
+// GET /api/v1/seller/questions/unanswered : the same list, unanswered only.
 export const unansweredQuestionsRequest = {
   query: z.object(sellerQuery).transform((q) => ({ ...q, status: 'unanswered' as const })),
 };
 
-// POST / PUT /api/seller/questions/:questionId/answer, and /api/admin/questions/:questionId/answer
+// POST / PUT /api/v1/seller/questions/:questionId/answer, and /api/v1/admin/questions/:questionId/answer
 export const answerQuestionRequest = {
   params: questionParams,
   body: z.strictObject({ answer: multiline('The answer', ANSWER_MIN, ANSWER_MAX) } satisfies Record<keyof AnswerQuestionRequest, z.ZodType>),
@@ -95,7 +95,7 @@ export const answerQuestionRequest = {
 
 // ---------- Admin ----------
 
-// GET /api/admin/questions?status=&search=&question=&page=&limit=
+// GET /api/v1/admin/questions?status=&search=&question=&page=&limit=
 export const adminQuestionsRequest = {
   query: z.object({
     status: choice('status', ['reported', 'all', 'hidden', 'unanswered'], 'reported'),
@@ -105,7 +105,7 @@ export const adminQuestionsRequest = {
   }),
 };
 
-// PATCH /api/admin/questions/:questionId
+// PATCH /api/v1/admin/questions/:questionId
 export const moderateQuestionRequest = {
   params: questionParams,
   body: z.strictObject({

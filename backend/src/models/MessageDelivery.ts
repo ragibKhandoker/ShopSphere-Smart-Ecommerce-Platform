@@ -37,7 +37,7 @@ const messageDeliverySchema = new mongoose.Schema(
 messageDeliverySchema.index({ message: 1, user: 1, channel: 1 }, { unique: true });
 // The details page: one message's deliveries by channel and status; counting them.
 messageDeliverySchema.index({ message: 1, channel: 1, status: 1, _id: 1 });
-// Whether an account may open a message (GET /api/messages/:id).
+// Whether an account may open a message (GET /api/v1/messages/:id).
 messageDeliverySchema.index({ user: 1, message: 1 });
 
 export default mongoose.model('MessageDelivery', messageDeliverySchema);

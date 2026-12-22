@@ -9,6 +9,7 @@ import type {
 } from '@shopsphere/shared';
 import type { Request, Response } from 'express';
 import type mongoose from 'mongoose';
+import { API_BASE } from '../config/apiVersion.ts';
 import { validated } from '../middleware/validateMiddleware.ts';
 import ProfilePhoto from '../models/ProfilePhoto.ts';
 import User, { MAX_ADDRESSES } from '../models/User.js';
@@ -163,8 +164,9 @@ export const updateProfile = async (req: Request, res: Reply<UserResponse>) => {
 
 // ---------- Profile photo ----------
 
-// URL saved in user.avatar. `v` changes with every upload, so browsers can cache each version forever.
-const photoUrl = (userId: string) => `/api/users/${userId}/photo?v=${Date.now()}`;
+// URL saved in user.avatar. `v` changes with every upload, so browsers can cache each version forever. Saved,
+// so it has no API version: routes/assetRoutes.ts serves it whatever the version (docs/API_VERSIONING.md).
+const photoUrl = (userId: string) => `${API_BASE}/users/${userId}/photo?v=${Date.now()}`;
 
 // PUT /api/users/profile/photo (also PATCH /api/users/profile/avatar)   body: the image file itself (JPEG, PNG or WebP, max 300 KB)
 export const uploadProfilePhoto = async (req: Request, res: Reply<UserResponse>) => {

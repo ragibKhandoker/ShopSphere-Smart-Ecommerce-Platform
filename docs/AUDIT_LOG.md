@@ -13,7 +13,7 @@ The server writes the records itself. No API endpoint creates, changes or delete
 | Model (immutable) | `backend/src/models/AuditLog.ts` |
 | Writing and reading | `backend/src/services/auditLog.ts` |
 | Query validation | `backend/src/validators/auditLogValidator.ts` |
-| Controller / routes | `backend/src/controllers/auditLogController.ts`, `backend/src/routes/auditLogRoutes.ts` (mounted at `/api/audit-logs`) |
+| Controller / routes | `backend/src/controllers/auditLogController.ts`, `backend/src/routes/auditLogRoutes.ts` (mounted at `/api/v1/audit-logs`) |
 | API contract | `shared/src/auditLog.ts` |
 | Admin page | `frontend/src/pages/admin/AdminAuditLogsPage.tsx`, `components/admin/AuditLogDetailsDialog.tsx`, `components/admin/AuditBadges.tsx` |
 | User's own history | `frontend/src/components/account/ActivityHistory.tsx` (on `pages/account/AccountSecurity.tsx`) |
@@ -140,11 +140,11 @@ Every route needs `Authorization: Bearer <access token>` and is GET only. Replie
 
 | Endpoint | Who | What |
 | --- | --- | --- |
-| `GET /api/audit-logs` | admin | Records with filters, plus `stats` |
-| `GET /api/audit-logs/security-events` | admin | Security events with the same filters, plus `stats` |
-| `GET /api/audit-logs/user/:userId` | admin | One account's records, plus `user` |
-| `GET /api/audit-logs/:id` | admin | One record |
-| `GET /api/audit-logs/my-activity` | any signed-in user | Their own records only. No metadata or raw user agent. |
+| `GET /api/v1/audit-logs` | admin | Records with filters, plus `stats` |
+| `GET /api/v1/audit-logs/security-events` | admin | Security events with the same filters, plus `stats` |
+| `GET /api/v1/audit-logs/user/:userId` | admin | One account's records, plus `user` |
+| `GET /api/v1/audit-logs/:id` | admin | One record |
+| `GET /api/v1/audit-logs/my-activity` | any signed-in user | Their own records only. No metadata or raw user agent. |
 
 Filters for the admin routes, all optional:
 
@@ -168,11 +168,11 @@ Any value outside these lists gets a 400 `VALIDATION_ERROR`. Unknown parameters 
 Examples:
 
 ```http
-GET /api/audit-logs?category=security&status=FAILED&from=2026-12-01&to=2026-12-16&page=1&limit=20
-GET /api/audit-logs/security-events?severity=high
-GET /api/audit-logs/user/6760a1f2c3d4e5f6a7b8c9d0?sortOrder=asc
-GET /api/audit-logs/6761b2e3d4c5f6a7b8c9d0e1
-GET /api/audit-logs/my-activity?category=authentication&page=2
+GET /api/v1/audit-logs?category=security&status=FAILED&from=2026-12-01&to=2026-12-16&page=1&limit=20
+GET /api/v1/audit-logs/security-events?severity=high
+GET /api/v1/audit-logs/user/6760a1f2c3d4e5f6a7b8c9d0?sortOrder=asc
+GET /api/v1/audit-logs/6761b2e3d4c5f6a7b8c9d0e1
+GET /api/v1/audit-logs/my-activity?category=authentication&page=2
 ```
 
 ```json
@@ -234,7 +234,7 @@ GET /api/audit-logs/my-activity?category=authentication&page=2
 6. Open **Security events**, filter by severity, and click an IP address to see only that address.
 7. As the customer, change your name and phone and then your password. As the admin, the new records show
    field names only.
-8. As the customer, open `/api/audit-logs` (or `/admin/audit-logs`). The API answers 403, and the attempt
+8. As the customer, open `/api/v1/audit-logs` (or `/admin/audit-logs`). The API answers 403, and the attempt
    appears as **Permission denied**.
 9. Admin → Users → a user → **Audit log** opens that account's history.
 10. Block and unblock a user. Both are recorded, with the admin as the user and the account as the resource.

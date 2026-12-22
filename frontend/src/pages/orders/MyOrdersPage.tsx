@@ -91,7 +91,7 @@ function OrdersSkeleton() {
   );
 }
 
-// /my-orders: the signed-in customer's orders, newest first, from GET /api/orders/my-orders.
+// /my-orders: the signed-in customer's orders, newest first, from GET /api/v1/orders/my-orders.
 export default function MyOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [total, setTotal] = useState(0);

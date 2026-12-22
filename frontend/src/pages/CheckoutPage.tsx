@@ -31,7 +31,7 @@ const MAX_ITEM_QTY = 10;
 const newRequestId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 
 // /checkout: pick a saved delivery address, pay with cash on delivery, leave a note, apply a coupon and place
-// the order (POST /api/orders). The server works out every price again; if the total isn't what is shown here,
+// the order (POST /api/v1/orders). The server works out every price again; if the total isn't what is shown here,
 // it refuses the order and the new total is shown first.
 export default function CheckoutPage() {
   const { user } = useAuth();

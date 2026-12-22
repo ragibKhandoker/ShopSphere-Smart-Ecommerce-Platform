@@ -45,7 +45,7 @@ const ids = {} as Record<Who, mongoose.Types.ObjectId>;
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 
 const call = (method: Method, url: string, who?: Who) => {
-  const req = request(app)[method](`/api${url}`).set('X-Requested-With', 'XMLHttpRequest');
+  const req = request(app)[method](`/api/v1${url}`).set('X-Requested-With', 'XMLHttpRequest');
   return who ? req.set('Authorization', `Bearer ${tokens[who]}`) : req;
 };
 const ok = async (method: Method, url: string, who?: Who, body?: object) => {
@@ -95,7 +95,7 @@ before(async () => {
   for (const who of Object.keys(people) as Who[]) {
     const user = await User.create({ email: `${who}@example.com`, password: PASSWORD, isEmailVerified: true, ...people[who] });
     ids[who] = user._id as mongoose.Types.ObjectId;
-    const res = await request(app).post('/api/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
+    const res = await request(app).post('/api/v1/auth/login').send({ email: `${who}@example.com`, password: PASSWORD });
     tokens[who] = res.body.data.accessToken;
   }
 });
@@ -486,9 +486,9 @@ describe('my questions', () => {
 describe('closed accounts', () => {
   it('unanswered questions and votes go; answered ones stay without a name', async () => {
     const user = await User.create({ name: 'Leaving Customer', email: 'leaving@example.com', password: PASSWORD, isEmailVerified: true });
-    const login = await request(app).post('/api/auth/login').send({ email: 'leaving@example.com', password: PASSWORD });
+    const login = await request(app).post('/api/v1/auth/login').send({ email: 'leaving@example.com', password: PASSWORD });
     const token = login.body.data.accessToken;
-    const as = (method: 'post', url: string, body?: object) => request(app)[method](`/api${url}`).set('Authorization', `Bearer ${token}`).send(body);
+    const as = (method: 'post', url: string, body?: object) => request(app)[method](`/api/v1${url}`).set('Authorization', `Bearer ${token}`).send(body);
     const a = (await as('post', `/products/${phone._id}/questions`, { question: 'Answered before I left?' })).body.question;
     await as('post', `/products/${phone._id}/questions`, { question: 'Unanswered when I left?' });
     await ok('post', `/seller/questions/${a.id}/answer`, 'gadget', { answer: 'Yes, answered.' });

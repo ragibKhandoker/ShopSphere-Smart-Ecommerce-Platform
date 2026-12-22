@@ -66,7 +66,7 @@ const withEnv = async (name: string, value: string, fn: () => Promise<void>) => 
   }
 };
 const login = (email: string, password: string, ip?: string) => {
-  const req = request(app).post('/api/auth/login');
+  const req = request(app).post('/api/v1/auth/login');
   if (ip) req.set('X-Forwarded-For', ip);
   return req.send({ email, password });
 };
@@ -75,7 +75,7 @@ const login = (email: string, password: string, ip?: string) => {
 
 describe('security headers', () => {
   it('come with every API response, errors included', async () => {
-    for (const path of ['/api', '/api/no-such-thing']) {
+    for (const path of ['/api', '/api/v1/no-such-thing']) {
       const res = await request(app).get(path);
       assert.equal(res.headers['x-content-type-options'], 'nosniff');
       assert.equal(res.headers['x-frame-options'], 'DENY');
@@ -106,7 +106,7 @@ describe('security headers', () => {
   });
 
   it('keep CORS working for the frontend', async () => {
-    const res = await request(app).options('/api/products').set('Origin', 'http://localhost:5173').set('Access-Control-Request-Method', 'GET');
+    const res = await request(app).options('/api/v1/products').set('Origin', 'http://localhost:5173').set('Access-Control-Request-Method', 'GET');
     assert.equal(res.status, 204);
     assert.equal(res.headers['access-control-allow-origin'], 'http://localhost:5173');
     assert.equal(res.headers['access-control-allow-credentials'], 'true');
@@ -136,7 +136,7 @@ describe('the general API limit', () => {
 
         // Someone else is not affected, and the health check and photos never count.
         assert.equal((await request(app).get('/api').set('X-Forwarded-For', '198.51.100.2')).status, 200);
-        assert.notEqual((await request(app).get('/api/health').set('X-Forwarded-For', '198.51.100.1')).status, 429);
+        assert.notEqual((await request(app).get('/api/v1/health').set('X-Forwarded-For', '198.51.100.1')).status, 429);
         assert.notEqual((await request(app).get('/api/uploads/products/x.webp').set('X-Forwarded-For', '198.51.100.1')).status, 429);
       }),
     );
@@ -174,7 +174,7 @@ describe('sensitive operations', () => {
     const token = (await login('bilal@example.com', PASSWORD)).body.data.accessToken as string;
     const change = () =>
       request(app)
-        .put('/api/users/change-password')
+        .put('/api/v1/users/change-password')
         .set('Authorization', `Bearer ${token}`)
         .send({ currentPassword: 'Wrong1234', newPassword: 'NewSecret123', confirmPassword: 'NewSecret123' });
     for (let i = 0; i < 5; i++) assert.notEqual((await change()).status, 429);
@@ -217,7 +217,7 @@ describe('the shared store (RATE_LIMIT_STORE=mongo)', () => {
 
 describe('NoSQL injection', () => {
   it('refuses MongoDB operators in the body with the field’s own error, and never signs anyone in', async () => {
-    const res = await request(app).post('/api/auth/login').send({ email: { $ne: null }, password: { $gt: '' } });
+    const res = await request(app).post('/api/v1/auth/login').send({ email: { $ne: null }, password: { $gt: '' } });
     assert.equal(res.status, 400);
     assert.equal(res.body.code, 'VALIDATION_ERROR');
     assert.ok(res.body.errors.email);
@@ -234,14 +234,14 @@ describe('NoSQL injection', () => {
   });
 
   it('refuses operators in the query string and nested deep inside a body', async () => {
-    assert.equal((await request(app).get('/api/products?$where=sleep(1000)')).status, 400);
-    assert.equal((await request(app).post('/api/newsletter').send({ email: 'a@b.co', extra: { list: [{ $where: '1' }] } })).status, 400);
+    assert.equal((await request(app).get('/api/v1/products?$where=sleep(1000)')).status, 400);
+    assert.equal((await request(app).post('/api/v1/newsletter').send({ email: 'a@b.co', extra: { list: [{ $where: '1' }] } })).status, 400);
     // Express reads "search[$ne]=x" as the plain key "search[$ne]": no object, so nothing to inject. The list ignores it.
-    assert.equal((await request(app).get('/api/products?search[$ne]=x')).status, 200);
+    assert.equal((await request(app).get('/api/v1/products?search[$ne]=x')).status, 200);
   });
 
   it('refuses prototype keys, NUL characters and very deep nesting', async () => {
-    const raw = (body: string) => request(app).post('/api/auth/login').set('Content-Type', 'application/json').send(body);
+    const raw = (body: string) => request(app).post('/api/v1/auth/login').set('Content-Type', 'application/json').send(body);
     assert.equal((await raw('{"email":"a@b.co","password":"x","__proto__":{"isAdmin":true}}')).status, 400);
     assert.equal((await raw('{"email":"a@b.co","password":"x","constructor":{"prototype":{}}}')).status, 400);
     assert.equal((await raw('{"email":"a@b.co","password":"x","a\\u0000b":1}')).status, 400);
@@ -261,19 +261,19 @@ describe('NoSQL injection', () => {
 
 describe('input validation', () => {
   it('refuses malformed JSON with 400 and no internals', async () => {
-    const res = await request(app).post('/api/auth/login').set('Content-Type', 'application/json').send('{"email": "a@b.co",');
+    const res = await request(app).post('/api/v1/auth/login').set('Content-Type', 'application/json').send('{"email": "a@b.co",');
     assert.equal(res.status, 400);
     assert.deepEqual(res.body, { success: false, code: 'BAD_REQUEST', message: 'Request body is not valid JSON' });
   });
 
   it('refuses bodies over 100 KB with 413', async () => {
-    const res = await request(app).post('/api/newsletter').send({ email: 'a@b.co', padding: 'x'.repeat(110 * 1024) });
+    const res = await request(app).post('/api/v1/newsletter').send({ email: 'a@b.co', padding: 'x'.repeat(110 * 1024) });
     assert.equal(res.status, 413);
     assert.equal(res.body.code, 'PAYLOAD_TOO_LARGE');
   });
 
   it('names each invalid field: bad email, wrong types, unknown fields', async () => {
-    const res = await request(app).post('/api/auth/register').send({ name: 12345, email: 'not-an-email', password: 'short', confirmPassword: 'short', accountType: 'customer', role: 'admin' });
+    const res = await request(app).post('/api/v1/auth/register').send({ name: 12345, email: 'not-an-email', password: 'short', confirmPassword: 'short', accountType: 'customer', role: 'admin' });
     assert.equal(res.status, 400);
     assert.equal(res.body.code, 'VALIDATION_ERROR');
     assert.ok(res.body.errors.email, 'email');
@@ -283,7 +283,7 @@ describe('input validation', () => {
   });
 
   it('refuses markup in names', async () => {
-    const res = await request(app).post('/api/auth/register').send({ name: '<img src=x onerror=alert(1)>', email: 'x@example.com', password: PASSWORD, confirmPassword: PASSWORD, accountType: 'customer' });
+    const res = await request(app).post('/api/v1/auth/register').send({ name: '<img src=x onerror=alert(1)>', email: 'x@example.com', password: PASSWORD, confirmPassword: PASSWORD, accountType: 'customer' });
     assert.equal(res.status, 400);
     assert.match(res.body.errors.name, /invalid characters/);
   });

@@ -35,7 +35,7 @@ const unescape = (text: string) =>
 
 /** Every meta tag of the page, as a robot reads them. */
 const preview = async (id: unknown, host = 'api.example.com') => {
-  const res = await request(app).get(`/api/products/${String(id)}/link-preview`).set('Host', host);
+  const res = await request(app).get(`/api/v1/products/${String(id)}/link-preview`).set('Host', host);
   const tags = Object.fromEntries([...res.text.matchAll(/<meta (?:property|name)="([^"]+)" content="([^"]*)">/g)].map(([, key, value]) => [key, unescape(value)]));
   return { res, tags };
 };
@@ -57,7 +57,7 @@ beforeEach(async () => {
   await Product.deleteMany({});
 });
 
-describe('GET /api/products/:id/link-preview', () => {
+describe('GET /api/v1/products/:id/link-preview', () => {
   it('has the Open Graph and X card tags of the product', async () => {
     const product = await add();
     const { res, tags } = await preview(product.id);
@@ -108,12 +108,12 @@ describe('GET /api/products/:id/link-preview', () => {
     const product = await add();
     assert.equal((await preview('galaxy-s25')).tags['og:title'], 'Galaxy S25');
     assert.equal((await preview('GALAXY-S25')).res.status, 200);
-    const page = await request(app).get('/api/products/galaxy-s25');
+    const page = await request(app).get('/api/v1/products/galaxy-s25');
     assert.deepEqual([page.status, page.body.id], [200, product.id]);
     await add({ title: 'Hidden', status: 'draft' });
     for (const ref of ['hidden', 'unknown-phone', 'a--b', '-x', 'a'.repeat(121), '%7B%22$ne%22:1%7D']) {
       assert.equal((await preview(ref)).res.status, 404, ref);
-      assert.equal((await request(app).get(`/api/products/${ref}`)).status, 404, ref);
+      assert.equal((await request(app).get(`/api/v1/products/${ref}`)).status, 404, ref);
     }
     assert.notEqual((await add({ title: 'Brands' })).slug, 'brands');
   });

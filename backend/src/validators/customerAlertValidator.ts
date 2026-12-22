@@ -13,7 +13,7 @@ const merge = (items: SaveCartRequest['items']): SaveCartRequest['items'] => {
   return [...quantities].map(([productId, quantity]) => ({ productId, quantity }));
 };
 
-// PUT /api/cart   { items: [{ productId, quantity }] }   Prices are refused: the server has its own.
+// PUT /api/v1/cart   { items: [{ productId, quantity }] }   Prices are refused: the server has its own.
 export const saveCartRequest = {
   body: z.strictObject({
     items: z

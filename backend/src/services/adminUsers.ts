@@ -12,7 +12,7 @@ import { skipFor } from '../validators/commonValidator.ts';
 import { escapeRegex } from './productListing.ts';
 import { liveTokens, revokeAllSessions } from './sessionService.ts';
 
-// Admin user management (/api/admin/users, docs/USER_MANAGEMENT.md).
+// Admin user management (/api/v1/admin/users, docs/USER_MANAGEMENT.md).
 //
 // Blocking uses the switch every sign-in path already checks: User.isActive. A blocked account can't sign in
 // (password, Google, two-step code), refresh its token or use one it still holds (authMiddleware reads the

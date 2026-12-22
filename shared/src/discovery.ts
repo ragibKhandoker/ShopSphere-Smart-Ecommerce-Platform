@@ -1,6 +1,6 @@
 // Product Discovery Analytics (docs/PRODUCT_DISCOVERY_ANALYTICS.md): failed searches, most viewed and most wishlisted
-// products. GET /api/seller/analytics/{product-discovery-overview,failed-searches,product-views,wishlists} for one shop,
-// and the admins' platform-wide GET /api/admin/analytics/{product-overview,failed-searches,product-views,wishlists}.
+// products. GET /api/v1/seller/analytics/{product-discovery-overview,failed-searches,product-views,wishlists} for one shop,
+// and the admins' platform-wide GET /api/v1/admin/analytics/{product-overview,failed-searches,product-views,wishlists}.
 // Aggregated figures only: no customer, account or address is ever part of an answer.
 import type { AnalyticsPeriod } from './analytics.ts';
 import type { ApiOk, IsoDate } from './common.ts';
@@ -28,7 +28,7 @@ export interface SearchResultFilters {
 }
 
 /**
- * POST /api/search/results: the first page of a search's results was shown. The API works out how many products
+ * POST /api/v1/search/results: the first page of a search's results was shown. The API works out how many products
  * it finds itself: a search is failed when the search with these filters finds none.
  */
 export interface SearchResultEventRequest {

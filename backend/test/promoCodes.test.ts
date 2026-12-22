@@ -61,7 +61,7 @@ const setUp = async () => {
     });
     ids[who] = String(user._id);
     addresses[who] = String((user.addresses as unknown as { _id: unknown }[])[0]._id);
-    tokens[who] = (await request(app).post('/api/auth/login').send({ email, password: 'Secret123' })).body.data.accessToken;
+    tokens[who] = (await request(app).post('/api/v1/auth/login').send({ email, password: 'Secret123' })).body.data.accessToken;
   }
 };
 
@@ -88,7 +88,7 @@ const freshShop = async () => {
 // ---------- Calls ----------
 
 const call = (method: 'get' | 'post' | 'patch' | 'put' | 'delete', url: string, who?: Who, body?: object) => {
-  const req = request(app)[method](`/api${url}`);
+  const req = request(app)[method](`/api/v1${url}`);
   if (who) req.set('Authorization', `Bearer ${tokens[who]}`);
   return body ? req.send(body) : req;
 };

@@ -1,4 +1,4 @@
-// Cancellations, refunds and stock movements for admins (/api/admin). Customers cancel with ordersApi,
+// Cancellations, refunds and stock movements for admins (/api/v1/admin). Customers cancel with ordersApi,
 // sellers with sellerApi.
 import type {
   AdminAnswerCancelRequest,

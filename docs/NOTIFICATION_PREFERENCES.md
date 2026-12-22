@@ -85,8 +85,8 @@ Both need a signed-in user, and only ever touch that user's settings.
 
 | | |
 | --- | --- |
-| `GET /api/notifications/preferences` | `{ success, preferences }`: every category of the account's role |
-| `PATCH /api/notifications/preferences` | Only what is sent changes. Answers `{ success, message, preferences }` with all of them |
+| `GET /api/v1/notifications/preferences` | `{ success, preferences }`: every category of the account's role |
+| `PATCH /api/v1/notifications/preferences` | Only what is sent changes. Answers `{ success, message, preferences }` with all of them |
 
 ```json
 { "orderUpdates": { "inApp": true, "email": false } }

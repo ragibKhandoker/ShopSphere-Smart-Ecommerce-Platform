@@ -1,4 +1,4 @@
-// The signed-in account's data and closing it (/api/account; docs/ACCOUNT_DATA.md). Every call works on
+// The signed-in account's data and closing it (/api/v1/account; docs/ACCOUNT_DATA.md). Every call works on
 // the account of the session: no id of an account is ever sent.
 import type {
   AdminDeletionListResponse,

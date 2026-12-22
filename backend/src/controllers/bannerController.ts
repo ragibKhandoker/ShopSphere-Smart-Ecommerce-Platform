@@ -6,7 +6,7 @@ import type { Reply } from '../utils/apiResponse.ts';
 import { bannerJson } from '../utils/modelJson.ts';
 import { createBannerRequest, listBannersRequest } from '../validators/contentValidator.ts';
 
-// GET /api/banners?placement=hero|side|promo|wide
+// GET /api/v1/banners?placement=hero|side|promo|wide
 export const getBanners = async (req: Request, res: Reply<BannerListResponse>) => {
   const { placement } = validated(req, listBannersRequest).query;
   const filter = { active: true, ...(placement && { placement }) };
@@ -15,7 +15,7 @@ export const getBanners = async (req: Request, res: Reply<BannerListResponse>) =
   res.json(banners.map(bannerJson));
 };
 
-// POST /api/banners
+// POST /api/v1/banners
 export const createBanner = async (req: Request, res: Reply<PublicBanner>) => {
   const banner = await Banner.create(validated(req, createBannerRequest).body);
   res.status(201).json(bannerJson(banner));

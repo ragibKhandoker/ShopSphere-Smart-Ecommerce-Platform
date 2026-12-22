@@ -82,7 +82,7 @@ const campaignParams = z.object({ id: idInUrl('Campaign not found', 'CAMPAIGN_NO
 
 // ---------- Admin ----------
 
-// GET /api/admin/campaigns?status=&type=&search=&page=&limit=
+// GET /api/v1/admin/campaigns?status=&type=&search=&page=&limit=
 export const adminCampaignsRequest = {
   query: z.object({
     status: choice('status', ['all', ...CAMPAIGN_STATUSES], 'all'),
@@ -92,25 +92,25 @@ export const adminCampaignsRequest = {
   }),
 };
 
-// POST /api/admin/campaigns
+// POST /api/v1/admin/campaigns
 export const createCampaignRequest = { body: campaignBody };
 
-// GET /api/admin/campaigns/:id   DELETE /api/admin/campaigns/:id
+// GET /api/v1/admin/campaigns/:id   DELETE /api/v1/admin/campaigns/:id
 export const campaignRequest = { params: campaignParams };
 
-// PUT /api/admin/campaigns/:id
+// PUT /api/v1/admin/campaigns/:id
 export const updateCampaignRequest = { params: campaignParams, body: campaignBody };
 
-// PATCH /api/admin/campaigns/:id/pause | resume | cancel   { note? }
+// PATCH /api/v1/admin/campaigns/:id/pause | resume | cancel   { note? }
 export const campaignActionRequest = {
   params: campaignParams,
   body: z.strictObject({ note: lineOfText('Note', { max: 300 }).optional() }).optional(),
 };
 
-// PUT /api/admin/campaigns/:id/banner   multipart/form-data, the picture in "images"
+// PUT /api/v1/admin/campaigns/:id/banner   multipart/form-data, the picture in "images"
 export const campaignBannerRequest = { params: campaignParams };
 
-// GET /api/admin/campaigns/product-options?search=&category=&startAt=&endAt=&exclude=&page=&limit=
+// GET /api/v1/admin/campaigns/product-options?search=&category=&startAt=&endAt=&exclude=&page=&limit=
 export const campaignProductOptionsRequest = {
   query: z.object({
     search: searchText,
@@ -131,10 +131,10 @@ const slugParams = z.object({
     .refine((v) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v) && v.length <= 100, { error: 'Campaign not found', params: { code: 'CAMPAIGN_NOT_FOUND', status: 404 } }),
 });
 
-// GET /api/campaigns/:slug
+// GET /api/v1/campaigns/:slug
 export const publicCampaignRequest = { params: slugParams };
 
-// GET /api/campaigns/:slug/products?category=&search=&sort=&page=&limit=
+// GET /api/v1/campaigns/:slug/products?category=&search=&sort=&page=&limit=
 export const publicCampaignProductsRequest = {
   params: slugParams,
   query: z.object({
@@ -145,5 +145,5 @@ export const publicCampaignProductsRequest = {
   }),
 };
 
-// POST /api/cart/prices   { items: [{ productId, quantity }] }
+// POST /api/v1/cart/prices   { items: [{ productId, quantity }] }
 export const cartPricesRequest = { body: z.strictObject({ items: cartItems }) };

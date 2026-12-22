@@ -1,4 +1,4 @@
-// Promo codes (/api/admin/promo-codes): admins only, the server checks it on every call.
+// Promo codes (/api/v1/admin/promo-codes): admins only, the server checks it on every call.
 // Customers use a code through couponApi.validate and ordersApi.place.
 import type {
   ApiMessage,

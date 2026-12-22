@@ -10,12 +10,12 @@ export const cleanCouponCode = (value: unknown) => {
   return /^[A-Z0-9-]{4,40}$/.test(code) ? code : '';
 };
 
-// GET /api/coupons/:id   A malformed id answers like somebody else's coupon: not found.
+// GET /api/v1/coupons/:id   A malformed id answers like somebody else's coupon: not found.
 export const couponRequest = {
   params: z.object({ id: idInUrl('Coupon not found', 'NOT_FOUND', 404) }),
 };
 
-// POST /api/coupons/validate
+// POST /api/v1/coupons/validate
 // Anything that can't be a code becomes '': the coupon check refuses it like an unknown code.
 export const validateCouponRequest = {
   body: z.strictObject({
@@ -28,7 +28,7 @@ export const validateCouponRequest = {
 
 export const COUPON_FILTERS = ['all', 'active', 'used', 'expired'] as const satisfies readonly CouponFilter[];
 
-// GET /api/admin/coupons
+// GET /api/v1/admin/coupons
 export const listCouponsRequest = {
   query: z.object({ status: choice('status', COUPON_FILTERS, 'all'), search: searchText, ...paging(20) }),
 };
@@ -39,7 +39,7 @@ const limited = ({ min, max, label }: { min: number; max: number; label: string 
   return z.number(message).int(message).min(min, message).max(max, message);
 };
 
-// PUT /api/admin/coupons/settings
+// PUT /api/v1/admin/coupons/settings
 export const couponSettingsRequest = {
   body: z.strictObject({
     enabled: z.boolean('Choose whether new members get a coupon'),

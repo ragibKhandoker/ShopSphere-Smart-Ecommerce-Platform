@@ -20,7 +20,7 @@ import { ALWAYS, PHONE_MESSAGE, PHONE_RE, choice, dayInUrl, email, idInUrl, line
 import { FAILED_WHY, filledIn, shipmentDetails } from './orderValidator.ts';
 import { storeSlug } from './storeValidator.ts';
 
-// The Seller Center (/api/seller) and the admin's seller review (/api/admin/sellers).
+// The Seller Center (/api/v1/seller) and the admin's seller review (/api/v1/admin/sellers).
 
 // ---------- Seller Center ----------
 
@@ -32,7 +32,7 @@ const shopCategory = z
   .overwrite((v) => oneLine(v).toLowerCase())
   .refine(async (slug) => !slug || (await loadCategoryTree()).bySlug.get(slug)?.visible, PICK_CATEGORY);
 
-// PUT /api/seller/shop   Its status and its statistics can't be set: the server decides them.
+// PUT /api/v1/seller/shop   Its status and its statistics can't be set: the server decides them.
 // The fields after the description stay as they are when left out.
 export const updateShopRequest = {
   body: z
@@ -56,7 +56,7 @@ export const updateShopRequest = {
 
 const SHOP_PHOTOS = ['logo', 'banner'] as const satisfies readonly ShopPhoto[];
 
-// PUT and DELETE /api/seller/shop/photos/:photo   The photo itself is checked by services/imageStorage.ts.
+// PUT and DELETE /api/v1/seller/shop/photos/:photo   The photo itself is checked by services/imageStorage.ts.
 export const shopPhotoRequest = {
   params: z.object({
     photo: z.enum(SHOP_PHOTOS, { error: 'Only a logo and a banner can be set' }),
@@ -65,12 +65,12 @@ export const shopPhotoRequest = {
 
 export const STOCK_FILTERS = ['all', 'in_stock', 'low_stock', 'out_of_stock', 'hidden'] as const satisfies readonly StockFilter[];
 
-// GET /api/seller/products
+// GET /api/v1/seller/products
 export const listSellerProductsRequest = {
   query: z.object({ stock: choice('stock', STOCK_FILTERS, 'all'), search: searchText, ...paging(12) }),
 };
 
-// GET /api/seller/products/:id
+// GET /api/v1/seller/products/:id
 export const sellerProductRequest = {
   params: z.object({ id: idInUrl('Product not found', 'PRODUCT_NOT_FOUND', 404) }),
 };
@@ -80,7 +80,7 @@ const PAYMENT_FILTERS = ['all', 'paid', 'unpaid', 'pending', 'failed', 'refunded
 const ORDER_RANGES = ['all', 'today', '7d', '30d', 'custom'] as const satisfies readonly SellerOrderRange[];
 const ORDER_SORTS = ['newest', 'oldest', 'value_high', 'value_low'] as const satisfies readonly SellerOrderSort[];
 
-// GET /api/seller/orders
+// GET /api/v1/seller/orders
 export const listSellerOrdersRequest = {
   query: z
     .object({
@@ -102,7 +102,7 @@ export type SellerOrderFilters = z.output<typeof listSellerOrdersRequest.query>;
 
 const NOTE_FILTERS = ['all', 'open'] as const satisfies readonly SellerNoteFilter[];
 
-// GET /api/seller/order-notes
+// GET /api/v1/seller/order-notes
 export const listSellerNotesRequest = {
   query: z.object({ status: choice('status', NOTE_FILTERS, 'all'), search: searchText, ...paging(10) }),
 };
@@ -111,12 +111,12 @@ export type SellerNoteFilters = z.output<typeof listSellerNotesRequest.query>;
 // An order without the seller's products answers like one that doesn't exist.
 const orderParams = z.object({ id: idInUrl('Order not found', 'NOT_FOUND', 404) });
 
-// GET /api/seller/orders/:id and /api/seller/orders/:id/history
+// GET /api/v1/seller/orders/:id and /api/v1/seller/orders/:id/history
 export const sellerOrderRequest = { params: orderParams };
 
 const SETTABLE = ['confirmed', 'processing', 'packed', 'shipped', 'out_for_delivery', 'delivered', 'delivery_failed'] as const satisfies readonly SellerSettableStatus[];
 
-// PATCH /api/seller/orders/:id/status   No payment status or price: those are refused.
+// PATCH /api/v1/seller/orders/:id/status   No payment status or price: those are refused.
 // Which status may follow which depends on the order: services/sellerOrders.ts.
 export const updateSellerOrderRequest = {
   params: orderParams,
@@ -134,12 +134,12 @@ export const updateSellerOrderRequest = {
 
 export const SELLER_STATUSES = ['pending', 'approved', 'rejected'] as const satisfies readonly SellerStatus[];
 
-// GET /api/admin/sellers
+// GET /api/v1/admin/sellers
 export const listSellersRequest = {
   query: z.object({ status: choice('status', SELLER_STATUSES, 'pending'), search: searchText, ...paging(10) }),
 };
 
-// PATCH /api/admin/sellers/:id/status
+// PATCH /api/v1/admin/sellers/:id/status
 export const reviewSellerRequest = {
   params: z.object({ id: idInUrl('Seller not found', 'NOT_FOUND', 404) }),
   body: z

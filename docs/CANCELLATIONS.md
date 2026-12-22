@@ -77,21 +77,21 @@ except for the progress of its refund.
 
 | Method | Endpoint | Who | Body or query |
 | --- | --- | --- | --- |
-| POST | `/api/orders/:id/cancel` | Customer | `reason`, `description?`, `items?`, `requestId?` |
-| POST | `/api/orders/:id/cancellation-requests` | Customer | `fulfillmentId`, `reason`, `description?` |
-| GET | `/api/orders/my-cancellations` | Customer | `page`, `limit` |
-| GET | `/api/orders/:id/cancellation-history` | Customer, admin | |
-| POST | `/api/seller/orders/:id/cancel` | Seller | `reason`, `description?`, `items?`, `requestId?` |
-| POST | `/api/seller/orders/:id/cancellation-request` | Seller | `decision` (`accept`, `decline`), `answer?` |
-| GET | `/api/seller/inventory/transactions` | Seller | `type`, `search`, `page`, `limit` |
-| POST | `/api/admin/orders/:id/cancel` | Admin | As for customers, and `override?` |
-| POST | `/api/admin/orders/:id/cancellation-request` | Admin | `fulfillmentId`, `decision`, `answer?` |
-| PATCH | `/api/admin/orders/:id/cancellations/:cancellationId/refund` | Admin | `status`, `reference?` |
-| GET | `/api/admin/cancellations` | Admin | `by`, `type` (`order`, `items`), `refund`, `from`, `to` (days in Bangladesh), `search` (order, product, customer or shop), `page`, `limit` |
-| GET | `/api/admin/cancellation-requests` | Admin | `status`, `page`, `limit` |
-| GET | `/api/admin/inventory/transactions` | Admin | `type`, `search`, `page`, `limit` |
+| POST | `/api/v1/orders/:id/cancel` | Customer | `reason`, `description?`, `items?`, `requestId?` |
+| POST | `/api/v1/orders/:id/cancellation-requests` | Customer | `fulfillmentId`, `reason`, `description?` |
+| GET | `/api/v1/orders/my-cancellations` | Customer | `page`, `limit` |
+| GET | `/api/v1/orders/:id/cancellation-history` | Customer, admin | |
+| POST | `/api/v1/seller/orders/:id/cancel` | Seller | `reason`, `description?`, `items?`, `requestId?` |
+| POST | `/api/v1/seller/orders/:id/cancellation-request` | Seller | `decision` (`accept`, `decline`), `answer?` |
+| GET | `/api/v1/seller/inventory/transactions` | Seller | `type`, `search`, `page`, `limit` |
+| POST | `/api/v1/admin/orders/:id/cancel` | Admin | As for customers, and `override?` |
+| POST | `/api/v1/admin/orders/:id/cancellation-request` | Admin | `fulfillmentId`, `decision`, `answer?` |
+| PATCH | `/api/v1/admin/orders/:id/cancellations/:cancellationId/refund` | Admin | `status`, `reference?` |
+| GET | `/api/v1/admin/cancellations` | Admin | `by`, `type` (`order`, `items`), `refund`, `from`, `to` (days in Bangladesh), `search` (order, product, customer or shop), `page`, `limit` |
+| GET | `/api/v1/admin/cancellation-requests` | Admin | `status`, `page`, `limit` |
+| GET | `/api/v1/admin/inventory/transactions` | Admin | `type`, `search`, `page`, `limit` |
 
-`PATCH /api/orders/:id/status` no longer accepts `cancelled`.
+`PATCH /api/v1/orders/:id/status` no longer accepts `cancelled`.
 
 Reasons:
 

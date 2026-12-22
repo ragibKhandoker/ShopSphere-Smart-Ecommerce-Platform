@@ -1,4 +1,4 @@
-// Forgot password calls (/api/auth). Public: no access token needed.
+// Forgot password calls (/api/v1/auth). Public: no access token needed.
 import type {
   ApiMessage,
   ForgotPasswordRequest,

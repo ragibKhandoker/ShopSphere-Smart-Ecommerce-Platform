@@ -116,13 +116,13 @@ All are `GET`, for 🔒 sellers, and take `range=today|yesterday|7d|30d|90d|this
 
 | Path | More parameters |
 | --- | --- |
-| `/api/seller/analytics/best-sellers` | `sort=units\|revenue\|orders\|growth`, `category`, `page`, `limit` (≤ 50) |
-| `/api/seller/analytics/top-sellers` | `sort=revenue\|units\|orders\|return_rate\|growth`, `category`, `page`, `limit` |
-| `/api/seller/analytics/product-trends` | `products=id,id,…` (1–5) |
-| `/api/seller/analytics/cancellations` | `by=customer\|seller\|admin`, `product`, `category` |
-| `/api/seller/analytics/returns` | `status=requested\|approved\|rejected\|completed`, `product`, `category` |
-| `/api/seller/analytics/promotions` | `type=all\|coupon\|campaign` |
-| `/api/seller/analytics/export` | `section=best-sellers\|top-sellers\|cancellations\|returns\|promotions` plus that section's filters (CSV) |
+| `/api/v1/seller/analytics/best-sellers` | `sort=units\|revenue\|orders\|growth`, `category`, `page`, `limit` (≤ 50) |
+| `/api/v1/seller/analytics/top-sellers` | `sort=revenue\|units\|orders\|return_rate\|growth`, `category`, `page`, `limit` |
+| `/api/v1/seller/analytics/product-trends` | `products=id,id,…` (1–5) |
+| `/api/v1/seller/analytics/cancellations` | `by=customer\|seller\|admin`, `product`, `category` |
+| `/api/v1/seller/analytics/returns` | `status=requested\|approved\|rejected\|completed`, `product`, `category` |
+| `/api/v1/seller/analytics/promotions` | `type=all\|coupon\|campaign` |
+| `/api/v1/seller/analytics/export` | `section=best-sellers\|top-sellers\|cancellations\|returns\|promotions` plus that section's filters (CSV) |
 
 Every response is `{ success: true, analytics: {…} }`, and empty periods give zeros, `null` rates and empty lists.
 Errors use the usual `{ success: false, code, message, errors }`. Requests share the existing limits

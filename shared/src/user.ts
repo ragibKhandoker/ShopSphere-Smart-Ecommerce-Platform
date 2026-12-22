@@ -1,4 +1,4 @@
-// /api/users: the signed-in user's profile, photo, addresses and password.
+// /api/v1/users: the signed-in user's profile, photo, addresses and password.
 import type { EmailCodeInfo } from './auth.ts';
 import type { ApiOk, IsoDate } from './common.ts';
 import type { SetupTask } from './onboarding.ts';

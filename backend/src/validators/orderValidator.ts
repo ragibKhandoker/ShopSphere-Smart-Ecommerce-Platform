@@ -5,7 +5,7 @@ import { cartItems } from './cartValidator.ts';
 import { ALWAYS, idInUrl, lineOfText, objectId, oneLine, optionalInUrl, paging, withoutTags } from './commonValidator.ts';
 import { cleanCouponCode } from './couponValidator.ts';
 
-// What the order endpoints (/api/orders) accept.
+// What the order endpoints (/api/v1/orders) accept.
 
 const REQUEST_ID = 'requestId must be 16 to 64 letters, digits or dashes';
 /** Chosen by the browser, so that sending something twice does it once. */
@@ -23,7 +23,7 @@ const noteToSeller = z
   .transform((v) => v || undefined)
   .optional();
 
-// POST /api/orders
+// POST /api/v1/orders
 // No prices, discount, total or payment status: those are refused, and worked out by the server. `expectedTotal`
 // is only compared with the result.
 export const placeOrderRequest = {
@@ -43,10 +43,10 @@ export const placeOrderRequest = {
 
 export const orderParams = z.object({ id: idInUrl('Order not found', 'NOT_FOUND', 404) });
 
-// GET /api/orders/:id
+// GET /api/v1/orders/:id
 export const orderRequest = { params: orderParams };
 
-// GET /api/orders/my-orders
+// GET /api/v1/orders/my-orders
 export const myOrdersRequest = { query: z.object(paging(10)) };
 
 // ---------- Admin ----------
@@ -61,7 +61,7 @@ const SETTABLE = ['placed', 'shipped', 'delivered', 'delivery_failed'] as const 
 export const FAILED_WHY = { error: 'Please say why it couldn’t be delivered', path: ['note'], ...ALWAYS };
 const settableStatus = z.preprocess(lowerCase, z.enum(SETTABLE, `Status must be one of: ${SETTABLE.join(', ')}`));
 
-// GET /api/orders
+// GET /api/v1/orders
 export const listOrdersRequest = {
   query: z.object({ status: optionalInUrl(orderStatus.optional()), ...paging(20) }),
 };
@@ -98,7 +98,7 @@ export const filledIn = (details: Record<string, string | undefined> = {}): Ship
   return filled.length ? Object.fromEntries(filled) : undefined;
 };
 
-// PATCH /api/orders/:id/status
+// PATCH /api/v1/orders/:id/status
 // Which status may follow which depends on the order, so that is checked in the controller.
 export const updateOrderStatusRequest = {
   params: orderParams,
@@ -124,7 +124,7 @@ export const updateOrderStatusRequest = {
     })),
 };
 
-// PATCH /api/orders/:id/payment
+// PATCH /api/v1/orders/:id/payment
 export const confirmPaymentRequest = {
   params: orderParams,
   body: z.strictObject({ status: z.literal('paid', 'Status must be paid') }) satisfies z.ZodType<ConfirmPaymentRequest>,

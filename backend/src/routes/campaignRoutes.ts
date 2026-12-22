@@ -3,7 +3,7 @@ import { getActive, getOverview, getPublicCampaign, getPublicCampaignProducts, g
 import { validateRequest } from '../middleware/validateMiddleware.ts';
 import { publicCampaignProductsRequest, publicCampaignRequest } from '../validators/campaignValidator.ts';
 
-// Flash sales and campaigns for everyone (docs/CAMPAIGNS.md), at /api/campaigns. Only scheduled and active
+// Flash sales and campaigns for everyone (docs/CAMPAIGNS.md), at /api/v1/campaigns. Only scheduled and active
 // campaigns are ever shown.
 const router = Router();
 

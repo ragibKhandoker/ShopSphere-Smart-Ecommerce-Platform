@@ -29,9 +29,9 @@ import { passwordResetCodeEmail } from '../views/emails/authEmails.ts';
 
 // Forgot password, in three steps:
 //
-//   POST /api/auth/forgot-password    { email }                      -> code emailed (always 200)
-//   POST /api/auth/verify-reset-code  { email, code }                -> one-time reset token
-//   POST /api/auth/reset-password     { resetToken, newPassword, confirmPassword }
+//   POST /api/v1/auth/forgot-password    { email }                      -> code emailed (always 200)
+//   POST /api/v1/auth/verify-reset-code  { email, code }                -> one-time reset token
+//   POST /api/v1/auth/reset-password     { resetToken, newPassword, confirmPassword }
 //
 // Asking again for the same email is the "resend": it replaces the code (the old one stops
 // working), within a 60 s cooldown and a cap per hour.
@@ -89,7 +89,7 @@ const sendInBackground = (message: Parameters<typeof sendMail>[0], onFailure?: (
   });
 };
 
-// POST /api/auth/forgot-password   { email }
+// POST /api/v1/auth/forgot-password   { email }
 export const forgotPassword = async (req: Request, res: Reply<ForgotPasswordResponse>) => {
   const { body: data } = validated(req, forgotPasswordRequest);
 
@@ -166,7 +166,7 @@ export const forgotPassword = async (req: Request, res: Reply<ForgotPasswordResp
   res.json({ success: true, message: GENERIC_SENT, verification: verificationInfo(data.email, now, now, cfg) });
 };
 
-// POST /api/auth/verify-reset-code   { email, code }
+// POST /api/v1/auth/verify-reset-code   { email, code }
 export const verifyResetCode = async (req: Request, res: Reply<VerifyResetCodeResponse>) => {
   const { body: data } = validated(req, verifyResetCodeRequest);
 
@@ -228,7 +228,7 @@ export const verifyResetCode = async (req: Request, res: Reply<VerifyResetCodeRe
   });
 };
 
-// POST /api/auth/reset-password   { resetToken, newPassword, confirmPassword }
+// POST /api/v1/auth/reset-password   { resetToken, newPassword, confirmPassword }
 export const resetPassword = async (req: Request, res: Reply<ApiMessage>) => {
   // Checked before the token is spent, so a typo doesn't cost the user their reset.
   const { body: data } = validated(req, resetPasswordRequest);

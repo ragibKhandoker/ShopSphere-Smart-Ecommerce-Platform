@@ -20,10 +20,10 @@ const sendRecent = async (req: Request, res: Reply<RecentSearchesResponse>) => {
   res.json({ success: true, searches: await listRecent(userId(req)) });
 };
 
-// GET /api/search/recent
+// GET /api/v1/search/recent
 export const getRecentSearches = sendRecent;
 
-// POST /api/search/recent   { keyword }   Saves a search, and counts it for the popular ones.
+// POST /api/v1/search/recent   { keyword }   Saves a search, and counts it for the popular ones.
 export const addRecentSearch = async (req: Request, res: Reply<RecentSearchesResponse>) => {
   const { keyword } = validated(req, searchedRequest).body;
   await saveRecent(userId(req), [keyword]);
@@ -33,32 +33,32 @@ export const addRecentSearch = async (req: Request, res: Reply<RecentSearchesRes
   await countSearch(accountVisitor('search', userId(req)), keyword).catch((err) => console.error('[search] not counted:', err));
 };
 
-// POST /api/search/recent/merge   { keywords }   Searches made before signing in. They were counted back then.
+// POST /api/v1/search/recent/merge   { keywords }   Searches made before signing in. They were counted back then.
 export const mergeRecentSearches = async (req: Request, res: Reply<RecentSearchesResponse>) => {
   await saveRecent(userId(req), validated(req, mergeSearchesRequest).body.keywords);
   await sendRecent(req, res);
 };
 
-// DELETE /api/search/recent/:id   Also fine when it isn't there. Someone else's id looks the same as none.
+// DELETE /api/v1/search/recent/:id   Also fine when it isn't there. Someone else's id looks the same as none.
 export const removeRecentSearch = async (req: Request, res: Reply<RecentSearchesResponse>) => {
   await removeRecent(userId(req), validated(req, recentSearchRequest).params.id);
   await sendRecent(req, res);
 };
 
-// DELETE /api/search/recent/clear
+// DELETE /api/v1/search/recent/clear
 export const clearRecentSearches = async (req: Request, res: Reply<RecentSearchesResponse>) => {
   await clearRecent(userId(req));
   res.json({ success: true, searches: [] });
 };
 
-// POST /api/search/events   { keyword }   A guest's search: only counted, their history stays in their browser.
+// POST /api/v1/search/events   { keyword }   A guest's search: only counted, their history stays in their browser.
 // Without analytics consent nothing is counted and no guest cookie is set; the answer is the same.
 export const countGuestSearch = async (req: Request, res: Reply<ApiOk>) => {
   if (analyticsAllowed(req)) await countSearch(guestVisitor('search', req, res), validated(req, searchedRequest).body.keyword);
   res.status(202).json({ success: true });
 };
 
-// POST /api/search/results   { keyword, filters }   The first page of a search's results was shown: counted for
+// POST /api/v1/search/results   { keyword, filters }   The first page of a search's results was shown: counted for
 // failed-search analytics (docs/PRODUCT_DISCOVERY_ANALYTICS.md). The API counts the results itself. Only with analytics
 // consent, never for bots, sellers or admins; the answer is the same either way.
 export const countSearchResult = async (req: Request, res: Reply<ApiOk>) => {
@@ -72,7 +72,7 @@ export const countSearchResult = async (req: Request, res: Reply<ApiOk>) => {
   res.status(202).json({ success: true });
 };
 
-// GET /api/search/popular?limit
+// GET /api/v1/search/popular?limit
 export const getPopularSearches = async (req: Request, res: Reply<PopularSearchesResponse>) => {
   res.json({ success: true, searches: await popularSearches(validated(req, popularSearchesRequest).query.limit) });
 };

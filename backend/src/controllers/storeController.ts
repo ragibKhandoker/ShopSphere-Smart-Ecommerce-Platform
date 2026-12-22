@@ -28,21 +28,21 @@ const storeOf = (req: Request) => findStore(validated(req, storeRequest).params.
 
 const userId = (req: Request) => (req as Request & { user: { id: string } }).user.id;
 
-// GET /api/stores/:slug
+// GET /api/v1/stores/:slug
 export const getStore = async (req: Request, res: Reply<StoreResponse>) => {
   const store = await storeOf(req);
   if (!store) return storeNotFound(res);
   res.json({ success: true, store: await publicStore(store) });
 };
 
-// GET /api/stores/:slug/stats
+// GET /api/v1/stores/:slug/stats
 export const getStoreStats = async (req: Request, res: Reply<StoreStatsResponse>) => {
   const store = await storeOf(req);
   if (!store) return storeNotFound(res);
   res.json({ success: true, stats: await storeStats(store._id) });
 };
 
-// GET /api/stores/:slug/products   Takes and answers what GET /api/products does.
+// GET /api/v1/stores/:slug/products   Takes and answers what GET /api/v1/products does.
 export const getStoreProducts = async (req: Request, res: Reply<ProductListResponse>) => {
   const { params, query: q } = validated(req, storeProductsRequest);
   const [store, tree] = await Promise.all([findStore(params.slug), loadCategoryTree()]);
@@ -57,7 +57,7 @@ export const getStoreProducts = async (req: Request, res: Reply<ProductListRespo
   res.json({ ...list, ...(facets && { facets }) });
 };
 
-// GET /api/stores/:slug/reviews?rating=&page=&limit=
+// GET /api/v1/stores/:slug/reviews?rating=&page=&limit=
 export const getStoreReviews = async (req: Request, res: Reply<StoreReviewsResponse>) => {
   const { params, query } = validated(req, storeReviewsRequest);
   const store = await findStore(params.slug);
@@ -67,7 +67,7 @@ export const getStoreReviews = async (req: Request, res: Reply<StoreReviewsRespo
 
 // ---------- Following (signed in) ----------
 
-// GET /api/stores/:slug/follow
+// GET /api/v1/stores/:slug/follow
 export const getFollow = async (req: Request, res: Reply<StoreFollowResponse>) => {
   const store = await storeOf(req);
   if (!store) return storeNotFound(res);
@@ -75,7 +75,7 @@ export const getFollow = async (req: Request, res: Reply<StoreFollowResponse>) =
   res.json({ success: true, following, followers });
 };
 
-// POST /api/stores/:slug/follow   Also fine when they follow it already.
+// POST /api/v1/stores/:slug/follow   Also fine when they follow it already.
 export const followStore = async (req: Request, res: Reply<StoreFollowResponse>) => {
   const store = await storeOf(req);
   if (!store) return storeNotFound(res);
@@ -84,7 +84,7 @@ export const followStore = async (req: Request, res: Reply<StoreFollowResponse>)
   res.json({ success: true, following: true, followers: await followerCount(store._id) });
 };
 
-// DELETE /api/stores/:slug/follow
+// DELETE /api/v1/stores/:slug/follow
 export const unfollowStore = async (req: Request, res: Reply<StoreFollowResponse>) => {
   const store = await storeOf(req);
   if (!store) return storeNotFound(res);
@@ -105,7 +105,7 @@ const signedInId = (req: Request) => {
   }
 };
 
-// POST /api/stores/:slug/view   Sent once when a store is opened. A seller's visits to their own don't count,
+// POST /api/v1/stores/:slug/view   Sent once when a store is opened. A seller's visits to their own don't count,
 // and nobody's without analytics consent (docs/COOKIE_CONSENT.md).
 export const viewStore = async (req: Request, res: Reply<ApiOk>) => {
   const store = await storeOf(req);

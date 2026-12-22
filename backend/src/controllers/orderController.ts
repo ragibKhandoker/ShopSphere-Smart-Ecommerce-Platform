@@ -65,7 +65,7 @@ interface ReservedItem {
   campaign?: { campaignId: mongoose.Types.ObjectId; campaignProduct: mongoose.Types.ObjectId; name: string; regularPrice: number };
 }
 
-// POST /api/orders   body: { items: [{ productId, quantity }], addressId, paymentMethod, couponCode?,
+// POST /api/v1/orders   body: { items: [{ productId, quantity }], addressId, paymentMethod, couponCode?,
 //   sellerNote?, expectedTotal?, requestId? }
 // Sending the same requestId again (a double click, a retry after a lost answer) returns the order
 // that already exists, with 200 instead of 201.
@@ -270,7 +270,7 @@ export const placeOrder = async (req: Request, res: Reply<SaveOrderResponse>) =>
   }
 };
 
-// GET /api/orders/my-orders?page=1&limit=10   (newest first)
+// GET /api/v1/orders/my-orders?page=1&limit=10   (newest first)
 export const getMyOrders = async (req: Request, res: Reply<OrderListResponse>) => {
   const { id: userId } = authUser(req);
   const { page, limit } = validated(req, myOrdersRequest).query;
@@ -284,7 +284,7 @@ export const getMyOrders = async (req: Request, res: Reply<OrderListResponse>) =
   res.json({ success: true, orders: orders.map(orderJson), total, page, pages: Math.ceil(total / limit) });
 };
 
-// GET /api/orders/:id   Customers get only their own orders; admins can open any.
+// GET /api/v1/orders/:id   Customers get only their own orders; admins can open any.
 export const getOrderById = async (req: Request, res: Reply<OrderResponse>) => {
   const { id } = validated(req, orderRequest).params;
   const { id: userId, role } = authUser(req);
@@ -301,7 +301,7 @@ export const getOrderById = async (req: Request, res: Reply<OrderResponse>) => {
 
 // ---------- Admin ----------
 
-// GET /api/orders?status=placed&page=1&limit=20   (admin)
+// GET /api/v1/orders?status=placed&page=1&limit=20   (admin)
 export const getAllOrders = async (req: Request, res: Reply<AdminOrderListResponse>) => {
   const { status, page, limit } = validated(req, listOrdersRequest).query;
   const filter = status ? { status } : {};
@@ -322,7 +322,7 @@ export const getAllOrders = async (req: Request, res: Reply<AdminOrderListRespon
   });
 };
 
-// PATCH /api/orders/:id/status   body: { status, shipment?, note?, fulfillmentId? }   (admin)
+// PATCH /api/v1/orders/:id/status   body: { status, shipment?, note?, fulfillmentId? }   (admin)
 // shipment: { courier, trackingNumber, trackingUrl, estimatedDelivery }, all optional, when marking as shipped
 // Without fulfillmentId, every part of the order that isn't that far yet moves along.
 export const updateOrderStatus = async (req: Request, res: Reply<SaveOrderResponse>) => {
@@ -366,7 +366,7 @@ export const updateOrderStatus = async (req: Request, res: Reply<SaveOrderRespon
   res.json({ success: true, message: `${fulfillmentId ? 'Package' : 'Order'} marked as ${to.replaceAll('_', ' ')}`, order: orderJson(order) });
 };
 
-// PATCH /api/orders/:id/payment   body: { status: 'paid' }   (admin)
+// PATCH /api/v1/orders/:id/payment   body: { status: 'paid' }   (admin)
 // For an order whose sellers delivered it themselves: the cash arrived. Sellers can't say so, because
 // sales figures and reviews count paid orders only.
 export const confirmPayment = async (req: Request, res: Reply<SaveOrderResponse>) => {

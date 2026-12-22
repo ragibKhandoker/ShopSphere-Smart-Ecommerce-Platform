@@ -9,7 +9,7 @@ import ConfirmDialog from '../common/ConfirmDialog.tsx';
 import Avatar from './Avatar.tsx';
 
 // Profile picture with "Change photo" / "Remove" actions. A chosen picture is cropped and shrunk in
-// the browser and shown as a preview; "Save photo" uploads it (PUT /api/users/profile/photo).
+// the browser and shown as a preview; "Save photo" uploads it (PUT /api/v1/users/profile/photo).
 export default function ProfilePhotoPicker({ onSaved }: { onSaved?: () => void }) {
   const { user, updateUser } = useAuth();
   const { notify } = useShop();

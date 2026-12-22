@@ -15,8 +15,8 @@ import { userResponse } from './authController.ts';
 
 // Confirming the email address of the signed-in user:
 //
-//   POST /api/users/profile/email/send-code   -> a code goes to the account's current address
-//   POST /api/users/profile/email/verify      { code } -> the address is marked as verified
+//   POST /api/v1/users/profile/email/send-code   -> a code goes to the account's current address
+//   POST /api/v1/users/profile/email/verify      { code } -> the address is marked as verified
 //
 // Same limits as the sign-up codes (OTP_* in .env): cooldown, codes per hour, tries per code.
 
@@ -47,7 +47,7 @@ const codeHash = (id: string, otp: string) => hashOtp(`email:${id}`, otp);
 
 const HOUR_MS = 60 * 60_000;
 
-// POST /api/users/profile/email/send-code
+// POST /api/v1/users/profile/email/send-code
 export const sendEmailCode = async (req: Request, res: Reply<SendEmailCodeResponse>) => {
   const user = await User.findById(currentUserId(req));
   if (!user) return userNotFound(res);
@@ -115,7 +115,7 @@ export const sendEmailCode = async (req: Request, res: Reply<SendEmailCodeRespon
   });
 };
 
-// POST /api/users/profile/email/verify   { code }
+// POST /api/v1/users/profile/email/verify   { code }
 export const verifyEmailCode = async (req: Request, res: Reply<UserResponse>) => {
   const { code } = validated(req, verifyEmailCodeRequest).body;
 

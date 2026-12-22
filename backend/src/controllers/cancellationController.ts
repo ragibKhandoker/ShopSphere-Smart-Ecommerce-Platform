@@ -73,7 +73,7 @@ const replyWithOrder = async (req: Request, res: Reply<SaveOrderResponse>, resul
 
 // ---------- Customers ----------
 
-// POST /api/orders/:id/cancel   body: { reason, description?, items?, requestId? }
+// POST /api/v1/orders/:id/cancel   body: { reason, description?, items?, requestId? }
 export const cancelOrder = async (req: Request, res: Reply<SaveOrderResponse>) => {
   const { params, body } = validated(req, cancelOrderRequest);
   const result = await cancelOwnOrder(userOf(req).id, params.id, body);
@@ -81,18 +81,18 @@ export const cancelOrder = async (req: Request, res: Reply<SaveOrderResponse>) =
   await replyWithOrder(req, res, result);
 };
 
-// POST /api/orders/:id/cancellation-requests   body: { fulfillmentId, reason, description? }
+// POST /api/v1/orders/:id/cancellation-requests   body: { fulfillmentId, reason, description? }
 export const requestCancellation = async (req: Request, res: Reply<SaveOrderResponse>) => {
   const { params, body } = validated(req, askToCancelRequest);
   await replyWithOrder(req, res, await askToCancel(userOf(req).id, params.id, body), 'Your request was sent');
 };
 
-// GET /api/orders/my-cancellations?page=&limit=
+// GET /api/v1/orders/my-cancellations?page=&limit=
 export const getMyCancellations = async (req: Request, res: Reply<MyCancellationsResponse>) => {
   res.json({ success: true, ...(await listMyCancellations(userOf(req).id, validated(req, myCancellationsRequest).query)) });
 };
 
-// GET /api/orders/:id/cancellation-history   Customers: only their own orders. Admins: any.
+// GET /api/v1/orders/:id/cancellation-history   Customers: only their own orders. Admins: any.
 export const getCancellationHistory = async (req: Request, res: Reply<CancellationHistoryResponse>) => {
   const { id } = validated(req, orderRequest).params;
   const user = userOf(req);
@@ -112,7 +112,7 @@ const replyWithSellerOrder = async (req: Request, res: Reply<SaveSellerOrderResp
   res.json({ success: true, message: message ?? doneMessage(order.status), order });
 };
 
-// POST /api/seller/orders/:id/cancel   body: { reason, description?, items?, requestId? }
+// POST /api/v1/seller/orders/:id/cancel   body: { reason, description?, items?, requestId? }
 export const cancelMyPart = async (req: Request, res: Reply<SaveSellerOrderResponse>) => {
   const { params, body } = validated(req, cancelSellerOrderRequest);
   const result = await cancelSellerOrder(sellerId(req), params.id, body);
@@ -122,14 +122,14 @@ export const cancelMyPart = async (req: Request, res: Reply<SaveSellerOrderRespo
 
 const answered = (decision: 'accept' | 'decline') => (decision === 'accept' ? 'Request accepted. The items are cancelled.' : 'Request declined');
 
-// POST /api/seller/orders/:id/cancellation-request   body: { decision, answer? }
+// POST /api/v1/seller/orders/:id/cancellation-request   body: { decision, answer? }
 export const answerMyCancelRequest = async (req: Request, res: Reply<SaveSellerOrderResponse>) => {
   const { params, body } = validated(req, answerCancelRequestRequest);
   const result = await answerCancelRequest({ id: userOf(req).id, role: 'seller' }, params.id, body);
   await replyWithSellerOrder(req, res, result, answered(body.decision));
 };
 
-// GET /api/seller/inventory/transactions?type=&search=&page=&limit=
+// GET /api/v1/seller/inventory/transactions?type=&search=&page=&limit=
 export const getMyInventoryTransactions = async (req: Request, res: Reply<InventoryTransactionListResponse>) => {
   const { query } = validated(req, listInventoryTransactionsRequest);
   res.json({ success: true, ...(await listInventoryTransactions(query, sellerId(req))) });
@@ -137,7 +137,7 @@ export const getMyInventoryTransactions = async (req: Request, res: Reply<Invent
 
 // ---------- Admins ----------
 
-// POST /api/admin/orders/:id/cancel   body: { reason, description?, items?, override?, requestId? }
+// POST /api/v1/admin/orders/:id/cancel   body: { reason, description?, items?, override?, requestId? }
 export const adminCancelOrder = async (req: Request, res: Reply<SaveOrderResponse>) => {
   const { params, body } = validated(req, adminCancelOrderRequest);
   const result = await cancelAsAdmin(userOf(req).id, params.id, body);
@@ -145,7 +145,7 @@ export const adminCancelOrder = async (req: Request, res: Reply<SaveOrderRespons
   await replyWithOrder(req, res, result);
 };
 
-// POST /api/admin/orders/:id/cancellation-request   body: { fulfillmentId, decision, answer? }
+// POST /api/v1/admin/orders/:id/cancellation-request   body: { fulfillmentId, decision, answer? }
 export const adminAnswerCancelRequest = async (req: Request, res: Reply<SaveOrderResponse>) => {
   const { params, body } = validated(req, adminAnswerCancelRequestRequest);
   const { fulfillmentId, ...answer } = body;
@@ -153,7 +153,7 @@ export const adminAnswerCancelRequest = async (req: Request, res: Reply<SaveOrde
   await replyWithOrder(req, res, result, answered(body.decision));
 };
 
-// PATCH /api/admin/orders/:id/cancellations/:cancellationId/refund   body: { status, reference? }
+// PATCH /api/v1/admin/orders/:id/cancellations/:cancellationId/refund   body: { status, reference? }
 export const adminUpdateRefund = async (req: Request, res: Reply<SaveOrderResponse>) => {
   const { params, body } = validated(req, updateRefundRequest);
   const result = await updateRefund(userOf(req).id, params.id, params.cancellationId, body);
@@ -162,17 +162,17 @@ export const adminUpdateRefund = async (req: Request, res: Reply<SaveOrderRespon
   await replyWithOrder(req, res, result, `Refund marked as ${body.status}`);
 };
 
-// GET /api/admin/cancellations?by=&type=&refund=&from=&to=&search=&page=&limit=
+// GET /api/v1/admin/cancellations?by=&type=&refund=&from=&to=&search=&page=&limit=
 export const getCancellations = async (req: Request, res: Reply<CancellationListResponse>) => {
   res.json({ success: true, ...(await listCancellations(validated(req, listCancellationsRequest).query)) });
 };
 
-// GET /api/admin/cancellation-requests?status=&page=&limit=
+// GET /api/v1/admin/cancellation-requests?status=&page=&limit=
 export const getCancelRequests = async (req: Request, res: Reply<CancelRequestListResponse>) => {
   res.json({ success: true, ...(await listCancelRequests(validated(req, listCancelRequestsRequest).query)) });
 };
 
-// GET /api/admin/inventory/transactions?type=&search=&page=&limit=
+// GET /api/v1/admin/inventory/transactions?type=&search=&page=&limit=
 export const getInventoryTransactions = async (req: Request, res: Reply<InventoryTransactionListResponse>) => {
   res.json({ success: true, ...(await listInventoryTransactions(validated(req, listInventoryTransactionsRequest).query)) });
 };

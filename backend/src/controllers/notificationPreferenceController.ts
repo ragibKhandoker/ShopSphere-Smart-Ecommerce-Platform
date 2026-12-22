@@ -12,14 +12,14 @@ import { updatePreferencesRequest } from '../validators/notificationPreferenceVa
 
 const account = (req: Request) => (req as Request & { user: AuthUser }).user;
 
-// GET /api/notifications/preferences
+// GET /api/v1/notifications/preferences
 export const getPreferences = async (req: Request, res: Reply<NotificationPreferencesResponse>) => {
   const { id, role } = account(req);
   res.set('Cache-Control', 'no-store');
   res.json({ success: true, preferences: await readPreferences(id, role) });
 };
 
-// PATCH /api/notifications/preferences   { orderUpdates: { inApp?: true, email?: false }, … }
+// PATCH /api/v1/notifications/preferences   { orderUpdates: { inApp?: true, email?: false }, … }
 export const patchPreferences = async (req: Request, res: Reply<UpdateNotificationPreferencesResponse>) => {
   const { id, role } = account(req);
   const { body } = validated(req, updatePreferencesRequest);

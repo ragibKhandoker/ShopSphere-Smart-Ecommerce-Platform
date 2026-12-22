@@ -1,4 +1,4 @@
-// GET /api/admin/dashboard/stats
+// GET /api/v1/admin/dashboard/stats
 import type { ApiOk, IsoDate } from './common.ts';
 import type { OrderStatus, PaymentMethod, PaymentStatus } from './order.ts';
 

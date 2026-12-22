@@ -23,7 +23,7 @@ import {
   updateCampaignRequest,
 } from '../validators/campaignValidator.ts';
 
-// Admin: flash sales and campaigns (docs/CAMPAIGNS.md), at /api/admin/campaigns.
+// Admin: flash sales and campaigns (docs/CAMPAIGNS.md), at /api/v1/admin/campaigns.
 const router = Router();
 
 router.use(authMiddleware, authorize('admin'));

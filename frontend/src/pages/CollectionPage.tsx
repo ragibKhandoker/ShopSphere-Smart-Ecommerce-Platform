@@ -25,7 +25,7 @@ interface Loaded {
 }
 
 // View All for a homepage shelf the shop's filters can't show: Trending, Best Sellers and For You
-// (the others link to the shop). GET /api/homepage/:slug, a page at a time, the page in the URL.
+// (the others link to the shop). GET /api/v1/homepage/:slug, a page at a time, the page in the URL.
 export default function CollectionPage() {
   const { slug } = useParams();
   const [params] = useSearchParams();

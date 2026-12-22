@@ -39,9 +39,9 @@ The same page lists every coupon (status, dates, order number), searchable by co
 
 ## Using a coupon
 
-1. The customer enters the code at checkout, or clicks the suggestion there. `POST /api/coupons/validate` looks up the
+1. The customer enters the code at checkout, or clicks the suggestion there. `POST /api/v1/coupons/validate` looks up the
    prices itself and returns the discount. This does not use the coupon up.
-2. `POST /api/orders` with `couponCode` checks everything again and uses the coupon in one atomic update. Of two
+2. `POST /api/v1/orders` with `couponCode` checks everything again and uses the coupon in one atomic update. Of two
    orders placed at the same moment, only one gets it. A coupon problem means no order is placed.
 3. The order keeps `couponCode` and `discount`, and shows them on the order page and in the emails. `Order.coupon` has
    the coupon as it was at that moment: its id, type, value, maximum, and what the products cost that it was for
@@ -95,7 +95,7 @@ taken back if the order can't be saved.
 
 ## The total the customer saw
 
-`POST /api/orders` takes `expectedTotal`. If the server comes to another total (a price or a code was changed in the
+`POST /api/v1/orders` takes `expectedTotal`. If the server comes to another total (a price or a code was changed in the
 meantime), it answers 409 `PRICE_CHANGED` with the current `prices` and places nothing. The checkout shows the new
 total, and the customer decides.
 
@@ -105,18 +105,18 @@ total, and the customer decides.
 
 | Method | Endpoint | Notes |
 | --- | --- | --- |
-| GET | `/api/coupons/welcome-offer` | Public: what new members get now |
-| GET | `/api/coupons/my-coupons` | 🔒 Own coupons |
-| GET | `/api/coupons/:id` | 🔒 One own coupon |
-| POST | `/api/coupons/validate` | 🔒 Body: `code`, `items` |
-| POST | `/api/orders` | 🔒 Takes an optional `couponCode` |
-| GET | `/api/admin/coupons` | 🔒 Admin. Query: `status` (`all`, `active`, `used`, `expired`), `search`, `page` |
-| GET, POST | `/api/admin/promo-codes` | 🔒 Admin. Query: `status` (`all`, `active`, `scheduled`, `used_up`, `expired`, `disabled`), `search`, `page`, `limit` |
-| GET, PUT, DELETE | `/api/admin/promo-codes/:id` | 🔒 Admin. `PUT` replaces all rules |
-| PATCH | `/api/admin/promo-codes/:id/status` | 🔒 Admin. Body: `enabled` |
-| GET | `/api/admin/promo-codes/analytics` | 🔒 Admin. All codes together, and the five most used |
-| GET | `/api/admin/promo-codes/:id/analytics` | 🔒 Admin. Orders, customers, total discount, order value, and the orders themselves |
-| GET, PUT | `/api/admin/coupons/settings` | 🔒 Admin. `enabled`, `discountPercent`, `maxDiscount`, `minPurchase`, `validityDays` |
+| GET | `/api/v1/coupons/welcome-offer` | Public: what new members get now |
+| GET | `/api/v1/coupons/my-coupons` | 🔒 Own coupons |
+| GET | `/api/v1/coupons/:id` | 🔒 One own coupon |
+| POST | `/api/v1/coupons/validate` | 🔒 Body: `code`, `items` |
+| POST | `/api/v1/orders` | 🔒 Takes an optional `couponCode` |
+| GET | `/api/v1/admin/coupons` | 🔒 Admin. Query: `status` (`all`, `active`, `used`, `expired`), `search`, `page` |
+| GET, POST | `/api/v1/admin/promo-codes` | 🔒 Admin. Query: `status` (`all`, `active`, `scheduled`, `used_up`, `expired`, `disabled`), `search`, `page`, `limit` |
+| GET, PUT, DELETE | `/api/v1/admin/promo-codes/:id` | 🔒 Admin. `PUT` replaces all rules |
+| PATCH | `/api/v1/admin/promo-codes/:id/status` | 🔒 Admin. Body: `enabled` |
+| GET | `/api/v1/admin/promo-codes/analytics` | 🔒 Admin. All codes together, and the five most used |
+| GET | `/api/v1/admin/promo-codes/:id/analytics` | 🔒 Admin. Orders, customers, total discount, order value, and the orders themselves |
+| GET, PUT | `/api/v1/admin/coupons/settings` | 🔒 Admin. `enabled`, `discountPercent`, `maxDiscount`, `minPurchase`, `validityDays` |
 
 | Error code | Status | Message |
 | --- | --- | --- |

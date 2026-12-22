@@ -5,10 +5,10 @@ import { ADMIN_REFERRAL_FILTERS, REFERRAL_STATUSES } from '../models/Referral.ts
 import { QUALIFYING_STATUSES, REWARD_TYPES } from '../models/ReferralSettings.ts';
 import { choice, email, idInUrl, lineOfText, paging, searchText } from './commonValidator.ts';
 
-// POST /api/referrals/invite
+// POST /api/v1/referrals/invite
 export const inviteFriendRequest = { body: z.strictObject({ email }) satisfies z.ZodType<InviteFriendRequest> };
 
-// GET /api/referrals/validate/:code   What can't be a code becomes '', which is answered like an unknown one.
+// GET /api/v1/referrals/validate/:code   What can't be a code becomes '', which is answered like an unknown one.
 export const validateReferralRequest = {
   params: z.object({
     code: z.string().transform((v) => {
@@ -23,15 +23,15 @@ export const referralToken = z.string('referralToken must be text').max(500, 're
 
 const HISTORY_FILTERS = ['all', ...REFERRAL_STATUSES] as const satisfies readonly ReferralFilter[];
 
-// GET /api/referrals/history
+// GET /api/v1/referrals/history
 export const referralHistoryRequest = { query: z.object({ status: choice('status', HISTORY_FILTERS, 'all'), ...paging(10) }) };
 
 // ---------- Admin ----------
 
-// GET /api/admin/referrals
+// GET /api/v1/admin/referrals
 export const listReferralsRequest = { query: z.object({ status: choice('status', ADMIN_REFERRAL_FILTERS, 'all'), search: searchText, ...paging(20) }) };
 
-// PATCH /api/admin/referrals/:id
+// PATCH /api/v1/admin/referrals/:id
 export const reviewReferralRequest = {
   params: z.object({ id: idInUrl('Referral not found', 'NOT_FOUND', 404) }),
   body: z.strictObject({
@@ -57,7 +57,7 @@ const reward = z
   // A fixed amount is its own maximum.
   .transform((r): ReferralReward => ({ ...r, maxDiscount: r.type === 'fixed' ? null : r.maxDiscount }));
 
-// PUT /api/admin/referrals/settings
+// PUT /api/v1/admin/referrals/settings
 export const referralSettingsRequest = {
   body: z.strictObject({
     enabled: z.boolean('Choose whether customers can refer friends'),

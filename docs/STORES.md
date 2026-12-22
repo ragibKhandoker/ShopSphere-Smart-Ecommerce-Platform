@@ -25,7 +25,7 @@ The public numbers are kept in memory for a minute (`STORE_STATS_CACHE_SECONDS`)
 
 ## Visits
 
-The page sends `POST /api/stores/:slug/view` once it is open. One visitor counts once per store in half an hour,
+The page sends `POST /api/v1/stores/:slug/view` once it is open. One visitor counts once per store in half an hour,
 however often they reload. The seller's own visits don't count.
 Visits count only with analytics consent: the request must carry `X-Analytics-Consent: granted`, which the frontend
 adds once the visitor allowed analytics (docs/COOKIE_CONSENT.md). Without it the endpoint still answers, and counts nothing.
@@ -58,18 +58,18 @@ the shop doesn't change its address.
 
 | Method | Endpoint | |
 | --- | --- | --- |
-| GET | `/api/stores/:slug` | The store. `slug` in the reply is the current address |
-| GET | `/api/stores/:slug/stats` | The statistics |
-| GET | `/api/stores/:slug/products` | `search` and the [product filters](PRODUCT_FILTERS.md); featured ones first |
-| GET | `/api/stores/:slug/reviews` | `page`, `limit`, `rating` (1–5). `summary` is about all of them |
-| GET, POST, DELETE | `/api/stores/:slug/follow` | 🔒 Reads, follows, unfollows → `{ following, followers }` |
-| POST | `/api/stores/:slug/view` | Counts a visit. Needs `X-Requested-With`. Always `202` |
-| GET | `/api/reviews/mine?productIds=a,b` | 🔒 Own reviews of these products |
-| PUT | `/api/reviews` | 🔒 `{ productId, rating, comment? }`: adds or changes the review |
-| DELETE | `/api/reviews/:productId` | 🔒 Deletes it |
-| PUT | `/api/seller/shop` | 🔒 Seller: name, business type, description, and `slug`, `category`, `location`, `contactEmail`, `contactPhone`. These last ones stay as they are when left out |
-| PUT, DELETE | `/api/seller/shop/photos/:photo` | 🔒 Seller: `logo` or `banner`, multipart with one file in `images` |
-| GET | `/api/seller/shop/stats` | 🔒 Seller: the statistics now, with views today and in 30 days, and new followers |
+| GET | `/api/v1/stores/:slug` | The store. `slug` in the reply is the current address |
+| GET | `/api/v1/stores/:slug/stats` | The statistics |
+| GET | `/api/v1/stores/:slug/products` | `search` and the [product filters](PRODUCT_FILTERS.md); featured ones first |
+| GET | `/api/v1/stores/:slug/reviews` | `page`, `limit`, `rating` (1–5). `summary` is about all of them |
+| GET, POST, DELETE | `/api/v1/stores/:slug/follow` | 🔒 Reads, follows, unfollows → `{ following, followers }` |
+| POST | `/api/v1/stores/:slug/view` | Counts a visit. Needs `X-Requested-With`. Always `202` |
+| GET | `/api/v1/reviews/mine?productIds=a,b` | 🔒 Own reviews of these products |
+| PUT | `/api/v1/reviews` | 🔒 `{ productId, rating, comment? }`: adds or changes the review |
+| DELETE | `/api/v1/reviews/:productId` | 🔒 Deletes it |
+| PUT | `/api/v1/seller/shop` | 🔒 Seller: name, business type, description, and `slug`, `category`, `location`, `contactEmail`, `contactPhone`. These last ones stay as they are when left out |
+| PUT, DELETE | `/api/v1/seller/shop/photos/:photo` | 🔒 Seller: `logo` or `banner`, multipart with one file in `images` |
+| GET | `/api/v1/seller/shop/stats` | 🔒 Seller: the statistics now, with views today and in 30 days, and new followers |
 
 Error codes: `STORE_NOT_FOUND` 404, `STORE_URL_TAKEN` 409, `SHOP_NAME_TAKEN` 409, `OWN_STORE` 403,
 `NOT_PURCHASED` 403.

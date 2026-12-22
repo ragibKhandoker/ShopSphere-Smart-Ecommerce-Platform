@@ -9,10 +9,10 @@ import { dataExportFileRequest, dataExportRequest } from '../validators/accountD
 
 // A copy of the signed-in account's data (Settings → Privacy & data; docs/ACCOUNT_DATA.md):
 //
-//   POST /api/account/data-export                      { format } -> made in the background
-//   GET  /api/account/data-export/status               the newest one, and how many are left today
-//   GET  /api/account/data-export/history              the last 20
-//   GET  /api/account/data-export/download/:exportId   the file, while it can be downloaded
+//   POST /api/v1/account/data-export                      { format } -> made in the background
+//   GET  /api/v1/account/data-export/status               the newest one, and how many are left today
+//   GET  /api/v1/account/data-export/history              the last 20
+//   GET  /api/v1/account/data-export/download/:exportId   the file, while it can be downloaded
 //
 // The account always comes from the session: there is no way to name another one.
 
@@ -20,7 +20,7 @@ const me = (req: Request) => (req as Request & { user: AuthUser }).user.id;
 
 const FORMAT_NAMES = { json: 'JSON', csv: 'CSV', zip: 'ZIP' } as const;
 
-// POST /api/account/data-export
+// POST /api/v1/account/data-export
 export const createDataExport = async (req: Request, res: Reply<DataExportResponse>) => {
   const { format } = validated(req, dataExportRequest).body;
   const result = await requestExport(me(req), format);
@@ -39,18 +39,18 @@ export const createDataExport = async (req: Request, res: Reply<DataExportRespon
   });
 };
 
-// GET /api/account/data-export/status
+// GET /api/v1/account/data-export/status
 export const getDataExportStatus = async (req: Request, res: Reply<DataExportStatusResponse>) => {
   const [latest, limits] = await Promise.all([latestExport(me(req)), exportLimits(me(req))]);
   res.json({ success: true, export: latest && exportView(latest), limits });
 };
 
-// GET /api/account/data-export/history
+// GET /api/v1/account/data-export/history
 export const getDataExportHistory = async (req: Request, res: Reply<DataExportHistoryResponse>) => {
   res.json({ success: true, exports: (await exportHistory(me(req))).map(exportView) });
 };
 
-// GET /api/account/data-export/download/:exportId
+// GET /api/v1/account/data-export/download/:exportId
 export const downloadDataExport = async (req: Request, res: Response) => {
   const { exportId } = validated(req, dataExportFileRequest).params;
   const result = await exportFile(me(req), exportId);

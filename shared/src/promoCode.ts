@@ -1,4 +1,4 @@
-// /api/admin/promo-codes: coupon codes that an admin makes and anyone can type in at checkout.
+// /api/v1/admin/promo-codes: coupon codes that an admin makes and anyone can type in at checkout.
 // Customers use them like their welcome coupon: POST /coupons/validate and POST /orders (coupon.ts, order.ts).
 import type { ApiOk, FilterOptions, IsoDate, PageOptions, PaginatedResponse } from './common.ts';
 import type { OrderStatus } from './order.ts';

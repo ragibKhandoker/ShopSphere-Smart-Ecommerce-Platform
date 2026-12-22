@@ -1,4 +1,4 @@
-// A seller's low-stock and sold-out alerts: /api/seller/inventory-alerts (docs/INVENTORY_ALERTS.md).
+// A seller's low-stock and sold-out alerts: /api/v1/seller/inventory-alerts (docs/INVENTORY_ALERTS.md).
 import type { ApiOk, IsoDate, PageOptions, PaginatedResponse } from './common.ts';
 
 /** low_stock: 1 up to the product's own limit is left. sold_out: nothing is left. */

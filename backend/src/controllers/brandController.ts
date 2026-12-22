@@ -12,25 +12,25 @@ import { brandBySlugRequest, brandProductsRequest, listBrandsRequest, searchBran
 
 const notFound = (res: Response) => fail(res, 404, 'BRAND_NOT_FOUND', 'Brand not found');
 
-// GET /api/brands?search=&page=&limit=
+// GET /api/v1/brands?search=&page=&limit=
 export const getBrands = async (req: Request, res: Reply<BrandPageResponse>) => {
   res.json({ success: true, ...(await listActiveBrands(validated(req, listBrandsRequest).query)) });
 };
 
-// GET /api/brands/search?q=&limit=   Names to choose from, e.g. on the seller's product form.
+// GET /api/v1/brands/search?q=&limit=   Names to choose from, e.g. on the seller's product form.
 export const searchBrands = async (req: Request, res: Reply<BrandSearchResponse>) => {
   const { q, limit } = validated(req, searchBrandsRequest).query;
   res.json({ success: true, brands: await searchActiveBrands(q, limit) });
 };
 
-// GET /api/brands/:slug
+// GET /api/v1/brands/:slug
 export const getBrandBySlug = async (req: Request, res: Reply<BrandDetailsResponse>) => {
   const brand = await findActiveBrand(validated(req, brandBySlugRequest).params.slug);
   if (!brand) return notFound(res);
   res.json({ success: true, brand: await brandDetails(brand) });
 };
 
-// GET /api/brands/:slug/products   Query: the filters and sorting of GET /api/products, page, limit (12).
+// GET /api/v1/brands/:slug/products   Query: the filters and sorting of GET /api/v1/products, page, limit (12).
 export const getBrandProducts = async (req: Request, res: Reply<BrandProductsResponse>) => {
   const { params, query } = validated(req, brandProductsRequest);
   const [brand, tree] = await Promise.all([findActiveBrand(params.slug), loadCategoryTree()]);

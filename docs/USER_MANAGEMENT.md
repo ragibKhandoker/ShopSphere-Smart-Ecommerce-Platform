@@ -30,9 +30,9 @@ live in the URL, so Back, Refresh and a shared link show the same list.
 
 ## API
 
-All under `/api/admin/users`, admin access token required (`401` without one, `403` for other roles).
+All under `/api/v1/admin/users`, admin access token required (`401` without one, `403` for other roles).
 
-### `GET /api/admin/users`
+### `GET /api/v1/admin/users`
 
 | Query | Values | Default |
 | --- | --- | --- |
@@ -55,25 +55,25 @@ All under `/api/admin/users`, admin access token required (`401` without one, `4
 
 Any other value answers `400 VALIDATION_ERROR` with the field. Unknown query keys (e.g. `search[$ne]`) are ignored.
 
-### `GET /api/admin/users/stats`
+### `GET /api/v1/admin/users/stats`
 
 ```json
 { "success": true, "stats": { "total": 30, "active": 29, "blocked": 1, "newLast30Days": 6,
   "byRole": { "customer": 27, "seller": 1, "admin": 2 } } }
 ```
 
-### `GET /api/admin/users/:id`
+### `GET /api/v1/admin/users/:id`
 
 The row above plus `block` (`{ at, reason, by }` while blocked), `seller` (`{ shopName, slug, status }`), `activity`
 (`orders`, `spent` = total of orders that weren't cancelled, `reviews`, `activeSessions`, `recentOrders` ×5), `history`
 (×20, newest first) and `canChangeStatus`. `404 NOT_FOUND` for an unknown or malformed id.
 
-### `PATCH /api/admin/users/:id/block`
+### `PATCH /api/v1/admin/users/:id/block`
 
 Body `{ "reason": "optional, ≤ 300 chars" }` (other fields are refused). Answers
 `{ success, message, user, stats }`: the account as it is now and fresh totals for the cards.
 
-### `PATCH /api/admin/users/:id/unblock`
+### `PATCH /api/v1/admin/users/:id/unblock`
 
 No body. Same answer.
 

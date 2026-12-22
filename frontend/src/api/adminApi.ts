@@ -1,4 +1,4 @@
-// Admin-only calls (/api/admin). The server checks the admin role on every request.
+// Admin-only calls (/api/v1/admin). The server checks the admin role on every request.
 import type {
   CommissionSettingsResponse,
   DashboardRange,

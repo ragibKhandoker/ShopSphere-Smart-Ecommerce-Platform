@@ -194,7 +194,7 @@ export const slugify = (text, fallback = 'product') =>
     .slice(0, 80)
     .replace(/-+$/g, '') || fallback;
 
-/** If the name is taken (or is an address under /api/products) a short random tail is added. */
+/** If the name is taken (or is an address under /api/v1/products) a short random tail is added. */
 export const uniqueProductSlug = async (title, id) => {
   const base = slugify(title);
   const taken = ['brands', 'search-suggestions'].includes(base) || (await mongoose.model('Product').exists({ slug: base, _id: { $ne: id } }));

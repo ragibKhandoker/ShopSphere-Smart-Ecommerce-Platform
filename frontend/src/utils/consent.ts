@@ -16,7 +16,7 @@ export interface ConsentRecord extends ConsentChoices {
   /** ISO time of the decision. */
   consentTimestamp: string;
   consentVersion: string;
-  /** The server has a copy (POST /api/consent). Only for retrying; the cookie is what counts. */
+  /** The server has a copy (POST /api/v1/consent). Only for retrying; the cookie is what counts. */
   synced: boolean;
 }
 

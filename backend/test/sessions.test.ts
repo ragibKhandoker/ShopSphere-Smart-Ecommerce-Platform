@@ -41,7 +41,7 @@ class Browser {
     this.userAgent = userAgent;
   }
   async call(method: 'get' | 'post' | 'delete', path: string, body?: object): Promise<Res> {
-    const req = request(app)[method](`/api/auth${path}`).set('User-Agent', this.userAgent).set('X-Requested-With', 'XMLHttpRequest');
+    const req = request(app)[method](`/api/v1/auth${path}`).set('User-Agent', this.userAgent).set('X-Requested-With', 'XMLHttpRequest');
     if (this.cookies.size) req.set('Cookie', [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; '));
     if (this.token) req.set('Authorization', `Bearer ${this.token}`);
     const res = await (body ? req.send(body) : req);

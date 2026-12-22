@@ -1,4 +1,4 @@
-// Seller Center calls. Product add / edit / delete go to /api/products, where the server
+// Seller Center calls. Product add / edit / delete go to /api/v1/products, where the server
 // lets a seller touch only their own products, and only once their shop is approved.
 import type {
   AnswerCancelRequest,

@@ -28,7 +28,7 @@ import ChatWithSellerButton from '../components/chat/ChatWithSellerButton.tsx';
 const MAX_QTY = 10;
 
 // One product: photo, price, add to cart, description and highlights, then related items.
-// Data comes from GET /api/products/:id. The address has the product's id or, in shared links, its slug.
+// Data comes from GET /api/v1/products/:id. The address has the product's id or, in shared links, its slug.
 export default function ProductPage() {
   const { id: ref } = useParams();
   const { addToCart, setCartOpen } = useShop();

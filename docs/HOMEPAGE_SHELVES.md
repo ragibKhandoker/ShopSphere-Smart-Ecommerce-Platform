@@ -21,9 +21,9 @@ All of these are public. A signed-in shopper sends their access token, and only 
 
 | Method and path | What it does | Cache |
 | --- | --- | --- |
-| `GET /api/homepage/shelves?limit=12` | All six shelves in one reply, with `limit` products each (1 to 20). Also returns `serverTime`. A shelf that failed comes back as `{ failed: true }` while the other shelves still load. | `private, no-store` |
-| `GET /api/homepage/:shelf?page=1&limit=24` | One shelf, a page at a time, for **View All**. `:shelf` is one of `flash-deals`, `new-arrivals`, `trending`, `best-sellers`, `under-500` or `for-you`. Returns `products`, `total`, `page`, `pages`, `scores` (Trending, Best Sellers), `basis` and `interests` (For You) and `serverTime`. | `public, max-age=30`; `for-you` is `private, no-store` |
-| `POST /api/homepage/events` `{ productId, type: 'view' \| 'cart' }` | Counts a product view or add-to-cart. It always answers `202`. | — |
+| `GET /api/v1/homepage/shelves?limit=12` | All six shelves in one reply, with `limit` products each (1 to 20). Also returns `serverTime`. A shelf that failed comes back as `{ failed: true }` while the other shelves still load. | `private, no-store` |
+| `GET /api/v1/homepage/:shelf?page=1&limit=24` | One shelf, a page at a time, for **View All**. `:shelf` is one of `flash-deals`, `new-arrivals`, `trending`, `best-sellers`, `under-500` or `for-you`. Returns `products`, `total`, `page`, `pages`, `scores` (Trending, Best Sellers), `basis` and `interests` (For You) and `serverTime`. | `public, max-age=30`; `for-you` is `private, no-store` |
+| `POST /api/v1/homepage/events` `{ productId, type: 'view' \| 'cart' }` | Counts a product view or add-to-cart. It always answers `202`. | — |
 
 **Validation:**
 - `limit` and `page` must be whole numbers inside their range.

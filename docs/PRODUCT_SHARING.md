@@ -42,7 +42,7 @@ When something doesn't work:
 Social networks' robots don't run the React app, so they would find the same empty page for every product:
 
 1. A robot asks for `https://<site>/product/<slug>`. `frontend/vercel.json` knows it by its `User-Agent`.
-2. Vercel runs `frontend/api/product-preview.js`, which asks the API for `GET /api/products/:id/link-preview`.
+2. Vercel runs `frontend/api/product-preview.js`, which asks the API for `GET /api/v1/products/:id/link-preview`.
 3. The API answers with a small HTML page: `og:*`, `product:*` and `twitter:*` tags of that product. It is the complete
    first response; no JavaScript is involved.
 

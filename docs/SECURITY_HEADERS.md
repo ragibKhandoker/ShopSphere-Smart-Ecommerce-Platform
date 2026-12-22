@@ -26,7 +26,7 @@ frame-src   'self';
 worker-src 'self'; manifest-src 'self'; media-src 'none'; object-src 'none';
 frame-ancestors 'none'; base-uri 'self'; form-action 'self';
 upgrade-insecure-requests;                       (enforced mode on HTTPS only)
-report-uri https://api.example.com/api/security/csp-report
+report-uri https://api.example.com/api/v1/security/csp-report
 ```
 
 | Directive | Why it is set this way |
@@ -56,7 +56,7 @@ pages, the button lives on its own page:
 - `public/google-signin.html` + `google-signin.js` + `google-signin.css`: loads GIS, draws the button and sends the
   result to the parent page with `postMessage`, addressed to the site's own origin only.
 - `src/components/auth/GoogleButton.tsx` shows it in a same-origin `<iframe>` and accepts messages only from that
-  frame and that origin. The credential still goes to `POST /api/auth/google` exactly as before: no auth logic changed.
+  frame and that origin. The credential still goes to `POST /api/v1/auth/google` exactly as before: no auth logic changed.
 - That page has its own policy, always enforced:
 
   ```
@@ -134,7 +134,7 @@ Every response, errors and rate-limit refusals included (`securityHeaders()` run
 
 | Header | Value | Why |
 |---|---|---|
-| `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; report-uri /api/security/csp-report` | The API serves JSON and photos, never pages. If a browser is tricked into opening a response as a page, nothing can run, load or frame it. Always enforced: it can't break anything. |
+| `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; report-uri /api/v1/security/csp-report` | The API serves JSON and photos, never pages. If a browser is tricked into opening a response as a page, nothing can run, load or frame it. Always enforced: it can't break anything. |
 | `X-Content-Type-Options` | `nosniff` | As above. |
 | `X-Frame-Options` | `DENY` | As above. |
 | `Referrer-Policy` | `no-referrer` | Stricter than the frontend's: an API response never links anywhere. |
@@ -157,7 +157,7 @@ Socket.IO's handshake goes through the same Express app, so it gets the same hea
 
 ## 4. Violation reports
 
-`POST /api/security/csp-report` (no sign-in: browsers send it). Accepts both formats browsers use:
+`POST /api/v1/security/csp-report` (no sign-in: browsers send it). Accepts both formats browsers use:
 
 - `report-uri`: `Content-Type: application/csp-report`, `{"csp-report": {"document-uri", "blocked-uri", "effective-directive", …}}`
 - Reporting API (`report-to`): `Content-Type: application/reports+json`, `[{"type": "csp-violation", "body": {"documentURL", "blockedURL", "effectiveDirective", …}}]`
@@ -176,7 +176,7 @@ Built not to be worth abusing:
 - The reply is always `204`, kept or not.
 - The server log gets one line per *new* kind (`[csp] Would block script-src-elem: https://… on https://…/cart`).
 
-`GET /api/security/csp-reports` (admins only, never cached): the list with filters (`search`, `directive`,
+`GET /api/v1/security/csp-reports` (admins only, never cached): the list with filters (`search`, `directive`,
 `disposition=enforce|report`, paging), totals and the API's header settings. Shown on **Admin → Security headers**.
 
 ## 5. Environment variables
@@ -188,7 +188,7 @@ browser bundle except `VITE_API_URL`, which the bundle already has. Never give a
 |---|---|---|
 | `VITE_API_URL` | empty | The API's origin. Sets `connect-src` and the report URL. |
 | `CSP_REPORT_ONLY` | `true` | `false` enforces the strict policy (§1). |
-| `CSP_REPORT_URI` | `<VITE_API_URL>/api/security/csp-report` | Where the pages' reports go; `off` for none. |
+| `CSP_REPORT_URI` | `<VITE_API_URL>/api/v1/security/csp-report` | Where the pages' reports go; `off` for none. |
 | `CSP_STRICT_CHECK` | `false` | `true` makes the build fail when `vercel.json` is out of date. |
 
 **Backend** (Render): `ENABLE_HSTS`, `HSTS_MAX_AGE`, `HSTS_INCLUDE_SUBDOMAINS`, `HSTS_PRELOAD` (§3);
@@ -217,7 +217,7 @@ frontend's origin, as before: reports from pages not in it are ignored.
    something there. Expect `img-src https:` to be flagged (documented above).
 
 If the API moves behind the frontend's domain (a Vercel rewrite of `/api`), leave `VITE_API_URL` empty for the build
-but set `CSP_REPORT_URI=/api/security/csp-report` when writing the headers; `connect-src 'self'` then covers the API.
+but set `CSP_REPORT_URI=/api/v1/security/csp-report` when writing the headers; `connect-src 'self'` then covers the API.
 
 **Adding a third-party service** (payment gateway, analytics, maps, chat widget): add its exact origins to the one
 directive it needs, in `security-headers.mjs`, write `vercel.json` again, and roll it out in Report-Only first:

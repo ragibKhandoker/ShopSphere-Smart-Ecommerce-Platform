@@ -1,4 +1,4 @@
-// Customer–seller chat (/api/chat). The server knows who is asking from the access token, and only ever shows
+// Customer–seller chat (/api/v1/chat). The server knows who is asking from the access token, and only ever shows
 // the conversations that account is in. Messages usually go over the live connection (context/ChatContext.tsx);
 // these calls are the same things without it.
 import type {

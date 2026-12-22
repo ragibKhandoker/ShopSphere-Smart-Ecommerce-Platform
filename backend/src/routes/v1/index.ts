@@ -1,0 +1,99 @@
+import express, { type RequestHandler, type Router } from 'express';
+import { apiHealth, apiVersion } from '../../controllers/apiVersionController.ts';
+import { campaignPricesMiddleware } from '../../services/campaignPricing.ts';
+import accountRoutes from '../accountRoutes.ts';
+import adminCampaignRoutes from '../adminCampaignRoutes.ts';
+import adminQuestionRoutes from '../adminQuestionRoutes.ts';
+import adminRoutes from '../adminRoutes.ts';
+import auditLogRoutes from '../auditLogRoutes.ts';
+import authRoutes from '../authRoutes.js';
+import bannerRoutes from '../bannerRoutes.js';
+import brandRoutes from '../brandRoutes.ts';
+import campaignRoutes from '../campaignRoutes.ts';
+import cartRoutes from '../cartRoutes.ts';
+import categoryRoutes from '../categoryRoutes.ts';
+import chatRoutes from '../chatRoutes.ts';
+import consentRoutes from '../consentRoutes.ts';
+import couponRoutes from '../couponRoutes.ts';
+import guideRoutes from '../guideRoutes.ts';
+import homepageRoutes from '../homepageRoutes.ts';
+import messageRoutes from '../messageRoutes.ts';
+import newsletterRoutes from '../newsletterRoutes.js';
+import notificationRoutes from '../notificationRoutes.ts';
+import onboardingRoutes from '../onboardingRoutes.ts';
+import orderRoutes from '../orderRoutes.ts';
+import productQuestionRoutes from '../productQuestionRoutes.ts';
+import productRoutes from '../productRoutes.js';
+import questionRoutes from '../questionRoutes.ts';
+import recommendationRoutes from '../recommendationRoutes.ts';
+import referralRoutes from '../referralRoutes.ts';
+import reviewRoutes from '../reviewRoutes.ts';
+import searchRoutes from '../searchRoutes.ts';
+import securityRoutes from '../securityRoutes.ts';
+import sellerQuestionRoutes from '../sellerQuestionRoutes.ts';
+import sellerRoutes from '../sellerRoutes.ts';
+import stockNotificationRoutes from '../stockNotificationRoutes.ts';
+import storeRoutes from '../storeRoutes.ts';
+import testimonialRoutes from '../testimonialRoutes.js';
+import userRoutes from '../userRoutes.ts';
+import wishlistRoutes from '../wishlistRoutes.ts';
+
+// API version 1 (docs/API_VERSIONING.md): every module of the API, by its path under /api/v1. The routers,
+// controllers and services are the app's own; this file only says where each one answers. A future version gets
+// its own list (routes/v2/index.ts), reusing the routers that didn't change and swapping the ones that did.
+//
+// The order matters: a router mounted under another one's path comes first (product Q&A before products,
+// the admin and seller sub-sections before /admin and /seller).
+
+/** [path under /api/v1, router]. Read by the validation test and by docs/API_ENDPOINTS.md (scripts/apiRoutes.ts). */
+export const V1_MOUNTS: [string, Router][] = [
+  ['/auth', authRoutes],
+  ['/users', userRoutes],
+  ['/orders', orderRoutes],
+  ['/wishlist', wishlistRoutes],
+  ['/stock-notifications', stockNotificationRoutes],
+  ['/notifications', notificationRoutes],
+  ['/messages', messageRoutes],
+  ['/chat', chatRoutes],
+  ['/coupons', couponRoutes],
+  ['/referrals', referralRoutes],
+  ['/guide', guideRoutes],
+  ['/onboarding', onboardingRoutes],
+  // Product Q&A (docs/PRODUCT_QA.md), before the routers they sit under.
+  ['/products/:productId/questions', productQuestionRoutes],
+  ['/questions', questionRoutes],
+  ['/seller/questions', sellerQuestionRoutes],
+  ['/admin/questions', adminQuestionRoutes],
+  ['/admin/campaigns', adminCampaignRoutes],
+  ['/campaigns', campaignRoutes],
+  ['/cart', cartRoutes],
+  ['/admin', adminRoutes],
+  ['/seller', sellerRoutes],
+  ['/stores', storeRoutes],
+  ['/reviews', reviewRoutes],
+  ['/products', productRoutes],
+  ['/search', searchRoutes],
+  ['/categories', categoryRoutes],
+  ['/brands', brandRoutes],
+  ['/banners', bannerRoutes],
+  ['/testimonials', testimonialRoutes],
+  ['/newsletter', newsletterRoutes],
+  ['/consent', consentRoutes],
+  ['/account', accountRoutes],
+  ['/audit-logs', auditLogRoutes],
+  ['/security', securityRoutes],
+  ['/homepage', homepageRoutes],
+  ['/recommendations', recommendationRoutes],
+];
+
+// Product replies for customers show campaign prices from a price list kept for a few seconds (docs/CAMPAIGNS.md).
+const PRICED = ['/products', '/search', '/categories', '/brands', '/stores', '/homepage', '/recommendations', '/wishlist', '/campaigns', '/cart'];
+
+const v1 = express.Router();
+
+v1.get(['/', '/version'], apiVersion);
+v1.get('/health', apiHealth);
+v1.use(PRICED, campaignPricesMiddleware as RequestHandler);
+for (const [path, router] of V1_MOUNTS) v1.use(path, router);
+
+export default v1;

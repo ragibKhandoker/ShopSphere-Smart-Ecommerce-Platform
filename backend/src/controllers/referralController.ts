@@ -18,7 +18,7 @@ import { inviteFriendRequest, referralHistoryRequest, validateReferralRequest } 
 
 const currentUserId = (req: Request) => (req as Request & { user: { id: string } }).user.id;
 
-// POST /api/referrals/invite   body: { email }
+// POST /api/v1/referrals/invite   body: { email }
 export const invite = async (req: Request, res: Reply<InviteFriendResponse>) => {
   const { email } = validated(req, inviteFriendRequest).body;
   const result = await inviteFriend(currentUserId(req), email);
@@ -30,7 +30,7 @@ export const invite = async (req: Request, res: Reply<InviteFriendResponse>) => 
   res.status(201).json({ success: true, message: 'Your invitation is on its way.', referral: referralView(result.referral), limit: result.limit });
 };
 
-// GET /api/referrals/dashboard
+// GET /api/v1/referrals/dashboard
 export const getDashboard = async (req: Request, res: Reply<ReferralDashboardResponse>) => {
   const userId = currentUserId(req);
   const [settings, code, stats] = await Promise.all([getReferralSettings(), referralCodeOf(userId), statsOf(userId)]);
@@ -38,18 +38,18 @@ export const getDashboard = async (req: Request, res: Reply<ReferralDashboardRes
   res.json({ success: true, program: programOf(settings), code, link: referralLink(code), limit, stats });
 };
 
-// GET /api/referrals/history?status=&page=&limit=   Newest first.
+// GET /api/v1/referrals/history?status=&page=&limit=   Newest first.
 export const getHistory = async (req: Request, res: Reply<ReferralHistoryResponse>) => {
   res.json({ success: true, ...(await historyOf(currentUserId(req), validated(req, referralHistoryRequest).query)) });
 };
 
-// GET /api/referrals/rewards   The account's referral coupons; they are also under My coupons.
+// GET /api/v1/referrals/rewards   The account's referral coupons; they are also under My coupons.
 export const getRewards = async (req: Request, res: Reply<ReferralRewardsResponse>) => {
   const coupons = (await couponsOf(currentUserId(req))).filter((c) => c.category === 'referral');
   res.json({ success: true, coupons: coupons.map(couponView) });
 };
 
-// GET /api/referrals/validate/:code   (public) Nothing in the answer says whose code it is.
+// GET /api/v1/referrals/validate/:code   (public) Nothing in the answer says whose code it is.
 export const validateCode = async (req: Request, res: Reply<ValidateReferralResponse>) => {
   const opened = await openReferralLink(validated(req, validateReferralRequest).params.code);
   if (!opened) return fail(res, 404, 'REFERRAL_CODE_INVALID', 'This referral link is not valid any more. You can still create an account.');

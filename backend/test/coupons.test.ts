@@ -60,7 +60,7 @@ interface Session {
 }
 const signIn = async (email: string, role = 'customer'): Promise<Session> => {
   const user = await User.create({ name: 'Rahim Ahmed', email, password: PASSWORD, role, isEmailVerified: true, addresses: [ADDRESS] });
-  const res = await request(app).post('/api/auth/login').send({ email, password: PASSWORD });
+  const res = await request(app).post('/api/v1/auth/login').send({ email, password: PASSWORD });
   return { id: user.id, token: res.body.data.accessToken, addressId: String((user.addresses as unknown as { _id: unknown }[])[0]._id) };
 };
 const call = (method: 'get' | 'post' | 'put' | 'patch', path: string, who?: Session) => {
@@ -75,22 +75,22 @@ let productId: string; // ৳600, 100 in stock
 
 const giveCoupon = async (who = customer) => (await issueWelcomeCoupon(who.id))!;
 const validate = (code: unknown, quantity = 2, who = customer) =>
-  call('post', '/api/coupons/validate', who).send({ code, items: [{ productId, quantity }] });
+  call('post', '/api/v1/coupons/validate', who).send({ code, items: [{ productId, quantity }] });
 const place = (extra: Record<string, unknown> = {}, quantity = 2, who = customer) =>
-  call('post', '/api/orders', who).send({ items: [{ productId, quantity }], addressId: who.addressId, paymentMethod: 'cod', ...extra });
-const setStatus = (id: string, status: string) => call('patch', `/api/orders/${id}/status`, admin).send({ status });
-const cancel = (id: string) => call('post', `/api/orders/${id}/cancel`, customer).send({ reason: 'changed_mind' });
-const mine = async (who = customer) => (await call('get', '/api/coupons/my-coupons', who)).body.coupons;
+  call('post', '/api/v1/orders', who).send({ items: [{ productId, quantity }], addressId: who.addressId, paymentMethod: 'cod', ...extra });
+const setStatus = (id: string, status: string) => call('patch', `/api/v1/orders/${id}/status`, admin).send({ status });
+const cancel = (id: string) => call('post', `/api/v1/orders/${id}/cancel`, customer).send({ reason: 'changed_mind' });
+const mine = async (who = customer) => (await call('get', '/api/v1/coupons/my-coupons', who)).body.coupons;
 const stock = async () => (await Product.findById(productId))!.stock;
 
 const startSignUp = async (email: string, extra: Record<string, unknown> = {}) => {
   const res = await request(app)
-    .post('/api/auth/register')
+    .post('/api/v1/auth/register')
     .send({ accountType: 'customer', name: 'Karim Uddin', email, password: PASSWORD, confirmPassword: PASSWORD, phone: '01712345678', ...extra });
   assert.equal(res.status, 202, JSON.stringify(res.body));
   return { email, ticket: res.body.verification.ticket, otp: /\b(\d{6})\b/.exec(outbox.at(-1)!.subject)![1] };
 };
-const verify = (body: object) => request(app).post('/api/auth/verify-otp').send(body);
+const verify = (body: object) => request(app).post('/api/v1/auth/verify-otp').send(body);
 const welcomes = () => outbox.filter((m) => /^Welcome/.test(m.subject));
 
 let mongod: MongoMemoryServer;
@@ -196,13 +196,13 @@ describe('new members', () => {
 
   it('get a plain welcome email while coupons are switched off', async () => {
     const settings = { enabled: false, discountPercent: 10, maxDiscount: 500, minPurchase: 1000, validityDays: 30 };
-    assert.equal((await call('put', '/api/admin/coupons/settings', admin).send(settings)).status, 200);
+    assert.equal((await call('put', '/api/v1/admin/coupons/settings', admin).send(settings)).status, 200);
     const res = await verify(await startSignUp('new@example.com'));
     assert.equal(res.body.data.welcomeCoupon, null);
     await processEmailQueue();
     assert.equal(await Coupon.countDocuments(), 0);
     assert.equal(welcomes()[0].subject, 'Welcome to ShopSphere – Happy Shopping!');
-    assert.equal((await request(app).get('/api/coupons/welcome-offer')).body.offer, null);
+    assert.equal((await request(app).get('/api/v1/coupons/welcome-offer')).body.offer, null);
   });
 });
 
@@ -213,11 +213,11 @@ describe('my coupons', () => {
     assert.equal(shown.code, coupon.code);
     assert.equal(shown.user, undefined);
     assert.deepEqual(await mine(other), []);
-    assert.equal((await call('get', `/api/coupons/${shown.id}`, customer)).status, 200);
-    assert.equal((await call('get', `/api/coupons/${shown.id}`, other)).status, 404);
-    assert.equal((await call('get', '/api/coupons/not-an-id', customer)).status, 404);
-    for (const path of ['/api/coupons/my-coupons', `/api/coupons/${shown.id}`]) assert.equal((await call('get', path)).status, 401);
-    assert.equal((await call('post', '/api/coupons/validate').send({ code: coupon.code })).status, 401);
+    assert.equal((await call('get', `/api/v1/coupons/${shown.id}`, customer)).status, 200);
+    assert.equal((await call('get', `/api/v1/coupons/${shown.id}`, other)).status, 404);
+    assert.equal((await call('get', '/api/v1/coupons/not-an-id', customer)).status, 404);
+    for (const path of ['/api/v1/coupons/my-coupons', `/api/v1/coupons/${shown.id}`]) assert.equal((await call('get', path)).status, 401);
+    assert.equal((await call('post', '/api/v1/coupons/validate').send({ code: coupon.code })).status, 401);
   });
 });
 
@@ -369,17 +369,17 @@ describe('admin', () => {
   const rules = { enabled: true, discountPercent: 20, maxDiscount: 300, minPurchase: 0, validityDays: 7 };
 
   it('is closed to everyone else', async () => {
-    for (const path of ['/api/admin/coupons', '/api/admin/coupons/settings']) {
+    for (const path of ['/api/v1/admin/coupons', '/api/v1/admin/coupons/settings']) {
       assert.equal((await call('get', path)).status, 401);
       assert.equal((await call('get', path, customer)).status, 403);
     }
-    assert.equal((await call('put', '/api/admin/coupons/settings', customer).send(rules)).status, 403);
+    assert.equal((await call('put', '/api/v1/admin/coupons/settings', customer).send(rules)).status, 403);
     assert.equal(await CouponSettings.countDocuments(), 0);
   });
 
   it('new rules apply to new coupons only', async () => {
     const old = await giveCoupon();
-    const res = await call('put', '/api/admin/coupons/settings', admin).send(rules);
+    const res = await call('put', '/api/v1/admin/coupons/settings', admin).send(rules);
     assert.equal(res.status, 200);
     assert.deepEqual(res.body.settings, rules);
     const fresh = await giveCoupon(other);
@@ -388,12 +388,12 @@ describe('admin', () => {
     assert.equal((await validate(fresh.code, 1, other)).body.discount, 120);
     const { enabled, ...offer } = rules;
     assert.ok(enabled);
-    assert.deepEqual((await request(app).get('/api/coupons/welcome-offer')).body.offer, offer);
+    assert.deepEqual((await request(app).get('/api/v1/coupons/welcome-offer')).body.offer, offer);
   });
 
   it('rejects rules that make no sense', async () => {
     for (const bad of [{ discountPercent: 0 }, { discountPercent: 100 }, { discountPercent: 10.5 }, { maxDiscount: -1 }, { minPurchase: '1000' }, { validityDays: 0 }, { enabled: 'yes' }]) {
-      const res = await call('put', '/api/admin/coupons/settings', admin).send({ ...rules, ...bad });
+      const res = await call('put', '/api/v1/admin/coupons/settings', admin).send({ ...rules, ...bad });
       assert.equal(res.status, 400);
       assert.deepEqual(Object.keys(res.body.errors), Object.keys(bad));
     }
@@ -403,7 +403,7 @@ describe('admin', () => {
     const a = await giveCoupon();
     const b = await giveCoupon(other);
     const { order } = (await place({ couponCode: a.code })).body;
-    const list = async (query = '') => (await call('get', `/api/admin/coupons?${query}`, admin)).body;
+    const list = async (query = '') => (await call('get', `/api/v1/admin/coupons?${query}`, admin)).body;
 
     const all = await list();
     assert.deepEqual(all.counts, { all: 2, active: 1, used: 1, expired: 0 });
@@ -419,6 +419,6 @@ describe('admin', () => {
     assert.deepEqual(await codes('search=a@example'), [a.code]);
     assert.deepEqual(await codes(`search=${other.id}`), [b.code]);
     assert.deepEqual(await codes('search=.*'), []);
-    assert.equal((await call('get', '/api/admin/coupons?status=nope', admin)).status, 400);
+    assert.equal((await call('get', '/api/v1/admin/coupons?status=nope', admin)).status, 400);
   });
 });

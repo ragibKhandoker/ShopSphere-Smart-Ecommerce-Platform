@@ -23,11 +23,11 @@ import { notAccepted, notSent } from './twoFactorController.ts';
 
 // Closing the signed-in account (Settings → Privacy & data; docs/ACCOUNT_DATA.md):
 //
-//   GET  /api/account/closure/dependencies   what must be settled first, and how to verify
-//   POST /api/account/closure/code           an emailed code (two-step sign-in on, or no password)
-//   POST /api/account/closure/request        the phrase, the tick, the password and/or the code
-//   GET  /api/account/closure/status         the latest request
-//   POST /api/account/closure/cancel         (not signed in) the token a refused sign-in handed out
+//   GET  /api/v1/account/closure/dependencies   what must be settled first, and how to verify
+//   POST /api/v1/account/closure/code           an emailed code (two-step sign-in on, or no password)
+//   POST /api/v1/account/closure/request        the phrase, the tick, the password and/or the code
+//   GET  /api/v1/account/closure/status         the latest request
+//   POST /api/v1/account/closure/cancel         (not signed in) the token a refused sign-in handed out
 //
 // A closed account is signed out everywhere and can't sign in; it is deleted after the grace period.
 
@@ -45,14 +45,14 @@ const account = async (req: Request, res: Response): Promise<Account | null> => 
   return user;
 };
 
-// GET /api/account/closure/dependencies
+// GET /api/v1/account/closure/dependencies
 export const getClosureDependencies = async (req: Request, res: Reply<ClosureCheckResponse>) => {
   const user = await account(req, res);
   if (!user) return;
   res.json({ success: true, ...(await closureCheck(user)) });
 };
 
-// POST /api/account/closure/code
+// POST /api/v1/account/closure/code
 export const sendClosureCode = async (req: Request, res: Reply<ClosureCodeResponse>) => {
   const user = await account(req, res);
   if (!user) return;
@@ -70,7 +70,7 @@ export const sendClosureCode = async (req: Request, res: Reply<ClosureCodeRespon
   });
 };
 
-// POST /api/account/closure/request
+// POST /api/v1/account/closure/request
 export const createClosureRequest = async (req: Request, res: Reply<ClosureRequestResponse>) => {
   const body = validated(req, closureRequest).body;
   const user = await account(req, res);
@@ -116,13 +116,13 @@ export const createClosureRequest = async (req: Request, res: Reply<ClosureReque
   });
 };
 
-// GET /api/account/closure/status
+// GET /api/v1/account/closure/status
 export const getClosureStatus = async (req: Request, res: Reply<ClosureStatusResponse>) => {
   const latest = await latestClosure(me(req));
   res.json({ success: true, closure: latest && closureView(latest), graceDays: accountPrivacyConfig().graceDays });
 };
 
-// POST /api/account/closure/cancel   { restoreToken }
+// POST /api/v1/account/closure/cancel   { restoreToken }
 export const cancelClosureByToken = async (req: Request, res: Reply<CancelClosureResponse>) => {
   const { restoreToken } = validated(req, cancelClosureRequest).body;
   const result = await cancelClosure(restoreToken);

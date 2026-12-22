@@ -1,5 +1,5 @@
 // The email log: every email ShopSphere queued, and how its delivery went. Admins only, at
-// /api/admin/email-logs (docs/EMAIL.md). Codes (sign-up, password reset, two-step) are sent directly and
+// /api/v1/admin/email-logs (docs/EMAIL.md). Codes (sign-up, password reset, two-step) are sent directly and
 // never logged here.
 import type { ApiOk, IsoDate, PageOptions, PaginatedResponse } from './common.ts';
 

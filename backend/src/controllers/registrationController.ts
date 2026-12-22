@@ -33,9 +33,9 @@ import { openSession, signedInBody } from './sessionController.ts';
 
 // Email sign-up with a one-time code, for customers and sellers.
 //
-//   POST /api/auth/register     form -> pending registration + code emailed      (202)
-//   POST /api/auth/verify-otp   email + ticket + code -> real account + session   (201)
-//   POST /api/auth/resend-otp   email + ticket -> new code, old one stops working (200)
+//   POST /api/v1/auth/register     form -> pending registration + code emailed      (202)
+//   POST /api/v1/auth/verify-otp   email + ticket + code -> real account + session   (201)
+//   POST /api/v1/auth/resend-otp   email + ticket -> new code, old one stops working (200)
 //
 // The User document is created only in verify-otp, so an unverified sign-up can never sign
 // in or reach any customer / seller route.
@@ -143,7 +143,7 @@ const issueNewCode = async (prev: Pending, now: Date, cfg: Config, extraSet: Rec
   return { sentAt: now };
 };
 
-// POST /api/auth/register
+// POST /api/v1/auth/register
 // body: { name, email, password, confirmPassword, accountType: 'buyer' | 'customer' | 'seller', phone?,
 //         shopName?, businessType? }
 export const register = async (req: Request, res: Reply<RegisterResponse>) => {
@@ -223,7 +223,7 @@ export const register = async (req: Request, res: Reply<RegisterResponse>) => {
   });
 };
 
-// POST /api/auth/verify-otp   body: { email, ticket, otp }
+// POST /api/v1/auth/verify-otp   body: { email, ticket, otp }
 export const verifyOtp = async (req: Request, res: Reply<VerifyEmailResponse>) => {
   const { body: data } = validated(req, verifyOtpRequest);
 
@@ -321,7 +321,7 @@ export const verifyOtp = async (req: Request, res: Reply<VerifyEmailResponse>) =
     );
 };
 
-// POST /api/auth/resend-otp   body: { email, ticket }
+// POST /api/v1/auth/resend-otp   body: { email, ticket }
 export const resendOtp = async (req: Request, res: Reply<RegisterResponse>) => {
   const { body: data } = validated(req, resendOtpRequest);
 

@@ -47,7 +47,7 @@ revenue, and only then can its products be reviewed. When an admin marks a whole
 
 ## Note to the seller
 
-At checkout the customer can leave a note of up to 500 characters (`sellerNote` in `POST /api/orders`, kept in
+At checkout the customer can leave a note of up to 500 characters (`sellerNote` in `POST /api/v1/orders`, kept in
 `Order.sellerNote`; `null` when there is none). Every seller with a product in the order can read it under "Customer
 Note"; the list of orders only says that there is one (`hasNote`), and admins and the customer see it with the order. Nobody can
 change it later: the field is immutable. It is plain text: HTML in it is shown as typed, never run.
@@ -77,13 +77,13 @@ All need a seller's access token (`401` without one, `403` for customers and adm
 
 | Method | Endpoint | |
 | --- | --- | --- |
-| GET | `/api/seller/orders` | Query below. `orders`, page details, and `counts` per status |
-| GET | `/api/seller/orders/stats` | The numbers above |
-| GET | `/api/seller/order-notes` | The customers' notes. Query: `status` (`all`, `open`), `search` (also in the note), `page`, `limit` |
-| GET | `/api/seller/orders/:id` | One order with address, tracking and history |
-| GET | `/api/seller/orders/:id/history` | Every change: from, to, when, by whom, note |
-| PATCH | `/api/seller/orders/:id/status` | `{ status, note?, shipment? }`; `shipment` as in [EMAIL.md](EMAIL.md) |
-| POST | `/api/seller/orders/:id/cancel` | `{ reason, description?, items? }`, see [CANCELLATIONS.md](CANCELLATIONS.md) |
+| GET | `/api/v1/seller/orders` | Query below. `orders`, page details, and `counts` per status |
+| GET | `/api/v1/seller/orders/stats` | The numbers above |
+| GET | `/api/v1/seller/order-notes` | The customers' notes. Query: `status` (`all`, `open`), `search` (also in the note), `page`, `limit` |
+| GET | `/api/v1/seller/orders/:id` | One order with address, tracking and history |
+| GET | `/api/v1/seller/orders/:id/history` | Every change: from, to, when, by whom, note |
+| PATCH | `/api/v1/seller/orders/:id/status` | `{ status, note?, shipment? }`; `shipment` as in [EMAIL.md](EMAIL.md) |
+| POST | `/api/v1/seller/orders/:id/cancel` | `{ reason, description?, items? }`, see [CANCELLATIONS.md](CANCELLATIONS.md) |
 
 | Query | Values |
 | --- | --- |
@@ -98,13 +98,13 @@ A change that isn't possible (any more) answers `409`. For admins:
 
 | Method | Endpoint | |
 | --- | --- | --- |
-| PATCH | `/api/orders/:id/status` | Optional `fulfillmentId`: only that part. `delivery_failed` needs it, and a `note` |
-| PATCH | `/api/orders/:id/payment` | `{ "status": "paid" }`, for a delivered order |
+| PATCH | `/api/v1/orders/:id/status` | Optional `fulfillmentId`: only that part. `delivery_failed` needs it, and a `note` |
+| PATCH | `/api/v1/orders/:id/payment` | `{ "status": "paid" }`, for a delivered order |
 
 ## What the customer sees
 
 My orders and the order page show the seller's own step (Confirmed, Processing, Packed, ...). When several shops are in
-one order, each shop is listed with its own status. The steps and their history come with `GET /api/orders/:id`.
+one order, each shop is listed with its own status. The steps and their history come with `GET /api/v1/orders/:id`.
 
 ## Emails
 

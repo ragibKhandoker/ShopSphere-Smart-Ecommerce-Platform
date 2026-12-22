@@ -64,7 +64,7 @@ interface Session {
   id: string;
   token: string;
 }
-const signIn = async (email: string): Promise<string> => (await request(app).post('/api/auth/login').send({ email, password: PASSWORD })).body.data.accessToken;
+const signIn = async (email: string): Promise<string> => (await request(app).post('/api/v1/auth/login').send({ email, password: PASSWORD })).body.data.accessToken;
 /** Made directly in the database: an account from before the onboarding. */
 const oldAccount = async (email: string, extra: object = {}): Promise<Session> => {
   const user = await User.create({ name: 'Rahim Ahmed', email, password: PASSWORD, isEmailVerified: true, ...extra });
@@ -72,17 +72,17 @@ const oldAccount = async (email: string, extra: object = {}): Promise<Session> =
 };
 const signUp = async (email: string, extra: Record<string, unknown> = {}): Promise<Session> => {
   const form = { accountType: 'customer', name: 'Karim Uddin', email, password: PASSWORD, confirmPassword: PASSWORD, phone: '01712345678', ...extra };
-  const started = await request(app).post('/api/auth/register').send(form);
+  const started = await request(app).post('/api/v1/auth/register').send(form);
   assert.equal(started.status, 202, JSON.stringify(started.body));
   const otp = /\b(\d{6})\b/.exec(outbox.filter((m) => m.to === email).at(-1)!.subject)![1];
-  const res = await request(app).post('/api/auth/verify-otp').send({ email, ticket: started.body.verification.ticket, otp });
+  const res = await request(app).post('/api/v1/auth/verify-otp').send({ email, ticket: started.body.verification.ticket, otp });
   assert.equal(res.status, 201, JSON.stringify(res.body));
   return { id: res.body.data.user.id, token: res.body.data.accessToken };
 };
 const newSeller = (email = 'seller@example.com') => signUp(email, { accountType: 'seller', ...SHOP });
 
 const call = (method: 'get' | 'patch' | 'post' | 'put', path: string, who?: Session, body?: object) => {
-  const req = request(app)[method](`/api${path}`);
+  const req = request(app)[method](`/api/v1${path}`);
   if (who) req.set('Authorization', `Bearer ${who.token}`);
   return body ? req.send(body) : req;
 };

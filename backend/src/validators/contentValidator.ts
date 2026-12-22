@@ -10,7 +10,7 @@ const placement = z.enum(
   `placement must be one of: ${BANNER_PLACEMENTS.join(', ')}`,
 );
 
-// GET /api/banners
+// GET /api/v1/banners
 export const listBannersRequest = { query: z.object({ placement: optionalInUrl(placement.optional()) }) };
 
 /** Text that keeps its line breaks, e.g. a banner's two-line title. */
@@ -25,7 +25,7 @@ const paragraph = (label: string, min: number, max: number) =>
 
 const active = z.boolean('active must be true or false').optional();
 
-// POST /api/banners
+// POST /api/v1/banners
 export const createBannerRequest = {
   body: z.strictObject({
     placement,
@@ -43,7 +43,7 @@ export const createBannerRequest = {
 
 const RATING = 'Rating must be a number from 1 to 5';
 
-// POST /api/testimonials
+// POST /api/v1/testimonials
 export const createTestimonialRequest = {
   body: z.strictObject({
     name: requiredLine('Name', { min: 2, max: 60 }),
@@ -55,7 +55,7 @@ export const createTestimonialRequest = {
   }),
 };
 
-// POST /api/newsletter
+// POST /api/v1/newsletter
 export const subscribeRequest = {
   body: z.strictObject({ email }) satisfies z.ZodType<SubscribeRequest>,
 };
