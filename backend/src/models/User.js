@@ -1,5 +1,6 @@
 import bcrypt from 'bcrypt';
 import mongoose from 'mongoose';
+import { encryptedFieldsPlugin } from './plugins/encryptedFields.ts';
 
 const SALT_ROUNDS = 12;
 export const USER_ROLES = ['customer', 'seller', 'admin'];
@@ -11,7 +12,7 @@ export const ADDRESS_TYPES = ['home', 'office', 'other'];
 export const MAX_ADDRESSES = 10;
 
 // A saved delivery address. Stored inside the user document, so it can only ever be
-// read or changed through its owner's account.
+// read or changed through its owner's account. phone and street are stored encrypted (see the plugin below).
 const addressSchema = new mongoose.Schema(
   {
     fullName: { type: String, required: true, trim: true, maxlength: 60 },
@@ -109,10 +110,17 @@ const userSchema = new mongoose.Schema(
       // Never loaded unless explicitly requested with .select('+password').
       select: false,
     },
+    // Stored encrypted, like dateOfBirth and the addresses' phone and street (docs/DATA_ENCRYPTION_MIGRATION.md).
     phone: {
       type: String,
       trim: true,
       default: '',
+    },
+    // Keyed hash of the phone number's last 10 digits, so admins can find an account by its full number
+    // (services/adminUsers.ts). Kept up to date by the encryption plugin; can't be turned back into the number.
+    phoneLookup: {
+      type: String,
+      select: false,
     },
     role: {
       type: String,
@@ -302,6 +310,7 @@ const userSchema = new mongoose.Schema(
         delete ret.lastFailedLoginAt;
         delete ret.devicesRevokedAt;
         delete ret.notificationPreferences;
+        delete ret.phoneLookup;
         return ret;
       },
     },
@@ -335,6 +344,12 @@ userSchema.index({ createdAt: 1 }, { partialFilterExpression: { welcomePending: 
 // The same for referrals (another name, as the fields are the same). One account per referral code.
 userSchema.index({ createdAt: 1, _id: 1 }, { name: 'referral_pending', partialFilterExpression: { referralPending: true } });
 userSchema.index({ referralCode: 1 }, { unique: true, sparse: true });
+// The admin's search by phone number (the numbers themselves are encrypted).
+userSchema.index({ phoneLookup: 1 }, { sparse: true });
+
+// Phone, date of birth and the addresses' phone and street are encrypted in the database and plain text in
+// the application (models/plugins/encryptedFields.ts).
+userSchema.plugin(encryptedFieldsPlugin, { collection: 'users' });
 
 userSchema.methods.comparePassword = function (candidate) {
   return bcrypt.compare(candidate, this.password);

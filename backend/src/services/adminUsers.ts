@@ -1,5 +1,6 @@
 import type { AdminUser, AdminUserDetail, AdminUserStats, UserAuditEntry, UserRole } from '@shopsphere/shared';
 import mongoose from 'mongoose';
+import { phoneLookupKey } from '../config/dataEncryption.ts';
 import AdminAuditLog from '../models/AdminAuditLog.ts';
 import Order from '../models/Order.ts';
 import RefreshToken from '../models/RefreshToken.ts';
@@ -9,6 +10,7 @@ import type { BeforeJson } from '../utils/apiResponse.ts';
 import { betweenDays, DAY_MS, today } from '../utils/days.ts';
 import type { UserFilters } from '../validators/adminUserValidator.ts';
 import { skipFor } from '../validators/commonValidator.ts';
+import { lookupHash } from './dataEncryption.ts';
 import { escapeRegex } from './productListing.ts';
 import { liveTokens, revokeAllSessions } from './sessionService.ts';
 
@@ -89,9 +91,12 @@ const filterFor = ({ search, status, role, registered, from, to, lastLogin }: Us
   if (search) {
     // Text is matched as text: regex characters in it mean nothing.
     const words = new RegExp(escapeRegex(search), 'i');
-    const digits = search.replace(/[\s()+-]/g, '');
-    const any: Record<string, unknown>[] = [{ name: words }, { email: words }, { phone: words }];
-    if (digits.length >= 4 && /^\d+$/.test(digits) && digits !== search) any.push({ phone: new RegExp(escapeRegex(digits)) });
+    const any: Record<string, unknown>[] = [{ name: words }, { email: words }];
+    // Phone numbers are encrypted, so they are found by the whole number, through its keyed hash
+    // (docs/DATA_ENCRYPTION_MIGRATION.md): 01712-345678, +880 1712 345678 and 01712345678 all match.
+    const digits = search.replace(/[\s().+-]/g, '');
+    const phoneKey = /^\d+$/.test(digits) ? phoneLookupKey(digits) : null;
+    if (phoneKey) any.push({ phoneLookup: lookupHash(phoneKey) });
     const hex = search.replace(/^#/, '').toLowerCase();
     if (/^[0-9a-f]{24}$/.test(hex)) any.push({ _id: oid(hex) });
     // The list shows the last 8 characters of the id: those find it too.

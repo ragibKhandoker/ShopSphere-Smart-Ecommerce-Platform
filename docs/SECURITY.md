@@ -209,6 +209,8 @@ Automated: `backend/test/security.test.ts` (part of `npm test`).
 - `CLIENT_URL` = the exact frontend origin(s): credentialed CORS is allowed for these only.
 - One instance: `RATE_LIMIT_STORE=memory` is fine. Several: `RATE_LIMIT_STORE=mongo`.
 - Strong `JWT_ACCESS_SECRET` (Render generates it), MongoDB user with access to its own database only, Atlas IP list.
+- `DATA_ENCRYPTION_KEY` set (the same on every server, a copy kept outside Render) and the migration of existing data run:
+  phone numbers, dates of birth and street addresses are stored encrypted (docs/DATA_ENCRYPTION_MIGRATION.md).
 - Write `frontend/vercel.json` with the live API's address (`VITE_API_URL=… npm run headers:write`), roll the strict
   CSP out in Report-Only, then enforce it (docs/SECURITY_HEADERS.md §6). Check **Admin → Security headers**.
 - Run `npm audit` regularly and update dependencies.

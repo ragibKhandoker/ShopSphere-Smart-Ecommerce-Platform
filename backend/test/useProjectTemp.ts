@@ -4,6 +4,7 @@
 // project instead of in the system temp folder, which on Windows is always on drive C. A stopped test
 // run can leave about 200 MB behind, so old leftovers are removed when the next run starts.
 
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -31,3 +32,6 @@ for (const name of fs.readdirSync(TEMP_DIR).filter((entry) => LEFTOVER.test(entr
 // Every test request comes from 127.0.0.1, so the general API limit (rateLimitMiddleware.ts) would stop a
 // test file after a few hundred calls. Tests about the limit itself set a low value of their own.
 process.env.RATE_LIMIT_MAX_REQUESTS ??= '1000000';
+
+// Personal data is encrypted with this key (docs/DATA_ENCRYPTION_MIGRATION.md): a new random one for each run.
+process.env.DATA_ENCRYPTION_KEY ??= randomBytes(32).toString('base64');

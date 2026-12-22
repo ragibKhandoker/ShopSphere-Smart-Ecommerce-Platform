@@ -276,7 +276,7 @@ export default function AdminUsersPage() {
             <Search size={16} aria-hidden="true" />
             <input
               type="search"
-              placeholder="Search by name, email, phone or user ID"
+              placeholder="Search by name, email, full phone number or user ID"
               aria-label="Search users by name, email, phone or user ID"
               value={search}
               onChange={(e) => setSearch(e.target.value)}

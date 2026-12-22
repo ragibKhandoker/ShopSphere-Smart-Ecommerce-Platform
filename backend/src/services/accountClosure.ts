@@ -530,7 +530,7 @@ const STEPS: Record<DeletionStep, (ctx: StepContext) => Promise<number>> = {
           deletedAt: now,
           updatedAt: now,
         },
-        $unset: { password: '', googleId: '', seller: '', notificationPreferences: '', welcomePending: '', referralCode: '', referredBy: '', referralJoinedAt: '', referralPending: '', blockReason: '', lockedUntil: '' },
+        $unset: { password: '', googleId: '', phoneLookup: '', seller: '', notificationPreferences: '', welcomePending: '', referralCode: '', referredBy: '', referralJoinedAt: '', referralPending: '', blockReason: '', lockedUntil: '' },
       },
     );
     return photo + changed(result);

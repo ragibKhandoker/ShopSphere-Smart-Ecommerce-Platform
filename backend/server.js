@@ -27,6 +27,8 @@ import { backfillLastLogins } from './src/services/adminUsers.ts';
 import { flushMonitoring } from './src/services/monitoring.ts';
 import { startMaintenanceScheduler } from './src/services/maintenance/scheduler.ts';
 import { maintenanceConfig } from './src/config/databaseMaintenance.ts';
+import { assertDataEncryptionReady } from './src/services/dataEncryption.ts';
+import { checkStoredEncryption } from './src/services/dataEncryptionStatus.ts';
 
 const PORT = process.env.PORT || 3000;
 
@@ -42,6 +44,9 @@ const start = async () => {
     if (process.env.NODE_ENV === 'production' && !process.env.CLIENT_URL) {
       console.warn(' ⚠️  CLIENT_URL is not set: sign-in works only for a frontend served from this API’s own origin.');
     }
+    // Phone numbers, addresses and dates of birth are stored encrypted (docs/DATA_ENCRYPTION_MIGRATION.md):
+    // without a valid DATA_ENCRYPTION_KEY the server doesn't start.
+    const encryption = assertDataEncryptionReady();
 
     // Product photos: say where they will be stored, and warn when that can't last.
     const images = uploadConfig();
@@ -57,6 +62,15 @@ const start = async () => {
     }
 
     const conn = await connectDB();
+
+    // Data already encrypted must be readable with this key (another key would split the data in two), and
+    // plain text from before the migration is pointed out.
+    const stored = await checkStoredEncryption();
+    if (stored.plainLeft.length) {
+      console.warn(` ⚠️  Personal data from before encryption is still plain text in: ${stored.plainLeft.join(', ')}.`);
+      console.warn('    Back up the database, then: npm run migration:encrypt:dry-run and npm run migration:encrypt');
+    }
+    if (stored.damaged) console.warn(' ⚠️  Some encrypted values failed their integrity check: npm run migration:encrypt:dry-run lists them.');
 
     if (process.env.AUTO_SEED !== 'false') {
       const seeded = await seedIfEmpty();
@@ -99,6 +113,7 @@ const start = async () => {
       console.log(` ➜  API:         http://localhost:${PORT}/api`);
       console.log(` ➜  Live:        ws://localhost:${PORT}/socket.io`);
       console.log(` ➜  Database:    ✅ MongoDB Atlas (${conn.connection.name})`);
+      console.log(` ➜  Encryption:  AES-256-GCM for personal data (key id ${encryption.keyId})`);
       console.log('======================================================\n');
       // Sign-up codes go out by email: say right away if SMTP isn't usable.
       verifyMailer();
@@ -135,8 +150,13 @@ const start = async () => {
     console.error('\n======================================================');
     console.error(' ❌ ShopSphere Backend failed to start!');
     console.error(` ➜  Reason: ${err.message}`);
-    console.error('    Check MONGODB_URI in backend/.env and that your IP');
-    console.error('    is allowed in MongoDB Atlas > Network Access.');
+    if (err.name === 'DataEncryptionError') {
+      console.error('    Set DATA_ENCRYPTION_KEY in backend/.env (the same key on every server');
+      console.error('    of this database): see docs/DATA_ENCRYPTION_MIGRATION.md.');
+    } else {
+      console.error('    Check MONGODB_URI in backend/.env and that your IP');
+      console.error('    is allowed in MongoDB Atlas > Network Access.');
+    }
     console.error('======================================================\n');
     process.exit(1);
   }

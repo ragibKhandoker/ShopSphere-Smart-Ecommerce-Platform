@@ -12,6 +12,15 @@ import mongoose from 'mongoose';
 import connectDB from '../config/db.js';
 import { isMailConfigured, verifyMailer } from '../config/mailer.ts';
 import { startEmailWorker } from '../services/emailService.ts';
+import { assertDataEncryptionReady } from '../services/dataEncryption.ts';
+
+// Accounts and orders it reads have encrypted fields (docs/DATA_ENCRYPTION_MIGRATION.md).
+try {
+  assertDataEncryptionReady();
+} catch (err) {
+  console.error(`Email worker: ${(err as Error).message}`);
+  process.exit(1);
+}
 
 try {
   await connectDB();

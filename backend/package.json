@@ -20,6 +20,8 @@
     "email:worker": "node src/workers/emailWorker.ts",
     "api:routes": "node src/scripts/apiRoutes.ts",
     "db:maintenance": "node src/scripts/databaseMaintenance.ts",
+    "migration:encrypt": "node src/scripts/encryptExistingData.ts",
+    "migration:encrypt:dry-run": "node src/scripts/encryptExistingData.ts --dry-run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

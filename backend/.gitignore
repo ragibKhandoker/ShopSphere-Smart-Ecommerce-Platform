@@ -5,3 +5,5 @@ dist
 uploads/
 # Database backups: never commit them (docs/DATABASE_MAINTENANCE.md)
 backups/
+# Data encryption migration reports (docs/DATA_ENCRYPTION_MIGRATION.md): ids and counts only, but local
+migration-reports/

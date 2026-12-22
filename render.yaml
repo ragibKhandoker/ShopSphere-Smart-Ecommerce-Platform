@@ -77,6 +77,11 @@ services:
       # The encryption key is entered by hand and also kept safely outside Render: without it, backups can't be restored.
       - key: BACKUP_ENCRYPTION_KEY
         sync: false
+      # Personal data encryption (docs/DATA_ENCRYPTION_MIGRATION.md). Required: the API doesn't start without it.
+      # Entered by hand (npm run migration:encrypt -- --generate-key), never generated here: every server of the
+      # database needs the same key, and a copy must be kept outside Render, or the encrypted data is lost.
+      - key: DATA_ENCRYPTION_KEY
+        sync: false
       - key: BACKUP_DESTINATION
         value: cloudinary
       # Restores from the admin page are off in production until this is set to "true" on purpose.

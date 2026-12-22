@@ -36,7 +36,7 @@ All under `/api/v1/admin/users`, admin access token required (`401` without one,
 
 | Query | Values | Default |
 | --- | --- | --- |
-| `search` | Name, email, phone (any formatting; digits are matched too), the full 24-character user ID, or its last 6+ characters (a leading `#` is ignored). Matched as text, never as a pattern. ≤ 100 chars | — |
+| `search` | Name, email, the full phone number (any formatting: phone numbers are encrypted, so they are matched whole through a keyed hash, see `DATA_ENCRYPTION_MIGRATION.md`), the full 24-character user ID, or its last 6+ characters (a leading `#` is ignored). Matched as text, never as a pattern. ≤ 100 chars | — |
 | `status` | `all`, `active`, `blocked` | `all` |
 | `role` | `all`, `customer`, `seller`, `admin` | `all` |
 | `registered` | `all`, `today`, `7d`, `30d`, `90d`, `custom` | `all` |

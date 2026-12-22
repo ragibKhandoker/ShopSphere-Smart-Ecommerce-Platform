@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { BUSINESS_TYPES } from './User.js';
+import { encryptedFieldsPlugin } from './plugins/encryptedFields.ts';
 
 // A sign-up waiting for its email code. The real User is created only when the code is
 // verified, so an unverified email never becomes a customer or seller account (and can't
@@ -22,6 +23,7 @@ const pendingRegistrationSchema = new mongoose.Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     name: { type: String, required: true, trim: true, maxlength: 60 },
     passwordHash: { type: String, select: false },
+    // Stored encrypted (docs/DATA_ENCRYPTION_MIGRATION.md).
     phone: { type: String, trim: true, default: '' },
     role: { type: String, enum: ['customer', 'seller'], required: true },
     seller: { type: pendingSellerSchema, default: undefined },
@@ -52,5 +54,7 @@ const pendingRegistrationSchema = new mongoose.Schema(
 );
 
 pendingRegistrationSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
+pendingRegistrationSchema.plugin(encryptedFieldsPlugin, { collection: 'pendingregistrations' });
 
 export default mongoose.model('PendingRegistration', pendingRegistrationSchema);

@@ -17,6 +17,7 @@ import type {
 } from '@shopsphere/shared';
 import mongoose from 'mongoose';
 import { COUPON_TYPES } from './Coupon.ts';
+import { encryptedFieldsPlugin } from './plugins/encryptedFields.ts';
 
 export const ORDER_STATUSES = ['placed', 'shipped', 'delivered', 'cancelled'] as const satisfies readonly OrderStatus[];
 
@@ -202,7 +203,8 @@ const orderItemSchema = new mongoose.Schema(
   { _id: false },
 );
 
-// Copy of the delivery address at the time of the order.
+// Copy of the delivery address at the time of the order. phone and street are stored encrypted
+// (encryptedFieldsPlugin below, docs/DATA_ENCRYPTION_MIGRATION.md); the rest stays searchable.
 const shippingAddressSchema = new mongoose.Schema(
   {
     fullName: { type: String, required: true },
@@ -626,5 +628,8 @@ orderSchema.index({ 'returns.status': 1, 'returns.at': -1 }, { sparse: true });
 orderSchema.index({ createdAt: 1 }, { partialFilterExpression: { 'pendingRestocks.0': { $exists: true } } });
 // Only the few orders with an email still to be queued.
 orderSchema.index({ updatedAt: 1 }, { partialFilterExpression: { 'pendingEmails.0': { $exists: true } } });
+
+// The delivery phone and street are stored encrypted (docs/DATA_ENCRYPTION_MIGRATION.md).
+orderSchema.plugin(encryptedFieldsPlugin, { collection: 'orders' });
 
 export default mongoose.model('Order', orderSchema);

@@ -112,7 +112,10 @@ describe('the user list', () => {
     assert.deepEqual(await names('?search=rahman'), ['Alice Rahman']);
     assert.deepEqual(await names('?search=bilal@shop'), ['Bilal Hossain']);
     assert.deepEqual(await names('?search=01912345670'), ['Chaya Akter']);
-    assert.deepEqual(await names('?search=0191 234'), ['Chaya Akter']);
+    // Phone numbers are encrypted: found by the whole number, written any way (docs/DATA_ENCRYPTION_MIGRATION.md).
+    assert.deepEqual(await names('?search=0191 234 5670'), ['Chaya Akter']);
+    assert.deepEqual(await names('?search=%2B880 1912-345670'), ['Chaya Akter']);
+    assert.deepEqual(await names('?search=0191 234'), []);
     assert.deepEqual(await names(`?search=${ids.dipu}`), ['Dipu Seller']);
     assert.deepEqual(await names(`?search=%23${ids.dipu.slice(-8).toUpperCase()}`), ['Dipu Seller']);
     // Regex characters are text.
