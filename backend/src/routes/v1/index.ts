@@ -12,6 +12,8 @@ import adminRoutes from '../adminRoutes.ts';
 import adminAssistantEvaluationRoutes from '../adminAssistantEvaluationRoutes.ts';
 import adminModerationRoutes from '../adminModerationRoutes.ts';
 import adminPriceAnomalyRoutes from '../adminPriceAnomalyRoutes.ts';
+import adminCodRiskRoutes from '../adminCodRiskRoutes.ts';
+import codRiskRoutes from '../codRiskRoutes.ts';
 import priceAnomalyRoutes from '../priceAnomalyRoutes.ts';
 import sellerModerationRoutes from '../sellerModerationRoutes.ts';
 import adminSearchAnalyticsRoutes from '../adminSearchAnalyticsRoutes.ts';
@@ -88,6 +90,9 @@ export const V1_MOUNTS: [string, Router][] = [
   // Odd-price detection (docs/PRICE_ANOMALY.md), before /admin.
   ['/admin/price-anomaly', adminPriceAnomalyRoutes],
   ['/price-anomaly', priceAnomalyRoutes],
+  // Fake COD order risk detection (docs/COD_RISK.md), before /admin.
+  ['/admin/cod-risk', adminCodRiskRoutes],
+  ['/cod-risk', codRiskRoutes],
   ['/seller/moderation', sellerModerationRoutes],
   ['/admin/assistant', adminAssistantRoutes],
   ['/assistant', assistantRoutes],

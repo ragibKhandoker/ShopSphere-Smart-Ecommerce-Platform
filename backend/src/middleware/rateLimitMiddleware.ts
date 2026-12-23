@@ -573,3 +573,16 @@ export const priceAnalyzeLimiter = limiter(
   300,
   'Too many price checks. Please wait a few minutes, then try again.',
 );
+
+// COD checks (docs/COD_RISK.md): phone codes for COD orders (each order also has its own cooldown and hourly cap), and
+// the checkout preview.
+export const codVerificationLimiter = limiter(
+  'COD_VERIFICATION_RATE_LIMIT',
+  30,
+  'Too many verification attempts. Please wait a few minutes and try again.',
+);
+export const codAnalyzeLimiter = limiter(
+  'COD_RISK_ANALYZE_RATE_LIMIT',
+  60,
+  'Too many checks. Please wait a few minutes and try again.',
+);

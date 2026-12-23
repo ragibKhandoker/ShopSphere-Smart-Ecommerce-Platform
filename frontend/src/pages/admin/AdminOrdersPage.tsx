@@ -13,6 +13,7 @@ import PartlyCancelled from '../../components/orders/PartlyCancelled.tsx';
 import PaymentPill from '../../components/orders/PaymentPill.tsx';
 import ShipOrderDialog from '../../components/orders/ShipOrderDialog.tsx';
 import { useShop } from '../../context/ShopContext.tsx';
+import type { DeliveryFailureReason } from '@shopsphere/shared';
 import type { Fulfillment, Order, OrderStatus, Shipment } from '../../types/order.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
 import { adminLines } from '../../utils/cancellation.ts';
@@ -80,11 +81,15 @@ export default function AdminOrdersPage() {
     load();
   };
 
-  const setStatus = async ({ order, part }: Target, status: AdminStep, { shipment, note }: { shipment?: Shipment; note?: string } = {}) => {
+  const setStatus = async (
+    { order, part }: Target,
+    status: AdminStep,
+    { shipment, note, failureReason }: { shipment?: Shipment; note?: string; failureReason?: DeliveryFailureReason } = {},
+  ) => {
     setBusyId(order.id);
     setShipErrors({});
     try {
-      const res = await ordersApi.setStatus(order.id, { status, shipment, note, fulfillmentId: part?.id });
+      const res = await ordersApi.setStatus(order.id, { status, shipment, note, failureReason, fulfillmentId: part?.id });
       const what = part ? `${part.shopName || 'ShopSphere'}’s part of #${order.orderNumber}` : `#${order.orderNumber}`;
       notify(status === 'delivery_failed' ? `${what}: the failed delivery is recorded.` : `${what} is now ${STATUS_LABELS[status].toLowerCase()}.`, { title: 'Order updated' });
       saved(res.order);
@@ -342,7 +347,7 @@ export default function AdminOrdersPage() {
         orderNumber={toFail?.order.orderNumber ?? ''}
         shopName={toFail && toFail.order.fulfillments.length > 1 ? toFail.part?.shopName || 'ShopSphere' : undefined}
         busy={Boolean(busyId)}
-        onConfirm={(note) => toFail && setStatus(toFail, 'delivery_failed', { note })}
+        onConfirm={(note, failureReason) => toFail && setStatus(toFail, 'delivery_failed', { note, failureReason })}
         onCancel={() => setToFail(null)}
       />
 

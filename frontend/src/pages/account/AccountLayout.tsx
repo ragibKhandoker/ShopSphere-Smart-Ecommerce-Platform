@@ -1,5 +1,6 @@
 import {
   BadgeCheck,
+  HandCoins,
   Bot,
   ScanSearch,
   FlaskConical,
@@ -110,6 +111,7 @@ const ADMIN_GROUP: { title: string; items: NavItem[] } = {
     { to: '/admin/products', label: 'Products', icon: PackageSearch },
     { to: '/admin/listing-moderation', label: 'Listing moderation', icon: ShieldAlert },
     { to: '/admin/price-anomaly', label: 'Price anomalies', icon: TrendingUpDown },
+    { to: '/admin/cod-risk', label: 'COD risk', icon: HandCoins },
     { to: '/admin/categories', label: 'Categories', icon: FolderTree },
     { to: '/admin/brands', label: 'Brands', icon: BadgeCheck },
     { to: '/admin/orders', label: 'Manage orders', icon: ClipboardList },

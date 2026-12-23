@@ -18,6 +18,12 @@ const OF_TYPE: Record<NotificationType, NotificationPreferenceCategory | null> =
   cancel_requested: 'orderUpdates',
   cancel_approved: 'orderUpdates',
   cancel_declined: 'orderUpdates',
+  // The order waits for the customer, or ended: always delivered. Admin alerts are their work: always delivered.
+  cod_verification_required: null,
+  cod_confirmation_requested: null,
+  cod_order_approved: 'orderUpdates',
+  cod_order_rejected: null,
+  cod_risk_alert: null,
   return_requested: 'orderUpdates',
   return_approved: 'orderUpdates',
   return_rejected: 'orderUpdates',

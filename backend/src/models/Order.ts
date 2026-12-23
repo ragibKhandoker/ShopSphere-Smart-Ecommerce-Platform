@@ -3,8 +3,10 @@ import type {
   CancelReason,
   CancelRequest,
   CancelRole,
+  CodVerificationState,
   CustomerCancelOption,
   CustomerCancelReason,
+  DeliveryFailureReason,
   FulfillmentStatus,
   OrderStatus,
   PaymentMethod,
@@ -149,6 +151,25 @@ export const returnWindowDays = () => {
   return Number.isInteger(days) && days >= 1 && days <= 60 ? days : 7;
 };
 
+/** Why a parcel couldn't be handed over (docs/COD_RISK.md). */
+export const DELIVERY_FAILURE_REASONS = [
+  'CUSTOMER_UNAVAILABLE',
+  'CUSTOMER_REFUSED',
+  'WRONG_ADDRESS',
+  'COURIER_ISSUE',
+  'WEATHER_OR_EXTERNAL_ISSUE',
+  'OTHER',
+] as const satisfies readonly DeliveryFailureReason[];
+export const DELIVERY_FAILURE_LABELS: Record<DeliveryFailureReason, string> = {
+  CUSTOMER_UNAVAILABLE: 'Customer unavailable',
+  CUSTOMER_REFUSED: 'Customer refused the parcel',
+  WRONG_ADDRESS: 'Wrong or incomplete address',
+  COURIER_ISSUE: 'Courier issue',
+  WEATHER_OR_EXTERNAL_ISSUE: 'Weather or other outside cause',
+  OTHER: 'Other',
+};
+export const COD_VERIFICATION_STATES = ['none', 'confirmation', 'phone', 'review', 'approved', 'rejected'] as const satisfies readonly CodVerificationState[];
+
 /** Only cash on delivery for now: card / bKash / Nagad need a payment gateway first. */
 export const PAYMENT_METHODS = ['cod'] as const satisfies readonly PaymentMethod[];
 const PAYMENT_STATUSES = ['pending', 'paid', 'failed', 'refunded'] as const satisfies readonly PaymentStatus[];
@@ -247,6 +268,21 @@ const fulfillmentEventSchema = new mongoose.Schema(
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     role: { type: String, enum: CANCEL_ROLES, required: true },
     note: { type: String, default: '' },
+    // delivery_failed: why (docs/COD_RISK.md). Missing on failures from before this was kept.
+    failureReason: { type: String, enum: DELIVERY_FAILURE_REASONS },
+  },
+  { _id: false },
+);
+
+// Cash on delivery checks (docs/COD_RISK.md, services/codRisk). Set when the order is placed, changed by the customer's
+// phone code or confirmation and by admins. `hold`: sellers and admins can't move the order on yet (cancelling still works).
+const codVerificationSchema = new mongoose.Schema(
+  {
+    state: { type: String, enum: COD_VERIFICATION_STATES, required: true, default: 'none' },
+    hold: { type: Boolean, default: false },
+    assessment: { type: mongoose.Schema.Types.ObjectId, ref: 'CODRiskAssessment' },
+    confirmedAt: { type: Date, default: null },
+    updatedAt: { type: Date },
   },
   { _id: false },
 );
@@ -555,6 +591,7 @@ const orderSchema = new mongoose.Schema(
     fulfillments: { type: [fulfillmentSchema], default: [] },
     cancellations: { type: [cancellationSchema], default: [] },
     returns: { type: [returnSchema], default: [] },
+    codVerification: { type: codVerificationSchema },
     // Cancellations (their id) and returns ('return:<id>') whose items still have to be put back in stock (services/inventory.ts).
     pendingRestocks: { type: [String], default: undefined, select: false },
     // Goes up with every change of a part, so that two people never work from the same old state.
@@ -591,6 +628,9 @@ const orderSchema = new mongoose.Schema(
         ret.fulfillments = parts.map(publicFulfillment);
         ret.cancellations = ((ret.cancellations as CancellationDoc[]) ?? []).map(publicCancellation);
         ret.returns = ((ret.returns as ReturnDoc[]) ?? []).map((r) => publicReturn(r, shops.get(String(r.fulfillment)) ?? ''));
+        // What the customer has to do, never the score behind it.
+        const cod = ret.codVerification as { state?: CodVerificationState; hold?: boolean } | undefined;
+        ret.codVerification = { state: cod?.state ?? 'none', onHold: Boolean(cod?.hold) && ret.status !== 'cancelled' };
         return ret;
       },
     },
@@ -621,6 +661,8 @@ orderSchema.index(
 );
 // Admin: the latest cancellations, and the requests that wait for an answer.
 orderSchema.index({ 'cancellations.at': -1 });
+// COD risk signals: a customer's orders by time (frequency, cancellations); held orders for the admin queue.
+orderSchema.index({ 'codVerification.hold': 1, createdAt: -1 }, { partialFilterExpression: { 'codVerification.hold': true } });
 orderSchema.index({ 'fulfillments.cancelRequest.status': 1 }, { sparse: true });
 // Admin: returns by status, newest first (GET /admin/returns).
 orderSchema.index({ 'returns.status': 1, 'returns.at': -1 }, { sparse: true });

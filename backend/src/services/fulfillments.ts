@@ -1,4 +1,4 @@
-import type { FulfillmentStatus, OrderStatus, PaymentStatus, Shipment } from '@shopsphere/shared';
+import type { DeliveryFailureReason, FulfillmentStatus, OrderStatus, PaymentStatus, Shipment } from '@shopsphere/shared';
 import mongoose from 'mongoose';
 import Order, { type CancellationDoc, type CancelRequestRecord, type FulfillmentEvent, type OrderEvent, type ReturnDoc } from '../models/Order.ts';
 import User from '../models/User.js';
@@ -166,6 +166,7 @@ export interface OrderRecord {
   cancellations?: CancellationDoc[];
   returns?: ReturnDoc[];
   revision?: number;
+  codVerification?: { state?: string; hold?: boolean };
 }
 
 const ON_THE_WAY: readonly FulfillmentStatus[] = ['shipped', 'out_for_delivery', 'delivery_failed', 'delivered', 'returned'];
@@ -191,6 +192,8 @@ export interface Change {
   to: Exclude<FulfillmentStatus, 'cancelled'>;
   by: { id: string; role: 'seller' | 'admin' };
   note?: string;
+  /** delivery_failed: why (docs/COD_RISK.md). */
+  failureReason?: DeliveryFailureReason;
   shipment?: Shipment;
   /** An admin acting on the order as a whole: one email about the order, and delivered means the cash arrived. */
   wholeOrder?: boolean;
@@ -200,6 +203,7 @@ type Refused = { refused: string };
 type Result = { orderId: Id } | { problem: 'not_found' } | { problem: 'refused'; message: string };
 
 export const MAX_TRIES = 5;
+export const COD_HOLD_MESSAGE = 'This cash on delivery order is waiting for verification. It can be prepared once it is approved.';
 export const CHANGED_MEANWHILE = 'This order was just updated by someone else. Please refresh.';
 
 /** Finds the order only while it still is what it was when it was read. */
@@ -230,9 +234,13 @@ export const changeFulfillments = async (orderId: string, decide: (order: OrderR
     if (!order || !change) return { problem: 'not_found' };
     if ('refused' in change) return { problem: 'refused', message: change.refused };
 
-    const { to, by, note, shipment, wholeOrder = false } = change;
+    const { to, by, note, failureReason, shipment, wholeOrder = false } = change;
     if (change.parts.some((p) => p.cancelRequest?.status === 'open')) {
       return { problem: 'refused', message: 'The customer asked to cancel this. Please accept or decline that first.' };
+    }
+    // A cash on delivery check is open (docs/COD_RISK.md): nothing is prepared or sent until it is settled.
+    if (order.codVerification?.hold) {
+      return { problem: 'refused', message: COD_HOLD_MESSAGE };
     }
     const at = new Date();
     const moved = new Set(change.parts.map((p) => String(p._id)));
@@ -243,7 +251,14 @@ export const changeFulfillments = async (orderId: string, decide: (order: OrderR
       const path = `fulfillments.${i}`;
       if (!moved.has(String(part._id))) return;
       set[`${path}.status`] = to;
-      push[`${path}.statusHistory`] = { status: to, at, updatedBy: new mongoose.Types.ObjectId(by.id), role: by.role, note: note ?? '' };
+      push[`${path}.statusHistory`] = {
+        status: to,
+        at,
+        updatedBy: new mongoose.Types.ObjectId(by.id),
+        role: by.role,
+        note: note ?? '',
+        ...(to === 'delivery_failed' && { failureReason: failureReason ?? 'OTHER' }),
+      };
       if (shipment) set[`${path}.shipment`] = shipment;
     });
 

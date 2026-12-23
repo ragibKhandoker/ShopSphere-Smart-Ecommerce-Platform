@@ -6,6 +6,7 @@ import { ApiError } from '../../api/client.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
 import CancelOutcome from '../../components/orders/CancelOutcome.tsx';
 import CancellationHistory from '../../components/orders/CancellationHistory.tsx';
+import CodVerificationPanel from '../../components/orders/CodVerificationPanel.tsx';
 import CustomerCancel from '../../components/orders/CustomerCancel.tsx';
 import CustomerReturn from '../../components/orders/CustomerReturn.tsx';
 import FulfillmentBadge from '../../components/orders/FulfillmentBadge.tsx';
@@ -206,9 +207,15 @@ export default function OrderDetailsPage() {
             <strong>Thank you! Your order has been placed.</strong>
             <span>
               Order #{order.orderNumber}. You’ll pay {formatPrice(order.total)} in cash when it’s delivered.
+              {order.codVerification?.state === 'phone' && ' One more step: please verify your phone number below.'}
+              {order.codVerification?.state === 'confirmation' && ' Please confirm your order below.'}
             </span>
           </div>
         </div>
+      )}
+
+      {isMine && order.codVerification && order.codVerification.state !== 'none' && (
+        <CodVerificationPanel orderId={order.id} state={`${order.codVerification.state}-${order.status}`} onChanged={() => load(true)} />
       )}
 
       <section className="acc-panel order-track">

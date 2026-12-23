@@ -1,4 +1,4 @@
-import { MapPin, MessageSquareWarning, NotebookPen } from 'lucide-react';
+import { MapPin, MessageSquareWarning, NotebookPen, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { SellerOrder } from '../../../types/seller.ts';
 import { formatPrice } from '../../../utils/format.js';
@@ -105,6 +105,11 @@ export default function SellerOrderTable({ orders, loading, onUpdate, onCancel }
                     <Link to={`/seller/orders/${o.id}`} className="request-flag">
                       <MessageSquareWarning size={13} aria-hidden="true" /> Wants to cancel
                     </Link>
+                  )}
+                  {o.codHold && (
+                    <span className="request-flag" title="ShopSphere is confirming this cash on delivery order. Don’t prepare it yet.">
+                      <ShieldCheck size={13} aria-hidden="true" /> Awaiting COD check
+                    </span>
                   )}
                 </div>
               </td>

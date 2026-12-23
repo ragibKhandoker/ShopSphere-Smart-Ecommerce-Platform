@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowLeft, CircleX, Lock, Mail, MapPin, MessageCircleQuestionMark, PackageSearch, Phone, Wallet } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CircleX, Lock, Mail, MapPin, MessageCircleQuestionMark, PackageSearch, Phone, ShieldCheck, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../../api/client.ts';
@@ -166,6 +166,15 @@ export default function SellerOrderDetails() {
                   Cancelled by {BY[cancellation.by]} on {formatDateTime(cancellation.at)}
                 </strong>
                 <span>{cancellation.reason || 'No reason was given.'} The items are back in stock.</span>
+              </div>
+            </div>
+          )}
+          {order.codHold && (
+            <div className="cancel-request cancel-request--open" role="status">
+              <ShieldCheck size={20} aria-hidden="true" />
+              <div>
+                <strong>Awaiting cash on delivery confirmation</strong>
+                <span>ShopSphere is confirming this order with the customer. Please don’t prepare it yet: you’ll be able to move it on once it is confirmed.</span>
               </div>
             </div>
           )}

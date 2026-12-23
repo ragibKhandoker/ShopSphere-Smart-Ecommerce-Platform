@@ -1,9 +1,11 @@
+import type { DeliveryFailureReason } from '@shopsphere/shared';
 import { ArrowRight } from 'lucide-react';
 import { useState } from 'react';
 import type { Shipment } from '../../../types/order.ts';
 import type { SellerOrder, SellerSettableStatus, UpdateSellerOrderInput } from '../../../types/seller.ts';
 import { FULFILLMENT_LABELS } from '../../../utils/orderStatus.ts';
 import ConfirmDialog from '../../common/ConfirmDialog.tsx';
+import FailureReasonField from '../../orders/FailureReasonField.tsx';
 import FulfillmentBadge from '../../orders/FulfillmentBadge.tsx';
 import ShipmentFields from '../../orders/ShipmentFields.tsx';
 
@@ -31,6 +33,7 @@ export default function UpdateOrderDialog({ order, errors, busy, onConfirm, onCa
   const choices = order?.nextStatuses ?? [];
   const [chosen, setChosen] = useState<SellerSettableStatus | null>(null);
   const [note, setNote] = useState('');
+  const [reason, setReason] = useState<DeliveryFailureReason>('CUSTOMER_UNAVAILABLE');
   const [shipment, setShipment] = useState<Shipment>({});
   const status = chosen ?? choices[0];
   const failed = status === 'delivery_failed';
@@ -44,7 +47,7 @@ export default function UpdateOrderDialog({ order, errors, busy, onConfirm, onCa
       confirmLabel={status ? `Mark as ${FULFILLMENT_LABELS[status].toLowerCase()}` : ''}
       busy={busy}
       confirmDisabled={failed && !note.trim()}
-      onConfirm={() => status && onConfirm({ status, note: note.trim(), ...(status === 'shipped' && { shipment }) })}
+      onConfirm={() => status && onConfirm({ status, note: note.trim(), ...(status === 'shipped' && { shipment }), ...(failed && { failureReason: reason }) })}
       onCancel={onCancel}
     >
       {order && status && (
@@ -67,6 +70,7 @@ export default function UpdateOrderDialog({ order, errors, busy, onConfirm, onCa
             </label>
           )}
           <p className="so-dialog__explain">{EXPLAIN[status]}</p>
+          {failed && <FailureReasonField value={reason} disabled={busy} onChange={setReason} />}
           {status === 'shipped' && <ShipmentFields values={shipment} errors={errors} disabled={busy} onChange={setShipment} />}
           <label className="pf-field">
             <span className="pf-field__label">

@@ -1,0 +1,307 @@
+/* Fake COD order risk detection (docs/COD_RISK.md): the customer's verification panel on the order page, and COD Fraud &
+   Risk Monitoring for admins. Builds on the moderation palette (moderation.css, light and dark) and the Price Anomaly
+   pieces (priceAnomaly.css). Status is always shown with an icon and a label, never colour alone. */
+
+/* ---- Customer: verify the order ---- */
+
+.cod-verify {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  animation: fade-in 0.3s var(--ease);
+}
+
+.cod-verify > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.cod-verify > div {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cod-verify strong {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.cod-verify > div > span {
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.cod-verify--phone,
+.cod-verify--confirm {
+  border-left-color: var(--primary);
+}
+
+.cod-verify--phone > svg,
+.cod-verify--confirm > svg {
+  color: var(--primary);
+}
+
+.cod-verify--review {
+  border-left-color: var(--mod-flagged);
+  background: var(--mod-flagged-soft);
+}
+
+.cod-verify--review > svg {
+  color: var(--mod-flagged-ink);
+}
+
+.cod-verify--approved {
+  border-left-color: var(--mod-approved);
+  background: var(--mod-approved-soft);
+}
+
+.cod-verify--approved > svg {
+  color: var(--mod-approved-ink);
+}
+
+.cod-verify--rejected {
+  border-left-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.cod-verify--rejected > svg {
+  color: var(--danger-ink);
+}
+
+.cod-verify__otp {
+  display: grid;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.cod-verify__hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.cod-verify__sent {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--mod-approved-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cod-verify__form {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  max-width: 420px;
+}
+
+.cod-verify__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cod-verify__actions .btn,
+.cod-verify__form .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cod-verify__done {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--mod-approved-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cod-verify__done--muted {
+  color: var(--muted);
+}
+
+/* ---- Admin: the queue ---- */
+
+button.cod-stat {
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color 0.15s var(--ease),
+    box-shadow 0.15s var(--ease),
+    transform 0.15s var(--ease);
+}
+
+button.cod-stat:hover {
+  box-shadow: var(--shadow-sm, 0 2px 8px rgba(15, 23, 42, 0.08));
+  transform: translateY(-1px);
+}
+
+button.cod-stat:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.cod-customer {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.cod-customer strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.cod-customer small {
+  overflow: hidden;
+  max-width: 220px;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cod-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.cod-status.is-approved,
+.cod-status.is-false_positive {
+  background: var(--mod-approved-soft);
+  color: var(--mod-approved-ink);
+}
+
+.cod-status.is-verification_required {
+  background: var(--mod-info-soft);
+  color: var(--mod-info-ink);
+}
+
+.cod-status.is-pending_review {
+  background: var(--mod-review-soft);
+  color: var(--mod-review-ink);
+}
+
+.cod-status.is-rejected {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+}
+
+/* ---- Admin: one order ---- */
+
+.cod-bars {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.cod-bars li {
+  display: grid;
+  grid-template-columns: minmax(120px, 160px) 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.86rem;
+}
+
+.cod-bars li > span:first-child {
+  color: var(--text);
+}
+
+.cod-bars strong {
+  min-width: 44px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.cod-bars small {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.cod-contact-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cod-contact-form__note,
+.cod-contact-form .mod-error,
+.cod-contact-form .pa-muted {
+  grid-column: 1 / -1;
+}
+
+.cod-contact-form .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  justify-self: start;
+}
+
+.cod-detail .mod-card > .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.cod-detail .mod-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 640px) {
+  .cod-verify {
+    padding: 14px;
+  }
+
+  .cod-bars li {
+    grid-template-columns: 1fr auto;
+  }
+
+  .cod-bars .pa-bars__track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .cod-contact-form {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* "Verify your phone" on the order card of My Orders. */
+.order-badge.cod-badge {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.order-badge.cod-badge--wait {
+  background: var(--mod-flagged-soft);
+  color: var(--mod-flagged-ink);
+}

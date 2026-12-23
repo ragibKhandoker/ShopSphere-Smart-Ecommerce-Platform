@@ -1,4 +1,5 @@
 // The Seller Center (/api/v1/seller) and the admin's seller review (/api/v1/admin/sellers).
+import type { DeliveryFailureReason } from './codRisk.ts';
 import type { ApiOk, FilterOptions, IsoDate, PageOptions, PaginatedResponse } from './common.ts';
 import type { CancelRequest, Cancellation, RefundStatus } from './cancellation.ts';
 import type { SellerReturn } from './returns.ts';
@@ -41,6 +42,8 @@ export interface SellerOrder {
   canCancel: boolean;
   /** The customer asks to cancel it and waits for an answer. Until then it can't move on. */
   cancelRequested: boolean;
+  /** A cash on delivery check is still open (docs/COD_RISK.md): don't prepare it yet. Until then it can't move on. */
+  codHold: boolean;
   paymentMethod: PaymentMethod;
   /** Set by ShopSphere, never by a seller. */
   paymentStatus: PaymentStatus;
@@ -215,6 +218,8 @@ export interface UpdateSellerOrderRequest {
   status: SellerSettableStatus;
   /** Needed with 'delivery_failed': what went wrong. */
   note?: string;
+  /** With 'delivery_failed': the cause (docs/COD_RISK.md). */
+  failureReason?: DeliveryFailureReason;
   /** Read when the order is marked as shipped. */
   shipment?: Shipment;
 }

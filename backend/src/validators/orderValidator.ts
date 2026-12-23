@@ -1,6 +1,6 @@
 import type { ConfirmPaymentRequest, CreateOrderRequest, Shipment, UpdateOrderStatusRequest } from '@shopsphere/shared';
 import * as z from 'zod';
-import { MAX_NOTE_LENGTH, ORDER_STATUSES, PAYMENT_METHODS } from '../models/Order.ts';
+import { DELIVERY_FAILURE_REASONS, MAX_NOTE_LENGTH, ORDER_STATUSES, PAYMENT_METHODS } from '../models/Order.ts';
 import { cartItems } from './cartValidator.ts';
 import { ALWAYS, idInUrl, lineOfText, objectId, oneLine, optionalInUrl, paging, withoutTags } from './commonValidator.ts';
 import { cleanCouponCode } from './couponValidator.ts';
@@ -59,6 +59,10 @@ const orderStatus = z.preprocess(lowerCase, z.enum(ORDER_STATUSES, `Status must 
 const SETTABLE = ['placed', 'shipped', 'delivered', 'delivery_failed'] as const satisfies readonly UpdateOrderStatusRequest['status'][];
 /** Nobody can judge a failed delivery without knowing what went wrong. */
 export const FAILED_WHY = { error: 'Please say why it couldn’t be delivered', path: ['note'], ...ALWAYS };
+/** Why a parcel couldn't be handed over (docs/COD_RISK.md). Left out: OTHER. */
+export const failureReason = z
+  .enum(DELIVERY_FAILURE_REASONS, `Failure reason must be one of: ${DELIVERY_FAILURE_REASONS.join(', ')}`)
+  .optional();
 const settableStatus = z.preprocess(lowerCase, z.enum(SETTABLE, `Status must be one of: ${SETTABLE.join(', ')}`));
 
 // GET /api/v1/orders
@@ -106,6 +110,7 @@ export const updateOrderStatusRequest = {
     .strictObject({
       status: settableStatus,
       note: lineOfText('The note', { max: 300 }).optional(),
+      failureReason,
       shipment: shipmentDetails.optional(),
       fulfillmentId: objectId('Package not found').optional(),
     })
@@ -116,9 +121,10 @@ export const updateOrderStatusRequest = {
       ...ALWAYS,
     })
     // Shipping details belong to the moment an order is shipped.
-    .transform(({ status, note, shipment, fulfillmentId }): UpdateOrderStatusRequest => ({
+    .transform(({ status, note, failureReason: why, shipment, fulfillmentId }): UpdateOrderStatusRequest => ({
       status,
       note,
+      failureReason: status === 'delivery_failed' ? (why ?? 'OTHER') : undefined,
       fulfillmentId,
       shipment: status === 'shipped' ? filledIn(shipment) : undefined,
     })),

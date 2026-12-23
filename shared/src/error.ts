@@ -193,6 +193,10 @@ type ModerationCode =
   | 'PHOTO_UNREADABLE' // 422: the photo couldn't be downloaded or isn't a valid JPG / PNG / WEBP image
   | 'PRICE_ANOMALY_NOT_FOUND' // 404: no such price alert
   | 'PRICE_REVIEW_CONFLICT' // 409: the listing changed while it was being reviewed
+  | 'COD_RISK_NOT_FOUND' // 404: no such COD risk assessment
+  | 'COD_REVIEW_CONFLICT' // 409: the assessment or its order changed while it was being reviewed
+  | 'COD_VERIFICATION_NOT_REQUIRED' // 409: this order has no phone verification or confirmation to do
+  | 'COD_VERIFICATION_UNAVAILABLE' // 503: codes can't be delivered right now (no SMS gateway or email)
   | 'IMAGE_HASHING_DISABLED' // 503: IMAGE_HASHING_ENABLED=false
   | 'HASH_REPROCESS_RUNNING'; // 409: a reprocessing run is already going on
 

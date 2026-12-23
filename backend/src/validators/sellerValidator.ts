@@ -17,7 +17,7 @@ import { FULFILLMENT_STATUSES } from '../models/Order.ts';
 import { loadCategoryTree } from '../services/categoryTree.ts';
 import { businessType, shopName, shopSlug } from './authValidator.ts';
 import { ALWAYS, PHONE_MESSAGE, PHONE_RE, choice, dayInUrl, email, idInUrl, lineOfText, oneLine, onlySent, paging, phoneDigits, searchText, withoutTags } from './commonValidator.ts';
-import { FAILED_WHY, filledIn, shipmentDetails } from './orderValidator.ts';
+import { FAILED_WHY, failureReason, filledIn, shipmentDetails } from './orderValidator.ts';
 import { storeSlug } from './storeValidator.ts';
 
 // The Seller Center (/api/v1/seller) and the admin's seller review (/api/v1/admin/sellers).
@@ -124,10 +124,16 @@ export const updateSellerOrderRequest = {
     .strictObject({
       status: z.enum(SETTABLE, `Status must be one of: ${SETTABLE.join(', ')}`),
       note: lineOfText('The note', { max: 300 }).optional(),
+      failureReason,
       shipment: shipmentDetails.optional(),
     } satisfies Record<keyof UpdateSellerOrderRequest, z.ZodType>)
     .refine(({ status, note }) => status !== 'delivery_failed' || Boolean(note), FAILED_WHY)
-    .transform(({ status, note, shipment }) => ({ status, note, shipment: status === 'shipped' ? filledIn(shipment) : undefined })),
+    .transform(({ status, note, failureReason: why, shipment }) => ({
+      status,
+      note,
+      failureReason: status === 'delivery_failed' ? (why ?? 'OTHER') : undefined,
+      shipment: status === 'shipped' ? filledIn(shipment) : undefined,
+    })),
 };
 
 // ---------- Admin review ----------

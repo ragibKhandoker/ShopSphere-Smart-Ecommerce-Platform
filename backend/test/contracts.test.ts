@@ -514,6 +514,7 @@ const order = (customer: Check<Order['user']>) =>
     partiallyCancelled: bool,
     cancellations: list(cancellation),
     returns: list(orderReturn),
+    codVerification: obj({ state: oneOf('none', 'confirmation', 'phone', 'review', 'approved', 'rejected'), onHold: bool }),
     createdAt: iso,
     updatedAt: iso,
   });
@@ -530,6 +531,7 @@ const sellerOrderFields = {
   nextStatuses: list(settable),
   canCancel: bool,
   cancelRequested: bool,
+  codHold: bool,
   paymentMethod: oneOf('cod'),
   paymentStatus,
   customerName: str,

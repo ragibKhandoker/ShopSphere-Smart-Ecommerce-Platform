@@ -119,3 +119,8 @@ status, the time, and the tracking details or the reason. See [EMAIL.md](EMAIL.m
 Orders from before this feature get their parts when the server starts (`addMissingFulfillments`). It only adds the
 missing field, and does nothing the next time. No command is needed. `SELLER_ORDER_RATE_LIMIT` (300 changes per account
 per 15 minutes) is optional.
+
+## Failed deliveries and COD checks
+
+- Marking a parcel as **Delivery failed** asks for a **reason** (customer unavailable, refused, wrong address, courier issue, weather or outside cause, other) next to the note. Only customer-caused reasons count towards the COD risk score. Courier and outside causes never do. See [COD_RISK.md](COD_RISK.md).
+- An order still waiting for a cash on delivery check shows **Awaiting COD check** (`codHold: true`, no `nextStatuses`). It can't be moved on until it is approved. Cancelling still works.

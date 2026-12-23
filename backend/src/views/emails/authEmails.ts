@@ -248,3 +248,41 @@ export const twoStepCodeEmail = ({ name, otp, expiresInMinutes, purpose }: TwoSt
     ].join('\n'),
   };
 };
+
+/**
+ * The code that confirms a cash on delivery order (docs/COD_RISK.md), when no SMS gateway is set up: it goes to the
+ * account's email address and names the last digits of the delivery phone it stands for.
+ */
+export const codOrderCodeEmail = ({ name, otp, expiresInMinutes, orderNumber, phoneMasked }: { name: string; otp: string; expiresInMinutes: number; orderNumber: string; phoneMasked: string }) => {
+  const intro = `Enter this code on the page of your order #${orderNumber} to confirm your Cash on Delivery order for the phone number ${phoneMasked}:`;
+  const warning = 'Didn’t place this order? Do not share this code. You can cancel the order from your order page.';
+  const body = `
+    <h1 style="margin:0 0 12px;font-size:22px;line-height:30px;color:#0F172A;">Confirm your Cash on Delivery order</h1>
+    <p style="margin:0 0 8px;font-size:15px;line-height:23px;">Hello ${escapeHtml(firstName(name))},</p>
+    <p style="margin:0 0 22px;font-size:15px;line-height:23px;">${escapeHtml(intro)}</p>
+    ${codeBlock(otp)}
+    ${expiryNote(expiresInMinutes)}
+    <p style="margin:0 0 18px;font-size:14px;line-height:21px;color:#475569;">${escapeHtml(warning)}</p>
+    <p style="margin:0;font-size:15px;line-height:23px;">Thank you,<br>The ${BRAND} team</p>`;
+  return {
+    subject: `Your code for order #${orderNumber}`,
+    html: layout({ preheader: `Your code is ${otp}. It expires in ${minutes(expiresInMinutes)}.`, body, reason: `a Cash on Delivery order on your ${BRAND} account is waiting for this code` }),
+    text: [
+      `Hello ${firstName(name)},`,
+      '',
+      intro,
+      '',
+      `Your verification code is: ${otp}`,
+      '',
+      `This code will expire in ${minutes(expiresInMinutes)} and can be used only once.`,
+      '',
+      warning,
+      '',
+      ...textFooter(),
+    ].join('\n'),
+  };
+};
+
+/** The same code as a text message, for an SMS gateway. */
+export const codOrderCodeSms = ({ otp, expiresInMinutes, orderNumber }: { otp: string; expiresInMinutes: number; orderNumber: string }) =>
+  `${BRAND}: ${otp} is your code to confirm Cash on Delivery order #${orderNumber}. It expires in ${minutes(expiresInMinutes)}. Never share it.`;

@@ -1,4 +1,4 @@
-import { AlertCircle, ChevronRight, Loader2, Package } from 'lucide-react';
+import { AlertCircle, ChevronRight, Loader2, Package, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ordersApi } from '../../api/ordersApi.ts';
@@ -41,6 +41,18 @@ function OrderCard({ order }: { order: Order }) {
         </div>
         <div className="order-card__badges">
           {order.partiallyCancelled && <PartlyCancelled />}
+          {(order.codVerification?.state === 'phone' || order.codVerification?.state === 'confirmation') && order.status === 'placed' && (
+            <span className="order-badge cod-badge">
+              <ShieldCheck size={14} aria-hidden="true" />
+              {order.codVerification.state === 'phone' ? 'Verify your phone' : 'Please confirm'}
+            </span>
+          )}
+          {order.codVerification?.state === 'review' && order.status === 'placed' && (
+            <span className="order-badge cod-badge cod-badge--wait">
+              <ShieldCheck size={14} aria-hidden="true" />
+              Awaiting verification
+            </span>
+          )}
           <OrderProgress order={order} />
         </div>
       </div>

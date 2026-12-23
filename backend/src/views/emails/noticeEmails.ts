@@ -20,6 +20,11 @@ export interface NoticeEmailData {
 
 const ACTIONS: Partial<Record<NotificationType, string>> = {
   promotion: 'Shop now',
+  cod_verification_required: 'Verify my order',
+  cod_confirmation_requested: 'Confirm my order',
+  cod_order_approved: 'View the order',
+  cod_order_rejected: 'View the order',
+  cod_risk_alert: 'Review the order',
   new_message: 'Read and reply',
   new_question: 'Answer the question',
   question_answered: 'See the answer',

@@ -1,4 +1,5 @@
 // /api/v1/orders
+import type { CodVerificationState, DeliveryFailureReason } from './codRisk.ts';
 import type { CancelRequest, Cancellation, CustomerCancelOption } from './cancellation.ts';
 import type { ApiOk, FilterOptions, IsoDate, PaginatedResponse } from './common.ts';
 import type { PromoCodeType } from './promoCode.ts';
@@ -150,6 +151,8 @@ export interface Order {
   cancellations: Cancellation[];
   /** Oldest first. */
   returns: OrderReturn[];
+  /** Cash on delivery checks (docs/COD_RISK.md): what the customer has to do, if anything. No score. */
+  codVerification: { state: CodVerificationState; onHold: boolean };
   createdAt: IsoDate;
   updatedAt: IsoDate;
 }
@@ -175,6 +178,8 @@ export interface UpdateOrderStatusRequest {
   status: Exclude<OrderStatus, 'cancelled'> | 'delivery_failed';
   /** Why the delivery failed. Only sellers and admins see it. */
   note?: string;
+  /** With 'delivery_failed': the cause. Courier and outside causes never count against the customer. */
+  failureReason?: DeliveryFailureReason;
   /** Read when the order is marked as shipped. */
   shipment?: Shipment;
   /** Changes only this part of the order. Left out: every part that isn't that far yet. */

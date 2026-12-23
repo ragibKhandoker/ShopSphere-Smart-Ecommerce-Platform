@@ -19,6 +19,12 @@ export type NotificationType =
   | 'cancel_requested'
   | 'cancel_approved'
   | 'cancel_declined'
+  // cash on delivery checks (docs/COD_RISK.md): the customer has to act, or hears the outcome; admins get alerts
+  | 'cod_verification_required'
+  | 'cod_confirmation_requested'
+  | 'cod_order_approved'
+  | 'cod_order_rejected'
+  | 'cod_risk_alert'
   // returns (docs/RETURNS.md)
   | 'return_requested'
   | 'return_approved'

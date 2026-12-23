@@ -165,3 +165,7 @@ Setup, API and rules: [PUSH_NOTIFICATIONS.md](PUSH_NOTIFICATIONS.md).
 Optional settings: `NOTIFICATION_WRITE_RATE_LIMIT` (600 changes per account per 15 minutes). Admin messages have
 their own (`MESSAGE_SEND_RATE_LIMIT` and others: [ADMIN_MESSAGES.md](ADMIN_MESSAGES.md)).
 Tests: `backend/test/notifications.test.ts`, `backend/test/realtime.test.ts` (live), `backend/test/push.test.ts` (push).
+
+## COD checks
+
+`cod_verification_required`, `cod_confirmation_requested`, `cod_order_approved` and `cod_order_rejected` go to customers about their own cash on delivery orders. None of them mentions a score or a risk level. `cod_risk_alert` goes to admins. See [COD_RISK.md](COD_RISK.md).

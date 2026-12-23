@@ -48,6 +48,7 @@ interface OrderDoc {
   cancellations?: CancellationDoc[];
   returns?: ReturnDoc[];
   sellerNote?: string | null;
+  codVerification?: { hold?: boolean };
 }
 
 // ---------- What a seller sees ----------
@@ -67,9 +68,10 @@ const sellerOrder = (order: OrderDoc, part: FulfillmentRecord, me: Id): BeforeJs
   createdAt: order.createdAt,
   status: part.status,
   statusAt: part.statusHistory.at(-1)?.at ?? order.createdAt,
-  nextStatuses: part.cancelRequest?.status === 'open' ? [] : SELLER_NEXT[part.status],
+  nextStatuses: part.cancelRequest?.status === 'open' || order.codVerification?.hold ? [] : SELLER_NEXT[part.status],
   canCancel: SELLER_CAN_CANCEL.includes(part.status),
   cancelRequested: part.cancelRequest?.status === 'open',
+  codHold: Boolean(order.codVerification?.hold),
   paymentMethod: order.paymentMethod,
   paymentStatus: paymentOf(order, part, me),
   customerName: order.user?.name ?? 'Deleted account',
@@ -342,7 +344,7 @@ const afterChange = async (me: Id, result: Awaited<ReturnType<typeof changeFulfi
   return order ? { order } : { problem: 'not_found' };
 };
 
-export const moveSellerOrder = async (me: Id, orderId: string, { status: to, note, shipment }: UpdateSellerOrderRequest) =>
+export const moveSellerOrder = async (me: Id, orderId: string, { status: to, note, failureReason, shipment }: UpdateSellerOrderRequest) =>
   afterChange(
     me,
     await changeFulfillments(orderId, (order) => {
@@ -356,6 +358,6 @@ export const moveSellerOrder = async (me: Id, orderId: string, { status: to, not
             : `This order is already ${words(part.status)} and can’t be changed`,
         };
       }
-      return { parts: [part], to, by: { id: String(me), role: 'seller' }, note, shipment };
+      return { parts: [part], to, by: { id: String(me), role: 'seller' }, note, failureReason, shipment };
     }),
   );

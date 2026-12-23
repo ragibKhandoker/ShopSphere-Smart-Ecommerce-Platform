@@ -9,6 +9,7 @@ import User from '../models/User.js';
 import { clearRecommendationCache } from '../services/recommendations.ts';
 import { audit } from '../services/auditLog.ts';
 import { couponSnapshot, redeemCoupon, releaseCoupon } from '../services/coupons.ts';
+import { assessForCheckout, fieldsForAction, recordCheckoutAssessment } from '../services/codRisk/codRiskRecords.service.ts';
 import { commissionRatesFor } from '../services/commission.ts';
 import { changeFulfillments, newFulfillments, shopNamesOf } from '../services/fulfillments.ts';
 import { recordSale, releaseStock as releaseProductStock } from '../services/inventory.ts';
@@ -162,7 +163,14 @@ export const placeOrder = async (req: Request, res: Reply<SaveOrderResponse>) =>
   // Known before the order is saved, so the coupon can note which order it was used for.
   const orderId = new mongoose.Types.ObjectId();
   const { couponCode } = data;
-  const [shopNames, commissionRates] = await Promise.all([shopNamesOf(reserved.map((i) => i.seller)), commissionRatesFor(reserved.map((i) => i.seller))]);
+  const [shopNames, commissionRates, codRisk] = await Promise.all([
+    shopNamesOf(reserved.map((i) => i.seller)),
+    commissionRatesFor(reserved.map((i) => i.seller)),
+    // Cash on delivery checks (docs/COD_RISK.md): decided before the order exists, so it is held from its first moment.
+    data.paymentMethod === 'cod'
+      ? assessForCheckout({ orderId, customerId: userId, phone: address.phone, address: { street: address.street, city: address.city, postalCode: address.postalCode }, total: itemsTotal, at: now })
+      : Promise.resolve(null),
+  ]);
 
   // The coupon is used and the order saved together, or neither. Without a transaction the coupon goes first
   // and is given back when the rest fails.
@@ -201,6 +209,7 @@ export const placeOrder = async (req: Request, res: Reply<SaveOrderResponse>) =>
         statusHistory: [{ status: 'placed' as const, at: now }],
         fulfillments: newFulfillments({ items, discount: totals.discount, customer: userId, shopNames, commissionRates }),
         ...(data.requestId && { requestId: data.requestId }),
+        ...(codRisk && { codVerification: { ...fieldsForAction(codRisk.action), updatedAt: now } }),
         pendingEmails: ['placed'],
       };
       const [order] = await Order.create([fields], { session });
@@ -243,6 +252,7 @@ export const placeOrder = async (req: Request, res: Reply<SaveOrderResponse>) =>
     }
 
     const { order } = saved;
+    if (codRisk) await recordCheckoutAssessment({ _id: order._id, orderNumber: order.orderNumber, total: order.total, user: order.user }, codRisk);
     // Amounts and the order number only: no address, phone or payment details.
     audit(req, {
       action: 'order.placed',
@@ -327,7 +337,7 @@ export const getAllOrders = async (req: Request, res: Reply<AdminOrderListRespon
 // Without fulfillmentId, every part of the order that isn't that far yet moves along.
 export const updateOrderStatus = async (req: Request, res: Reply<SaveOrderResponse>) => {
   const { params, body } = validated(req, updateOrderStatusRequest);
-  const { status: to, shipment, note, fulfillmentId } = body;
+  const { status: to, shipment, note, failureReason, fulfillmentId } = body;
   const by = { id: authUser(req).id, role: 'admin' as const };
 
   const result = await changeFulfillments(params.id, (order) => {
@@ -347,7 +357,7 @@ export const updateOrderStatus = async (req: Request, res: Reply<SaveOrderRespon
     // A parcel that couldn't be handed over is sent again by itself, never along with the rest.
     const parts = part ? [part] : order.fulfillments.filter((f) => f.status !== 'delivery_failed' && ADMIN_NEXT[f.status].includes(to));
     if (!parts.length) return { refused: 'The delivery failed. Send the parcel again or cancel it.' };
-    return { parts, to, by, shipment, note, wholeOrder: !part };
+    return { parts, to, by, shipment, note, failureReason, wholeOrder: !part };
   });
   if ('problem' in result) {
     return result.problem === 'not_found' ? orderNotFound(res) : validationError(res, { status: result.message }, 409);
