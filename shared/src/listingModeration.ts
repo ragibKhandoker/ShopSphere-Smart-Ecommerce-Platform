@@ -28,7 +28,10 @@ export type ModerationAnalyzer =
   | 'price_anomaly'
   | 'inflated_discount'
   | 'ai_text'
-  | 'ai_image';
+  | 'ai_image'
+  // Copied-photo detection: another listing's photo, or the seller's own.
+  | 'copied_photo'
+  | 'own_photo_duplicate';
 /** Which part of the listing a rule reads. */
 export type ModerationField = 'title' | 'brand' | 'category' | 'description' | 'highlights' | 'tags' | 'sku' | 'price' | 'images';
 /** Who decided: the engine, or an admin. */
@@ -57,7 +60,7 @@ export interface ModerationHit {
   field: ModerationField | null;
   /** What matched, shortened. Admins only. */
   evidence: string;
-  source: 'rules' | 'ai_text' | 'ai_image';
+  source: 'rules' | 'ai_text' | 'ai_image' | 'image_hash';
   /** Why the action was softened, when it was. */
   contextNote: string | null;
 }
@@ -117,7 +120,13 @@ export type ModerationAuditAction =
   | 'rule_created'
   | 'rule_updated'
   | 'rule_deleted'
-  | 'rule_archived';
+  | 'rule_archived'
+  // Copied-photo detection (docs/COPIED_PHOTOS.md): an admin's decision about a photo match.
+  | 'photo_authorized'
+  | 'photo_false_positive'
+  | 'photo_flagged'
+  | 'photo_confirmed'
+  | 'photo_whitelisted';
 
 // ---------- Seller API ----------
 

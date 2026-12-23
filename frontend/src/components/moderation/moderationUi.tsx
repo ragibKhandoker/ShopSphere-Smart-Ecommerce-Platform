@@ -40,6 +40,11 @@ export const AUDIT_LABELS: Record<ModerationAuditAction, string> = {
   rule_updated: 'Rule updated',
   rule_deleted: 'Rule deleted',
   rule_archived: 'Rule archived',
+  photo_authorized: 'Photo approved as shared',
+  photo_false_positive: 'Photo match: false positive',
+  photo_flagged: 'Photo match flagged',
+  photo_confirmed: 'Copied photo confirmed',
+  photo_whitelisted: 'Photo whitelisted',
 };
 
 const STATUS_ICONS = {

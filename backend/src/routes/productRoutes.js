@@ -8,11 +8,12 @@ import {
   getSearchSuggestions,
   updateProduct,
 } from '../controllers/productController.ts';
+import { checkDuplicates } from '../controllers/copiedPhotoController.ts';
 import { getProductLinkPreview } from '../controllers/productShareController.ts';
 import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
-import { productWriteLimiter } from '../middleware/rateLimitMiddleware.ts';
+import { photoCheckLimiter, productWriteLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { requireApprovedSeller } from '../middleware/sellerMiddleware.ts';
-import { productImageUpload } from '../middleware/uploadMiddleware.ts';
+import { photoCheckUpload, productImageUpload } from '../middleware/uploadMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
 import {
   createProductRequest,
@@ -22,6 +23,7 @@ import {
   suggestionsRequest,
   updateProductRequest,
 } from '../validators/productValidator.ts';
+import { checkPhotoRequest } from '../validators/copiedPhotoValidator.ts';
 
 const router = Router();
 
@@ -34,6 +36,18 @@ router
   .get(validateRequest(listProductsRequest), getProducts)
   .post(...canManage, productImageUpload, validateRequest(createProductRequest), createProduct);
 router.get('/brands', getBrands);
+// Checks one photo (a file from admins, a link from sellers) against the catalogue before it is saved
+// (docs/COPIED_PHOTOS.md). Sellers only ever learn about matches among their own listings.
+router.post(
+  '/images/check-duplicates',
+  photoCheckLimiter,
+  authMiddleware,
+  authorize('admin', 'seller'),
+  requireApprovedSeller,
+  photoCheckUpload,
+  validateRequest(checkPhotoRequest),
+  checkDuplicates,
+);
 router.get('/search-suggestions', validateRequest(suggestionsRequest), getSearchSuggestions);
 // The page social networks read when a product link is shared (docs/PRODUCT_SHARING.md).
 router.get('/:id/link-preview', validateRequest(productPageRequest), getProductLinkPreview);

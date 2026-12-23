@@ -1,6 +1,15 @@
 // Listing moderation (docs/LISTING_MODERATION.md). Admins: the queue, reviews, rules, analytics and the audit trail.
 // Sellers: where their own listings stand (read-only; editing a listing submits it again).
 import type {
+  CopiedPhotoDecision,
+  CopiedPhotoDecisionRequest,
+  CopiedPhotoDecisionResponse,
+  CopiedPhotoDetailResponse,
+  CopiedPhotoListResponse,
+  CopiedPhotoQuery,
+  HashReprocessResponse,
+  HashReprocessScope,
+  ImageHashStatsResponse,
   ModerationAnalyticsResponse,
   ModerationAuditQuery,
   ModerationAuditResponse,
@@ -18,6 +27,8 @@ import type {
   ModerationRuleUpdate,
   SellerModerationDetailResponse,
   SellerModerationListResponse,
+  PhotoCheckRequest,
+  PhotoCheckResponse,
   SellerModerationQuery,
 } from '@shopsphere/shared';
 import { request, send, toQuery } from './client.ts';
@@ -41,6 +52,19 @@ export const moderationApi = {
 
   analytics: (days: number, signal?: AbortSignal) => request<ModerationAnalyticsResponse>(`${BASE}/analytics${toQuery({ days })}`, { signal }),
   auditLogs: (query: ModerationAuditQuery, signal?: AbortSignal) => request<ModerationAuditResponse>(`${BASE}/audit-logs${toQuery(query)}`, { signal }),
+
+  // Copied-photo detection (docs/COPIED_PHOTOS.md).
+  copiedPhotos: (query: CopiedPhotoQuery, signal?: AbortSignal) => request<CopiedPhotoListResponse>(`${BASE}/copied-images${toQuery(query)}`, { signal }),
+  copiedPhoto: (matchId: string, signal?: AbortSignal) => request<CopiedPhotoDetailResponse>(`${BASE}/copied-images/${id(matchId)}`, { signal }),
+  decidePhoto: (matchId: string, decision: CopiedPhotoDecision, body: CopiedPhotoDecisionRequest = {}) =>
+    send<CopiedPhotoDecisionResponse>('POST', `${BASE}/copied-images/${id(matchId)}/${decision}`, body),
+  hashStats: (signal?: AbortSignal) => request<ImageHashStatsResponse>(`${BASE}/image-hash-stats`, { signal }),
+  reprocessHashes: (scope: HashReprocessScope) => send<HashReprocessResponse>('POST', `${BASE}/reprocess-image-hashes`, { scope }),
+};
+
+/** Checks a photo link against the catalogue before it is saved. Hashes are made on the server, never here. */
+export const photoCheckApi = {
+  check: (body: PhotoCheckRequest) => send<PhotoCheckResponse>('POST', '/products/images/check-duplicates', body),
 };
 
 export const sellerModerationApi = {

@@ -10,11 +10,13 @@
 import crypto from 'node:crypto';
 import type { ModerationHit, ModerationStatus } from '@shopsphere/shared';
 import { listingModerationConfig } from '../../config/listingModeration.ts';
+import { imageHashingConfig } from '../../config/imageHashing.ts';
 import ListingModeration from '../../models/ListingModeration.ts';
 import Product from '../../models/Product.js';
+import { checkListingPhotos, processImageHashQueue } from '../imageHashing/copied-photo-detection.service.ts';
 import { clearRecommendationCache } from '../recommendations.ts';
 import { buildContext, imageHash, textHash } from './context.ts';
-import { decide, runRules, sellerReasons, type ProviderScore } from './engine.ts';
+import { PHOTO_ANALYZERS, decide, runRules, sellerReasons, type ProviderScore } from './engine.ts';
 import { engineConfig, listingInputOf, notifySeller, writeAudit } from './listing-moderation.service.ts';
 import { ProviderError, moderationProvider, providerText } from './provider.ts';
 import { loadRules } from './rules.ts';
@@ -28,8 +30,8 @@ interface JobDoc {
   hits: ModerationHit[];
   wasApproved: boolean;
   submittedAt: Date;
-  aiChecked?: { text?: boolean; images?: boolean };
-  job: { attempts: number; lockToken: string | null; text?: boolean; images?: boolean };
+  aiChecked?: { text?: boolean; images?: boolean; photos?: boolean };
+  job: { attempts: number; lockToken: string | null; text?: boolean; images?: boolean; photos?: boolean };
 }
 
 const backoffMs = (attempt: number) => Math.min(10 * 60_000, 5000 * 2 ** attempt);
@@ -52,7 +54,7 @@ const claim = async () => {
  * Saves the outcome for the version that was checked. false: the listing changed or was decided meanwhile, so
  * nothing was written.
  */
-const finish = async (doc: JobDoc, token: string, outcome: { status: ModerationStatus; hits: ModerationHit[]; providerState: 'ok' | 'failed'; providerError: string | null; reasons: ReturnType<typeof sellerReasons>; score: number }) => {
+const finish = async (doc: JobDoc, token: string, outcome: { status: ModerationStatus; hits: ModerationHit[]; providerState: 'ok' | 'failed' | 'not_used'; providerError: string | null; reasons: ReturnType<typeof sellerReasons>; score: number }) => {
   const now = new Date();
   const held = outcome.hits.filter((h) => h.appliedAction !== 'allow');
   const saved = await ListingModeration.updateOne(
@@ -116,8 +118,15 @@ export const checkListing = async (doc: JobDoc, token: string) => {
   // Only what changed is sent: the job says which parts (jobs queued before this field existed ask for both).
   const askText = (doc.job.text ?? true) && rules.some((r) => r.analyzer === 'ai_text');
   const askImages = (doc.job.images ?? true) && config.imageCheckEnabled && rules.some((r) => r.analyzer === 'ai_image') && input.images.length > 0;
+  // Copied-photo detection (docs/COPIED_PHOTOS.md): hashes the photos (downloading seller links) and compares them.
+  const askPhotos = Boolean(doc.job.photos) && imageHashingConfig().enabled;
   // The earlier answers for the part not asked again still hold.
-  const kept = (doc.hits ?? []).filter((h) => (h.source === 'ai_text' && !askText) || (h.source === 'ai_image' && !askImages));
+  const kept = (doc.hits ?? []).filter(
+    (h) => (h.source === 'ai_text' && !askText) || (h.source === 'ai_image' && !askImages) || (h.source === 'image_hash' && !askPhotos),
+  );
+  const photoHits = askPhotos
+    ? runRules(input, rules, { ...ctx, photoMatches: await checkListingPhotos(product as unknown as Parameters<typeof checkListingPhotos>[0], doc.rev) }, (r) => Boolean(r.analyzer && PHOTO_ANALYZERS.has(r.analyzer)))
+    : [];
 
   let aiText: ProviderScore[] | null | undefined;
   let aiImages: ProviderScore[] | null | undefined;
@@ -142,7 +151,7 @@ export const checkListing = async (doc: JobDoc, token: string) => {
     }
     // Out of tries: the rules alone. Only a listing the rules found nothing serious in is published; anything of
     // medium risk or more waits for a person.
-    const ruleHits = [...(doc.hits ?? []).filter((h) => h.source === 'rules'), ...kept];
+    const ruleHits = [...(doc.hits ?? []).filter((h) => h.source === 'rules'), ...kept, ...photoHits];
     const decided = decide(ruleHits, engineConfig());
     const risky = ruleHits.some((h) => SEVERITY.indexOf(h.severity) >= 1);
     const status: ModerationStatus = decided.status !== 'approved' ? decided.status : risky ? 'pending_review' : 'approved';
@@ -154,12 +163,12 @@ export const checkListing = async (doc: JobDoc, token: string) => {
   // The hashes are of the version being checked: the next edit can reuse these answers.
   await ListingModeration.updateOne(
     { _id: doc._id, rev: doc.rev },
-    { $set: { textHash: textHash(input), imageHash: imageHash(input), 'aiChecked.text': Boolean(doc.aiChecked?.text || (provider && askText)), 'aiChecked.images': Boolean(doc.aiChecked?.images || (provider && askImages)) } },
+    { $set: { textHash: textHash(input), imageHash: imageHash(input), 'aiChecked.text': Boolean(doc.aiChecked?.text || (provider && askText)), 'aiChecked.images': Boolean(doc.aiChecked?.images || (provider && askImages)), 'aiChecked.photos': Boolean(doc.aiChecked?.photos || askPhotos) } },
   );
   const ai = runRules(input, rules, { ...ctx, aiText: askText ? (aiText ?? null) : undefined, aiImages: askImages ? (aiImages ?? null) : undefined }, (r) => r.analyzer === 'ai_text' || r.analyzer === 'ai_image');
-  const hits = [...(doc.hits ?? []).filter((h) => h.source === 'rules'), ...kept, ...ai];
+  const hits = [...(doc.hits ?? []).filter((h) => h.source === 'rules'), ...kept, ...ai, ...photoHits];
   const decision = decide(hits, engineConfig());
-  await finish(doc, token, { status: decision.status, hits, providerState: 'ok', providerError: null, reasons: sellerReasons(hits, rules), score: decision.score });
+  await finish(doc, token, { status: decision.status, hits, providerState: provider && (askText || askImages) ? 'ok' : 'not_used', providerError: null, reasons: sellerReasons(hits, rules), score: decision.score });
   return 'done' as const;
 };
 
@@ -192,7 +201,8 @@ let stopping = false;
 
 const drain = async () => {
   try {
-    while (!stopping && (await processModerationJobs()) > 0) {
+    // Listings first (sellers are waiting), then the photo hashing queue (docs/COPIED_PHOTOS.md).
+    while (!stopping && (await processModerationJobs()) + (await processImageHashQueue()) > 0) {
       /* until nothing is due */
     }
   } catch (err) {

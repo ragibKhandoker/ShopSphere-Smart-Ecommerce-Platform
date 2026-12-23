@@ -201,6 +201,10 @@ only shown in the shop, search and recommendations once its status is `approved`
 moderation have no status and stay on sale. Admin products and admin edits are not checked. The
 status can never be set by the client. See [LISTING_MODERATION.md](LISTING_MODERATION.md).
 
+Every saved photo is also fingerprinted (SHA-256, pHash, dHash) to find copied photos; uploaded files are
+hashed from their original bytes, before resizing. Sellers can check a photo link first with
+`POST /api/v1/products/images/check-duplicates`. See [COPIED_PHOTOS.md](COPIED_PHOTOS.md).
+
 ### `DELETE /api/v1/products/:id`
 
 Deletes the product, then its photos from Cloudinary / the disk, except photos another

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import AccountPanel from '../../components/account/AccountPanel.tsx';
+import CopiedPhotos from '../../components/moderation/CopiedPhotos.tsx';
+import HashMaintenance from '../../components/moderation/HashMaintenance.tsx';
 import ListingReview from '../../components/moderation/ListingReview.tsx';
 import ModerationAuditLog from '../../components/moderation/ModerationAuditLog.tsx';
 import ModerationOverview from '../../components/moderation/ModerationOverview.tsx';
@@ -9,13 +11,15 @@ import RuleManager from '../../components/moderation/RuleManager.tsx';
 // /admin/listing-moderation (docs/LISTING_MODERATION.md): sellers' new and edited listings are checked for spam, abuse,
 // banned and restricted items before they go live. Here admins review what was held, tune the rules and see how it goes.
 
-type Tab = 'overview' | 'queue' | 'rules' | 'audit';
+type Tab = 'overview' | 'queue' | 'photos' | 'index' | 'rules' | 'audit';
 
 const TABS: ReadonlyArray<readonly [Tab, string]> = [
   ['queue', 'Review queue'],
+  ['photos', 'Copied photos'],
   ['overview', 'Overview'],
   ['rules', 'Rules'],
   ['audit', 'Audit log'],
+  ['index', 'Photo index'],
 ];
 
 export default function AdminListingModerationPage() {
@@ -60,6 +64,8 @@ export default function AdminListingModerationPage() {
           <>
             {tab === 'overview' && <ModerationOverview key={version} />}
             {tab === 'queue' && <ModerationQueue onOpen={openListing('queue')} version={version} />}
+            {tab === 'photos' && <CopiedPhotos version={version} onChanged={changed} onOpenListing={openListing('photos')} />}
+            {tab === 'index' && <HashMaintenance />}
             {tab === 'rules' && <RuleManager />}
             {tab === 'audit' && <ModerationAuditLog key={version} onOpen={openListing('audit')} />}
           </>

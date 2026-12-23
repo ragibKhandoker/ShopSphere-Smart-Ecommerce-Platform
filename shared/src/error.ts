@@ -188,7 +188,11 @@ type ModerationCode =
   | 'MODERATION_RULE_EXISTS' // 409: another rule has this ruleId
   | 'MODERATION_LISTING_NOT_FOUND' // 404: no product, or no moderation record for it
   | 'MODERATION_STATE_CHANGED' // 409: the listing was checked or decided meanwhile; reload it
-  | 'MODERATION_INVALID_PATTERN'; // 400: a pattern that isn't a safe regular expression
+  | 'MODERATION_INVALID_PATTERN' // 400: a pattern that isn't a safe regular expression
+  | 'PHOTO_MATCH_NOT_FOUND' // 404: no such copied-photo match
+  | 'PHOTO_UNREADABLE' // 422: the photo couldn't be downloaded or isn't a valid JPG / PNG / WEBP image
+  | 'IMAGE_HASHING_DISABLED' // 503: IMAGE_HASHING_ENABLED=false
+  | 'HASH_REPROCESS_RUNNING'; // 409: a reprocessing run is already going on
 
 /** Database maintenance (docs/DATABASE_MAINTENANCE.md). */
 type MaintenanceCode =

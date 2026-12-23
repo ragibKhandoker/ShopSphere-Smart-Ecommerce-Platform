@@ -130,6 +130,9 @@ const imageUpload = (maxFiles?: number, allowed = 'admin', named?: readonly stri
 /** Product photos: up to MAX_PRODUCT_IMAGES. */
 export const productImageUpload = imageUpload();
 
+/** Checking one photo for copies (docs/COPIED_PHOTOS.md): admins may upload it; sellers send a photo link (JSON). */
+export const photoCheckUpload = imageUpload(1);
+
 /** A category's picture: one file. */
 export const categoryImageUpload = imageUpload(1);
 

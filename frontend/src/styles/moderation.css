@@ -1317,3 +1317,364 @@ ul.mod-text {
     transition: none;
   }
 }
+
+/* ---- Copied-photo detection (docs/COPIED_PHOTOS.md) ---- */
+
+.photo-status.is-open {
+  background: var(--mod-info-soft);
+  color: var(--mod-info-ink);
+}
+
+.photo-status.is-authorized,
+.photo-status.is-false_positive {
+  background: var(--mod-approved-soft);
+  color: var(--mod-approved-ink);
+}
+
+.photo-status.is-flagged {
+  background: var(--mod-flagged-soft);
+  color: var(--mod-flagged-ink);
+}
+
+.photo-status.is-confirmed {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+}
+
+.photo-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.photo-level::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mod-flagged);
+}
+
+.photo-level.is-exact::before {
+  background: var(--mod-rejected);
+}
+
+.photo-level.is-high::before {
+  background: var(--mod-review);
+}
+
+.photo-selects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.photo-selects select {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.photo-list,
+.photo-index {
+  display: grid;
+  gap: 14px;
+}
+
+.photo-thumb {
+  display: block;
+  flex: none;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  object-fit: contain;
+}
+
+.photo-thumb--none {
+  display: grid;
+  place-items: center;
+  color: var(--light);
+}
+
+.photo-pair {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.photo-table .mod-listing__title {
+  display: block;
+  max-width: 220px;
+}
+
+.photo-compare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.photo-side {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.photo-side figcaption {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.photo-side__img {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.photo-side__img a,
+.photo-side__img .photo-thumb {
+  width: 100%;
+  height: 100%;
+}
+
+.photo-side__img .photo-thumb {
+  border: 0;
+}
+
+.photo-compare__score {
+  display: grid;
+  justify-items: center;
+  align-self: center;
+  gap: 4px;
+  min-width: 96px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  text-align: center;
+}
+
+.photo-compare__score strong {
+  color: var(--ink);
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+
+.photo-compare__score span {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.photo-help {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.photo-others {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photo-others li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.photo-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.photo-stat {
+  display: grid;
+  gap: 2px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.photo-stat.is-good {
+  border-left-color: var(--mod-approved);
+}
+
+.photo-stat.is-warn {
+  border-left-color: var(--mod-flagged);
+}
+
+.photo-stat.is-bad {
+  border-left-color: var(--mod-rejected);
+}
+
+.photo-stat span,
+.photo-stat small {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.photo-stat strong {
+  color: var(--ink);
+  font-size: 1.4rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.photo-progress__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.photo-progress__head .mod-muted {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.85rem;
+}
+
+.photo-progress {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.photo-progress span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--mod-approved);
+  transition: width 0.4s ease;
+}
+
+.photo-scopes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.photo-scope {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+
+.photo-scope .btn {
+  justify-content: center;
+}
+
+.photo-url {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Seller product form: "Check photo" */
+
+.photo-check {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.photo-check__result {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+}
+
+.photo-check__result svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.photo-check__result p {
+  margin: 0;
+}
+
+.photo-check__result ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.photo-check__result.is-ok {
+  background: var(--mod-approved-soft);
+  color: var(--mod-approved-ink);
+}
+
+.photo-check__result.is-own {
+  background: var(--mod-info-soft);
+  color: var(--mod-info-ink);
+}
+
+.photo-check__result.is-review {
+  background: var(--mod-flagged-soft);
+  color: var(--mod-flagged-ink);
+}
+
+.photo-check__result.is-error {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+}
+
+.photo-check__result a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.photo-check__hint {
+  margin-top: 4px !important;
+  opacity: 0.9;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 760px) {
+  .photo-compare {
+    grid-template-columns: 1fr;
+  }
+
+  .photo-compare__score {
+    grid-auto-flow: column;
+    align-items: center;
+    justify-self: stretch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-progress span {
+    transition: none;
+  }
+}

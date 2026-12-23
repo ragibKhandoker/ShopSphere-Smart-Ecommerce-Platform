@@ -636,4 +636,37 @@ export const DEFAULT_RULES: RuleDefinition[] = [
     sellerMessage: 'A product photo needs an administrator’s check. Use clear photos of the product itself.',
     version: 1,
   },
+
+  // ---------- Copied photos (docs/COPIED_PHOTOS.md) ----------
+  {
+    ruleId: 'IMG-COPIED',
+    name: 'Photo matches another listing',
+    category: 'duplicate',
+    description:
+      'A photo is the same file as, or looks like, a photo of another seller’s listing or a ShopSphere product (SHA-256, pHash, dHash and crop hashes). Exact and very similar photos go to review; possible matches are flagged. Never an accusation: the photo may be the manufacturer’s, which an admin can authorize or whitelist.',
+    severity: 'medium',
+    detectionType: 'builtin',
+    analyzer: 'copied_photo',
+    fields: ['images'],
+    threshold: 0.9,
+    action: 'review',
+    policyReference: 'Listing quality policy §3.2 Original product photos',
+    sellerMessage: 'We found an image that appears similar to an existing product image. Your listing has been sent for review.',
+    version: 1,
+  },
+  {
+    ruleId: 'IMG-OWN-DUP',
+    name: 'Photo reused from the seller’s own listing',
+    category: 'duplicate',
+    description: 'A photo is the same as, or nearly the same as, a photo of another listing of the same seller. Possible matches only warn.',
+    severity: 'low',
+    detectionType: 'builtin',
+    analyzer: 'own_photo_duplicate',
+    fields: ['images'],
+    threshold: 0.9,
+    action: 'flag',
+    policyReference: 'Listing quality policy §3.1 Duplicate listings',
+    sellerMessage: 'An identical image already exists in your product listings. Replace or remove the duplicate photo, then save to have the listing checked again.',
+    version: 1,
+  },
 ];

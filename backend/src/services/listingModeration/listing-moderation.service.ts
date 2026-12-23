@@ -21,7 +21,8 @@ import Product, { MODERATED_FIELDS } from '../../models/Product.js';
 import { listingNotice, type ListingNoticeKind } from '../../views/notifications/index.ts';
 import { tell } from '../noticeDelivery.ts';
 import { buildContext, descriptionHash, imageHash, textHash } from './context.ts';
-import { STATUS_MESSAGES, decide, runRules, sellerReasons, type EngineConfig, type ListingInput, type RuleConfig } from './engine.ts';
+import { imageHashingConfig } from '../../config/imageHashing.ts';
+import { PHOTO_ANALYZERS, STATUS_MESSAGES, decide, isAsyncRule, runRules, sellerReasons, type EngineConfig, type ListingInput, type RuleConfig } from './engine.ts';
 import { moderationProvider } from './provider.ts';
 import { loadRules } from './rules.ts';
 
@@ -100,8 +101,10 @@ export interface PendingModeration {
   /** What the job sends to the provider. */
   jobText: boolean;
   jobImages: boolean;
-  /** Earlier provider answers that still hold (same text / same photos). */
-  aiChecked: { text: boolean; images: boolean };
+  /** Copied-photo detection compares the photos in the background. */
+  jobPhotos: boolean;
+  /** Earlier provider answers (and photo comparisons) that still hold (same text / same photos). */
+  aiChecked: { text: boolean; images: boolean; photos: boolean };
   firstCheck: boolean;
   wasApproved: boolean;
   resubmitted: boolean;
@@ -134,7 +137,7 @@ export const moderateBeforeSave = async (product: Doc, { actorRole, actorId }: {
           hits: ModerationHit[];
           textHash: string;
           imageHash: string;
-          aiChecked?: { text?: boolean; images?: boolean };
+          aiChecked?: { text?: boolean; images?: boolean; photos?: boolean };
         } | null>),
   ]);
 
@@ -144,15 +147,24 @@ export const moderateBeforeSave = async (product: Doc, { actorRole, actorId }: {
   // The provider's earlier answers still hold for what didn't change: never ask twice for the same text or photos.
   const reuseText = Boolean(previous?.aiChecked?.text && previous.textHash === hashes.textHash);
   const reuseImages = Boolean(previous?.aiChecked?.images && previous.imageHash === hashes.imageHash);
-  const reused = (previous?.hits ?? []).filter((h) => (h.source === 'ai_text' && reuseText) || (h.source === 'ai_image' && reuseImages));
+  // Copied-photo matches (docs/COPIED_PHOTOS.md) still hold for the same photos.
+  const reusePhotos = Boolean(previous?.aiChecked?.photos && previous.imageHash === hashes.imageHash);
+  const reused = (previous?.hits ?? []).filter(
+    (h) => (h.source === 'ai_text' && reuseText) || (h.source === 'ai_image' && reuseImages) || (h.source === 'image_hash' && reusePhotos),
+  );
 
-  const hits = [...runRules(input, rules, ctx, (r) => r.analyzer !== 'ai_text' && r.analyzer !== 'ai_image'), ...reused];
+  const hits = [...runRules(input, rules, ctx, (r) => !isAsyncRule(r)), ...reused];
   const decision = decide(hits, engineConfig());
 
   const wantsText = Boolean(provider) && aiRule(rules, 'ai_text') && !reuseText;
   const wantsImages = Boolean(provider) && config.imageCheckEnabled && aiRule(rules, 'ai_image') && input.images.length > 0 && !reuseImages;
+  const wantsPhotos = imageHashingConfig().enabled && rules.some((r) => r.enabled && !r.archived && r.analyzer && PHOTO_ANALYZERS.has(r.analyzer)) && input.images.length > 0 && !reusePhotos;
   // The provider only matters while the listing could still be published; a rejected or reviewed one waits for a person.
-  const job = (wantsText || wantsImages) && (decision.status === 'approved' || decision.status === 'flagged');
+  // Photos are compared either way, so admins see copied photos of every listing.
+  const couldPublish = decision.status === 'approved' || decision.status === 'flagged';
+  const jobText = couldPublish && wantsText;
+  const jobImages = couldPublish && wantsImages;
+  const job = jobText || jobImages || wantsPhotos;
   const status: ModerationStatus = job && decision.status === 'approved' ? 'checking' : decision.status;
 
   const rev = newRevision();
@@ -169,11 +181,12 @@ export const moderateBeforeSave = async (product: Doc, { actorRole, actorId }: {
     rev,
     ...hashes,
     provider: provider?.name ?? 'rules',
-    providerState: job ? 'pending' : provider ? (reused.length ? 'ok' : 'skipped') : 'not_used',
+    providerState: jobText || jobImages ? 'pending' : provider ? (reused.length ? 'ok' : 'skipped') : 'not_used',
     job,
-    jobText: job && wantsText,
-    jobImages: job && wantsImages,
-    aiChecked: { text: reuseText, images: reuseImages },
+    jobText,
+    jobImages,
+    jobPhotos: wantsPhotos,
+    aiChecked: { text: reuseText, images: reuseImages, photos: reusePhotos },
     firstCheck: isNew,
     // A product from before moderation (no status) was on sale: it counts as approved.
     wasApproved: !isNew && (previousStatus === 'approved' || previousStatus === null),
@@ -224,6 +237,7 @@ export const writeAudit = (entry: {
   categories?: ModerationCategory[];
   processingMs?: number | null;
   rule?: Id | null;
+  photoMatch?: Id | null;
 }) =>
   ModerationAuditLog.create({ at: new Date(), ...entry } as Record<string, unknown>).catch((err: Error) => {
     console.error('[moderation] audit entry not saved:', err.message);
@@ -268,7 +282,7 @@ export const recordModeration = async (p: PendingModeration) => {
         processingMs: p.processingMs,
         submittedAt: now,
         checkedAt: isFinal(p.status) ? now : null,
-        job: { due: p.job, text: p.jobText, images: p.jobImages, attempts: 0, retryAt: p.job ? now : null, lockedUntil: null, lockToken: null, lastError: null },
+        job: { due: p.job, text: p.jobText, images: p.jobImages, photos: p.jobPhotos, attempts: 0, retryAt: p.job ? now : null, lockedUntil: null, lockToken: null, lastError: null },
       },
     },
     { upsert: true },

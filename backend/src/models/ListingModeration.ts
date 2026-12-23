@@ -19,7 +19,7 @@ const hitSchema = new mongoose.Schema(
     field: { type: String, enum: [...MODERATION_FIELDS, null], default: null },
     // What matched, at most 120 characters. Never shown to sellers.
     evidence: { type: String, default: '' },
-    source: { type: String, enum: ['rules', 'ai_text', 'ai_image'], default: 'rules' },
+    source: { type: String, enum: ['rules', 'ai_text', 'ai_image', 'image_hash'], default: 'rules' },
     contextNote: { type: String, default: null },
   },
   { _id: false },
@@ -68,6 +68,8 @@ const listingModerationSchema = new mongoose.Schema(
     aiChecked: {
       text: { type: Boolean, default: false },
       images: { type: Boolean, default: false },
+      // Copied-photo detection compared these photos (docs/COPIED_PHOTOS.md).
+      photos: { type: Boolean, default: false },
     },
     // The listing was live (approved) before this edit: kept live if the provider fails and the rules found nothing.
     wasApproved: { type: Boolean, default: false },
@@ -82,6 +84,7 @@ const listingModerationSchema = new mongoose.Schema(
       // What the provider still has to read: the text, the photos, or both.
       text: { type: Boolean, default: false },
       images: { type: Boolean, default: false },
+      photos: { type: Boolean, default: false },
       attempts: { type: Number, default: 0 },
       retryAt: { type: Date, default: null },
       lockedUntil: { type: Date, default: null },

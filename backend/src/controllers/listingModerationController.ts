@@ -18,7 +18,7 @@ import mongoose from 'mongoose';
 import { validated } from '../middleware/validateMiddleware.ts';
 import ModerationRule from '../models/ModerationRule.ts';
 import { audit } from '../services/auditLog.ts';
-import { emptyContext, evaluateListing, sellerReasons } from '../services/listingModeration/engine.ts';
+import { emptyContext, evaluateListing, isAsyncRule, sellerReasons } from '../services/listingModeration/engine.ts';
 import { engineConfig, listingInputOf, writeAudit } from '../services/listingModeration/listing-moderation.service.ts';
 import { DECISION_MESSAGES, decideListing, listingDetail, moderationAnalytics, moderationAuditLogs, moderationQueue, ruleJson, ruleStats, sellerListingDetail, sellerListings, type AdminDecision } from '../services/listingModeration/reviews.ts';
 import { clearRuleCache, loadRules } from '../services/listingModeration/rules.ts';
@@ -167,7 +167,7 @@ export const previewRules = async (req: Request, res: Reply<ModerationPreviewRes
   const tree = await loadCategoryTree();
   const node = b.category ? tree.bySlug.get(b.category) : undefined;
   const ctx = { ...emptyContext(), categoryPath: node ? [...node.ancestors.map((a) => a.slug), node.slug] : b.category ? [b.category] : [] };
-  const decision = evaluateListing(input, rules.filter((r) => r.analyzer !== 'ai_text' && r.analyzer !== 'ai_image'), ctx, engineConfig());
+  const decision = evaluateListing(input, rules.filter((r) => !isAsyncRule(r)), ctx, engineConfig());
   res.json({ success: true, decision, reasons: sellerReasons(decision.hits, rules) });
 };
 

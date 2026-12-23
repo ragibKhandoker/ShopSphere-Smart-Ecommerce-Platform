@@ -110,10 +110,32 @@ export interface EngineContext {
   copiedCount: number;
   /** The median price of the category's listed products; null with fewer than 10. */
   categoryMedian: number | null;
+  /** Copied-photo detection: matches of the listing's photos; undefined = not checked (yet). */
+  photoMatches?: PhotoMatchFinding[];
   /** Provider results: undefined = not asked (yet); null = asked and failed. */
   aiText?: ProviderScore[] | null;
   aiImages?: ProviderScore[] | null;
 }
+
+/** One photo of the listing that matched an existing photo (services/imageHashing/copied-photo-detection.service.ts). */
+export interface PhotoMatchFinding {
+  /** 1-based position of the photo in the listing. */
+  photo: number;
+  level: 'exact' | 'high' | 'potential';
+  relation: 'own' | 'other_seller' | 'store';
+  method: 'sha256' | 'phash' | 'dhash' | 'crop';
+  /** 0-100. */
+  score: number;
+  /** pHash distance (crop distance for crop matches; 0 for the same file). */
+  distance: number | null;
+  matchedProductId: string;
+  matchId: string;
+}
+
+/** Analyzers whose answers come from the background worker, not from the listing's text. */
+export const ASYNC_ANALYZERS = new Set<ModerationAnalyzer>(['ai_text', 'ai_image', 'copied_photo', 'own_photo_duplicate']);
+export const PHOTO_ANALYZERS = new Set<ModerationAnalyzer>(['copied_photo', 'own_photo_duplicate']);
+export const isAsyncRule = (r: { analyzer?: ModerationAnalyzer | null }) => Boolean(r.analyzer && ASYNC_ANALYZERS.has(r.analyzer));
 
 export const emptyContext = (): EngineContext => ({ categoryPath: [], sellerListings: [], copiedCount: 0, categoryMedian: null });
 
@@ -439,6 +461,8 @@ const analyzers: Record<ModerationAnalyzer, (l: ListingInput, rule: RuleConfig, 
 
   ai_text: (_l, rule, ctx) => providerFindings(ctx.aiText, rule, 'description'),
   ai_image: (_l, rule, ctx) => providerFindings(ctx.aiImages, rule, 'images'),
+  copied_photo: (_l, _rule, ctx) => photoFindings(ctx.photoMatches, false),
+  own_photo_duplicate: (_l, _rule, ctx) => photoFindings(ctx.photoMatches, true),
 };
 
 /** Analyzers whose threshold is a parameter of their own (similarity, price share), not a minimum confidence. */
@@ -480,6 +504,36 @@ const providerFindings = (scores: ProviderScore[] | null | undefined, rule: Rule
       };
     });
 };
+
+// ---------- Copied photos ----------
+
+/**
+ * Confidence from how the match was found: the same file 1; very similar at least 0.9; a possible match at most 0.85,
+ * so it stays below the rules' default threshold (0.9) and is softened one step (review → flag, flag → warn only).
+ */
+const photoConfidence = (m: PhotoMatchFinding) =>
+  m.level === 'exact' ? 1 : m.level === 'high' ? Math.min(0.99, Math.max(0.9, m.score / 100)) : Math.min(0.85, m.score / 100);
+
+const photoFindings = (matches: PhotoMatchFinding[] | undefined, own: boolean): Finding[] =>
+  (matches ?? [])
+    .filter((m) => (m.relation === 'own') === own)
+    .map((m) => {
+      const whose = m.relation === 'own' ? 'another of this seller’s listings' : m.relation === 'store' ? 'a ShopSphere product' : 'another seller’s listing';
+      const how =
+        m.level === 'exact'
+          ? 'is the same file as'
+          : m.method === 'crop'
+            ? 'looks like a cropped version of (or the uncropped original of)'
+            : m.level === 'high'
+              ? 'looks very similar to'
+              : 'may be similar to';
+      return {
+        field: 'images' as const,
+        confidence: photoConfidence(m),
+        reason: `Photo ${m.photo} ${how} a photo of ${whose}.`,
+        evidence: `photo ${m.photo} ↔ product ${m.matchedProductId} · ${m.method}${m.distance === null ? '' : ` distance ${m.distance}`} · score ${m.score}`,
+      };
+    });
 
 // ---------- Rules → hits ----------
 
@@ -534,7 +588,7 @@ export const runRule = (l: ListingInput, rule: RuleConfig, ctx: EngineContext): 
     appliedAction: applied,
     field: best.field,
     evidence: short(best.evidence, 160),
-    source: rule.analyzer === 'ai_text' ? 'ai_text' : rule.analyzer === 'ai_image' ? 'ai_image' : 'rules',
+    source: rule.analyzer === 'ai_text' ? 'ai_text' : rule.analyzer === 'ai_image' ? 'ai_image' : rule.analyzer && PHOTO_ANALYZERS.has(rule.analyzer) ? 'image_hash' : 'rules',
     contextNote: notes.length ? notes.join('; ') : null,
   };
 };

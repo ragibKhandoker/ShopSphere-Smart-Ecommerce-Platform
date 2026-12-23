@@ -229,7 +229,7 @@ export default function ListingReview({ productId, onBack, onChanged }: { produc
                     <span className={`mod-chip is-${h.category}`}>{CATEGORY_LABELS[h.category]}</span>
                     {h.source !== 'rules' && (
                       <span className="mod-chip">
-                        <Bot size={12} aria-hidden="true" /> {h.source === 'ai_image' ? 'AI · photo' : 'AI · text'}
+                        <Bot size={12} aria-hidden="true" /> {h.source === 'image_hash' ? 'Photo hash' : h.source === 'ai_image' ? 'AI · photo' : 'AI · text'}
                       </span>
                     )}
                   </div>

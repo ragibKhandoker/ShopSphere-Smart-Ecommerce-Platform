@@ -7,6 +7,7 @@ import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.
 import BrandSelect, { NO_BRAND, type ChosenBrand } from '../../components/brand/BrandSelect.tsx';
 import CategorySelect from '../../components/category/CategorySelect.tsx';
 import Field from '../../components/common/ProductField.tsx';
+import PhotoDuplicateCheck from '../../components/seller/PhotoDuplicateCheck.tsx';
 import ModerationStatusPanel from '../../components/seller/ModerationStatusPanel.tsx';
 import SellerStatusBanner from '../../components/seller/SellerStatusBanner.tsx';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -307,6 +308,7 @@ export default function SellerProductForm() {
               <Field label="Image link" error={errors.image} hint="A direct https:// link to a clear, square product photo.">
                 <input type="url" value={form.image} onChange={update('image')} placeholder="https://…/product.jpg" maxLength={500} disabled={busy} />
               </Field>
+              <PhotoDuplicateCheck imageUrl={form.image} productId={id} disabled={busy} />
             </section>
 
             <section className="product-form__section">

@@ -22,7 +22,7 @@ import User from '../../models/User.js';
 import type { BeforeJson } from '../../utils/apiResponse.ts';
 import { clearRecommendationCache } from '../recommendations.ts';
 import { buildContext } from './context.ts';
-import { decide, runRules, sellerReasons } from './engine.ts';
+import { decide, isAsyncRule, runRules, sellerReasons } from './engine.ts';
 import { HELD, engineConfig, listingInputOf, newRevision, notifySeller, sellerSummary, writeAudit } from './listing-moderation.service.ts';
 import { loadRules } from './rules.ts';
 
@@ -138,8 +138,9 @@ const historyOf = async (filter: Record<string, unknown>, forSeller: boolean, li
   })[];
   const actors = forSeller ? new Map() : await sellersById(logs.map((l) => l.actor));
   return logs
-    // Sellers don't see internal steps: escalations and provider failures.
-    .filter((l) => !forSeller || !['escalate', 'provider_failed'].includes(l.action))
+    // Sellers don't see internal steps: escalations, provider failures and photo-match reviews (which concern
+    // another seller's listing too).
+    .filter((l) => !forSeller || !(['escalate', 'provider_failed'].includes(l.action) || l.action.startsWith('photo_')))
     .map((l) => ({
       id: String(l._id),
       action: l.action,
@@ -191,7 +192,7 @@ export const listingDetail = async (productId: string): Promise<BeforeJson<Moder
     const rules = await loadRules();
     const input = listingInputOf(product as unknown as Parameters<typeof listingInputOf>[0]);
     const ctx = await buildContext(input, { productId: product._id, sellerId: product.seller ?? null, categoryId: product.categoryId });
-    const hits = runRules(input, rules, ctx, (r) => r.analyzer !== 'ai_text' && r.analyzer !== 'ai_image');
+    const hits = runRules(input, rules, ctx, (r) => !isAsyncRule(r));
     const decision = decide(hits, engineConfig());
     record = {
       _id: product._id,

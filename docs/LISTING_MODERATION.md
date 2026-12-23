@@ -143,6 +143,11 @@ never softened below *flag*: a person always sees them.
 | `MISL-CLAIMS` | "Original 100%", "cures", "FDA approved" and other unverifiable claims | flag |
 | `DUP-SELLER` | The seller's own listing that is 85 %+ alike (title, description, brand, SKU) in the same category | flag |
 | `DUP-COPIED` | A long description copied word for word from another seller | warn only |
+| `IMG-COPIED` | A photo that looks like another seller's (or the store's) product photo, by image hashes | review |
+| `IMG-OWN-DUP` | A photo identical to one of the seller's own other listings | flag |
+
+The two photo rules are explained in [COPIED_PHOTOS.md](COPIED_PHOTOS.md): how photos are hashed, how
+similar counts as a match, and the **Copied photos** and **Photo index** tabs.
 
 ## The AI provider (optional)
 

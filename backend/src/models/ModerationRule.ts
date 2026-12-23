@@ -24,6 +24,8 @@ export const MODERATION_ANALYZERS = [
   'inflated_discount',
   'ai_text',
   'ai_image',
+  'copied_photo',
+  'own_photo_duplicate',
 ] as const;
 export const MODERATION_FIELDS = ['title', 'brand', 'category', 'description', 'highlights', 'tags', 'sku', 'price', 'images'] as const;
 

@@ -17,6 +17,12 @@ export const MODERATION_AUDIT_ACTIONS = [
   'rule_updated',
   'rule_deleted',
   'rule_archived',
+  // Copied-photo detection (docs/COPIED_PHOTOS.md): an admin's decision about a photo match.
+  'photo_authorized',
+  'photo_false_positive',
+  'photo_flagged',
+  'photo_confirmed',
+  'photo_whitelisted',
 ] as const;
 
 const moderationAuditLogSchema = new mongoose.Schema(
@@ -38,6 +44,8 @@ const moderationAuditLogSchema = new mongoose.Schema(
     processingMs: { type: Number, default: null },
     // The rule a rule_* entry is about.
     rule: { type: mongoose.Schema.Types.ObjectId, ref: 'ModerationRule', default: null },
+    // The photo match a photo_* entry is about.
+    photoMatch: { type: mongoose.Schema.Types.ObjectId, ref: 'CopiedImageMatch', default: null },
     at: { type: Date, default: Date.now },
   },
   { versionKey: false },

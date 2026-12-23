@@ -14,6 +14,17 @@ import {
   requestChanges,
   updateRule,
 } from '../controllers/listingModerationController.ts';
+import {
+  approveCopiedPhoto,
+  falsePositiveCopiedPhoto,
+  flagCopiedPhoto,
+  getCopiedPhoto,
+  getHashStats,
+  listCopiedPhotos,
+  rejectCopiedPhoto,
+  reprocessHashes,
+  whitelistCopiedPhoto,
+} from '../controllers/copiedPhotoController.ts';
 import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
 import { moderationWriteLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
@@ -31,6 +42,13 @@ import {
   ruleIdRequest,
   updateRuleRequest,
 } from '../validators/listingModerationValidator.ts';
+import {
+  matchDecisionRequest,
+  matchRejectRequest,
+  matchRequest,
+  matchesRequest,
+  reprocessRequest,
+} from '../validators/copiedPhotoValidator.ts';
 
 // Listing moderation, admins only (docs/LISTING_MODERATION.md). Sellers have their own read-only routes
 // (sellerModerationRoutes.ts) and never reach these.
@@ -50,6 +68,17 @@ router.post('/listings/:productId/approve', moderationWriteLimiter, validateRequ
 router.post('/listings/:productId/reject', moderationWriteLimiter, validateRequest(decisionRequest), rejectListing);
 router.post('/listings/:productId/request-changes', moderationWriteLimiter, validateRequest(decisionRequest), requestChanges);
 router.post('/listings/:productId/escalate', moderationWriteLimiter, validateRequest(escalateRequest), escalateListing);
+
+// Copied-photo detection (docs/COPIED_PHOTOS.md).
+router.get('/copied-images', validateRequest(matchesRequest), listCopiedPhotos);
+router.get('/copied-images/:id', validateRequest(matchRequest), getCopiedPhoto);
+router.post('/copied-images/:id/approve', moderationWriteLimiter, validateRequest(matchDecisionRequest), approveCopiedPhoto);
+router.post('/copied-images/:id/reject', moderationWriteLimiter, validateRequest(matchRejectRequest), rejectCopiedPhoto);
+router.post('/copied-images/:id/false-positive', moderationWriteLimiter, validateRequest(matchDecisionRequest), falsePositiveCopiedPhoto);
+router.post('/copied-images/:id/flag', moderationWriteLimiter, validateRequest(matchDecisionRequest), flagCopiedPhoto);
+router.post('/copied-images/:id/whitelist', moderationWriteLimiter, validateRequest(matchDecisionRequest), whitelistCopiedPhoto);
+router.get('/image-hash-stats', getHashStats);
+router.post('/reprocess-image-hashes', moderationWriteLimiter, validateRequest(reprocessRequest), reprocessHashes);
 
 router.get('/analytics', validateRequest(analyticsRequest), getAnalytics);
 router.get('/audit-logs', validateRequest(auditLogsRequest), getAuditLogs);

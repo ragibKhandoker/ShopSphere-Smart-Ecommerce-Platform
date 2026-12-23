@@ -29,6 +29,7 @@ import { tell } from '../services/noticeDelivery.ts';
 import { forgetInCarts } from '../services/cart.ts';
 import { productsChanged } from '../services/productEvents.ts';
 import { kickEmbeddingWorker } from '../services/semanticSearch/embeddingJobs.ts';
+import { forgetProductPhotos, indexProductPhotos } from '../services/imageHashing/copied-photo-detection.service.ts';
 import { moderateBeforeSave, recordModeration, sellerSummary, type PendingModeration } from '../services/listingModeration/listing-moderation.service.ts';
 import { announceRestock, canBeBought, forgetStockNotifications } from '../services/stockNotifications.ts';
 import { forgetProduct } from '../services/wishlist.ts';
@@ -184,6 +185,10 @@ const storeImages = async (res: Response, files: CheckedImage[]) => {
   }
 };
 
+/** The uploaded bytes of each newly stored photo, by its URL: photo hashes are made from the original, not the resized copy. */
+const originalsOf = (files: CheckedImage[], stored: { secure_url: string }[]) =>
+  new Map(stored.map((image, i) => [image.secure_url, files[i]?.buffer]).filter((e): e is [string, Buffer] => Boolean(e[1])));
+
 /** Tells the admin when photos had to be saved on the server's disk instead of Cloudinary. */
 const storageNote = (fallback: number) =>
   fallback
@@ -291,6 +296,8 @@ export const createProduct = async (req: Request, res: Reply<SaveProductResponse
 
   // Semantic search: its embedding is made in the background within seconds (docs/SEMANTIC_SEARCH.md).
   kickEmbeddingWorker();
+  // Copied-photo detection (docs/COPIED_PHOTOS.md): the photos are fingerprinted before moderation looks at them.
+  await indexProductPhotos(product, originalsOf(files, upload.images));
   audit(req, { action: 'product.created', category: 'business', description: `Product created: ${String(product.title)}`, resourceType: 'product', resourceId: product._id, metadata: { title: String(product.title), status: String(product.status), byRole: role } });
   const moderation = await afterModeration(pending);
   const json = saved(product, admin);
@@ -436,6 +443,8 @@ export const updateProduct = async (req: Request, res: Reply<SaveProductResponse
 
   // Its category, tags or price may have changed: Similar Products and companions are worked out again.
   clearRecommendationCache();
+  // Copied-photo detection (docs/COPIED_PHOTOS.md): new photos are fingerprinted, removed ones forgotten.
+  if (upload.images.length || removed.length || linkImage) await indexProductPhotos(product, originalsOf(files, upload.images));
   const moderation = await afterModeration(pending);
   const json = saved(product, admin);
   res.json({
@@ -457,7 +466,7 @@ export const deleteProduct = async (req: Request, res: Reply<ApiMessage>) => {
   await product.deleteOne();
   audit(req, { action: 'product.deleted', category: 'business', status: 'WARNING', severity: 'low', description: `Product deleted: ${String(product.title)}`, resourceType: 'product', resourceId: product._id, metadata: { title: String(product.title), byRole: authUser(req).role } });
   clearRecommendationCache();
-  await Promise.all([forgetProduct(product._id), forgetInCarts(product._id), forgetStockNotifications(product._id)]);
+  await Promise.all([forgetProduct(product._id), forgetInCarts(product._id), forgetStockNotifications(product._id), forgetProductPhotos(product._id)]);
   await reportToSeller(req, product, 'deleted');
   // Photos an order still shows are kept, so order history keeps its pictures.
   await cleanupUploadedImages(images, { productId: product._id });

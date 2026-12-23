@@ -558,3 +558,11 @@ export const moderationReadLimiter = limiter(
   300,
   'Too many requests. Please wait a few minutes and try again.',
 );
+
+// Copied-photo detection (docs/COPIED_PHOTOS.md): checking a photo downloads and decodes it, so it is limited more
+// tightly than other reads.
+export const photoCheckLimiter = limiter(
+  'IMAGE_HASH_CHECK_RATE_LIMIT',
+  60,
+  'Too many photo checks from this network. Please wait a few minutes and try again.',
+);
