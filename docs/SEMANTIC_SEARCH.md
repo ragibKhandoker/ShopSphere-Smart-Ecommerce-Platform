@@ -191,7 +191,7 @@ Public. 120 requests per IP per 15 minutes (`SEMANTIC_SEARCH_RATE_LIMIT`).
 | Query | |
 | --- | --- |
 | `q` | Required, 2–200 characters. Control characters and `<` `>` are removed |
-| `mode` | `hybrid` (default), `semantic` (meaning only: 503 when that can't be used), `keyword` |
+| `mode` | `hybrid` (default), `semantic` (meaning only; falls back to keywords when that can't be used, never 503), `keyword` |
 | `category` | Category slugs, `a,b` or repeated. Sub-categories are included |
 | `brand` | Brand names, any capitals |
 | `minPrice`, `maxPrice` | 0 to 100,000,000; min ≤ max |
@@ -235,15 +235,15 @@ GET /api/v1/products/semantic-search?q=comfortable%20shoes%20for%20walking%20und
 }
 ```
 
-Without semantic search available, the same request answers with keyword results:
-`"mode": "keyword", "semantic": { "used": false, "reason": "not_configured" }`. The reasons are `disabled`,
-`not_configured`, `not_atlas`, `index_missing`, `busy` (the per-minute budget is used up) and `embedding_failed`.
+Without semantic search available, or when OpenAI or the vector search fails, the same request answers with keyword
+results: `"fallbackUsed": true, "searchMode": "keyword", "fallbackReason": "<a line for the shopper>"` and
+`"semantic": { "used": false, "reason": "timeout" }`. Every answer also has `searchId` (for feedback) and `message`.
+The reasons, the timeouts, the circuit breaker and the feedback are in [SEARCH_ANALYTICS.md](SEARCH_ANALYTICS.md).
 
 Errors use the standard shape:
 
 ```json
 { "success": false, "code": "INVALID_QUERY", "message": "Type at least 2 characters to search", "errors": { "q": "Type at least 2 characters to search" } }
-{ "success": false, "code": "SEMANTIC_SEARCH_UNAVAILABLE", "message": "Smart search is getting ready. …", "reason": "index_missing" }
 { "success": false, "code": "RATE_LIMITED", "message": "Too many searches in a short time. …", "retryAfter": 540 }
 ```
 
@@ -319,7 +319,7 @@ On Render, `OPENAI_API_KEY` is listed in `render.yaml` (entered in the dashboard
 `backend/test/semanticSearch.test.ts` (in-memory MongoDB, with OpenAI replaced by a fake `fetch`) covers: batching,
 deduplication, response validation, 429 retries and errors; the product text; embeddings made on create, kept on
 stock/price changes, remade on a new name, unchanged texts not re-sent, failures retried and given up, the admin
-retry, and deleted products; the API's validation, keyword fallback with its reason, the 503 for `mode=semantic`,
+retry, and deleted products; the API's validation, keyword fallback with its reason (also for `mode=semantic`),
 filters, filters read from words, pages, empty results, suggestions, status and the rate limit; and the RRF ranking
 and the `$vectorSearch` pipeline.
 

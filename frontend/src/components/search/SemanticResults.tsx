@@ -1,4 +1,4 @@
-import type { SemanticSearchQuery, SemanticSearchResult, SemanticUnavailableReason } from '@shopsphere/shared';
+import type { SemanticSearchQuery, SemanticSearchResult } from '@shopsphere/shared';
 import { Info, PackageSearch, Sparkles, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
@@ -11,21 +11,14 @@ import { readPage } from '../../utils/productFilters.ts';
 import Pagination from '../common/Pagination.tsx';
 import ProductCard from '../product/ProductCard.tsx';
 import ProductGrid from '../product/ProductGrid.jsx';
+import SearchFeedback from './SearchFeedback.tsx';
 
 // Smart search results (/shop?q=...&mode=smart, docs/SEMANTIC_SEARCH.md): products by meaning and by words, best
 // first, with the shop's own product cards. The filters live in the URL like the shop's, so pages and links work.
+// When meaning can't be used the server answers with keyword results and says why (fallbackReason,
+// docs/SEARCH_ANALYTICS.md): the page shows that line and the results, never an error.
 
 const PAGE_SIZE = 12;
-
-/** Why the results are keyword results, in the shopper's words. */
-const KEYWORD_ONLY: Record<SemanticUnavailableReason, string> = {
-  disabled: 'Smart search is turned off, so these are keyword results.',
-  not_configured: 'Smart search isn’t set up yet, so these are keyword results.',
-  not_atlas: 'Smart search isn’t available on this shop, so these are keyword results.',
-  index_missing: 'Smart search is getting ready. For now these are keyword results.',
-  busy: 'Smart search is very busy, so these are keyword results. Try again in a minute.',
-  embedding_failed: 'Smart search couldn’t read your search just now, so these are keyword results.',
-};
 
 /** How well a result fits, for its card: shoppers get a word, the numbers are in the tooltip. */
 const matchLabel = ({ score }: SemanticSearchResult) => {
@@ -131,7 +124,8 @@ export default function SemanticResults({ q }: { q: string }) {
   })();
 
   const info = data?.search;
-  const keywordOnly = info && info.mode === 'keyword' && info.requestedMode !== 'keyword' ? info.semantic.reason : undefined;
+  // Keyword results instead of meaning (fallback), or because meaning found nothing (not a failure).
+  const notice = data?.fallbackUsed ? data.fallbackReason : info?.emptySemanticFallback && data?.total ? data.message : undefined;
   const fromWords = data?.hints ?? {};
   const wordChips = [
     fromWords.minPrice !== undefined && minPrice === undefined && `From ${formatPrice(fromWords.minPrice)}`,
@@ -192,9 +186,9 @@ export default function SemanticResults({ q }: { q: string }) {
         </label>
       </form>
 
-      {keywordOnly && (
-        <p className="smart-results__notice" role="status">
-          <Info size={16} aria-hidden="true" /> {KEYWORD_ONLY[keywordOnly]}
+      {notice && !loading && (
+        <p className={`smart-results__notice${data?.fallbackUsed ? ' is-fallback' : ''}`} role="status">
+          <Info size={16} aria-hidden="true" /> {notice}
         </p>
       )}
 
@@ -277,6 +271,7 @@ export default function SemanticResults({ q }: { q: string }) {
             ))}
           </div>
           <Pagination page={data.page} pages={data.pages} hrefFor={hrefFor} />
+          {data.searchId && <SearchFeedback searchId={data.searchId} />}
         </>
       ) : (
         <div className="empty-state cat-page__state">
@@ -309,6 +304,7 @@ export default function SemanticResults({ q }: { q: string }) {
           )}
         </div>
       )}
+      {!loading && !error && data && data.results.length === 0 && !pastEnd && data.searchId && <SearchFeedback searchId={data.searchId} />}
     </div>
   );
 }

@@ -289,17 +289,21 @@ describe('GET /api/v1/products/semantic-search', () => {
     }
   });
 
-  it('without a vector index: hybrid answers with keywords and says why; semantic answers 503', async () => {
+  it('without a vector index: hybrid and semantic both answer with keywords and say why (no 503)', async () => {
     const res = await search({ q: 'running shoes' });
     assert.equal(res.status, 200);
     assert.equal(res.body.search.mode, 'keyword');
     assert.deepEqual(res.body.search.semantic, { used: false, reason: 'not_atlas' });
+    assert.equal(res.body.fallbackUsed, true);
+    assert.equal(res.body.searchMode, 'keyword');
+    assert.equal(typeof res.body.fallbackReason, 'string');
     assert.equal(calls.length, 0, 'no query embedding is made when it can’t be searched');
 
     const strict = await search({ q: 'running shoes', mode: 'semantic' });
-    assert.equal(strict.status, 503);
-    assert.equal(strict.body.code, 'SEMANTIC_SEARCH_UNAVAILABLE');
-    assert.equal(strict.body.reason, 'not_atlas');
+    assert.equal(strict.status, 200);
+    assert.equal(strict.body.fallbackUsed, true);
+    assert.equal(strict.body.searchMode, 'keyword');
+    assert.ok(strict.body.results.length > 0, 'keyword results instead of an error');
   });
 
   it('never sends embeddings, and only products in the shop', async () => {

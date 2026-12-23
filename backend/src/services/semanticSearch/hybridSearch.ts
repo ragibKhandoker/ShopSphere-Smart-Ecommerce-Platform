@@ -37,9 +37,15 @@ import { EmbeddingError, type Embedding, type SemanticReadiness } from './types.
 //      nothing. Only the page asked for is read from the database, with today's prices (campaigns included).
 //
 // Products are never compared in this server's memory: without Atlas Vector Search, meaning isn't used, and the
-// answer says why (`search.semantic.reason`). mode=semantic then fails with 503 instead.
-
-const QUERY_TIME_MS = 8000;
+// answer says why (`search.semantic.reason`).
+//
+// Fallback (docs/SEARCH_ANALYTICS.md): whenever meaning was asked for (hybrid or semantic) but can't be used — not set
+// up, the index missing, the embedding service failing, slow, rate limited or held back by the circuit breaker, or
+// the vector search failing — the search answers with keywords instead and says why. It never fails because of
+// OpenAI. The meaning half has a deadline (SEARCH_SEMANTIC_DEADLINE_MS) on top of the embedding's own timeout
+// (SEARCH_EMBEDDING_TIMEOUT_MS) and the vector search's (SEARCH_VECTOR_TIMEOUT_MS). A search by meaning that worked
+// but found nothing isn't a failure: with mode=semantic, SEARCH_EMPTY_SEMANTIC_FALLBACK=keyword (the default) shows
+// keyword results then, marked emptySemanticFallback; =none shows none.
 const RESULT_CACHE_SIZE = 500;
 
 type Filter = Record<string, unknown>;
@@ -86,16 +92,20 @@ export interface SemanticSearchAnswer {
   filters: SemanticSearchFilters;
   hints: SemanticQueryHints;
   search: SemanticSearchInfo;
+  /** For the search analytics (never sent to the shopper). */
+  metrics: SearchMetrics;
 }
 
-/** mode=semantic, and meaning can't be used now: the controller answers 503 SEMANTIC_SEARCH_UNAVAILABLE. */
-export class SemanticUnavailableError extends Error {
-  readonly reason: SemanticUnavailableReason;
-  constructor(reason: SemanticUnavailableReason) {
-    super(`Semantic search is unavailable: ${reason}`);
-    this.name = 'SemanticUnavailableError';
-    this.reason = reason;
-  }
+/** Where the meaning half failed, for the analytics. */
+export type SemanticErrorStage = 'readiness' | 'embedding' | 'vector';
+
+/** How long each part took (ms; null: not run, or answered from the ranking cache). */
+export interface SearchMetrics {
+  embeddingMs: number | null;
+  vectorMs: number | null;
+  keywordMs: number | null;
+  embeddingCached: boolean;
+  errorStage: SemanticErrorStage | null;
 }
 
 // ---------- Readiness ----------
@@ -217,7 +227,7 @@ export const vectorPipeline = (embedding: Embedding, filters: ResolvedFilters, l
 };
 
 const byMeaning = async (embedding: Embedding, filters: ResolvedFilters, limit: number): Promise<RankedRow[]> =>
-  Product.aggregate<RankedRow>(vectorPipeline(embedding, filters, limit)).option({ maxTimeMS: QUERY_TIME_MS });
+  Product.aggregate<RankedRow>(vectorPipeline(embedding, filters, limit)).option({ maxTimeMS: semanticSearchConfig().vectorTimeoutMs });
 
 /** Atlas Search: the whole phrase in the name first, then words with a typo or two, in name, brand, tags, texts. */
 export const textSearchPipeline = (text: string, filters: ResolvedFilters, limit: number): PipelineStage[] => {
@@ -257,13 +267,13 @@ const byRegex = async (text: string, filters: ResolvedFilters, tree: CategoryTre
     { $project: { _id: 1, title: 1, reviews: 1, score: search.score } },
     { $sort: { score: -1, reviews: -1, _id: 1 } },
     { $limit: limit },
-  ] as PipelineStage[]).option({ maxTimeMS: QUERY_TIME_MS });
+  ] as PipelineStage[]).option({ maxTimeMS: semanticSearchConfig().keywordTimeoutMs });
 };
 
 const byWords = async (text: string, filters: ResolvedFilters, tree: CategoryTree, limit: number): Promise<{ rows: RankedRow[]; engine: KeywordEngine }> => {
   if ((await keywordEngine()) === 'atlas_search') {
     try {
-      const rows = await Product.aggregate<RankedRow>(textSearchPipeline(text, filters, limit)).option({ maxTimeMS: QUERY_TIME_MS });
+      const rows = await Product.aggregate<RankedRow>(textSearchPipeline(text, filters, limit)).option({ maxTimeMS: semanticSearchConfig().keywordTimeoutMs });
       return { rows, engine: 'atlas_search' };
     } catch (err) {
       // The index was deleted or broke: the shop's own search, and look at the indexes again.
@@ -340,10 +350,144 @@ export const clearSemanticSearchCache = () => rankings.clear();
 
 // ---------- Search ----------
 
-const reasonOf = (err: unknown): SemanticUnavailableReason => (err instanceof EmbeddingError && err.code === 'RATE_LIMITED' ? 'busy' : 'embedding_failed');
+/** The meaning half took longer than SEARCH_SEMANTIC_DEADLINE_MS. */
+class DeadlineError extends Error {
+  constructor(ms: number) {
+    super(`The search by meaning took longer than ${ms} ms`);
+    this.name = 'DeadlineError';
+  }
+}
 
-/** The whole ranking of a search: meaning and/or words, combined. */
-const rank = async (text: string, mode: SemanticSearchMode, filters: ResolvedFilters, tree: CategoryTree, signal?: AbortSignal) => {
+/** The vector search failed (the stage is what tells the analytics apart). */
+class VectorSearchError extends Error {
+  readonly cause: unknown;
+  constructor(cause: unknown) {
+    super(`Vector search failed: ${(cause as Error)?.message ?? 'unknown error'}`);
+    this.name = 'VectorSearchError';
+    this.cause = cause;
+  }
+}
+
+/** The promise, or a DeadlineError after `ms` (the signal is aborted then, so whatever listens to it stops). */
+const withDeadline = <T>(work: (signal: AbortSignal) => Promise<T>, ms: number, outer?: AbortSignal): Promise<T> => {
+  const controller = new AbortController();
+  const onOuter = () => controller.abort();
+  outer?.addEventListener('abort', onOuter, { once: true });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new DeadlineError(ms));
+    }, ms);
+  });
+  const job = work(controller.signal);
+  job.catch(() => {}); // lost the race: its own error no longer matters
+  return Promise.race([job, deadline]).finally(() => {
+    clearTimeout(timer);
+    outer?.removeEventListener('abort', onOuter);
+  });
+};
+
+const MAX_TIME_EXPIRED = 50; // MongoDB's MaxTimeMSExpired
+
+/** Why meaning failed, as a fallback reason. Exported for the tests. */
+export const fallbackReasonOf = (err: unknown): SemanticUnavailableReason => {
+  if (err instanceof DeadlineError) return 'timeout';
+  if (err instanceof EmbeddingError) {
+    switch (err.code) {
+      case 'CIRCUIT_OPEN':
+        return 'circuit_open';
+      case 'TIMEOUT':
+      case 'CANCELLED':
+        return 'timeout';
+      case 'RATE_LIMITED':
+        return err.status === 429 ? 'rate_limited' : 'busy';
+      case 'NETWORK':
+        return 'provider_unavailable';
+      case 'API_ERROR':
+        return (err.status ?? 0) >= 500 ? 'provider_unavailable' : 'embedding_failed';
+      case 'NOT_CONFIGURED':
+        return 'not_configured';
+      default:
+        return 'embedding_failed';
+    }
+  }
+  const cause = err instanceof VectorSearchError ? err.cause : err;
+  const { code, message = '' } = (cause ?? {}) as { code?: number; message?: string };
+  if (code === MAX_TIME_EXPIRED) return 'timeout';
+  if (/index/i.test(message) && /(not found|doesn't exist|does not exist|not exist|missing|no such)/i.test(message)) return 'index_missing';
+  return 'vector_search_failed';
+};
+
+interface MeaningOutcome {
+  rows: RankedRow[];
+  used: boolean;
+  reason?: SemanticUnavailableReason;
+}
+
+/** The meaning half, under its deadline. Never throws: a failure is a reason to fall back. */
+const searchByMeaning = async (text: string, filters: ResolvedFilters, metrics: SearchMetrics, signal?: AbortSignal): Promise<MeaningOutcome> => {
+  const config = semanticSearchConfig();
+  const readiness = await semanticReadiness();
+  if (!readiness.ready) {
+    metrics.errorStage = 'readiness';
+    return { rows: [], used: false, reason: readiness.reason };
+  }
+  try {
+    const rows = await withDeadline(
+      async (deadlineSignal) => {
+        const t0 = Date.now();
+        let embedding: Embedding;
+        try {
+          const made = await queryEmbedding(text, { signal: deadlineSignal, timeoutMs: config.searchEmbeddingTimeoutMs, maxRetries: config.searchEmbeddingRetries });
+          embedding = made.embedding;
+          metrics.embeddingCached = made.cached;
+        } finally {
+          metrics.embeddingMs = Date.now() - t0;
+        }
+        const t1 = Date.now();
+        try {
+          return await byMeaning(embedding, filters, config.maxResults);
+        } catch (err) {
+          throw new VectorSearchError(err);
+        } finally {
+          metrics.vectorMs = Date.now() - t1;
+        }
+      },
+      config.semanticDeadlineMs,
+      signal,
+    );
+    return { rows, used: true };
+  } catch (err) {
+    const reason = fallbackReasonOf(err);
+    metrics.errorStage = err instanceof VectorSearchError || (err instanceof DeadlineError && metrics.vectorMs === null && metrics.embeddingMs !== null) ? 'vector' : 'embedding';
+    if (err instanceof VectorSearchError) {
+      console.error(`[semantic] vector search failed (${reason}), using keywords:`, (err.cause as Error)?.message);
+      if (reason === 'index_missing' || reason === 'vector_search_failed') forgetIndexStates();
+    } else if (err instanceof EmbeddingError) {
+      // Our own budget and an open circuit are expected under load: not worth a line per search.
+      if (err.code !== 'CIRCUIT_OPEN' && !(err.code === 'RATE_LIMITED' && err.status === null)) console.error(`[semantic] query embedding failed (${reason}), using keywords: ${err.code}: ${err.message}`);
+    } else if (err instanceof DeadlineError) {
+      console.warn(`[semantic] ${err.message}, using keywords`);
+    } else {
+      console.error('[semantic] search by meaning failed, using keywords:', (err as Error)?.message);
+    }
+    return { rows: [], used: false, reason };
+  }
+};
+
+/** The words half, timed. */
+const searchByWords = async (text: string, filters: ResolvedFilters, tree: CategoryTree, metrics: SearchMetrics) => {
+  const t0 = Date.now();
+  try {
+    return await byWords(text, filters, tree, semanticSearchConfig().maxResults);
+  } finally {
+    metrics.keywordMs = Date.now() - t0;
+  }
+};
+
+/** The whole ranking of a search: meaning and/or words, combined, with the keyword fallback. */
+const rank = async (text: string, mode: SemanticSearchMode, filters: ResolvedFilters, tree: CategoryTree, metrics: SearchMetrics, signal?: AbortSignal) => {
   const config = semanticSearchConfig();
   const info: CachedRanking['info'] = { requestedMode: mode, mode, semantic: { used: false }, keywordEngine: 'regex', ranking: 'rrf' };
   if (matchesNothing(filters)) {
@@ -352,64 +496,60 @@ const rank = async (text: string, mode: SemanticSearchMode, filters: ResolvedFil
     return { ranked: [] as Ranked[], info };
   }
 
-  let meaning: Promise<RankedRow[]> | null = null;
-  if (mode !== 'keyword') {
-    const readiness = await semanticReadiness();
-    if (!readiness.ready) {
-      if (mode === 'semantic') throw new SemanticUnavailableError(readiness.reason);
-      info.semantic = { used: false, reason: readiness.reason };
-    } else {
-      meaning = queryEmbedding(text, { signal }).then(({ embedding }) => byMeaning(embedding, filters, config.maxResults));
-    }
-  }
-  const words = mode === 'semantic' ? null : byWords(text, filters, tree, config.maxResults);
-
-  let semanticRows: RankedRow[] = [];
-  if (meaning) {
-    try {
-      semanticRows = await meaning;
-      info.semantic = { used: true };
-    } catch (err) {
-      if (err instanceof EmbeddingError || (err as Error)?.name === 'MongoServerError') {
-        const reason = err instanceof EmbeddingError ? reasonOf(err) : 'index_missing';
-        if (!(err instanceof EmbeddingError)) {
-          console.error('[semantic] vector search failed:', (err as Error).message);
-          forgetIndexStates();
-        } else if (err.code !== 'RATE_LIMITED') {
-          console.error(`[semantic] query embedding failed: ${err.code}: ${err.message}`);
-        }
-        if (mode === 'semantic') throw new SemanticUnavailableError(reason);
-        info.semantic = { used: false, reason };
-      } else {
-        throw err;
-      }
-    }
-  }
-  let keywordRows: RankedRow[] = [];
-  if (words) {
-    const found = await words;
-    keywordRows = found.rows;
+  if (mode === 'keyword') {
+    const found = await searchByWords(text, filters, tree, metrics);
     info.keywordEngine = found.engine;
-  } else {
-    info.keywordEngine = await keywordEngine();
+    return { ranked: fuseRankings([], found.rows, text), info };
   }
-  // What was really used: hybrid without meaning is a keyword search.
-  info.mode = mode === 'hybrid' && !info.semantic.used ? 'keyword' : mode;
-  return { ranked: fuseRankings(semanticRows, keywordRows, text), info };
+
+  if (mode === 'hybrid') {
+    // Both at once; the words half doesn't wait for meaning.
+    const [meaning, words] = await Promise.allSettled([searchByMeaning(text, filters, metrics, signal), searchByWords(text, filters, tree, metrics)]);
+    const m = meaning.status === 'fulfilled' ? meaning.value : { rows: [], used: false, reason: 'embedding_failed' as const };
+    if (words.status === 'rejected') {
+      // Keywords failed but meaning worked: meaning alone is better than nothing. Both failed: a real error.
+      if (!m.used) throw words.reason;
+      console.error('[semantic] keyword half failed, meaning only:', (words.reason as Error)?.message);
+      info.keywordEngine = await keywordEngine();
+    } else {
+      info.keywordEngine = words.value.engine;
+    }
+    info.semantic = m.used ? { used: true } : { used: false, reason: m.reason };
+    info.mode = m.used ? 'hybrid' : 'keyword';
+    return { ranked: fuseRankings(m.rows, words.status === 'fulfilled' ? words.value.rows : [], text), info };
+  }
+
+  // mode=semantic: meaning only; keywords when meaning can't be used, or (by policy) when it found nothing.
+  const m = await searchByMeaning(text, filters, metrics, signal);
+  if (m.used) {
+    info.semantic = { used: true };
+    if (m.rows.length || config.emptySemanticFallback === 'none') {
+      info.keywordEngine = await keywordEngine();
+      return { ranked: fuseRankings(m.rows, [], text), info };
+    }
+    info.emptySemanticFallback = true;
+  } else {
+    info.semantic = { used: false, reason: m.reason };
+  }
+  const found = await searchByWords(text, filters, tree, metrics);
+  info.keywordEngine = found.engine;
+  info.mode = 'keyword';
+  return { ranked: fuseRankings([], found.rows, text), info };
 };
 
-/** One page of a search, with scores. Throws SemanticUnavailableError only for mode=semantic. */
+/** One page of a search, with scores. Falls back to keywords instead of failing when meaning can't be used. */
 export const semanticSearch = async ({ q, mode, page, limit, filters, useHints = true }: SemanticSearchRequest, { signal }: { signal?: AbortSignal } = {}): Promise<SemanticSearchAnswer> => {
   const started = Date.now();
   const read = readQueryHints(q);
   const tree = await loadCategoryTree();
   const resolved = await resolveFilters(filters, useHints ? read.hints : {}, tree);
+  const metrics: SearchMetrics = { embeddingMs: null, vectorMs: null, keywordMs: null, embeddingCached: false, errorStage: null };
 
   const key = JSON.stringify([mode, normalizeKeyword(read.text), resolved.applied]);
   let hit = cachedRanking(key);
   const cached = Boolean(hit);
   if (!hit) {
-    const { ranked, info } = await rank(read.text, mode, resolved, tree, signal);
+    const { ranked, info } = await rank(read.text, mode, resolved, tree, metrics, signal);
     hit = { at: Date.now(), ranked, info };
     // A degraded answer (meaning failed for a moment) isn't kept: the next search tries meaning again.
     if (info.semantic.used || mode === 'keyword' || info.semantic.reason === 'disabled' || info.semantic.reason === 'not_configured') keepRanking(key, hit);
@@ -443,6 +583,8 @@ export const semanticSearch = async ({ q, mode, page, limit, filters, useHints =
     filters: resolved.applied,
     hints: useHints ? read.hints : {},
     search: { ...hit.info, cached, tookMs: Date.now() - started },
+    // A copy: a meaning half that lost the race to its deadline may still be finishing.
+    metrics: { ...metrics },
   };
 };
 
@@ -488,7 +630,7 @@ export const semanticSuggestions = async (q: string, { signal }: { signal?: Abor
     try {
       const read = readQueryHints(q);
       const resolved = await resolveFilters({}, read.hints, tree);
-      const { embedding } = await queryEmbedding(read.text, { signal });
+      const { embedding } = await queryEmbedding(read.text, { signal, timeoutMs: config.searchEmbeddingTimeoutMs, maxRetries: config.searchEmbeddingRetries });
       ids = (await byMeaning(embedding, resolved, SUGGESTED_PRODUCTS)).map((r) => String(r._id));
       semantic = true;
     } catch (err) {

@@ -5,6 +5,7 @@ import Product, { embeddingRevision } from '../../models/Product.js';
 import { loadCategoryTree } from '../categoryTree.ts';
 import { embedTexts } from './embeddings.ts';
 import { EMBEDDABLE_PROJECTION, embeddingHash, productText, type EmbeddableProduct } from './productText.ts';
+import { embeddingBreaker } from './circuitBreaker.ts';
 import { EmbeddingError, type Embedding } from './types.ts';
 
 // Keeps every product's embedding in step with its text, in the background (docs/SEMANTIC_SEARCH.md).
@@ -200,6 +201,8 @@ export const processEmbeddingBatch = async (limit = semanticSearchConfig().worke
   const config = semanticSearchConfig();
   const round: EmbeddingRound = { claimed: 0, embedded: 0, unchanged: 0, failed: 0 };
   if (!config.configured) return round;
+  // The provider is failing (circuitBreaker.ts): leave products alone until the breaker lets a test call through.
+  if (embeddingBreaker.current() === 'OPEN') return round;
   const { token, rows } = await claim(limit);
   round.claimed = rows.length;
   if (!rows.length) return round;
@@ -229,6 +232,13 @@ export const processEmbeddingBatch = async (limit = semanticSearchConfig().worke
     if (promptTokens) console.log(`[semantic] embedded ${work.length} product(s), ${promptTokens} tokens`);
   } catch (err) {
     if (!(err instanceof EmbeddingError)) throw err;
+    if (err.code === 'CIRCUIT_OPEN' || err.code === 'CANCELLED') {
+      // Not this product's fault: put them back without counting a try.
+      await collection().updateMany({ _id: { $in: work.map((w) => w.row._id) }, 'embeddingSync.lockToken': token }, { $unset: UNLOCK });
+      round.failed += work.length;
+      pausedUntil = Date.now() + Math.max(err.retryAfterMs ?? 0, 10_000);
+      return round;
+    }
     await failed(work.map((w) => w.row), token, err);
     round.failed += work.length;
     lastError = `${err.code}: ${err.message}`.slice(0, 300);

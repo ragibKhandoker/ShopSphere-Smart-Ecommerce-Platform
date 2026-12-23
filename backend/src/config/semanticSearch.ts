@@ -79,6 +79,34 @@ export const semanticSearchConfig = () => {
      * still work with keywords only: one visitor can't run up the OpenAI bill. Cached queries don't count.
      */
     queryEmbedsPerMinute: intFromEnv('SEMANTIC_QUERY_EMBEDS_PER_MINUTE', 120, 1, 100_000),
+    // ---------- Fallback to keyword search (docs/SEARCH_ANALYTICS.md) ----------
+    /**
+     * A search's query embedding may take this long (ms), retries included; then the search uses keywords. Shorter than
+     * OPENAI_EMBEDDING_TIMEOUT_MS, which the background embedding of products keeps: a shopper is waiting here.
+     */
+    searchEmbeddingTimeoutMs: intFromEnv('SEARCH_EMBEDDING_TIMEOUT_MS', 3000, 200, 60_000),
+    /** Tries again of a search's query embedding after 429 / 5xx (0: none, the keyword fallback is faster). */
+    searchEmbeddingRetries: intFromEnv('SEARCH_EMBEDDING_MAX_RETRIES', 0, 0, 3),
+    /** Atlas $vectorSearch may take this long (ms, maxTimeMS). */
+    vectorTimeoutMs: intFromEnv('SEARCH_VECTOR_TIMEOUT_MS', 3000, 200, 60_000),
+    /** The whole semantic half (embedding + vector search) may take this long (ms) before the keyword results are used. */
+    semanticDeadlineMs: intFromEnv('SEARCH_SEMANTIC_DEADLINE_MS', 5000, 300, 120_000),
+    /** The keyword search may take this long (ms, maxTimeMS). */
+    keywordTimeoutMs: intFromEnv('SEARCH_KEYWORD_TIMEOUT_MS', 5000, 200, 60_000),
+    /**
+     * mode=semantic that worked but found nothing by meaning: keyword (default) adds the keyword results, none answers
+     * with an empty list. Not a fallback: nothing failed. (hybrid always has the keyword results.)
+     */
+    emptySemanticFallback: process.env.SEARCH_EMPTY_SEMANTIC_FALLBACK === 'none' ? ('none' as const) : ('keyword' as const),
+
+    // ---------- Circuit breaker for the embedding service ----------
+    /** Failures in a row (timeouts, 429, 5xx, unreachable, refused key) that open the circuit. */
+    breakerThreshold: intFromEnv('SEARCH_CIRCUIT_BREAKER_THRESHOLD', 5, 1, 1000),
+    /** How long it stays open (ms): no calls to OpenAI, searches use keywords at once. Then a few test calls. */
+    breakerResetMs: intFromEnv('SEARCH_CIRCUIT_BREAKER_RESET_MS', 30_000, 1000, 3_600_000),
+    /** Test calls allowed at once while half open; one success closes the circuit, one failure opens it again. */
+    breakerHalfOpenRequests: intFromEnv('SEARCH_CIRCUIT_BREAKER_HALF_OPEN_REQUESTS', 1, 1, 100),
+
     /** Suggestions ask for a query embedding only from this many characters, after the typing pauses. */
     suggestMinChars: intFromEnv('SEMANTIC_SUGGEST_MIN_CHARS', 4, 2, 40),
 

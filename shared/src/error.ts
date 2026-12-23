@@ -2,7 +2,6 @@ import type { ClosureDependency, PendingDeletionInfo } from './accountData.ts';
 import type { PendingVerification } from './auth.ts';
 import type { IsoDate } from './common.ts';
 import type { CurrentPrice } from './order.ts';
-import type { SemanticUnavailableReason } from './semanticSearch.ts';
 import type { SellerStatus } from './user.ts';
 
 /** Field name -> what is wrong with it, for showing next to the form's boxes. */
@@ -170,7 +169,7 @@ type AssistantCode =
   | 'CONVERSATION_NOT_FOUND' // 404: also someone else's conversation
   | 'HELP_ARTICLE_NOT_FOUND' // 404: also a draft, for everyone but admins
   | 'HELP_SLUG_TAKEN' // 409: another article has this slug
-  | 'SEMANTIC_SEARCH_UNAVAILABLE'; // 503: mode=semantic was asked for, but meaning can't be used now (docs/SEMANTIC_SEARCH.md)
+  | 'SEARCH_NOT_FOUND'; // 404: feedback for a search that doesn't exist, is too old, or isn't the signed-in user's (docs/SEARCH_ANALYTICS.md)
 
 /** Database maintenance (docs/DATABASE_MAINTENANCE.md). */
 type MaintenanceCode =
@@ -236,8 +235,6 @@ export interface ApiErrorDetails {
   pendingDeletion?: PendingDeletionInfo;
   /** CLOSURE_BLOCKED: what has to be settled first. */
   dependencies?: ClosureDependency[];
-  /** SEMANTIC_SEARCH_UNAVAILABLE: why meaning can't be used (docs/SEMANTIC_SEARCH.md). */
-  reason?: SemanticUnavailableReason;
 }
 
 /** The body of every failed request (status 400 and up). */

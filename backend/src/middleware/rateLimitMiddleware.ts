@@ -235,6 +235,13 @@ export const semanticSuggestLimiter = limiter(
   'Too many suggestions in a short time. Please wait a few minutes and try again.',
 );
 
+/** POST /api/v1/search/feedback: 30 per IP per 15 minutes (one answer per search, changing it is allowed). */
+export const searchFeedbackLimiter = limiter(
+  'SEARCH_FEEDBACK_RATE_LIMIT',
+  30,
+  'Too much feedback in a short time. Please wait a few minutes and try again.',
+);
+
 const byAccount = { keyGenerator: (req: Request) => (req as Request & { user: { id: string } }).user.id };
 
 /**

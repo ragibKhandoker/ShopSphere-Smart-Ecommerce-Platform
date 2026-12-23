@@ -5,6 +5,8 @@ import type {
   PopularSearchesResponse,
   RecentSearchesResponse,
   SearchedRequest,
+  SearchFeedbackRequest,
+  SearchFeedbackResponse,
   SearchResultEventRequest,
 } from '@shopsphere/shared';
 import { hasConsent } from '../utils/consent.ts';
@@ -24,6 +26,9 @@ export const searchApi = {
     if (!hasConsent('analytics')) return;
     send<ApiOk>('POST', '/search/results', body).catch(() => {});
   },
+
+  /** "Was this search helpful?" on Smart search results (docs/SEARCH_ANALYTICS.md). Sending again changes it. */
+  feedback: (body: SearchFeedbackRequest) => send<SearchFeedbackResponse>('POST', '/search/feedback', body),
 
   // Signed in. Every change answers with the whole list.
   recent: () => request<RecentSearchesResponse>('/search/recent'),

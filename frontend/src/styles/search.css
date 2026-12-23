@@ -755,3 +755,230 @@ a.suggestion.is-active {
     flex-basis: calc(50% - 8px);
   }
 }
+
+/* Smart search fell back to keywords (docs/SEARCH_ANALYTICS.md): a calm note, not an error. */
+.smart-results__notice.is-fallback {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+/* "Was this search helpful?" under the results: inline, never a popup. */
+.search-feedback {
+  margin: 24px 0 8px;
+  padding: 14px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.search-feedback__ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.search-feedback__ask p {
+  margin: 0;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.search-feedback__buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.search-feedback__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease), background 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.search-feedback__btn:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.search-feedback__btn:focus-visible,
+.search-feedback__reason:focus-within,
+.search-feedback__link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.search-feedback__btn.is-on {
+  border-color: var(--success);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+  color: var(--success);
+}
+
+.search-feedback__btn.is-on.is-negative {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+}
+
+.search-feedback__btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.search-feedback__error {
+  margin: 10px 0 0;
+  color: var(--danger-ink);
+}
+
+.search-feedback__details {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.search-feedback__details fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.search-feedback__thanks {
+  margin: 0 0 10px;
+  color: var(--ink);
+}
+
+.search-feedback__thanks span {
+  color: var(--muted);
+}
+
+.search-feedback__reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.search-feedback__reason {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  cursor: pointer;
+  font-size: 13px;
+  transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
+}
+
+.search-feedback__reason input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.search-feedback__reason:hover {
+  border-color: var(--primary);
+}
+
+.search-feedback__reason.is-on {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.search-feedback__comment {
+  position: relative;
+  display: block;
+  margin-top: 12px;
+}
+
+.search-feedback__comment textarea {
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 12px 22px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+}
+
+.search-feedback__comment textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.search-feedback__comment small {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  color: var(--light);
+  font-size: 12px;
+}
+
+.search-feedback__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.search-feedback.is-done {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.search-feedback.is-done svg {
+  color: var(--success);
+  flex: none;
+}
+
+.search-feedback.is-done p {
+  margin: 0;
+  flex: 1;
+}
+
+.search-feedback__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.search-feedback__link:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 560px) {
+  .search-feedback {
+    padding: 12px 14px;
+  }
+
+  .search-feedback__buttons {
+    width: 100%;
+  }
+
+  .search-feedback__btn {
+    flex: 1;
+    justify-content: center;
+  }
+}

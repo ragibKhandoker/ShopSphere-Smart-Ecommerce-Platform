@@ -32,6 +32,8 @@ import { checkStoredEncryption } from './src/services/dataEncryptionStatus.ts';
 import { addStarterHelpArticles } from './src/services/help/starterArticles.ts';
 import { assistantConfig } from './src/config/assistant.ts';
 import { semanticSearchConfig } from './src/config/semanticSearch.ts';
+import { searchAnalyticsConfig } from './src/config/searchAnalytics.ts';
+import { stopSearchRecorder } from './src/services/searchAnalytics/recorder.ts';
 import { startEmbeddingWorker } from './src/services/semanticSearch/embeddingJobs.ts';
 import { searchIndexStates } from './src/services/semanticSearch/searchIndexes.ts';
 
@@ -129,6 +131,8 @@ const start = async () => {
       console.log(` ➜  Assistant:   ${assistant.enabled ? `on (${assistant.model}${process.env.ANTHROPIC_API_KEY ? '' : ', no ANTHROPIC_API_KEY: using the ant auth login sign-in if there is one'})` : 'off (ASSISTANT_ENABLED=false)'}`);
       const semantic = semanticSearchConfig();
       console.log(` ➜  Smart search: ${!semantic.enabled ? 'off (SEMANTIC_SEARCH_ENABLED=false)' : semantic.configured ? `on (${semantic.model}, ${semantic.dimensions} dimensions)` : 'keywords only (no OPENAI_API_KEY: see docs/SEMANTIC_SEARCH.md)'}`);
+      const analytics = searchAnalyticsConfig();
+      console.log(` ➜  Search analytics: ${analytics.enabled ? `on (kept ${analytics.retentionDays} days, feedback on Smart search results)` : 'off (SEARCH_ANALYTICS_ENABLED=false)'}`);
       console.log('======================================================\n');
       // Semantic search: say once whether the Atlas indexes are there (docs/SEMANTIC_SEARCH.md).
       if (semantic.configured) {
@@ -164,6 +168,8 @@ const start = async () => {
       const stopEmbeddings = startEmbeddingWorker();
       stopGracefully(server, async () => {
         await stopEmbeddings();
+        // Search events still waiting in memory are written before the database closes (docs/SEARCH_ANALYTICS.md).
+        await stopSearchRecorder();
         await stopMaintenance();
         await stopMessages();
         await stopCampaigns();

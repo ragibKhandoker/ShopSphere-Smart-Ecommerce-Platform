@@ -87,6 +87,7 @@ const HelpArticlePage = lazy(() => import('./pages/HelpArticlePage.tsx'));
 const AdminHelpArticlesPage = lazy(() => import('./pages/admin/AdminHelpArticlesPage.tsx'));
 const AdminHelpArticleFormPage = lazy(() => import('./pages/admin/AdminHelpArticleFormPage.tsx'));
 const AdminAssistantAnalyticsPage = lazy(() => import('./pages/admin/AdminAssistantAnalyticsPage.tsx'));
+const AdminSearchAnalyticsPage = lazy(() => import('./pages/admin/AdminSearchAnalyticsPage.tsx'));
 const GuidePage = lazy(() => import('./pages/GuidePage.tsx'));
 const CookiePolicyPage = lazy(() => import('./pages/CookiePolicyPage.tsx'));
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage.tsx'));
@@ -199,6 +200,7 @@ export default function App() {
                 <Route path="admin/help-articles/new" element={<AdminHelpArticleFormPage />} />
                 <Route path="admin/help-articles/:id/edit" element={<AdminHelpArticleFormPage />} />
                 <Route path="admin/assistant" element={<AdminAssistantAnalyticsPage />} />
+                <Route path="admin/search-analytics" element={<AdminSearchAnalyticsPage />} />
                 <Route path="admin/campaigns" element={<AdminCampaignsPage />} />
                 <Route path="admin/campaigns/new" element={<AdminCampaignFormPage />} />
                 <Route path="admin/campaigns/:id" element={<AdminCampaignDetailsPage />} />

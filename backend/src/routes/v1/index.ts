@@ -9,6 +9,7 @@ import adminHelpRoutes from '../adminHelpRoutes.ts';
 import adminQuestionRoutes from '../adminQuestionRoutes.ts';
 import assistantRoutes from '../assistantRoutes.ts';
 import adminRoutes from '../adminRoutes.ts';
+import adminSearchAnalyticsRoutes from '../adminSearchAnalyticsRoutes.ts';
 import adminSemanticSearchRoutes from '../adminSemanticSearchRoutes.ts';
 import auditLogRoutes from '../auditLogRoutes.ts';
 import authRoutes from '../authRoutes.js';
@@ -81,6 +82,8 @@ export const V1_MOUNTS: [string, Router][] = [
   // Semantic product search (docs/SEMANTIC_SEARCH.md), before /products and /admin.
   ['/products/semantic-search', semanticSearchRoutes],
   ['/admin/semantic-search', adminSemanticSearchRoutes],
+  // Smart search fallback, feedback and analytics (docs/SEARCH_ANALYTICS.md), before /admin.
+  ['/admin/search-analytics', adminSearchAnalyticsRoutes],
   ['/help', helpRoutes],
   ['/campaigns', campaignRoutes],
   ['/cart', cartRoutes],

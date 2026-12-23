@@ -39,7 +39,9 @@ export type EmbeddingErrorCode =
   | 'TIMEOUT'
   | 'NETWORK' // OpenAI couldn't be reached
   | 'API_ERROR' // any other answer that isn't a success
-  | 'BAD_RESPONSE'; // a success whose content isn't what an embedding answer must be
+  | 'BAD_RESPONSE' // a success whose content isn't what an embedding answer must be
+  | 'CIRCUIT_OPEN' // the circuit breaker (circuitBreaker.ts) holds calls back after repeated failures
+  | 'CANCELLED'; // the caller gave up (its AbortSignal fired): says nothing about the service
 
 export class EmbeddingError extends Error {
   readonly code: EmbeddingErrorCode;

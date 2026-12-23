@@ -5,6 +5,7 @@ while you type. Press Enter for the normal results page
 (`/shop?q=...`), where the [filters and sort orders](PRODUCT_FILTERS.md) work on the results as usual.
 
 With the ✦ **AI** switch on, the box searches by meaning instead: see [Semantic product search](SEMANTIC_SEARCH.md).
+When meaning can't be used it falls back to keywords; shoppers can rate results, and admins see it all under Search analytics: see [SEARCH_ANALYTICS.md](SEARCH_ANALYTICS.md).
 This page describes the keyword search, which stays the default when Smart search isn't set up.
 
 ## Using it
