@@ -84,6 +84,12 @@ const myReview = (d: ReviewDoc): BeforeJson<MyReview> => ({
 export const reviewsBy = async (userId: string, productIds: string[]) =>
   (await Review.find({ user: userId, product: { $in: productIds } }).lean()).map(myReview);
 
+/** What its customers say of one product, for its page and search engines (docs/SEO.md): counted from the reviews themselves. */
+export const productReviewSummary = async (product: Id) => {
+  const [row] = await Review.aggregate<{ rating: number; count: number }>([{ $match: { product } }, { $group: { _id: null, rating: { $avg: '$rating' }, count: { $sum: 1 } } }]);
+  return row ? { rating: oneDecimal(row.rating), count: row.count } : null;
+};
+
 // ---------- Writing ----------
 
 /** Product cards, the rating filter and "Highest rated" read the product itself. */

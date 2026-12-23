@@ -149,6 +149,14 @@ const productSchema = new mongoose.Schema(
     status: { type: String, enum: PRODUCT_STATUSES, default: 'active' },
     visibility: { type: String, enum: PRODUCT_VISIBILITIES, default: 'public' },
     availability: { type: String, enum: PRODUCT_AVAILABILITIES, default: 'available' },
+    // Search engines and shared links (docs/SEO.md): set by admins, missing = made from the product.
+    seoTitle: { type: String, trim: true, maxlength: 70 },
+    seoDescription: { type: String, trim: true, maxlength: 170 },
+    seoImage: { type: String, trim: true, maxlength: 500 },
+    // For a copy of another page: that page's address on the site.
+    canonicalPath: { type: String, trim: true, maxlength: 200 },
+    // The team's own notes: admins only, never sent to the shop.
+    seoKeywords: { type: [String], default: undefined, select: false },
     // The seller who listed it; empty for ShopSphere's own products.
     seller: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
     // false hides it from the shop (e.g. while its seller is not approved).

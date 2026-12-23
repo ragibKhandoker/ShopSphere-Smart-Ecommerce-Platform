@@ -1,11 +1,13 @@
 import { AlertCircle, ArrowLeft, ExternalLink, ImagePlus, Loader2, RotateCcw, Save, Trash2, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { categorySeo } from '../../../seo/pages.mjs';
 import { categoryApi } from '../../api/categoryApi.ts';
 import { productAdminApi } from '../../api/productAdminApi.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
 import CategoryImage from '../../components/category/CategoryImage.tsx';
 import Field from '../../components/common/ProductField.tsx';
+import { site } from '../../config/seo.ts';
 import { useCategories } from '../../context/CategoryContext.tsx';
 import { useShop } from '../../context/ShopContext.tsx';
 import type { AdminCategory, CategoryPayload } from '../../types/category.ts';
@@ -270,9 +272,11 @@ export default function AdminCategoryFormPage() {
   const link = `/category/${parent ? `${parent.path}/` : ''}${slug}`;
   const slugChanges = Boolean(current && slug !== current.slug);
   const name = form.name.trim();
-  const seoTitle = form.seoTitle.trim() || `${name || 'Category name'} | ShopSphere`;
-  const seoDescription =
-    form.seoDescription.trim() || form.description.trim() || `Shop ${name || 'this category'} at ShopSphere with fast delivery across Bangladesh.`;
+  // What the category's page will say (docs/SEO.md).
+  const seo = categorySeo(site, {
+    category: { name: name || 'Category name', path: '', productCount: 1, description: form.description.trim(), seoTitle: form.seoTitle.trim(), seoDescription: form.seoDescription.trim() },
+    breadcrumbs: [],
+  });
 
   return (
     <AccountPanel
@@ -442,8 +446,8 @@ export default function AdminCategoryFormPage() {
                   {window.location.host}
                   {link}
                 </small>
-                <strong>{seoTitle}</strong>
-                <p>{seoDescription.length > 170 ? `${seoDescription.slice(0, 167)}…` : seoDescription}</p>
+                <strong>{seo.title}</strong>
+                <p>{seo.description}</p>
               </div>
             </section>
 

@@ -1,15 +1,18 @@
 import { RefreshCw, SearchX } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
+import { brandSeo, notFoundSeo } from '../../seo/pages.mjs';
 import { brandApi } from '../api/brandApi.ts';
 import { ApiError } from '../api/client.ts';
 import BrandHeader, { BrandHeaderSkeleton } from '../components/brand/BrandHeader.tsx';
 import ProductBrowser from '../components/filters/ProductBrowser.tsx';
+import { site } from '../config/seo.ts';
 import { useCategories } from '../context/CategoryContext.tsx';
+import useListedProducts from '../hooks/useListedProducts.ts';
 import useSeo from '../hooks/useSeo.ts';
 import type { Brand } from '../types/brand.ts';
 import type { ProductListQuery } from '../types/filters.ts';
-import { brandSeo, brandUrl } from '../utils/brands.ts';
+import { brandUrl } from '../utils/brands.ts';
 
 const PAGE_SIZE = 12;
 
@@ -22,7 +25,7 @@ export default function BrandPage() {
   const [brand, setBrand] = useState<Brand | null>(null);
   const [error, setError] = useState<{ missing: boolean; message: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const load = useCallback((query: ProductListQuery) => brandApi.products(slug, query), [slug]);
+  const [load, listed] = useListedProducts(useCallback((query: ProductListQuery) => brandApi.products(slug, query), [slug]));
 
   // Another brand: never show the previous one's header.
   useEffect(() => {
@@ -45,13 +48,7 @@ export default function BrandPage() {
     };
   }, [slug, attempt]);
 
-  useSeo(
-    brand
-      ? { ...brandSeo(brand), canonicalPath: brandUrl(brand.slug), image: brand.banner || brand.logo }
-      : error?.missing
-        ? { title: 'Brand not found | ShopSphere', noIndex: true }
-        : {},
-  );
+  useSeo(brand ? brandSeo(site, brand, new URLSearchParams(search), listed) : error?.missing ? notFoundSeo(site, 'Brand') : null);
 
   // One address per brand, also when it was typed in capitals.
   if (typed !== slug) return <Navigate to={`${brandUrl(slug)}${search}`} replace />;

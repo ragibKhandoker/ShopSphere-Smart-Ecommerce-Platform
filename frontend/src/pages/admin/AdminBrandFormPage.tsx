@@ -1,15 +1,17 @@
 import { AlertCircle, ArrowLeft, ExternalLink, Loader2, Save, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { brandSeo } from '../../../seo/pages.mjs';
 import { brandApi } from '../../api/brandApi.ts';
 import { productAdminApi } from '../../api/productAdminApi.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
 import BrandPhotoField from '../../components/brand/BrandPhotoField.tsx';
 import Field from '../../components/common/ProductField.tsx';
+import { site } from '../../config/seo.ts';
 import { useShop } from '../../context/ShopContext.tsx';
 import type { AdminBrand, BrandPayload } from '../../types/brand.ts';
 import { readApiError } from '../../utils/accountValidation.ts';
-import { brandSeo, brandUrl } from '../../utils/brands.ts';
+import { brandUrl } from '../../utils/brands.ts';
 import { productCountText, slugify } from '../../utils/categories.ts';
 import { DEFAULT_LIMITS } from '../../utils/productImages.ts';
 
@@ -181,7 +183,7 @@ export default function AdminBrandFormPage() {
   const slug = form.slug || current?.slug || slugify(form.name) || '…';
   const slugChanges = Boolean(current && slug !== current.slug);
   const nameChanges = Boolean(current && form.name.trim() && form.name.trim() !== current.name && current.totalProductCount);
-  const seo = brandSeo({ name: form.name.trim() || 'Brand name' });
+  const seo = brandSeo(site, { name: form.name.trim() || 'Brand name', slug, description: form.description, productCount: 1 });
 
   return (
     <AccountPanel

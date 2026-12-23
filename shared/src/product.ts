@@ -26,8 +26,18 @@ export interface ProductImage {
   order: number;
 }
 
+/** How a product appears in search results and shared links (docs/SEO.md). Set by admins; what is empty is made from the product. */
+export interface ProductSeo {
+  seoTitle?: string;
+  seoDescription?: string;
+  /** An https picture for shared links, instead of the main photo. */
+  seoImage?: string;
+  /** For a copy of another page: that page's address on this site, "/product/..." or "/category/...". */
+  canonicalPath?: string;
+}
+
 /** A product as customers get it. */
-export interface Product {
+export interface Product extends ProductSeo {
   id: string;
   title: string;
   slug?: string;
@@ -45,6 +55,7 @@ export interface Product {
   description?: string;
   highlights?: string[];
   tags?: string[];
+  sku?: string;
   /** What the customer pays. */
   price: number;
   /** Regular price, when higher than `price`. */
@@ -52,6 +63,8 @@ export interface Product {
   discount: number;
   rating: number;
   reviews: number;
+  /** Product page: its customers' reviews, counted. null: none yet. */
+  reviewSummary?: { rating: number; count: number } | null;
   stock: number;
   /** Only 'available' products can be ordered (missing on older products: available). */
   availability?: ProductAvailability;
@@ -65,6 +78,8 @@ export interface Product {
   isBestSeller?: boolean;
   isNewArrival?: boolean;
   isFeatured?: boolean;
+  /** unlisted: only for those who have the link. Missing on older products: public. */
+  visibility?: ProductVisibility;
   /** When it was added to the shop. */
   createdAt?: IsoDate;
   /** Product page: the shop selling it (null = ShopSphere's own). Lists send just the seller's id. */
@@ -218,6 +233,13 @@ export interface CreateProductRequest {
   isNewArrival: boolean;
   status: ProductStatus;
   visibility: ProductVisibility;
+  /** Search engines and shared links (docs/SEO.md). null or '': made from the product. */
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+  seoImage?: string | null;
+  canonicalPath?: string | null;
+  /** The team's own notes on what customers search for. Never on the site. */
+  seoKeywords?: string[];
   imageLayout: ImageLayoutEntry[];
 }
 
@@ -228,7 +250,9 @@ export type UpdateProductRequest = Partial<CreateProductRequest>;
 export type UpdateSellerProductRequest = Partial<SellerProductRequest>;
 
 /** A product as admins get it. */
-export interface AdminProduct {
+export interface AdminProduct extends ProductSeo {
+  /** On the edit form only. */
+  seoKeywords?: string[];
   id: string;
   title: string;
   slug?: string;

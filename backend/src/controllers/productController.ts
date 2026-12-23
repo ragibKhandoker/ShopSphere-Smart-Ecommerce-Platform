@@ -38,6 +38,8 @@ import { forgetProduct } from '../services/wishlist.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
 import { productJson } from '../utils/modelJson.ts';
 import { shopProductJson } from '../services/campaignPricing.ts';
+import { productReviewSummary } from '../services/reviews.ts';
+import { canonicalExists } from '../services/seo/canonical.service.ts';
 import { productNotice, type ProductChange } from '../views/notifications/index.ts';
 import {
   createProductRequest,
@@ -131,13 +133,20 @@ export const getProductById = async (req: Request, res: Reply<ProductResponse>) 
   if (!product) return notFound(res);
 
   const shop = (product.seller as unknown as { seller?: { shopName: string; slug: string } } | null)?.seller;
-  const brandPage = await brandPageOf(product.brandId);
+  const [brandPage, reviewSummary, canonical] = await Promise.all([
+    brandPageOf(product.brandId),
+    productReviewSummary(product._id),
+    // The page it is a copy of may have gone since: then it stands for itself again (docs/SEO.md).
+    product.canonicalPath ? canonicalExists(product.canonicalPath, tree) : false,
+  ]);
   // Main category first. Hidden categories are left out: their pages don't open.
   const node = product.categoryId ? tree.byId.get(String(product.categoryId)) : undefined;
   res.json({
     ...shopProductJson(product),
     seller: shop ? { shopName: shop.shopName, slug: shop.slug } : null,
     brandPage,
+    reviewSummary,
+    ...(!canonical && { canonicalPath: undefined }),
     categoryPath: node
       ? [...node.ancestors, node].filter((c) => c.visible).map((c) => ({ id: c.id, name: c.name, slug: c.slug, path: c.path }))
       : [],
@@ -219,7 +228,10 @@ const afterModeration = async (pending: PendingModeration | null) => {
 
 const saved = (product: Doc, admin: boolean) => {
   const json = productJson(product);
-  if (!admin) delete json.costPrice;
+  if (!admin) {
+    delete json.costPrice;
+    delete json.seoKeywords;
+  }
   return json;
 };
 
@@ -231,6 +243,24 @@ const existingImages = (product: Doc): ExistingImage[] => {
   }
   return list;
 };
+
+const NO_SUCH_PAGE = 'There is no page at this address in the shop';
+
+/** Sent empty: the value is removed. Not sent: it stays. */
+const seoChanges = <T extends { seoTitle?: string | null; seoDescription?: string | null; seoImage?: string | null; canonicalPath?: string | null }>({
+  seoTitle,
+  seoDescription,
+  seoImage,
+  canonicalPath,
+}: T) =>
+  Object.fromEntries(
+    Object.entries({ seoTitle, seoDescription, seoImage, canonicalPath })
+      .filter(([, value]) => value !== undefined)
+      .map(([field, value]) => [field, value || undefined]),
+  );
+
+/** The page a product is said to be a copy of must be one customers can open. */
+const badCanonical = async (path: string | null | undefined) => Boolean(path) && !(await canonicalExists(String(path), await loadCategoryTree()));
 
 // ---------- Create ----------
 
@@ -248,6 +278,7 @@ export const createProduct = async (req: Request, res: Reply<SaveProductResponse
   if (await hiddenCategory(data.category, admin)) errors.category = NOT_IN_LIST;
   const brand = await resolveProductBrand(data, admin);
   if (brand.error !== undefined) errors.brand = brand.error;
+  if (await badCanonical(data.canonicalPath)) errors.canonicalPath = NO_SUCH_PAGE;
 
   // Photos: uploaded files (in layout order) or a photo link.
   let layout: ImageLayoutEntry[] = defaultImageLayout([], files.length);
@@ -278,6 +309,7 @@ export const createProduct = async (req: Request, res: Reply<SaveProductResponse
   try {
     product = new Product({
       ...fields,
+      ...seoChanges(fields),
       ...(brand.error === undefined && brand.set),
       ...(sku && { sku }),
       ...(oldPrice != null && { oldPrice }),
@@ -352,6 +384,9 @@ export const updateProduct = async (req: Request, res: Reply<SaveProductResponse
   if (await hiddenCategory(data.category, admin, product.category)) errors.category = NOT_IN_LIST;
   const brand = await resolveProductBrand(data, admin, product);
   if (brand.error !== undefined) errors.brand = brand.error;
+  // Its own page is what it has anyway.
+  if (data.canonicalPath === `/product/${product.slug}`) data.canonicalPath = null;
+  if (data.canonicalPath !== product.canonicalPath && (await badCanonical(data.canonicalPath))) errors.canonicalPath = NO_SUCH_PAGE;
   // Again, now with the saved price in place of the one that wasn't sent.
   const regular = data.oldPrice === undefined ? (product.oldPrice as number | undefined) : data.oldPrice;
   const priceError = priceRuleError(data.price ?? product.price, regular, formPrices);
@@ -392,7 +427,7 @@ export const updateProduct = async (req: Request, res: Reply<SaveProductResponse
   let removed: StoredImage[] = [];
   const wasOffSale = offSale(product.status);
   const couldBeBought = canBeBought(product);
-  product.set(fields);
+  product.set({ ...fields, ...seoChanges(fields) });
   if (brand.error === undefined) product.set(brand.set);
   // Sent empty: the value is removed. Not sent: it stays.
   if (sku !== undefined) product.set('sku', sku || undefined);

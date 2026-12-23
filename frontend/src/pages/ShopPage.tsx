@@ -1,10 +1,13 @@
 import { Sparkles } from 'lucide-react';
 import { useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { searchSeo } from '../../seo/pages.mjs';
+import { listAddress } from '../../seo/text.mjs';
 import { api } from '../api/client.ts';
 import { searchApi } from '../api/searchApi.ts';
 import ProductBrowser from '../components/filters/ProductBrowser.tsx';
 import SemanticResults from '../components/search/SemanticResults.tsx';
+import { site } from '../config/seo.ts';
 import { useCategories } from '../context/CategoryContext.tsx';
 import useSeo from '../hooks/useSeo.ts';
 import useSmartSearch from '../hooks/useSmartSearch.ts';
@@ -58,7 +61,8 @@ export default function ShopPage() {
     if (category) next.set('category', category);
     return `/shop?${next}`;
   })();
-  useSeo({ title: `${heading} | ShopSphere` });
+  // The whole shop has its own (seo/config.mjs). A search or a filter is for the visitor, not for search engines.
+  useSeo(listAddress('/shop', params).index ? null : searchSeo(site, heading));
 
   return (
     <div className="container shop">

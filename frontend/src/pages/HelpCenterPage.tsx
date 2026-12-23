@@ -24,10 +24,6 @@ export default function HelpCenterPage() {
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
 
-  useEffect(() => {
-    document.title = 'Help Center | ShopSphere';
-  }, []);
-
   useEffect(() => setText(search), [search]);
 
   useEffect(() => {

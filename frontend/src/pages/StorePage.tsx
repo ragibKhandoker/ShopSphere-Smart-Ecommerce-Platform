@@ -1,6 +1,7 @@
 import { AlertCircle, Store } from 'lucide-react';
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { notFoundSeo, storeSeo } from '../../seo/pages.mjs';
 import { storeApi } from '../api/storeApi.ts';
 import StoreAbout from '../components/store/StoreAbout.tsx';
 import StoreActions from '../components/store/StoreActions.tsx';
@@ -10,6 +11,7 @@ import StoreProducts from '../components/store/StoreProducts.tsx';
 import StoreReviews from '../components/store/StoreReviews.tsx';
 import StoreStats from '../components/store/StoreStats.tsx';
 import StoreTabs from '../components/store/StoreTabs.tsx';
+import { site } from '../config/seo.ts';
 import useApi from '../hooks/useApi.js';
 import useSeo from '../hooks/useSeo.ts';
 import useStore from '../hooks/useStore.ts';
@@ -21,6 +23,7 @@ export default function StorePage() {
   const { slug = '' } = useParams();
   const { search } = useLocation();
   const { store, loading, missing, error, retry } = useStore(slug);
+  useSeo(missing ? notFoundSeo(site, 'Store') : null);
 
   if (loading) return <StoreSkeleton />;
   if (!store) {
@@ -57,11 +60,7 @@ function StoreView({ store }: { store: PublicStore }) {
   const [followers, setFollowers] = useState<number | null>(null);
   const stats = data && { ...data.stats, followers: followers ?? data.stats.followers };
 
-  useSeo({
-    title: `${store.shopName} | ShopSphere`,
-    description: store.description || `Shop products from ${store.shopName} on ShopSphere.`,
-    canonicalPath: storeUrl(store.slug),
-  });
+  useSeo(storeSeo(site, store, params));
 
   return (
     <div className="container store">

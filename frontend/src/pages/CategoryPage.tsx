@@ -1,11 +1,14 @@
 import { RefreshCw, SearchX } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
+import { categorySeo, notFoundSeo } from '../../seo/pages.mjs';
 import { categoryApi } from '../api/categoryApi.ts';
 import { ApiError } from '../api/client.ts';
 import CategoryImage from '../components/category/CategoryImage.tsx';
 import ProductBrowser from '../components/filters/ProductBrowser.tsx';
+import { site } from '../config/seo.ts';
 import { useCategories } from '../context/CategoryContext.tsx';
+import useListedProducts from '../hooks/useListedProducts.ts';
 import useSeo from '../hooks/useSeo.ts';
 import type { CategoryDetails } from '../types/category.ts';
 import type { ProductListQuery } from '../types/filters.ts';
@@ -26,7 +29,7 @@ export default function CategoryPage() {
   const [details, setDetails] = useState<CategoryDetails | null>(null);
   const [detailsError, setDetailsError] = useState<{ missing: boolean; message: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const load = useCallback((query: ProductListQuery) => categoryApi.products(slug, query), [slug]);
+  const [load, listed] = useListedProducts(useCallback((query: ProductListQuery) => categoryApi.products(slug, query), [slug]));
 
   // Another category: never show the previous one's header.
   useEffect(() => {
@@ -43,13 +46,7 @@ export default function CategoryPage() {
   }, [slug, attempt]);
 
   const category = details?.category;
-  useSeo({
-    title: category ? category.seoTitle || `${category.name} | ShopSphere` : undefined,
-    description: category
-      ? category.seoDescription || category.description || `Shop ${category.name} at ShopSphere with fast delivery across Bangladesh.`
-      : undefined,
-    canonicalPath: category ? categoryUrl(category) : undefined,
-  });
+  useSeo(details ? categorySeo(site, details, new URLSearchParams(search), listed) : detailsError?.missing ? notFoundSeo(site, 'Category') : null);
 
   if (detailsError) {
     return (

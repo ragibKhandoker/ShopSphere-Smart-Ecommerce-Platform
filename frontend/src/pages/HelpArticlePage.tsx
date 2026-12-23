@@ -2,9 +2,12 @@ import type { HelpArticleResponse } from '@shopsphere/shared';
 import { AlertCircle, ArrowLeft, BookOpen, ChevronRight, FileQuestion, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { helpArticleSeo, notFoundSeo } from '../../seo/pages.mjs';
 import { ApiError } from '../api/client.ts';
 import { helpApi } from '../api/helpApi.ts';
 import RichText from '../components/assistant/RichText.tsx';
+import { site } from '../config/seo.ts';
+import useSeo from '../hooks/useSeo.ts';
 import { readApiError } from '../utils/accountValidation.ts';
 import { HELP_CATEGORY_LABELS, openAssistant } from '../utils/help.ts';
 import { formatDate } from '../utils/orderStatus.ts';
@@ -23,15 +26,15 @@ export default function HelpArticlePage() {
     helpApi
       .article(slug)
       .then((res) => {
-        if (!alive) return;
-        setData(res);
-        document.title = `${res.article.title} | Help Center | ShopSphere`;
+        if (alive) setData(res);
       })
       .catch((err) => alive && setError({ missing: err instanceof ApiError && err.status === 404, message: readApiError(err).message }));
     return () => {
       alive = false;
     };
   }, [slug, attempt]);
+
+  useSeo(data ? helpArticleSeo(site, data.article) : error?.missing ? notFoundSeo(site, 'Article') : null);
 
   if (error) {
     return (

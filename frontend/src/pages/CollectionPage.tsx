@@ -9,7 +9,6 @@ import DealCountdown from '../components/shelves/DealCountdown.tsx';
 import ShelfEmptyState from '../components/shelves/ShelfEmptyState.tsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import useNow from '../hooks/useNow.ts';
-import useSeo from '../hooks/useSeo.ts';
 import { readApiError } from '../utils/accountValidation.ts';
 import { dealEnd, runningDeals, shelfBySlug } from '../utils/homepage.ts';
 import { readPage } from '../utils/productFilters.ts';
@@ -37,7 +36,6 @@ export default function CollectionPage() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [attempt, setAttempt] = useState(0);
   const now = useNow();
-  useSeo({ title: config ? `${config.title} | ShopSphere` : undefined, description: config?.subtitle() });
 
   useEffect(() => {
     if (!config || initializing) return;

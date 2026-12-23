@@ -67,6 +67,7 @@ type EmailCodeCode =
 
 type CatalogCode =
   | 'PRODUCT_NOT_FOUND'
+  | 'SITEMAP_NOT_FOUND'
   | 'INVALID_PRODUCT_ID'
   | 'PRODUCT_UNAVAILABLE'
   | 'PRODUCT_IN_STOCK' // 409: nothing to wait for (stock notifications)

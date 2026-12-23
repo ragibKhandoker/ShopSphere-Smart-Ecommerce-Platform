@@ -5,7 +5,6 @@ import { brandApi } from '../api/brandApi.ts';
 import BrandCard, { BrandCardSkeleton } from '../components/brand/BrandCard.tsx';
 import Pagination from '../components/common/Pagination.tsx';
 import useApi from '../hooks/useApi.js';
-import useSeo from '../hooks/useSeo.ts';
 
 const PAGE_SIZE = 24;
 const SEARCH_DELAY = 300;
@@ -18,12 +17,6 @@ export default function BrandsPage() {
   const [text, setText] = useState(q);
   const [attempt, setAttempt] = useState(0);
   const { data, loading, error } = useApi(() => brandApi.list({ search: q, page, limit: PAGE_SIZE }), [q, page, attempt]);
-
-  useSeo({
-    title: 'All Brands - Shop by Brand | ShopSphere',
-    description: 'Browse every brand at ShopSphere and shop their latest products, offers and deals with fast delivery across Bangladesh.',
-    canonicalPath: '/brands',
-  });
 
   // Back and forward change the address: show its search in the box.
   const searched = useRef(q);

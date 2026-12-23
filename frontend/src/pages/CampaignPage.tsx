@@ -1,12 +1,15 @@
 import { AlertCircle, CalendarClock, Search, SearchX, X, Zap } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { campaignSeo, notFoundSeo } from '../../seo/pages.mjs';
 import { ApiError } from '../api/client.ts';
 import { campaignApi } from '../api/campaignApi.ts';
 import CampaignCountdown from '../components/campaigns/CampaignCountdown.tsx';
 import CampaignProductCard from '../components/campaigns/CampaignProductCard.tsx';
 import { TYPE_LABELS } from '../components/campaigns/campaignLabels.ts';
 import Pagination from '../components/common/Pagination.tsx';
+import { site } from '../config/seo.ts';
+import useSeo from '../hooks/useSeo.ts';
 import type { CampaignProductSort, CampaignProductView, PublicCampaign } from '../types/campaign.ts';
 import { syncServerClock } from '../utils/serverClock.ts';
 
@@ -73,9 +76,7 @@ export default function CampaignPage() {
     load();
   }, [load]);
   useEffect(() => setText(search), [search]);
-  useEffect(() => {
-    document.title = campaign ? `${campaign.name} | ShopSphere` : 'Flash sale | ShopSphere';
-  }, [campaign]);
+  useSeo(gone ? notFoundSeo(site, 'Sale') : campaign?.slug === slug ? campaignSeo(site, campaign, params) : null);
 
   const go = (changes: { sort?: string; category?: string; search?: string; page?: number }) => {
     const next = { sort, category, search, page: 1, ...changes };

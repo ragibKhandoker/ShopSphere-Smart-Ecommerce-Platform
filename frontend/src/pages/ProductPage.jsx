@@ -1,6 +1,7 @@
 import { BadgeCheck, Minus, Plus, Store } from 'lucide-react';
 import { Fragment, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { notFoundSeo, productSeo } from '../../seo/pages.mjs';
 import { api } from '../api/client.ts';
 import { homepageApi } from '../api/homepageApi.ts';
 import ProductGallery from '../components/product/ProductGallery.jsx';
@@ -11,6 +12,7 @@ import ShareProductButton from '../components/product/ShareProductButton.tsx';
 import Rating from '../components/product/Rating.jsx';
 import NotifyMeButton from '../components/stock/NotifyMeButton.tsx';
 import WishlistButton from '../components/wishlist/WishlistButton.tsx';
+import { site } from '../config/seo.ts';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useShop } from '../context/ShopContext.tsx';
 import { useStockNotify } from '../context/StockNotifyContext.tsx';
@@ -40,7 +42,7 @@ export default function ProductPage() {
 
   // Goes up when a flash sale on this product ends while the page is open: the product is loaded again.
   const [version, setVersion] = useState(0);
-  const { data: product, loading, error } = useApi(() => api.getProduct(ref), [ref, version]);
+  const { data: product, loading, error, missing } = useApi(() => api.getProduct(ref), [ref, version]);
   const id = product?.id ?? ref;
 
   // "Notify me" was pressed, but the product turned out to be back: show it as it is now.
@@ -73,14 +75,8 @@ export default function ProductPage() {
     if (viewed) trackStep('product', 'Viewed a product', { productId: viewed });
   }, [viewed]);
 
-  // Social networks read the same from the server: they don't run this app (docs/PRODUCT_SHARING.md).
-  useSeo({
-    title: product && `${product.title} | ShopSphere`,
-    description: product && shorten(product.shortDescription || product.description, 200),
-    canonicalPath: product && productPath(product),
-    image: product?.image,
-    type: 'product',
-  });
+  // Crawlers and social networks get the same from the server (docs/SEO.md). Not the previous product's while this one loads.
+  useSeo(product && (product.id === ref || product.slug === ref) ? productSeo(site, product) : missing ? notFoundSeo(site, 'Product') : null);
 
   // Also covers moving from one product to another: never show the previous one.
   if (loading && product?.id !== ref && product?.slug !== ref) return <ProductSkeleton />;

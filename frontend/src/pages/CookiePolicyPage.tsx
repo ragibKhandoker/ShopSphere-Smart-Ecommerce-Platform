@@ -1,5 +1,4 @@
 import { Cookie, SlidersHorizontal } from 'lucide-react';
-import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { CONSENT_MAX_AGE_DAYS, CONSENT_VERSION, PRIVACY_POLICY_PATH } from '../config/consent.ts';
 import { useConsent } from '../context/ConsentContext.tsx';
@@ -11,10 +10,6 @@ import { formatDateTime } from '../utils/orderStatus.ts';
 // current choice, and how to change or withdraw it (docs/COOKIE_CONSENT.md).
 export default function CookiePolicyPage() {
   const { consent, choices, openPreferences } = useConsent();
-
-  useEffect(() => {
-    document.title = 'Cookie Policy | ShopSphere';
-  }, []);
 
   return (
     <article className="policy-page">

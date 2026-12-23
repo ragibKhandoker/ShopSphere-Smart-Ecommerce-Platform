@@ -29,14 +29,19 @@ export interface StoreRecord {
   };
 }
 
+/** The stores customers may open. */
+export const OPEN_STORE = {
+  role: 'seller',
+  isActive: { $ne: false },
+  'seller.status': 'approved',
+  // Closed, waiting to be deleted: the shop is hidden too.
+  deletionScheduledAt: null,
+};
+
 /** By its address, or one it had before. Null when customers may not open it. */
 export const findStore = async (slug: string) =>
   (await User.findOne({
-    role: 'seller',
-    isActive: { $ne: false },
-    'seller.status': 'approved',
-    // Closed, waiting to be deleted: the shop is hidden too.
-    deletionScheduledAt: null,
+    ...OPEN_STORE,
     $or: [{ 'seller.slug': slug }, { 'seller.previousSlugs': slug }],
   })
     .select('createdAt seller')

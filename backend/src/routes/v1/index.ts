@@ -45,6 +45,7 @@ import reviewRoutes from '../reviewRoutes.ts';
 import searchRoutes from '../searchRoutes.ts';
 import securityRoutes from '../securityRoutes.ts';
 import semanticSearchRoutes from '../semanticSearchRoutes.ts';
+import seoRoutes from '../seoRoutes.ts';
 import sellerQuestionRoutes from '../sellerQuestionRoutes.ts';
 import sellerRoutes from '../sellerRoutes.ts';
 import stockNotificationRoutes from '../stockNotificationRoutes.ts';
@@ -101,6 +102,8 @@ export const V1_MOUNTS: [string, Router][] = [
   ['/admin/semantic-search', adminSemanticSearchRoutes],
   // Smart search fallback, feedback and analytics (docs/SEARCH_ANALYTICS.md), before /admin.
   ['/admin/search-analytics', adminSearchAnalyticsRoutes],
+  // The website's sitemap (docs/SEO.md).
+  ['/seo', seoRoutes],
   ['/help', helpRoutes],
   ['/campaigns', campaignRoutes],
   ['/cart', cartRoutes],

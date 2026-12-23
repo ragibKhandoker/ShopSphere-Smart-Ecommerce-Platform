@@ -1,6 +1,7 @@
 import { AlertCircle, ArrowLeft, CalendarClock, ExternalLink, FileEdit, ImageOff, Loader2, Plus, Save, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { productDescription, productTitle } from '../../../seo/pages.mjs';
 import { searchAllBrands } from '../../api/brandApi.ts';
 import { categoryApi } from '../../api/categoryApi.ts';
 import { productAdminApi } from '../../api/productAdminApi.ts';
@@ -10,6 +11,7 @@ import { AVAILABILITY_LABELS, StatusBadges, StockBadge, stockStatusOf } from '..
 import BrandSelect, { NO_BRAND, type ChosenBrand } from '../../components/brand/BrandSelect.tsx';
 import CategorySelect from '../../components/category/CategorySelect.tsx';
 import Field from '../../components/common/ProductField.tsx';
+import { site } from '../../config/seo.ts';
 import { useShop } from '../../context/ShopContext.tsx';
 import type { FieldErrors } from '../../types/account.ts';
 import type {
@@ -24,6 +26,7 @@ import { readApiError } from '../../utils/accountValidation.ts';
 import { brandChange } from '../../utils/brands.ts';
 import { formatPrice } from '../../utils/format.js';
 import { sized } from '../../utils/image.js';
+import { productPath } from '../../utils/productShare.ts';
 import { formatDateTime } from '../../utils/orderStatus.ts';
 import {
   DEFAULT_LIMITS,
@@ -37,6 +40,8 @@ import {
 const MAX_HIGHLIGHTS = 8;
 const MAX_TAGS = 20;
 const MAX_PRICE = 10_000_000;
+const MAX_KEYWORDS = 10;
+const CANONICAL_RE = /^\/(?:product\/[a-z\d]+(?:-[a-z\d]+)*|category(?:\/[a-z\d]+(?:-[a-z\d]+)*)+)$/i;
 const SKU_RE = /^[A-Z0-9][A-Z0-9._-]{1,39}$/i;
 
 interface FormState {
@@ -63,6 +68,12 @@ interface FormState {
   isNewArrival: boolean;
   status: ProductStatus;
   visibility: ProductVisibility;
+  seoTitle: string;
+  seoDescription: string;
+  seoImage: string;
+  canonicalPath: string;
+  /** With commas. */
+  seoKeywords: string;
 }
 
 const EMPTY: FormState = {
@@ -87,6 +98,11 @@ const EMPTY: FormState = {
   isNewArrival: false,
   status: 'active',
   visibility: 'public',
+  seoTitle: '',
+  seoDescription: '',
+  seoImage: '',
+  canonicalPath: '',
+  seoKeywords: '',
 };
 
 /** An ISO time as a datetime-local value ("2026-12-20T18:30") in this device's time zone. */
@@ -125,9 +141,21 @@ const fromProduct = (p: AdminProduct): FormState => ({
   isNewArrival: Boolean(p.isNewArrival),
   status: p.status ?? 'active',
   visibility: p.visibility ?? 'public',
+  seoTitle: p.seoTitle ?? '',
+  seoDescription: p.seoDescription ?? '',
+  seoImage: p.seoImage ?? '',
+  canonicalPath: p.canonicalPath ?? '',
+  seoKeywords: (p.seoKeywords ?? []).join(', '),
 });
 
 const num = (v: string) => (v.trim() === '' ? NaN : Number(v));
+const keywordsOf = (text: string) => [...new Set(text.split(',').map((k) => k.trim().replace(/\s+/g, ' ').toLowerCase()).filter(Boolean))];
+/** The address box also takes a full link to this shop: only its path is kept. */
+const pathOf = (text: string) => {
+  const value = text.trim();
+  const own = [site.url, window.location.origin].find((origin) => value.startsWith(`${origin}/`));
+  return own ? value.slice(own.length).split(/[?#]/)[0] : value;
+};
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Discount % from the two prices (0 when there is no real discount). */
@@ -167,6 +195,12 @@ const validate = (f: FormState, photos: number, limits: UploadLimits, status: Pr
   if (f.highlights.some((h) => h.trim().length > 120)) e.highlights = 'Each highlight must be at most 120 characters';
   if (f.tags.length > MAX_TAGS) e.tags = `Add at most ${MAX_TAGS} tags`;
 
+  if (f.seoImage.trim() && !/^https:\/\/\S+$/i.test(f.seoImage.trim())) e.seoImage = 'Enter an image link starting with https://';
+  if (f.canonicalPath.trim() && !CANONICAL_RE.test(pathOf(f.canonicalPath))) e.canonicalPath = 'Enter the address of a page of this shop, like /product/name or /category/name';
+  const keywords = keywordsOf(f.seoKeywords);
+  if (keywords.length > MAX_KEYWORDS) e.seoKeywords = `Add at most ${MAX_KEYWORDS} keywords`;
+  else if (keywords.some((k) => k.length > 40)) e.seoKeywords = 'Keywords must be 1–40 characters each';
+
   if (photos > limits.maxImages) e.images = `A product can have at most ${limits.maxImages} photos`;
   else if (photos === 0 && status === 'active') e.images = 'Add at least one photo, or save the product as a draft';
   return e;
@@ -195,11 +229,17 @@ const toPayload = (f: FormState, status: ProductStatus, layout: AdminProductPayl
   isNewArrival: f.isNewArrival,
   status,
   visibility: f.visibility,
+  // Empty: made from the product.
+  seoTitle: f.seoTitle.trim() || null,
+  seoDescription: f.seoDescription.trim() || null,
+  seoImage: f.seoImage.trim() || null,
+  canonicalPath: pathOf(f.canonicalPath) || null,
+  seoKeywords: keywordsOf(f.seoKeywords),
   imageLayout: layout,
 });
 
 // The order fields appear in, to scroll to the first problem.
-const FIELD_ORDER = ['title', 'shortDescription', 'description', 'sku', 'brand', 'category', 'regularPrice', 'discountPrice', 'costPrice', 'stock', 'lowStockThreshold', 'images', 'tags', 'highlights', 'flashSaleEndsAt'];
+const FIELD_ORDER = ['title', 'shortDescription', 'description', 'sku', 'brand', 'category', 'regularPrice', 'discountPrice', 'costPrice', 'stock', 'lowStockThreshold', 'images', 'tags', 'highlights', 'flashSaleEndsAt', 'seoTitle', 'seoDescription', 'seoImage', 'canonicalPath', 'seoKeywords'];
 
 // /admin/products/new and /admin/products/:id/edit
 export default function AdminProductFormPage() {
@@ -410,7 +450,18 @@ export default function AdminProductFormPage() {
   const stockNum = num(form.stock);
   const thresholdNum = Number.isFinite(num(form.lowStockThreshold)) ? num(form.lowStockThreshold) : 5;
   const stockStatus = Number.isInteger(stockNum) ? stockStatusOf(stockNum, thresholdNum) : null;
-  const liveUrl = product && product.status === 'active' && product.isActive !== false ? `/product/${product.id}` : '';
+  const liveUrl = product && product.status === 'active' && product.isActive !== false ? productPath(product) : '';
+  // What search engines and shared links will show (docs/SEO.md).
+  const preview = {
+    title: form.title.trim() || 'Product name',
+    description: form.description,
+    shortDescription: form.shortDescription,
+    price: Number.isFinite(selling) ? selling : 0,
+    stock: Number.isInteger(stockNum) ? stockNum : 0,
+    availability: form.availability,
+    seoTitle: form.seoTitle.trim(),
+    seoDescription: form.seoDescription.trim(),
+  };
 
   return (
     <AccountPanel
@@ -710,6 +761,50 @@ export default function AdminProductFormPage() {
                   </span>
                 </label>
               </fieldset>
+            </section>
+
+            {/* ---- Search engines ---- */}
+            <section className="product-form__section">
+              <h3>Search engines</h3>
+              <p className="product-form__help">How the product looks on Google and in shared links. All optional: what you leave empty is made from the product.</p>
+              <div data-field="seoTitle">
+                <Field label="SEO title" optional error={errors.seoTitle} hint={`Empty: made from the product name · ${form.seoTitle.length}/70`}>
+                  <input value={form.seoTitle} onChange={update('seoTitle')} placeholder="e.g. Samsung Galaxy A55 5G Price in Bangladesh" maxLength={70} disabled={busy} />
+                </Field>
+              </div>
+              <div data-field="seoDescription">
+                <Field label="SEO description" optional error={errors.seoDescription} hint={`Empty: made from the description and price · ${form.seoDescription.length}/170`}>
+                  <textarea rows={2} value={form.seoDescription} onChange={update('seoDescription')} maxLength={170} disabled={busy} />
+                </Field>
+              </div>
+              <div className="seo-preview" aria-label="Preview of the search result">
+                <small>
+                  {site.url.replace(/^https?:\/\//, '')}
+                  {product ? productPath(product) : '/product/…'}
+                </small>
+                <strong>{productTitle(site, preview)}</strong>
+                <p>{productDescription(site, preview)}</p>
+              </div>
+              <div data-field="seoImage">
+                <Field label="Share image" optional error={errors.seoImage} hint="A link to a 1200×630 px picture for Facebook, WhatsApp and others. Empty: the main photo.">
+                  <input type="url" value={form.seoImage} onChange={update('seoImage')} placeholder="https://…" maxLength={500} disabled={busy} />
+                </Field>
+              </div>
+              <div data-field="canonicalPath">
+                <Field
+                  label="Original page"
+                  optional
+                  error={errors.canonicalPath}
+                  hint="Only when this product is a copy of another page: search engines then list that page instead of this one. Usually empty."
+                >
+                  <input value={form.canonicalPath} onChange={update('canonicalPath')} placeholder="/product/…" maxLength={300} disabled={busy} />
+                </Field>
+              </div>
+              <div data-field="seoKeywords">
+                <Field label="Target keywords" tag="Admin only" optional error={errors.seoKeywords} hint={`Notes for your team, with commas between them. Never shown on the site · ${keywordsOf(form.seoKeywords).length}/${MAX_KEYWORDS}`}>
+                  <input value={form.seoKeywords} onChange={update('seoKeywords')} placeholder="e.g. galaxy a55 price, 5g phone" maxLength={450} disabled={busy} />
+                </Field>
+              </div>
             </section>
 
             <div className="account-form__actions admin-product-form__actions">

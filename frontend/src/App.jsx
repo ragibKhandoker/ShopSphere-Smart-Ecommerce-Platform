@@ -5,6 +5,7 @@ import { rememberPage } from './utils/viewSource.ts';
 import AdminRoute from './components/auth/AdminRoute.tsx';
 import SellerRoute from './components/auth/SellerRoute.tsx';
 import { GuestRoute, ProtectedRoute, ShopperRoute } from './components/auth/RouteGuards.jsx';
+import RouteSeo from './components/common/RouteSeo.tsx';
 import Layout from './components/layout/Layout.jsx';
 import HomePage from './pages/HomePage.jsx';
 
@@ -127,6 +128,7 @@ export default function App() {
   return (
     <>
       <ScrollToTop />
+      <RouteSeo />
       <AppRoutes>
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />

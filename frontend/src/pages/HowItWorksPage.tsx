@@ -1,5 +1,4 @@
 import { ArrowRight, Headset } from 'lucide-react';
-import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import GuideScene from '../components/guide/GuideScene.tsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -26,13 +25,6 @@ const CARDS: Record<GuideType, { title: string; text: string; cta: string; scene
 // /how-it-works (docs/HOW_IT_WORKS.md): the way to the two guides.
 export default function HowItWorksPage() {
   const { user } = useAuth();
-
-  useEffect(() => {
-    document.title = 'How It Works | ShopSphere';
-    return () => {
-      document.title = 'ShopSphere | Online Shopping in Bangladesh';
-    };
-  }, []);
 
   return (
     <div className="container hiw">

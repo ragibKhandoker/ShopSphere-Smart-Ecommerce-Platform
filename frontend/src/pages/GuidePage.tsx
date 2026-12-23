@@ -28,13 +28,6 @@ export default function GuidePage({ type }: { type: GuideType }) {
   const [asking, setAsking] = useState(false);
   const [restarting, setRestarting] = useState(false);
 
-  useEffect(() => {
-    document.title = `${guide.name}: How It Works | ShopSphere`;
-    return () => {
-      document.title = 'ShopSphere | Online Shopping in Bangladesh';
-    };
-  }, [guide]);
-
   const wanted = params.get('step');
   const inAddress = steps.findIndex((s) => s.id === wanted);
   const atEnd = wanted === END || (inAddress < 0 && Boolean(progress?.isCompleted));

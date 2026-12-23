@@ -91,7 +91,7 @@ export const listProducts = async (req: Request, res: Reply<AdminProductListResp
 // GET /api/v1/admin/products/:id   (fills the edit form)
 export const getProduct = async (req: Request, res: Reply<AdminProductResponse>) => {
   const { id } = validated(req, productRequest).params;
-  const product = await Product.findById(id).select('+costPrice').populate('seller', 'seller.shopName');
+  const product = await Product.findById(id).select('+costPrice +seoKeywords').populate('seller', 'seller.shopName');
   if (!product) return fail(res, 404, 'PRODUCT_NOT_FOUND', 'Product not found');
   const json = withShop(product);
   res.json({ success: true, data: { product: json }, product: json });

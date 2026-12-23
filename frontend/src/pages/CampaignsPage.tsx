@@ -1,5 +1,4 @@
 import { CalendarClock, Tag, Zap } from 'lucide-react';
-import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import CampaignCountdown from '../components/campaigns/CampaignCountdown.tsx';
 import { TYPE_LABELS } from '../components/campaigns/campaignLabels.ts';
@@ -39,10 +38,6 @@ function CampaignTile({ campaign, onEnd }: { campaign: PublicCampaign; onEnd: ()
 // /campaigns: the sales running now and the ones coming up, each with its countdown.
 export default function CampaignsPage() {
   const { data, error, reload } = useCampaignOverview();
-  useEffect(() => {
-    document.title = 'Flash Sales & Campaigns | ShopSphere';
-  }, []);
-
   return (
     <div className="container campaigns-page">
       <header className="campaigns-page__head">

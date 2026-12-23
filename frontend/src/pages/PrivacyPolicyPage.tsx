@@ -1,5 +1,4 @@
 import { ShieldCheck } from 'lucide-react';
-import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { COOKIE_POLICY_PATH } from '../config/consent.ts';
 import { useConsent } from '../context/ConsentContext.tsx';
@@ -9,10 +8,6 @@ import { store } from '../data/siteContent.js';
 // Cookie Policy page.
 export default function PrivacyPolicyPage() {
   const { openPreferences } = useConsent();
-
-  useEffect(() => {
-    document.title = 'Privacy Policy | ShopSphere';
-  }, []);
 
   return (
     <article className="policy-page">

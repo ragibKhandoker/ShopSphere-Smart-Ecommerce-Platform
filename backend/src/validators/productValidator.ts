@@ -144,6 +144,34 @@ const dealEnd = noneOr(
     .refine((d) => Math.abs(d.getTime() - Date.now()) <= DEAL_MAX_MS, 'The flash deal must end within the next five years'),
 );
 
+// Search engines and shared links (docs/SEO.md). Admins only: a seller's request with these is refused.
+const CANONICAL = 'Enter the address of a page of this shop, like /product/name or /category/name';
+const BAD_KEYWORDS = 'Keywords must be 1–40 characters each';
+
+/** Any text but '' : that one removes it, as null does. */
+const seoLine = (label: string, max: number) => noneOr(lineOfText(label, { max }));
+
+const seoFields = {
+  seoTitle: seoLine('SEO title', 70),
+  seoDescription: seoLine('SEO description', 170),
+  seoImage: noneOr(webLink('Enter an image link starting with https://').refine((v) => v.startsWith('https://'), 'Enter an image link starting with https://')),
+  // A path, so it can never point to another website. That the page exists: services/seo/canonical.service.ts.
+  canonicalPath: noneOr(
+    z
+      .string(CANONICAL)
+      .trim()
+      .toLowerCase()
+      .max(200, CANONICAL)
+      .regex(/^\/(?:product\/[a-z\d]+(?:-[a-z\d]+)*|category(?:\/[a-z\d]+(?:-[a-z\d]+)*)+)$/, CANONICAL),
+  ),
+  seoKeywords: z
+    .array(z.string(BAD_KEYWORDS), BAD_KEYWORDS)
+    .transform((list) => [...new Set(list.map((t) => oneLine(withoutTags(t)).toLowerCase()).filter(Boolean))])
+    .refine((list) => list.length <= 10, 'Add at most 10 keywords')
+    .refine((list) => list.every((t) => t.length <= 40), BAD_KEYWORDS)
+    .optional(),
+};
+
 const adminFields = {
   ...shared,
   // The admin form uploads files instead of sending a link.
@@ -160,6 +188,7 @@ const adminFields = {
   isNewArrival: promotion,
   status: oneOf<ProductStatus>(PRODUCT_STATUSES, 'Status must be active, draft or archived').optional(),
   visibility: oneOf<ProductVisibility>(PRODUCT_VISIBILITIES, 'Visibility must be public or unlisted').optional(),
+  ...seoFields,
   // Which photos, in what order. Checked against the uploaded files and the product's own photos
   // in utils/productImages.ts.
   imageLayout: z.unknown().optional(),

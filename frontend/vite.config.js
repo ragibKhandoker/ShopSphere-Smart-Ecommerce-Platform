@@ -4,6 +4,8 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 import { API_PREFIX } from './api-version.mjs';
 import { productPreview } from './link-preview.mjs';
+import { seoSite } from './seo/config.mjs';
+import { apiReader, crawlerPage, robotsReply, sitemapReply } from './seo/server.mjs';
 import { pwa } from './pwa/vite-plugin.mjs';
 import { headersFor, settingsFrom } from './security-headers.mjs';
 
@@ -40,6 +42,46 @@ const linkPreviews = (apiUrl) => {
     });
   };
   return { name: 'shopsphere-link-previews', configureServer: use, configurePreviewServer: use };
+};
+
+// robots.txt, the sitemap and the pages crawlers get (docs/SEO.md), as on Vercel (vercel.json, api/), with the live site's
+// own rule: curl -A Googlebot http://localhost:5173/product/<slug>
+const seo = (env, apiUrl) => {
+  const { rewrites } = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8'));
+  const crawlers = new RegExp(`^${rewrites.find((r) => r.destination.startsWith('/api/seo-page')).has[0].value}$`);
+  const ask = apiReader(apiUrl);
+  const use = (readApp) => (server) => {
+    server.middlewares.use(async (req, res, next) => {
+      const { pathname, searchParams } = new URL(req.url ?? '/', 'http://localhost');
+      const site = seoSite(env, `http://${req.headers.host ?? 'localhost:5173'}`, env.VITE_API_URL ? apiUrl : '');
+      const map = pathname.match(/^\/sitemaps\/([a-z0-9-]+)\.xml$/);
+      let reply = null;
+      try {
+        if (pathname === '/robots.txt') reply = robotsReply(site);
+        else if (pathname === '/sitemap.xml' || map) reply = await sitemapReply({ site, ask, name: map?.[1] });
+        else if (!/^\/(assets|api|socket\.io|@|src|node_modules)|\./.test(pathname) && crawlers.test(req.headers['user-agent'] ?? '')) {
+          reply = await crawlerPage({ site, ask, html: await readApp(server, req.url), pathname, params: searchParams });
+        }
+      } catch (err) {
+        return next(err);
+      }
+      if (!reply) return next();
+      res.writeHead(reply.status, Object.fromEntries(reply.headers));
+      res.end(await reply.text());
+    });
+  };
+  const file = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  return {
+    name: 'shopsphere-seo',
+    configureServer: use((server, url) => server.transformIndexHtml(url, file('./index.html'))),
+    configurePreviewServer: use(() => file('./dist/index.html')),
+    // For robots that read the page as it is: the share picture needs the site's full address.
+    transformIndexHtml: () => {
+      if (!env.VITE_SITE_URL && !env.VERCEL_PROJECT_PRODUCTION_URL) return [];
+      const { image } = seoSite(env, `https://${env.VERCEL_PROJECT_PRODUCTION_URL || 'localhost'}`);
+      return [{ tag: 'meta', attrs: { property: 'og:image', content: image }, injectTo: 'head' }];
+    },
+  };
 };
 
 // Error monitoring (docs/MONITORING.md). The release name is baked into the bundle, so reports say which deploy they
@@ -82,6 +124,7 @@ export default defineConfig(({ mode }) => {
       pwa(),
       securityHeaders({ ...settings, reportUri, https: false }),
       linkPreviews(settings.apiUrl || 'http://localhost:3000'),
+      seo(env, settings.apiUrl || 'http://localhost:3000'),
       // Last, so it sees the final files.
       upload,
     ].filter(Boolean),

@@ -78,7 +78,7 @@ Product endpoints take `brandId` (an id, or `null` for no brand). `GET /api/v1/p
 | `/brand/:slug` | Everyone | The brand and its products; filters, order and page stay in the URL |
 | `/admin/brands`, `/admin/brands/new`, `/admin/brands/:id/edit` | Admins | Managing brands |
 
-A brand's page sets its own title, description, canonical link and Open Graph tags (`hooks/useSeo.ts`). An unknown brand
+A brand's page sets its own title, description, canonical link and Open Graph tags (`hooks/useSeo.ts`, [SEO.md](SEO.md)). An unknown brand
 shows "Brand not found" with `noindex`: the app itself is always answered with 200, the API with 404.
 
 ## Settings

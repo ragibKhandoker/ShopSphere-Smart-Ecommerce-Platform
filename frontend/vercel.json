@@ -16,6 +16,29 @@
       "destination": "/api/product-preview?id=:id"
     },
     {
+      "source": "/robots.txt",
+      "destination": "/api/robots"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    },
+    {
+      "source": "/sitemaps/:name([a-z0-9-]+).xml",
+      "destination": "/api/sitemap?name=:name"
+    },
+    {
+      "source": "/:path((?!assets/|api/|.*\\.).*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([Gg]ooglebot|Google-InspectionTool|GoogleOther|Storebot-Google|AdsBot-Google|[Bb]ingbot|BingPreview|DuckDuckBot|DuckAssistBot|YandexBot|Baiduspider|Applebot|PetalBot|SeznamBot|GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-SearchBot|PerplexityBot|WhatsApp|facebookexternalhit|meta-externalfetcher|Facebot|Twitterbot|TelegramBot|LinkedInBot|Slackbot|Discordbot|Pinterestbot|redditbot|SkypeUriPreview|Cardyb|Mastodon|kakaotalk-scrap|vkShare|Iframely).*"
+        }
+      ],
+      "destination": "/api/seo-page?path=:path"
+    },
+    {
       "source": "/((?!assets/|api/).*)",
       "destination": "/index.html"
     }

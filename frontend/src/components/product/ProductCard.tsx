@@ -7,6 +7,7 @@ import { notOrderable } from '../../utils/availability.ts';
 import type { CardBadge } from '../../utils/homepage.ts';
 import { formatPrice } from '../../utils/format.js';
 import { fluidImg } from '../../utils/image.js';
+import { productPath } from '../../utils/productShare.ts';
 import NotifyMeButton from '../stock/NotifyMeButton.tsx';
 import WishlistButton from '../wishlist/WishlistButton.tsx';
 
@@ -43,7 +44,7 @@ export default function ProductCard({ product, showStock = false, showAvailabili
   };
   const blocked = notOrderable(product);
   const soldOut = product.stock === 0;
-  const url = `/product/${product.id}`;
+  const url = productPath(product);
   const onSale = Boolean(product.oldPrice && product.oldPrice > product.price);
   const soldPct = Math.min(100, Math.round((product.sold / (product.sold + product.stock || 1)) * 100));
   // One label at most, so the photo stays clean.

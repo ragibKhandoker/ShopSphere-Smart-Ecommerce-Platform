@@ -9,6 +9,7 @@ import { readApiError } from '../../utils/accountValidation.ts';
 import { notOrderable } from '../../utils/availability.ts';
 import { formatPrice } from '../../utils/format.js';
 import { fluidImg } from '../../utils/image.js';
+import { productPath } from '../../utils/productShare.ts';
 
 const LOW_STOCK = 10;
 
@@ -132,7 +133,7 @@ export default function FrequentlyBoughtTogether({ data }: { data: Together }) {
                     <input type="checkbox" checked={checked} disabled={!ok || busy} onChange={() => toggle(p.id)} aria-describedby={`fbt-status-${p.id}`} />
                     <span className="sr-only">{`Include ${p.title}`}</span>
                   </label>
-                  <Link to={`/product/${p.id}`} className="fbt__image" tabIndex={-1} aria-hidden="true">
+                  <Link to={productPath(p)} className="fbt__image" tabIndex={-1} aria-hidden="true">
                     <img {...fluidImg(p.image, [120, 200, 300], '(max-width: 640px) 72px, 160px')} alt="" loading="lazy" decoding="async" />
                     {onSale && <span className="fbt__off">-{p.discount}%</span>}
                   </Link>
@@ -145,7 +146,7 @@ export default function FrequentlyBoughtTogether({ data }: { data: Together }) {
                     {r.isCurrent ? (
                       <strong className="fbt__name">{p.title}</strong>
                     ) : (
-                      <Link to={`/product/${p.id}`} className="fbt__name">
+                      <Link to={productPath(p)} className="fbt__name">
                         {p.title}
                       </Link>
                     )}

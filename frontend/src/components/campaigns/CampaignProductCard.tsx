@@ -6,6 +6,7 @@ import type { CampaignProductView } from '../../types/campaign.ts';
 import { notOrderable } from '../../utils/availability.ts';
 import { formatPrice } from '../../utils/format.js';
 import { fluidImg } from '../../utils/image.js';
+import { productPath } from '../../utils/productShare.ts';
 import NotifyMeButton from '../stock/NotifyMeButton.tsx';
 import CampaignStockBar from './CampaignStockBar.tsx';
 
@@ -28,7 +29,7 @@ export default function CampaignProductCard({ item, upcoming }: CampaignProductC
   const blocked = notOrderable(product);
   const outOfStock = product.stock <= 0;
   const saleOver = item.soldOut && !outOfStock;
-  const url = `/product/${product.id}`;
+  const url = productPath(product);
 
   const onAdd = () => {
     addToCart(product);

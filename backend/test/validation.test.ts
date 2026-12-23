@@ -206,6 +206,7 @@ const NO_INPUT = [
   'GET /api/v1',
   'GET /api/v1/version',
   'GET /api/v1/health',
+  'GET /api/v1/seo/sitemap',
   'GET /api/v1/admin/commission',
   'GET /api/v1/onboarding/status',
   'GET /api/v1/referrals/dashboard',
