@@ -205,6 +205,10 @@ Every saved photo is also fingerprinted (SHA-256, pHash, dHash) to find copied p
 hashed from their original bytes, before resizing. Sellers can check a photo link first with
 `POST /api/v1/products/images/check-duplicates`. See [COPIED_PHOTOS.md](COPIED_PHOTOS.md).
 
+A seller's price is compared with similar products before the listing is saved (odd-price detection), and every
+price change is kept in the product's price history (`GET /api/v1/products/:id/price-history`). Sellers may send
+`priceExplanation` with an unusual price. See [PRICE_ANOMALY.md](PRICE_ANOMALY.md).
+
 ### `DELETE /api/v1/products/:id`
 
 Deletes the product, then its photos from Cloudinary / the disk, except photos another

@@ -50,3 +50,4 @@ export type * from './semanticSearch.ts';
 export type * from './assistantEvaluation.ts';
 export type * from './listingModeration.ts';
 export type * from './copiedPhoto.ts';
+export type * from './priceAnomaly.ts';

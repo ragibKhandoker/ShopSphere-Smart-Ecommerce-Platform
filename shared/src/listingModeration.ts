@@ -31,7 +31,10 @@ export type ModerationAnalyzer =
   | 'ai_image'
   // Copied-photo detection: another listing's photo, or the seller's own.
   | 'copied_photo'
-  | 'own_photo_duplicate';
+  | 'own_photo_duplicate'
+  // Odd-price detection (docs/PRICE_ANOMALY.md): high / critical risk, and medium risk.
+  | 'price_risk_high'
+  | 'price_risk_medium';
 /** Which part of the listing a rule reads. */
 export type ModerationField = 'title' | 'brand' | 'category' | 'description' | 'highlights' | 'tags' | 'sku' | 'price' | 'images';
 /** Who decided: the engine, or an admin. */

@@ -118,7 +118,14 @@ const shared = {
 
 const photoLink = webLink('Enter an image link starting with https://');
 
-const sellerFields = { ...shared, image: photoLink } satisfies Record<keyof SellerProductRequest, z.ZodType>;
+// Odd-price detection (docs/PRICE_ANOMALY.md): why the price is unusual, when the price check asked. Admins read it.
+const priceExplanation = z
+  .string('The price explanation must be a text')
+  .overwrite((v) => oneLine(withoutTags(v)))
+  .max(1000, 'The price explanation can be at most 1000 characters')
+  .optional();
+
+const sellerFields = { ...shared, image: photoLink, priceExplanation } satisfies Record<keyof SellerProductRequest, z.ZodType>;
 
 const promotion = flag('Choose yes or no').optional();
 
@@ -156,7 +163,8 @@ const adminFields = {
   // Which photos, in what order. Checked against the uploaded files and the product's own photos
   // in utils/productImages.ts.
   imageLayout: z.unknown().optional(),
-} satisfies Record<keyof CreateProductRequest | keyof SellerProductRequest, z.ZodType>;
+  // (Admins' prices aren't checked by the odd-price detection: no price explanation.)
+} satisfies Record<keyof CreateProductRequest | Exclude<keyof SellerProductRequest, 'priceExplanation'>, z.ZodType>;
 
 // ---------- Prices ----------
 

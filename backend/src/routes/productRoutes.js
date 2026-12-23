@@ -9,6 +9,7 @@ import {
   updateProduct,
 } from '../controllers/productController.ts';
 import { checkDuplicates } from '../controllers/copiedPhotoController.ts';
+import { getPriceHistory } from '../controllers/priceAnomalyController.ts';
 import { getProductLinkPreview } from '../controllers/productShareController.ts';
 import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
 import { photoCheckLimiter, productWriteLimiter } from '../middleware/rateLimitMiddleware.ts';
@@ -24,6 +25,7 @@ import {
   updateProductRequest,
 } from '../validators/productValidator.ts';
 import { checkPhotoRequest } from '../validators/copiedPhotoValidator.ts';
+import { priceHistoryRequest } from '../validators/priceAnomalyValidator.ts';
 
 const router = Router();
 
@@ -50,6 +52,8 @@ router.post(
 );
 router.get('/search-suggestions', validateRequest(suggestionsRequest), getSearchSuggestions);
 // The page social networks read when a product link is shared (docs/PRODUCT_SHARING.md).
+// A product's price changes: its seller and admins only (docs/PRICE_ANOMALY.md).
+router.get('/:id/price-history', authMiddleware, authorize('admin', 'seller'), validateRequest(priceHistoryRequest), getPriceHistory);
 router.get('/:id/link-preview', validateRequest(productPageRequest), getProductLinkPreview);
 router
   .route('/:id')

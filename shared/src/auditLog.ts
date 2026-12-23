@@ -53,6 +53,7 @@ export type AuditAction =
   | 'moderation_rule.deleted'
   | 'listing.photo_reviewed'
   | 'image_hashes.reprocessed'
+  | 'price_anomaly.reviewed'
   | 'brand.created'
   | 'brand.updated'
   | 'brand.status_changed'

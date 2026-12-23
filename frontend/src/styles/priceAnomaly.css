@@ -1,0 +1,426 @@
+/* Odd-price detection (docs/PRICE_ANOMALY.md): the seller's price check and Price Anomaly Monitoring.
+   Risk colours follow severity (low = info, medium = warning, high = serious, critical = critical), always with an
+   icon and a label, never colour alone. Uses the moderation palette (moderation.css) for both themes. */
+
+/* ---- Badges ---- */
+
+.pa-risk,
+.pa-review {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.pa-risk strong {
+  margin-left: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pa-risk.is-normal,
+.pa-review.is-approved,
+.pa-review.is-resolved,
+.pa-review.is-false_positive {
+  background: var(--mod-approved-soft);
+  color: var(--mod-approved-ink);
+}
+
+.pa-risk.is-low,
+.pa-review.is-clarification_requested {
+  background: var(--mod-info-soft);
+  color: var(--mod-info-ink);
+}
+
+.pa-risk.is-medium,
+.pa-review.is-flagged {
+  background: var(--mod-flagged-soft);
+  color: var(--mod-flagged-ink);
+}
+
+.pa-risk.is-high,
+.pa-review.is-pending {
+  background: var(--mod-review-soft);
+  color: var(--mod-review-ink);
+}
+
+.pa-risk.is-critical,
+.pa-review.is-rejected {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+}
+
+.pa-deviation {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.pa-deviation.is-down {
+  color: var(--mod-info-ink);
+}
+
+.pa-deviation.is-up {
+  color: var(--mod-review-ink);
+}
+
+.pa-muted {
+  margin: 0;
+  color: var(--muted);
+}
+
+.pa-small {
+  font-size: 0.85rem;
+}
+
+/* ---- Monitoring page ---- */
+
+.pa {
+  display: grid;
+  gap: 16px;
+}
+
+.pa-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+  gap: 10px;
+}
+
+.pa-stat {
+  display: grid;
+  gap: 2px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.pa-stat span {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.pa-stat strong {
+  color: var(--ink);
+  font-size: 1.4rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pa-stat.is-good {
+  border-left-color: var(--mod-approved);
+}
+
+.pa-stat.is-warn {
+  border-left-color: var(--mod-flagged);
+}
+
+.pa-stat.is-serious {
+  border-left-color: var(--mod-review);
+}
+
+.pa-stat.is-critical {
+  border-left-color: var(--mod-rejected);
+}
+
+.pa-bars {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pa-bars li {
+  display: grid;
+  grid-template-columns: minmax(110px, 200px) 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9rem;
+}
+
+.pa-bars__track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.pa-bars__track span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--mod-flagged);
+}
+
+.pa-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.pa-filters label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.pa-filters select,
+.pa-filters input[type='date'] {
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.pa-seller {
+  flex: 1 1 200px;
+  max-width: 280px;
+}
+
+.pa-table .mod-listing__title {
+  display: block;
+  max-width: 220px;
+}
+
+.pa-reason {
+  max-width: 260px;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- One alert ---- */
+
+.pa-detail__product {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pa-detail__product img {
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.pa-compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.pa-compare > div {
+  display: grid;
+  gap: 2px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.pa-compare span {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.pa-compare strong {
+  color: var(--ink);
+  font-size: 1.3rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pa-compare small {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.pa-reasons {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.pa-quote {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--mod-info-ink);
+  border-radius: 6px;
+  background: var(--mod-info-soft);
+  color: var(--text);
+  font-size: 0.92rem;
+  white-space: pre-wrap;
+}
+
+.pa-notes {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pa-notes li {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.pa-notes p {
+  margin: 0 0 4px;
+  color: var(--text);
+  white-space: pre-wrap;
+}
+
+.pa-notes small {
+  color: var(--muted);
+}
+
+/* ---- Seller product form: the price check ---- */
+
+.price-check {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 0.9rem;
+  transition: opacity 0.2s ease;
+}
+
+.price-check.is-updating {
+  opacity: 0.75;
+}
+
+.price-check--muted {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.price-check.is-ok {
+  border-color: transparent;
+  background: var(--mod-approved-soft);
+  color: var(--mod-approved-ink);
+}
+
+.price-check.is-info {
+  border-color: transparent;
+  background: var(--mod-info-soft);
+  color: var(--mod-info-ink);
+}
+
+.price-check.is-warn {
+  border-color: var(--mod-flagged);
+  background: var(--mod-flagged-soft);
+  color: var(--mod-flagged-ink);
+}
+
+.price-check.is-serious {
+  border-color: var(--mod-review);
+  background: var(--mod-review-soft);
+  color: var(--mod-review-ink);
+}
+
+.price-check__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.price-check__head > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.price-check__head > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.price-check__message,
+.price-check__range,
+.price-check__note {
+  margin: 0;
+}
+
+.price-check__message {
+  font-weight: 600;
+}
+
+.price-check__range,
+.price-check__note {
+  font-size: 0.85rem;
+}
+
+.price-check__spinner {
+  flex: none;
+}
+
+.price-check__reasons {
+  margin: 0;
+  padding-left: 22px;
+  font-size: 0.85rem;
+}
+
+.price-check__explain {
+  display: grid;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.price-check__explain textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
+
+@media (max-width: 640px) {
+  .pa-filters label,
+  .pa-seller {
+    flex: 1 1 calc(50% - 10px);
+    max-width: none;
+  }
+
+  .pa-bars li {
+    grid-template-columns: 1fr auto;
+  }
+
+  .pa-bars__track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .price-check {
+    transition: none;
+  }
+}

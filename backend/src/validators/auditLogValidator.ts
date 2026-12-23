@@ -45,6 +45,7 @@ const ACTIONS: Record<AuditAction, true> = {
   'moderation_rule.deleted': true,
   'listing.photo_reviewed': true,
   'image_hashes.reprocessed': true,
+  'price_anomaly.reviewed': true,
   'product.deleted': true,
   'semantic_search.retry': true,
   'search_evaluation.run': true,

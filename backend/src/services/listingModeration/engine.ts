@@ -19,6 +19,8 @@ import type {
   ModerationField,
   ModerationHit,
   ModerationRequirements,
+  PriceAnalysis,
+  PriceAnalysisDetails,
   ModerationSeverity,
   ModerationStatus,
   SellerModerationReason,
@@ -112,6 +114,11 @@ export interface EngineContext {
   categoryMedian: number | null;
   /** Copied-photo detection: matches of the listing's photos; undefined = not checked (yet). */
   photoMatches?: PhotoMatchFinding[];
+  /**
+   * Odd-price detection (docs/PRICE_ANOMALY.md): the price analysis; undefined = not analysed (turned off, or not a
+   * check of a seller's save). While it is there, FRAUD-PRICE leaves the price to it.
+   */
+  priceAnalysis?: PriceAnalysis & { details: PriceAnalysisDetails; explained: boolean; mediumScore: number; highScore: number; allowMediumWithExplanation: boolean };
   /** Provider results: undefined = not asked (yet); null = asked and failed. */
   aiText?: ProviderScore[] | null;
   aiImages?: ProviderScore[] | null;
@@ -153,6 +160,8 @@ interface Finding {
   evidence: string;
   category?: ModerationCategory;
   severity?: ModerationSeverity;
+  /** Why the rule's action is softened one step (e.g. the seller explained an unusual price). */
+  soften?: string;
 }
 
 const FIELD_CONFIDENCE: Record<ModerationField, number> = {
@@ -446,6 +455,8 @@ const analyzers: Record<ModerationAnalyzer, (l: ListingInput, rule: RuleConfig, 
       : [],
 
   price_anomaly: (l, rule, ctx) => {
+    // The odd-price detection measures the price more precisely (similar products, not the whole category).
+    if (ctx.priceAnalysis) return [];
     if (!ctx.categoryMedian || !(l.price > 0)) return [];
     const ratio = l.price / ctx.categoryMedian;
     return ratio < rule.threshold
@@ -463,6 +474,8 @@ const analyzers: Record<ModerationAnalyzer, (l: ListingInput, rule: RuleConfig, 
   ai_image: (_l, rule, ctx) => providerFindings(ctx.aiImages, rule, 'images'),
   copied_photo: (_l, _rule, ctx) => photoFindings(ctx.photoMatches, false),
   own_photo_duplicate: (_l, _rule, ctx) => photoFindings(ctx.photoMatches, true),
+  price_risk_high: (_l, _rule, ctx) => priceFindings(ctx.priceAnalysis, 'high'),
+  price_risk_medium: (_l, _rule, ctx) => priceFindings(ctx.priceAnalysis, 'medium'),
 };
 
 /** Analyzers whose threshold is a parameter of their own (similarity, price share), not a minimum confidence. */
@@ -514,6 +527,38 @@ const providerFindings = (scores: ProviderScore[] | null | undefined, rule: Rule
 const photoConfidence = (m: PhotoMatchFinding) =>
   m.level === 'exact' ? 1 : m.level === 'high' ? Math.min(0.99, Math.max(0.9, m.score / 100)) : Math.min(0.85, m.score / 100);
 
+const PRICE_TYPE_TEXT: Record<string, string> = {
+  UNUSUALLY_LOW_PRICE: 'The price is unusually low for similar products',
+  UNUSUALLY_HIGH_PRICE: 'The price is unusually high for similar products',
+  EXTREME_PRICE_CHANGE: 'The price changed by an unusual amount',
+  INVALID_PRICE: 'The price is not valid',
+};
+const takaText = (n: number) => `৳${Math.round(n).toLocaleString('en-US')}`;
+
+/**
+ * Odd-price detection (docs/PRICE_ANOMALY.md): high / critical risk for PRICE-RISK-HIGH, medium risk for
+ * PRICE-RISK-MEDIUM. Worded as a question about the price, never as an accusation.
+ */
+const priceFindings = (a: EngineContext['priceAnalysis'], band: 'high' | 'medium'): Finding[] => {
+  if (!a) return [];
+  const inBand = band === 'high' ? a.riskScore >= a.highScore : a.riskScore >= a.mediumScore && a.riskScore < a.highScore;
+  if (!inBand) return [];
+  const range = a.typicalRange ? `comparable products typically cost ${takaText(a.typicalRange.low)}–${takaText(a.typicalRange.high)}` : '';
+  const deviation = a.deviationPercentage !== null ? `${a.deviationPercentage > 0 ? '+' : ''}${Math.round(a.deviationPercentage)}% vs the median ${takaText(a.referenceMedianPrice ?? 0)}` : '';
+  const change = a.priceChangePercentage !== null && a.anomalyType === 'EXTREME_PRICE_CHANGE' ? `${a.priceChangePercentage > 0 ? '+' : ''}${Math.round(a.priceChangePercentage)}% from ${takaText(a.previousPrice ?? 0)}` : '';
+  const facts = [range, deviation, change].filter(Boolean).join('; ');
+  return [
+    {
+      field: 'price',
+      confidence: a.anomalyType === 'INVALID_PRICE' ? 1 : Math.max(0.5, a.confidence),
+      reason: `${PRICE_TYPE_TEXT[a.anomalyType] ?? 'The price is unusual'}: listed at ${takaText(a.listedPrice)}${facts ? ` (${facts})` : ''}. Risk score ${a.riskScore}/100.`,
+      evidence: a.reasons.join(' '),
+      severity: band === 'high' ? (a.riskLevel === 'CRITICAL' ? 'critical' : 'high') : 'medium',
+      ...(band === 'medium' && a.explained && a.allowMediumWithExplanation && { soften: 'the seller explained the price' }),
+    },
+  ];
+};
+
 const photoFindings = (matches: PhotoMatchFinding[] | undefined, own: boolean): Finding[] =>
   (matches ?? [])
     .filter((m) => (m.relation === 'own') === own)
@@ -562,6 +607,10 @@ export const runRule = (l: ListingInput, rule: RuleConfig, ctx: EngineContext): 
   if (applied !== 'allow' && !(rule.analyzer && THRESHOLD_IS_PARAMETER.has(rule.analyzer)) && best.confidence < rule.threshold) {
     applied = softer(applied);
     notes.push(`confidence ${Math.round(best.confidence * 100)}% is below the rule’s ${Math.round(rule.threshold * 100)}%`);
+  }
+  if (applied !== 'allow' && best.soften) {
+    applied = softer(applied);
+    notes.push(best.soften);
   }
 
   if ((category === 'banned' || category === 'restricted') && applied === 'reject') {

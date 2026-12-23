@@ -11,6 +11,8 @@ import assistantRoutes from '../assistantRoutes.ts';
 import adminRoutes from '../adminRoutes.ts';
 import adminAssistantEvaluationRoutes from '../adminAssistantEvaluationRoutes.ts';
 import adminModerationRoutes from '../adminModerationRoutes.ts';
+import adminPriceAnomalyRoutes from '../adminPriceAnomalyRoutes.ts';
+import priceAnomalyRoutes from '../priceAnomalyRoutes.ts';
 import sellerModerationRoutes from '../sellerModerationRoutes.ts';
 import adminSearchAnalyticsRoutes from '../adminSearchAnalyticsRoutes.ts';
 import adminSemanticSearchRoutes from '../adminSemanticSearchRoutes.ts';
@@ -83,6 +85,9 @@ export const V1_MOUNTS: [string, Router][] = [
   // Smart search evaluation suite (docs/ASSISTANT_EVALUATION.md), before /admin/assistant and /admin.
   ['/admin/assistant-evaluation', adminAssistantEvaluationRoutes],
   ['/admin/moderation', adminModerationRoutes],
+  // Odd-price detection (docs/PRICE_ANOMALY.md), before /admin.
+  ['/admin/price-anomaly', adminPriceAnomalyRoutes],
+  ['/price-anomaly', priceAnomalyRoutes],
   ['/seller/moderation', sellerModerationRoutes],
   ['/admin/assistant', adminAssistantRoutes],
   ['/assistant', assistantRoutes],

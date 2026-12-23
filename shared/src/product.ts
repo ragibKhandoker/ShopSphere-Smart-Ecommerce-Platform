@@ -181,6 +181,8 @@ export interface SellerProductRequest {
   /** Alert the seller at this many or fewer (0: only when sold out). Left out: 5, or as it is. */
   lowStockThreshold?: number;
   image: string;
+  /** Why the price is unusual, when the price check asked (docs/PRICE_ANOMALY.md). Shown to admins only. */
+  priceExplanation?: string;
 }
 
 // ---------- Creating and editing: admins ----------

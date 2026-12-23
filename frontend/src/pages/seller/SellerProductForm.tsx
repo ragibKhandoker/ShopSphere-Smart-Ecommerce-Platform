@@ -7,6 +7,7 @@ import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.
 import BrandSelect, { NO_BRAND, type ChosenBrand } from '../../components/brand/BrandSelect.tsx';
 import CategorySelect from '../../components/category/CategorySelect.tsx';
 import Field from '../../components/common/ProductField.tsx';
+import PriceCheck from '../../components/seller/PriceCheck.tsx';
 import PhotoDuplicateCheck from '../../components/seller/PhotoDuplicateCheck.tsx';
 import ModerationStatusPanel from '../../components/seller/ModerationStatusPanel.tsx';
 import SellerStatusBanner from '../../components/seller/SellerStatusBanner.tsx';
@@ -70,7 +71,7 @@ const validate = (f: FormState) => {
   return e;
 };
 
-const toInput = (f: FormState, before: SellerProduct | null): ProductInput => ({
+const toInput = (f: FormState, before: SellerProduct | null, priceExplanation = ''): ProductInput => ({
   title: f.title.trim(),
   ...brandChange(f.brand, before),
   category: f.category,
@@ -81,6 +82,7 @@ const toInput = (f: FormState, before: SellerProduct | null): ProductInput => ({
   image: f.image.trim(),
   description: f.description.trim(),
   highlights: f.highlights.map((h) => h.trim()).filter(Boolean),
+  ...(priceExplanation.trim() && { priceExplanation: priceExplanation.trim() }),
 });
 
 // /seller/products/new and /seller/products/:id/edit
@@ -101,6 +103,8 @@ export default function SellerProductForm() {
   const [loading, setLoading] = useState(editing);
   const [saving, setSaving] = useState(false);
   const [imageBroken, setImageBroken] = useState(false);
+  // The seller's explanation of an unusual price (docs/PRICE_ANOMALY.md); sent with the save, read by admins only.
+  const [priceExplanation, setPriceExplanation] = useState('');
 
   useEffect(() => {
     document.title = `${editing ? 'Edit product' : 'Add product'} | Seller Center`;
@@ -157,7 +161,7 @@ export default function SellerProductForm() {
     setSaving(true);
     setFormError('');
     try {
-      const data = toInput(form, product);
+      const data = toInput(form, product, priceExplanation);
       const res = id ? await sellerApi.updateProduct(id, data) : await sellerApi.createProduct(data);
       const moderation = res.moderation;
       // Listings are checked before they go live: say what happened instead of promising "live".
@@ -301,6 +305,18 @@ export default function SellerProductForm() {
                   <input type="number" inputMode="numeric" min={0} step={1} value={form.lowStockThreshold} onChange={update('lowStockThreshold')} placeholder="5" disabled={busy} />
                 </Field>
               </div>
+              <PriceCheck
+                title={form.title}
+                category={form.category}
+                brand={form.brand}
+                price={form.price}
+                oldPrice={form.oldPrice}
+                highlights={form.highlights}
+                productId={id}
+                explanation={priceExplanation}
+                onExplanation={setPriceExplanation}
+                disabled={busy}
+              />
             </section>
 
             <section className="product-form__section">

@@ -22,6 +22,7 @@ import User from '../../models/User.js';
 import type { BeforeJson } from '../../utils/apiResponse.ts';
 import { clearRecommendationCache } from '../recommendations.ts';
 import { buildContext } from './context.ts';
+import { syncPriceDecision } from '../priceAnomaly/priceAnomalyRecords.service.ts';
 import { decide, isAsyncRule, runRules, sellerReasons } from './engine.ts';
 import { HELD, engineConfig, listingInputOf, newRevision, notifySeller, sellerSummary, writeAudit } from './listing-moderation.service.ts';
 import { loadRules } from './rules.ts';
@@ -355,6 +356,8 @@ export const decideListing = async (productId: string, decision: AdminDecision, 
   if (previous !== target && !(decision === 'escalate' && (previous === 'flagged' || previous === 'pending_review'))) {
     await notifySeller({ productId: product._id, sellerId: product.seller, title: product.title }, target, previous, `admin-${now.getTime()}`, sellerVisible ? reason : '');
   }
+  // An open price alert of the listing follows the decision (docs/PRICE_ANOMALY.md).
+  await syncPriceDecision(product._id, decision, adminId, reason);
   return { ok: true, status: target, previous };
 };
 

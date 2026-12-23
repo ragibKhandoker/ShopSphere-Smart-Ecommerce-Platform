@@ -22,6 +22,10 @@ import { listingNotice, type ListingNoticeKind } from '../../views/notifications
 import { tell } from '../noticeDelivery.ts';
 import { buildContext, descriptionHash, imageHash, textHash } from './context.ts';
 import { imageHashingConfig } from '../../config/imageHashing.ts';
+import { priceAnomalyConfig } from '../../config/priceAnomaly.ts';
+import PriceAnomaly from '../../models/PriceAnomaly.ts';
+import { analyzePrice, type PriceAnalysisResult } from '../priceAnomaly/priceAnomalyDetection.service.ts';
+import { savePriceAnalysis } from '../priceAnomaly/priceAnomalyRecords.service.ts';
 import { PHOTO_ANALYZERS, STATUS_MESSAGES, decide, isAsyncRule, runRules, sellerReasons, type EngineConfig, type ListingInput, type RuleConfig } from './engine.ts';
 import { moderationProvider } from './provider.ts';
 import { loadRules } from './rules.ts';
@@ -110,6 +114,8 @@ export interface PendingModeration {
   resubmitted: boolean;
   processingMs: number;
   actorId: Id | null;
+  /** Odd-price detection (docs/PRICE_ANOMALY.md): the analysis, stored with the alert after the save. */
+  price?: { result: PriceAnalysisResult; explanation: string; category: string; categoryId: Id | null; oldPrice: number | null };
 }
 
 /** Does this save need a check? A seller's product, new or with a moderated field changed. */
@@ -122,13 +128,56 @@ export const needsModeration = (product: Doc, actorRole: string) => {
  * Checks the listing as it is about to be saved and sets product.moderation. Returns what recordModeration writes
  * after the save, or null when no check was needed. Throws only for database errors (the save then doesn't happen).
  */
-export const moderateBeforeSave = async (product: Doc, { actorRole, actorId }: { actorRole: string; actorId: Id | null }): Promise<PendingModeration | null> => {
+/**
+ * Odd-price detection (docs/PRICE_ANOMALY.md) for the engine context. A price an admin already approved (or marked a
+ * false positive) is not held again when the seller edits something else.
+ */
+const priceContext = async (product: Doc, input: ListingInput, rules: readonly RuleConfig[], previousPrice: number | null, explanation: string) => {
+  const cfg = priceAnomalyConfig();
+  if (!cfg.enabled || !rules.some((r) => r.enabled && !r.archived && (r.analyzer === 'price_risk_high' || r.analyzer === 'price_risk_medium'))) return null;
+  const [result, decided] = await Promise.all([
+    analyzePrice({
+      productId: product._id,
+      sellerId: product.seller as Id,
+      title: input.title,
+      brand: input.brand,
+      brandId: (product.get('brandId') as Id | null) ?? null,
+      categoryId: (product.get('categoryId') as Id | null) ?? null,
+      category: input.category,
+      subcategory: input.subcategory,
+      highlights: input.highlights,
+      price: input.price,
+      oldPrice: input.oldPrice,
+      previousPrice: product.isNew ? null : previousPrice,
+      explained: Boolean(explanation),
+    }),
+    product.isNew ? null : (PriceAnomaly.findOne({ product: product._id, reviewStatus: { $in: ['approved', 'false_positive'] } }).select('listedPrice').lean() as unknown as Promise<{ listedPrice: number } | null>),
+  ]);
+  const cleared = Boolean(decided && decided.listedPrice === input.price);
+  return {
+    result,
+    ctx: {
+      ...result,
+      // Cleared by an admin: the rules see a normal price.
+      riskScore: cleared ? 0 : result.riskScore,
+      explained: Boolean(explanation),
+      mediumScore: cfg.thresholds.medium,
+      highScore: cfg.thresholds.high,
+      allowMediumWithExplanation: cfg.allowMediumWithExplanation,
+    },
+  };
+};
+
+export const moderateBeforeSave = async (
+  product: Doc,
+  { actorRole, actorId, previousPrice = null, priceExplanation = '' }: { actorRole: string; actorId: Id | null; previousPrice?: number | null; priceExplanation?: string },
+): Promise<PendingModeration | null> => {
   if (!needsModeration(product, actorRole)) return null;
   const started = performance.now();
   const input = listingInputOf(product as unknown as ProductLike);
   const isNew = product.isNew;
   const previousStatus = ((product.get('moderation.status') as ModerationStatus | undefined) ?? null) as ModerationStatus | null;
-  const [rules, ctx, previous] = await Promise.all([
+  const [rules, baseCtx, previous] = await Promise.all([
     loadRules(),
     buildContext(input, { productId: product._id, sellerId: product.seller as Id, categoryId: product.categoryId }),
     isNew
@@ -140,6 +189,9 @@ export const moderateBeforeSave = async (product: Doc, { actorRole, actorId }: {
           aiChecked?: { text?: boolean; images?: boolean; photos?: boolean };
         } | null>),
   ]);
+
+  const price = await priceContext(product, input, rules, previousPrice, priceExplanation);
+  const ctx = price ? { ...baseCtx, priceAnalysis: price.ctx } : baseCtx;
 
   const hashes = { textHash: textHash(input), imageHash: imageHash(input), descriptionHash: descriptionHash(input) };
   const config = listingModerationConfig();
@@ -193,6 +245,9 @@ export const moderateBeforeSave = async (product: Doc, { actorRole, actorId }: {
     resubmitted: !isNew && previousStatus !== null && RESUBMITTABLE.includes(previousStatus),
     processingMs: Math.round(performance.now() - started),
     actorId,
+    ...(price && {
+      price: { result: price.result, explanation: priceExplanation, category: input.category, categoryId: (product.get('categoryId') as Id | null) ?? null, oldPrice: input.oldPrice },
+    }),
   };
 };
 
@@ -311,6 +366,7 @@ export const recordModeration = async (p: PendingModeration) => {
     const { kickModerationWorker } = await import('./worker.ts');
     kickModerationWorker();
   }
+  if (p.price) await savePriceAnalysis({ productId: p.productId, sellerId: p.sellerId, ...p.price });
 };
 
 // ---------- What sellers see ----------

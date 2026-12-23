@@ -145,8 +145,11 @@ never softened below *flag*: a person always sees them.
 | `DUP-COPIED` | A long description copied word for word from another seller | warn only |
 | `IMG-COPIED` | A photo that looks like another seller's (or the store's) product photo, by image hashes | review |
 | `IMG-OWN-DUP` | A photo identical to one of the seller's own other listings | flag |
+| `PRICE-RISK-HIGH` | A price far from what similar products cost, or an extreme price change (risk 70+) | review |
+| `PRICE-RISK-MEDIUM` | A somewhat unusual price (risk 50–69); published with a warning when the seller explains it | flag |
 
-The two photo rules are explained in [COPIED_PHOTOS.md](COPIED_PHOTOS.md): how photos are hashed, how
+The price rules are explained in [PRICE_ANOMALY.md](PRICE_ANOMALY.md); while odd-price detection is on,
+`FRAUD-PRICE` leaves prices to them. The two photo rules are explained in [COPIED_PHOTOS.md](COPIED_PHOTOS.md): how photos are hashed, how
 similar counts as a match, and the **Copied photos** and **Photo index** tabs.
 
 ## The AI provider (optional)

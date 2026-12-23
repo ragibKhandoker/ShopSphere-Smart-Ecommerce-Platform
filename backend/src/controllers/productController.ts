@@ -30,6 +30,8 @@ import { forgetInCarts } from '../services/cart.ts';
 import { productsChanged } from '../services/productEvents.ts';
 import { kickEmbeddingWorker } from '../services/semanticSearch/embeddingJobs.ts';
 import { forgetProductPhotos, indexProductPhotos } from '../services/imageHashing/copied-photo-detection.service.ts';
+import { forgetPriceAnomaly, recordPriceChange } from '../services/priceAnomaly/priceAnomalyRecords.service.ts';
+import { invalidatePriceStats } from '../services/priceAnomaly/priceAnomalyDetection.service.ts';
 import { moderateBeforeSave, recordModeration, sellerSummary, type PendingModeration } from '../services/listingModeration/listing-moderation.service.ts';
 import { announceRestock, canBeBought, forgetStockNotifications } from '../services/stockNotifications.ts';
 import { forgetProduct } from '../services/wishlist.ts';
@@ -58,6 +60,7 @@ import {
 
 type AuthUser = { id: string; role: 'customer' | 'seller' | 'admin' };
 type Doc = InstanceType<typeof Product>;
+type Id = mongoose.Types.ObjectId | string;
 const authUser = (req: Request) => (req as Request & { user: AuthUser }).user;
 
 const notFound = (res: Response) => fail(res, 404, 'PRODUCT_NOT_FOUND', 'Product not found');
@@ -263,7 +266,7 @@ export const createProduct = async (req: Request, res: Reply<SaveProductResponse
   const upload = await storeImages(res, files);
   if (!upload) return;
 
-  const { image, sku, oldPrice, costPrice, brand: _name, brandId: _id, ...fields } = data;
+  const { image, sku, oldPrice, costPrice, brand: _name, brandId: _id, priceExplanation, ...fields } = data as typeof data & { priceExplanation?: string };
   const images = files.length
     ? reorderProductImages([], upload.images, layout).images
     : image
@@ -285,7 +288,7 @@ export const createProduct = async (req: Request, res: Reply<SaveProductResponse
     });
     // A seller's listing is checked before it is saved: it is saved already with its moderation status, so it is
     // never visible before the check (docs/LISTING_MODERATION.md).
-    pending = await moderateBeforeSave(product, { actorRole: role, actorId: id });
+    pending = await moderateBeforeSave(product, { actorRole: role, actorId: id, priceExplanation: priceExplanation ?? '' });
     await product.save();
   } catch (err) {
     // Nothing points to the new photos: remove them so no orphan files are left behind.
@@ -296,6 +299,7 @@ export const createProduct = async (req: Request, res: Reply<SaveProductResponse
 
   // Semantic search: its embedding is made in the background within seconds (docs/SEMANTIC_SEARCH.md).
   kickEmbeddingWorker();
+  invalidatePriceStats(product.categoryId as Id | null);
   // Copied-photo detection (docs/COPIED_PHOTOS.md): the photos are fingerprinted before moderation looks at them.
   await indexProductPhotos(product, originalsOf(files, upload.images));
   audit(req, { action: 'product.created', category: 'business', description: `Product created: ${String(product.title)}`, resourceType: 'product', resourceId: product._id, metadata: { title: String(product.title), status: String(product.status), byRole: role } });
@@ -382,7 +386,9 @@ export const updateProduct = async (req: Request, res: Reply<SaveProductResponse
   if (!upload) return;
 
   // 3. Save. The old photos are untouched until this succeeds.
-  const { image: _image, sku, oldPrice, costPrice, brand: _name, brandId: _id, ...fields } = data;
+  const { image: _image, sku, oldPrice, costPrice, brand: _name, brandId: _id, priceExplanation, ...fields } = data as typeof data & { priceExplanation?: string };
+  // The saved price, for the price history and the odd-price check (docs/PRICE_ANOMALY.md).
+  const previousPrice = Number(product.price);
   let removed: StoredImage[] = [];
   const wasOffSale = offSale(product.status);
   const couldBeBought = canBeBought(product);
@@ -409,7 +415,7 @@ export const updateProduct = async (req: Request, res: Reply<SaveProductResponse
   try {
     // A seller's change to what the listing says or shows is checked again before it is saved; stock, availability
     // and the like aren't (docs/LISTING_MODERATION.md).
-    pending = await moderateBeforeSave(product, { actorRole: role, actorId: authUser(req).id });
+    pending = await moderateBeforeSave(product, { actorRole: role, actorId: authUser(req).id, previousPrice, priceExplanation: priceExplanation ?? '' });
     await product.save();
   } catch (err) {
     await cleanupUploadedImages(upload.images, { checkReferences: false });
@@ -418,6 +424,10 @@ export const updateProduct = async (req: Request, res: Reply<SaveProductResponse
       return fail(res, 409, 'EDIT_CONFLICT', 'Someone else saved this product a moment ago. Reload the page to see their changes, then try again.');
     }
     throw err;
+  }
+  // Price history, and fresh price statistics for the category (docs/PRICE_ANOMALY.md).
+  if (Number(product.price) !== previousPrice) {
+    await recordPriceChange({ productId: product._id, sellerId: (product.seller as Id) ?? null, categoryId: product.categoryId as Id | null, previousPrice, newPrice: Number(product.price), changedBy: role === 'admin' ? 'admin' : 'seller' });
   }
   // From sold out (or off sale) to available: the customers who asked are emailed, in the background.
   if (!couldBeBought && canBeBought(product)) void announceRestock([product._id]);
@@ -466,7 +476,8 @@ export const deleteProduct = async (req: Request, res: Reply<ApiMessage>) => {
   await product.deleteOne();
   audit(req, { action: 'product.deleted', category: 'business', status: 'WARNING', severity: 'low', description: `Product deleted: ${String(product.title)}`, resourceType: 'product', resourceId: product._id, metadata: { title: String(product.title), byRole: authUser(req).role } });
   clearRecommendationCache();
-  await Promise.all([forgetProduct(product._id), forgetInCarts(product._id), forgetStockNotifications(product._id), forgetProductPhotos(product._id)]);
+  await Promise.all([forgetProduct(product._id), forgetInCarts(product._id), forgetStockNotifications(product._id), forgetProductPhotos(product._id), forgetPriceAnomaly(product._id)]);
+  invalidatePriceStats(product.categoryId as Id | null);
   await reportToSeller(req, product, 'deleted');
   // Photos an order still shows are kept, so order history keeps its pictures.
   await cleanupUploadedImages(images, { productId: product._id });

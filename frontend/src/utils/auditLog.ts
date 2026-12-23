@@ -38,6 +38,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'moderation_rule.deleted': 'Moderation rule deleted',
   'listing.photo_reviewed': 'Photo match reviewed',
   'image_hashes.reprocessed': 'Photo hashes reprocessed',
+  'price_anomaly.reviewed': 'Price alert reviewed',
   'product.deleted': 'Product deleted',
   'semantic_search.retry': 'Product embeddings retried',
   'search_evaluation.run': 'Search evaluation started',

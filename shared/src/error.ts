@@ -191,6 +191,8 @@ type ModerationCode =
   | 'MODERATION_INVALID_PATTERN' // 400: a pattern that isn't a safe regular expression
   | 'PHOTO_MATCH_NOT_FOUND' // 404: no such copied-photo match
   | 'PHOTO_UNREADABLE' // 422: the photo couldn't be downloaded or isn't a valid JPG / PNG / WEBP image
+  | 'PRICE_ANOMALY_NOT_FOUND' // 404: no such price alert
+  | 'PRICE_REVIEW_CONFLICT' // 409: the listing changed while it was being reviewed
   | 'IMAGE_HASHING_DISABLED' // 503: IMAGE_HASHING_ENABLED=false
   | 'HASH_REPROCESS_RUNNING'; // 409: a reprocessing run is already going on
 

@@ -566,3 +566,10 @@ export const photoCheckLimiter = limiter(
   60,
   'Too many photo checks from this network. Please wait a few minutes and try again.',
 );
+
+// Odd-price detection (docs/PRICE_ANOMALY.md): price checks from the product form, which runs one as the seller types.
+export const priceAnalyzeLimiter = limiter(
+  'PRICE_ANOMALY_ANALYZE_RATE_LIMIT',
+  300,
+  'Too many price checks. Please wait a few minutes, then try again.',
+);
