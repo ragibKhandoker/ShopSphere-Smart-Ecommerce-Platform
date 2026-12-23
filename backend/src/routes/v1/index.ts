@@ -9,6 +9,7 @@ import adminHelpRoutes from '../adminHelpRoutes.ts';
 import adminQuestionRoutes from '../adminQuestionRoutes.ts';
 import assistantRoutes from '../assistantRoutes.ts';
 import adminRoutes from '../adminRoutes.ts';
+import adminSemanticSearchRoutes from '../adminSemanticSearchRoutes.ts';
 import auditLogRoutes from '../auditLogRoutes.ts';
 import authRoutes from '../authRoutes.js';
 import bannerRoutes from '../bannerRoutes.js';
@@ -35,6 +36,7 @@ import referralRoutes from '../referralRoutes.ts';
 import reviewRoutes from '../reviewRoutes.ts';
 import searchRoutes from '../searchRoutes.ts';
 import securityRoutes from '../securityRoutes.ts';
+import semanticSearchRoutes from '../semanticSearchRoutes.ts';
 import sellerQuestionRoutes from '../sellerQuestionRoutes.ts';
 import sellerRoutes from '../sellerRoutes.ts';
 import stockNotificationRoutes from '../stockNotificationRoutes.ts';
@@ -76,6 +78,9 @@ export const V1_MOUNTS: [string, Router][] = [
   ['/admin/help-articles', adminHelpRoutes],
   ['/admin/assistant', adminAssistantRoutes],
   ['/assistant', assistantRoutes],
+  // Semantic product search (docs/SEMANTIC_SEARCH.md), before /products and /admin.
+  ['/products/semantic-search', semanticSearchRoutes],
+  ['/admin/semantic-search', adminSemanticSearchRoutes],
   ['/help', helpRoutes],
   ['/campaigns', campaignRoutes],
   ['/cart', cartRoutes],

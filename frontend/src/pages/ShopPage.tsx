@@ -1,10 +1,13 @@
+import { Sparkles } from 'lucide-react';
 import { useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.ts';
 import { searchApi } from '../api/searchApi.ts';
 import ProductBrowser from '../components/filters/ProductBrowser.tsx';
+import SemanticResults from '../components/search/SemanticResults.tsx';
 import { useCategories } from '../context/CategoryContext.tsx';
 import useSeo from '../hooks/useSeo.ts';
+import useSmartSearch from '../hooks/useSmartSearch.ts';
 import type { SearchResultFilters } from '../types/discovery.ts';
 import type { ProductListQuery } from '../types/filters.ts';
 import { filterChips, readFilters } from '../utils/productFilters.ts';
@@ -24,10 +27,13 @@ const searchFilters = (f: ProductListQuery): SearchResultFilters => {
 };
 
 // /shop: every product, or the results of a search (?q=). The filters are in the URL too.
+// ?q=...&mode=smart: Smart search, results by meaning (components/search/SemanticResults.tsx, docs/SEMANTIC_SEARCH.md).
 export default function ShopPage() {
   const { tree, categories } = useCategories();
   const [params] = useSearchParams();
   const q = (params.get('q') ?? '').trim();
+  const smartMode = params.get('mode') === 'smart' && q.length >= 2;
+  const smart = useSmartSearch();
 
   const load = useCallback(
     async (query: ProductListQuery) => {
@@ -43,8 +49,15 @@ export default function ShopPage() {
   const values = readFilters(params);
   const chips = filterChips(values, (slug) => categories.find((c) => c.slug === slug)?.name);
   const name = chips.length === 1 && (values.deal.length || values.category.length) ? chips[0].label : '';
-  const heading = q ? `Search results for “${q}”` : name || 'All products';
-  const place = q ? 'Search' : name;
+  const heading = q ? `${smartMode ? 'Smart search' : 'Search results'} for “${q}”` : name || 'All products';
+  const place = q ? (smartMode ? 'Smart search' : 'Search') : name;
+  /** The same search by meaning: the shop's filters don't all apply there, so only the query and category go along. */
+  const smartHref = (() => {
+    const next = new URLSearchParams({ q, mode: 'smart' });
+    const category = params.get('category');
+    if (category) next.set('category', category);
+    return `/shop?${next}`;
+  })();
   useSeo({ title: `${heading} | ShopSphere` });
 
   return (
@@ -63,20 +76,33 @@ export default function ShopPage() {
 
       <h1 className="shop__title">{heading}</h1>
 
-      <ProductBrowser
-        key={q}
-        load={load}
-        categories={tree}
-        empty={
-          <>
-            <strong>{q ? `Nothing found for “${q}”` : 'No products yet'}</strong>
-            <p>{q ? 'Check the spelling, or try a shorter or more general word.' : 'New products are added often. Please come back soon.'}</p>
-            <Link to={q ? '/shop' : '/'} className="btn btn--primary">
-              {q ? 'Browse all products' : 'Go to the home page'}
-            </Link>
-          </>
-        }
-      />
+      {smartMode ? (
+        <SemanticResults key={q} q={q} />
+      ) : (
+        <>
+          {q && smart.available && (
+            <p className="smart-results__offer">
+              <Sparkles size={15} aria-hidden="true" />
+              <span>Not quite what you meant?</span>
+              <Link to={smartHref}>Try Smart search for “{q}”</Link>
+            </p>
+          )}
+          <ProductBrowser
+            key={q}
+            load={load}
+            categories={tree}
+            empty={
+              <>
+                <strong>{q ? `Nothing found for “${q}”` : 'No products yet'}</strong>
+                <p>{q ? 'Check the spelling, or try a shorter or more general word.' : 'New products are added often. Please come back soon.'}</p>
+                <Link to={q ? '/shop' : '/'} className="btn btn--primary">
+                  {q ? 'Browse all products' : 'Go to the home page'}
+                </Link>
+              </>
+            }
+          />
+        </>
+      )}
     </div>
   );
 }

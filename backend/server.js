@@ -31,6 +31,9 @@ import { assertDataEncryptionReady } from './src/services/dataEncryption.ts';
 import { checkStoredEncryption } from './src/services/dataEncryptionStatus.ts';
 import { addStarterHelpArticles } from './src/services/help/starterArticles.ts';
 import { assistantConfig } from './src/config/assistant.ts';
+import { semanticSearchConfig } from './src/config/semanticSearch.ts';
+import { startEmbeddingWorker } from './src/services/semanticSearch/embeddingJobs.ts';
+import { searchIndexStates } from './src/services/semanticSearch/searchIndexes.ts';
 
 const PORT = process.env.PORT || 3000;
 
@@ -124,7 +127,16 @@ const start = async () => {
       console.log(` ➜  Encryption:  AES-256-GCM for personal data (key id ${encryption.keyId})`);
       const assistant = assistantConfig();
       console.log(` ➜  Assistant:   ${assistant.enabled ? `on (${assistant.model}${process.env.ANTHROPIC_API_KEY ? '' : ', no ANTHROPIC_API_KEY: using the ant auth login sign-in if there is one'})` : 'off (ASSISTANT_ENABLED=false)'}`);
+      const semantic = semanticSearchConfig();
+      console.log(` ➜  Smart search: ${!semantic.enabled ? 'off (SEMANTIC_SEARCH_ENABLED=false)' : semantic.configured ? `on (${semantic.model}, ${semantic.dimensions} dimensions)` : 'keywords only (no OPENAI_API_KEY: see docs/SEMANTIC_SEARCH.md)'}`);
       console.log('======================================================\n');
+      // Semantic search: say once whether the Atlas indexes are there (docs/SEMANTIC_SEARCH.md).
+      if (semantic.configured) {
+        void searchIndexStates({ fresh: true }).then(({ vector, text, problem }) => {
+          if (vector !== 'ready') console.warn(` ⚠️  Smart search: the vector index is ${vector}${problem ? ` (${problem})` : ''}. Run: npm run search:indexes`);
+          else if (text !== 'ready') console.warn(` ⚠️  Smart search: the Atlas Search text index is ${text}: keywords use the regular search. Run: npm run search:indexes`);
+        });
+      }
       // Sign-up codes go out by email: say right away if SMTP isn't usable.
       verifyMailer();
       describePush();
@@ -148,7 +160,10 @@ const start = async () => {
       // Database maintenance: scheduled backups and automatic clean-ups, and tidying up after a stopped backup or
       // restore (docs/DATABASE_MAINTENANCE.md). MAINTENANCE_SCHEDULER=off on all but one server if you like.
       const stopMaintenance = maintenanceConfig().schedulerOn ? startMaintenanceScheduler() : async () => {};
+      // Semantic search: embeds new and edited products in the background (docs/SEMANTIC_SEARCH.md).
+      const stopEmbeddings = startEmbeddingWorker();
       stopGracefully(server, async () => {
+        await stopEmbeddings();
         await stopMaintenance();
         await stopMessages();
         await stopCampaigns();

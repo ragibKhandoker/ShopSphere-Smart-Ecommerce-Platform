@@ -33,6 +33,11 @@ import {
 } from '../services/categoryTree.ts';
 import { ImageError, cleanupUploadedImages, uploadImage, validateImageFiles, type StoredImage } from '../services/imageStorage.ts';
 import { listProductPage, productFacets, productFilter, productOrder } from '../services/productListing.ts';
+import { markEmbeddingsStale } from '../services/semanticSearch/embeddingJobs.ts';
+
+/** A category's name and place are in its products' embedded text (docs/SEMANTIC_SEARCH.md). Never fails the change. */
+const reembed = (filter: Record<string, unknown>) =>
+  void markEmbeddingsStale(filter).catch((err: Error) => console.error('[semantic] products not queued:', err.message));
 import { fail, type BeforeJson, type Reply } from '../utils/apiResponse.ts';
 import {
   categoryBySlugRequest,
@@ -348,6 +353,8 @@ export const updateCategory = async (req: Request, res: Reply<SaveCategoryRespon
     throw err;
   }
 
+  // Renamed or moved: its products, and those of its sub-categories, are described by the new path.
+  if (name !== node.name || parentId !== node.parentId) reembed({ categoryId: { $in: subtree(node).map((c) => c._id) } });
   // Products and banners also carry the slug: rename it there too.
   if (slug !== node.slug) {
     await Promise.all([
@@ -420,6 +427,7 @@ export const deleteCategory = async (req: Request, res: Reply<DeleteCategoryResp
       { timestamps: false },
     );
     moved = result.modifiedCount;
+    if (moved) reembed({ categoryId: target._id });
   }
   // Someone added a product or sub-category during the delete: put the category back, so
   // nothing is left pointing at a category that doesn't exist.

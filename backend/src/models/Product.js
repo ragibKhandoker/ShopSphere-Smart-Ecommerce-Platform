@@ -11,6 +11,12 @@ export const IMAGE_PROVIDERS = ['cloudinary', 'local', 'external'];
 export const MAX_IMAGES_HARD_LIMIT = 20;
 export const DEFAULT_LOW_STOCK = 5;
 export const INVENTORY_ALERT_STATUSES = ['normal', 'low_stock', 'sold_out'];
+// What a product's semantic-search embedding is made of (services/semanticSearch/productText.ts, docs/SEMANTIC_SEARCH.md).
+// A change to any of these makes its embedding out of date; stock, prices, views and the rest never do.
+export const EMBEDDED_FIELDS = ['title', 'brand', 'category', 'categoryId', 'subcategory', 'shortDescription', 'description', 'highlights', 'tags'];
+
+/** Names one version of a product's embedded text: changes with every edit of an embedded field. */
+export const embeddingRevision = () => crypto.randomBytes(8).toString('hex');
 
 // Products customers can open (by link): not drafts / archived, not hidden because their
 // seller isn't approved. Older products without a status count as active.
@@ -139,6 +145,30 @@ const productSchema = new mongoose.Schema(
     seller: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
     // false hides it from the shop (e.g. while its seller is not approved).
     isActive: { type: Boolean, default: true },
+    // Semantic search (docs/SEMANTIC_SEARCH.md): what the product's text means, as a vector of
+    // OPENAI_EMBEDDING_DIMENSIONS numbers, searched by the Atlas Vector Search index on this field. Written only by
+    // the embedding worker (services/semanticSearch/embeddingJobs.ts). Never sent to anybody, never loaded unless asked.
+    embedding: { type: [Number], default: undefined, select: false },
+    // How up to date the embedding is. Each field on its own, so a change of one is saved alone.
+    embeddingSync: {
+      // The embedding is missing or older than the text: the worker will (re)make it.
+      stale: { type: Boolean, default: true, select: false },
+      // See embeddingRevision. The worker only marks the embedding fresh if this didn't change meanwhile.
+      rev: { type: String, default: embeddingRevision, select: false },
+      // sha256 of the model and the text the embedding was made from: the same text is never embedded twice.
+      hash: { type: String, select: false },
+      model: { type: String, select: false },
+      embeddedAt: { type: Date, select: false },
+      // Failed tries since the last success, when to try again, and why it failed (no secrets: an error code and status).
+      attempts: { type: Number, default: 0, select: false },
+      retryAt: { type: Date, default: Date.now, select: false },
+      lastError: { type: String, select: false },
+      // Tried the most times: waits for an admin's retry or the next edit.
+      gaveUp: { type: Boolean, default: false, select: false },
+      // Taken by a worker until then, so two servers never embed the same product at once.
+      lockedUntil: { type: Date, select: false },
+      lockToken: { type: String, select: false },
+    },
   },
   {
     timestamps: true,
@@ -156,6 +186,9 @@ productSchema.set('toJSON', {
     delete ret.inventoryAlertStatus;
     delete ret.inventoryAlert;
     delete ret.customerAlert;
+    // Semantic search: internal, and big (docs/SEMANTIC_SEARCH.md).
+    delete ret.embedding;
+    delete ret.embeddingSync;
     // Products from before multi-photo support: show their one photo as the gallery.
     if ((!ret.images || ret.images.length === 0) && ret.image) {
       ret.images = [{ id: 'legacy', public_id: '', secure_url: ret.image, provider: 'external', isPrimary: true, order: 0 }];
@@ -197,7 +230,7 @@ export const slugify = (text, fallback = 'product') =>
 /** If the name is taken (or is an address under /api/v1/products) a short random tail is added. */
 export const uniqueProductSlug = async (title, id) => {
   const base = slugify(title);
-  const taken = ['brands', 'search-suggestions'].includes(base) || (await mongoose.model('Product').exists({ slug: base, _id: { $ne: id } }));
+  const taken = ['brands', 'search-suggestions', 'semantic-search'].includes(base) || (await mongoose.model('Product').exists({ slug: base, _id: { $ne: id } }));
   return taken ? `${base}-${crypto.randomBytes(3).toString('hex')}` : base;
 };
 
@@ -236,6 +269,18 @@ productSchema.pre('validate', async function () {
   if (!this.slug) this.slug = await uniqueProductSlug(this.title, this._id);
 });
 
+// A change to what the product is called or how it is described: its semantic-search embedding is made again in the
+// background (services/semanticSearch/embeddingJobs.ts). New products start out waiting for theirs (the defaults).
+// Edits made with updateOne / updateMany mark products themselves: markEmbeddingsStale.
+productSchema.pre('save', function () {
+  if (this.isNew || !EMBEDDED_FIELDS.some((field) => this.isModified(field))) return;
+  this.set('embeddingSync.stale', true);
+  this.set('embeddingSync.rev', embeddingRevision());
+  this.set('embeddingSync.attempts', 0);
+  this.set('embeddingSync.gaveUp', false);
+  this.set('embeddingSync.retryAt', new Date());
+});
+
 // Only drafts and archived products may be without a photo.
 productSchema.path('image').required(function () {
   return this.status !== 'draft' && this.status !== 'archived';
@@ -271,5 +316,11 @@ productSchema.index({ 'customerAlert.campaign': 1 }, { partialFilterExpression: 
 productSchema.index({ isFlashSale: 1, flashSaleEndsAt: 1 });
 // Finding the products that use a photo, before deleting it.
 productSchema.index({ 'images.public_id': 1 });
+// The embedding worker: the few products whose embedding is due (docs/SEMANTIC_SEARCH.md). The vector index on
+// `embedding` itself is an Atlas Search index: npm run search:indexes.
+productSchema.index(
+  { 'embeddingSync.retryAt': 1 },
+  { partialFilterExpression: { 'embeddingSync.stale': true }, name: 'embedding_due' },
+);
 
 export default mongoose.model('Product', productSchema);

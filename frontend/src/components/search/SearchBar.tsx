@@ -1,12 +1,15 @@
-import { ChevronDown, LoaderCircle, Search, SearchX, WifiOff, X } from 'lucide-react';
+import { ChevronDown, LoaderCircle, Search, SearchX, Sparkles, WifiOff, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useCategories } from '../../context/CategoryContext.tsx';
 import usePopularSearches from '../../hooks/usePopularSearches.ts';
 import useRecentSearches from '../../hooks/useRecentSearches.ts';
 import useSearchSuggestions, { MIN_SEARCH } from '../../hooks/useSearchSuggestions.ts';
+import useSemanticSuggestions from '../../hooks/useSemanticSuggestions.ts';
+import useSmartSearch from '../../hooks/useSmartSearch.ts';
 import { categoryUrl, optionLabel } from '../../utils/categories.ts';
 import SearchHistory from './SearchHistory.tsx';
+import SmartSuggestions from './SmartSuggestions.tsx';
 import SuggestionOption from './SuggestionOption.tsx';
 
 /** Space kept under the list, and the least it gets. */
@@ -20,6 +23,9 @@ const MIN_HEIGHT = 160;
  * Arrows choose an option, Tab puts its name in the box, Enter searches for it (or for what is typed),
  * Delete removes a chosen recent search, Escape closes the list. The focus stays in the box: the chosen
  * option is told to screen readers with aria-activedescendant.
+ *
+ * Smart search (the ✦ switch, docs/SEMANTIC_SEARCH.md): searches by meaning ("comfortable shoes for walking"). While
+ * typing it suggests popular searches and products found by meaning; Enter opens /shop?q=...&mode=smart.
  */
 export default function SearchBar() {
   const navigate = useNavigate();
@@ -44,17 +50,23 @@ export default function SearchBar() {
   const windowLeft = useRef(false);
   const listId = useId();
 
+  const smart = useSmartSearch();
   const typed = query.trim();
   const showPanel = open && edited && typed.length >= MIN_SEARCH;
   const showHistory = open && !showPanel;
-  const { items, search, loading, failed, retry } = useSearchSuggestions(query, category, showPanel);
+  const keyword = useSearchSuggestions(query, category, showPanel && !smart.on);
+  const meaning = useSemanticSuggestions(query, showPanel && smart.on);
+  const { items, search, loading, failed, retry } = smart.on
+    ? { items: meaning.products, search: meaning.search, loading: meaning.loading, failed: meaning.failed, retry: meaning.retry }
+    : keyword;
+  const smartQueries = smart.on ? meaning.queries : [];
   const recent = useRecentSearches(showHistory);
   const popular = usePopularSearches(showHistory);
-  const showList = showPanel && items.length > 0;
+  const showList = showPanel && items.length + smartQueries.length > 0;
 
-  // What the arrow keys go through.
+  // What the arrow keys go through. Smart search: the suggested searches first, then the products.
   const options = showList
-    ? items.map((p) => ({ key: p.id, text: p.title }))
+    ? [...smartQueries.map((q) => ({ key: `query:${q.text}`, text: q.text })), ...items.map((p) => ({ key: p.id, text: p.title }))]
     : showHistory
       ? [
           ...recent.keywords.map((text) => ({ key: `recent:${text}`, text })),
@@ -128,6 +140,8 @@ export default function SearchBar() {
     const next = new URLSearchParams();
     if (text) next.set('q', text);
     if (inCategory) next.set('category', inCategory);
+    // Smart search: results by meaning (docs/SEMANTIC_SEARCH.md).
+    if (text && smart.on) next.set('mode', 'smart');
     navigate(`/shop${next.toString() ? `?${next}` : ''}`);
   };
 
@@ -221,7 +235,7 @@ export default function SearchBar() {
         ref={input}
         className="search-bar__input"
         type="search"
-        placeholder="Search products and brands"
+        placeholder={smart.on ? 'Describe what you need, e.g. comfortable shoes for walking' : 'Search products and brands'}
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
@@ -260,12 +274,29 @@ export default function SearchBar() {
           <X size={16} aria-hidden="true" />
         </button>
       )}
+      {smart.available && (
+        <button
+          type="button"
+          className={`search-bar__smart${smart.on ? ' is-on' : ''}`}
+          aria-pressed={smart.on}
+          title={smart.on ? 'Smart search is on: searches by meaning. Click for keyword search.' : 'Turn on Smart search: describe what you need in your own words'}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            smart.setOn(!smart.on);
+            input.current?.focus();
+          }}
+        >
+          <Sparkles size={15} aria-hidden="true" />
+          <span className="search-bar__smart-label">AI</span>
+          <span className="sr-only">{smart.on ? 'Smart search on' : 'Smart search off'}</span>
+        </button>
+      )}
       <button className="search-bar__btn" type="submit">
         Search
       </button>
 
       <p className="sr-only" role="status">
-        {showPanel && !loading && !failed && (items.length ? `${items.length} suggestions. Use the arrow keys to choose one.` : 'No suggestions')}
+        {showPanel && !loading && !failed && (options.length ? `${options.length} suggestions. Use the arrow keys to choose one.` : 'No suggestions')}
         {showHistory &&
           options.length > 0 &&
           `${recent.keywords.length} recent and ${popular.keywords.length} popular searches. Use the arrow keys to choose one${recent.keywords.length ? ', and Delete to remove a recent one' : ''}.`}
@@ -308,7 +339,21 @@ export default function SearchBar() {
             </>
           ) : (
             <>
-              {showList ? (
+              {showList && smart.on ? (
+                <SmartSuggestions
+                  listId={listId}
+                  queries={smartQueries}
+                  products={items}
+                  search={search}
+                  optionId={optionId}
+                  chosenAt={chosenAt}
+                  onPick={(text) => {
+                    setQuery(text);
+                    searchFor(text);
+                  }}
+                  onOpen={leave}
+                />
+              ) : showList ? (
                 <div id={listId} className="suggestions__list" role="listbox" aria-label="Suggested products">
                   {items.map((product, i) => (
                     <SuggestionOption key={product.id} id={optionId(i)} product={product} search={search} selected={i === chosenAt} onOpen={leave} />
@@ -330,7 +375,13 @@ export default function SearchBar() {
                 <div className="suggestions__state" role={failed ? 'alert' : undefined}>
                   {failed ? <WifiOff size={22} aria-hidden="true" /> : <SearchX size={22} aria-hidden="true" />}
                   <strong>{failed ? 'Couldn’t load suggestions' : `No products match “${search}”`}</strong>
-                  <span>{failed ? 'Check your connection. You can still press Search.' : 'Check the spelling, or try a shorter or more general word.'}</span>
+                  <span>
+                    {failed
+                      ? 'Check your connection. You can still press Search.'
+                      : smart.on
+                        ? 'Try describing it another way, or press Search to see every result.'
+                        : 'Check the spelling, or try a shorter or more general word.'}
+                  </span>
                   {failed && (
                     <button type="button" className="btn btn--ghost btn--sm" tabIndex={-1} onClick={retry}>
                       Try again
@@ -341,8 +392,10 @@ export default function SearchBar() {
               {showList && (
                 <div className="suggestions__foot">
                   <button type="button" tabIndex={-1} onClick={() => searchFor(typed)}>
-                    <Search size={15} aria-hidden="true" />
-                    <span>See all results for “{typed}”</span>
+                    {smart.on ? <Sparkles size={15} aria-hidden="true" /> : <Search size={15} aria-hidden="true" />}
+                    <span>
+                      {smart.on ? 'Smart search' : 'See all results'} for “{typed}”
+                    </span>
                   </button>
                   <span className="suggestions__keys" aria-hidden="true">
                     <kbd>↑</kbd>

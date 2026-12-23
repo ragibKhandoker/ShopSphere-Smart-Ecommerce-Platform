@@ -41,6 +41,7 @@ export type AuditAction =
   | 'product.created'
   | 'product.updated'
   | 'product.deleted'
+  | 'semantic_search.retry'
   | 'brand.created'
   | 'brand.updated'
   | 'brand.status_changed'

@@ -37,6 +37,7 @@ const ACTIONS: Record<AuditAction, true> = {
   'product.created': true,
   'product.updated': true,
   'product.deleted': true,
+  'semantic_search.retry': true,
   'brand.created': true,
   'brand.updated': true,
   'brand.status_changed': true,

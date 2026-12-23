@@ -93,9 +93,10 @@ export default defineConfig(({ mode }) => {
       // Android emulator (adb reverse / 10.0.2.2) cannot reach.
       host: '127.0.0.1',
       // Forward /api calls (/api/v1/..., and the saved picture URLs /api/uploads/..., /api/users/:id/photo) to the
-      // Express backend during development.
+      // Express backend during development. A RegExp key ("^" first) with the trailing slash: a plain '/api' is a
+      // prefix match and would also send the app's own /api-version.mjs module to the backend (404, blank page).
       proxy: {
-        '/api': 'http://localhost:3000',
+        '^/api/': 'http://localhost:3000',
         // Live notifications (Socket.IO), WebSocket included.
         '/socket.io': { target: 'http://localhost:3000', ws: true },
       },

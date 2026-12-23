@@ -4,6 +4,9 @@ The search box in the header shows your recent searches and the popular ones whe
 while you type. Press Enter for the normal results page
 (`/shop?q=...`), where the [filters and sort orders](PRODUCT_FILTERS.md) work on the results as usual.
 
+With the ✦ **AI** switch on, the box searches by meaning instead: see [Semantic product search](SEMANTIC_SEARCH.md).
+This page describes the keyword search, which stays the default when Smart search isn't set up.
+
 ## Using it
 
 Suggestions start at 2 characters, once typing pauses for 300 ms. Up to 8 products are shown, best match first.

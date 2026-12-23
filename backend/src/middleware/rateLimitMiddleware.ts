@@ -218,6 +218,23 @@ export const searchResultLimiter = limiter(
   'Too many searches from this network. Please wait a few minutes and try again.',
 );
 
+/**
+ * GET /api/v1/products/semantic-search: 120 searches per IP per 15 minutes (docs/SEMANTIC_SEARCH.md). Each new search
+ * may cost a call to OpenAI; SEMANTIC_QUERY_EMBEDS_PER_MINUTE also caps those for everybody together.
+ */
+export const semanticSearchLimiter = limiter(
+  'SEMANTIC_SEARCH_RATE_LIMIT',
+  120,
+  'Too many searches in a short time. Please wait a few minutes and try again.',
+);
+
+/** GET /api/v1/products/semantic-search/suggestions: 300 per IP per 15 minutes (the box asks only when typing pauses). */
+export const semanticSuggestLimiter = limiter(
+  'SEMANTIC_SUGGEST_RATE_LIMIT',
+  300,
+  'Too many suggestions in a short time. Please wait a few minutes and try again.',
+);
+
 const byAccount = { keyGenerator: (req: Request) => (req as Request & { user: { id: string } }).user.id };
 
 /**

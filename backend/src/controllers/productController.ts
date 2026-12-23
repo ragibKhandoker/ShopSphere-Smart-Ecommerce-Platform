@@ -28,6 +28,7 @@ import { activeFlashDeal, listProductPage, liveProduct, productFacets, productFi
 import { tell } from '../services/noticeDelivery.ts';
 import { forgetInCarts } from '../services/cart.ts';
 import { productsChanged } from '../services/productEvents.ts';
+import { kickEmbeddingWorker } from '../services/semanticSearch/embeddingJobs.ts';
 import { announceRestock, canBeBought, forgetStockNotifications } from '../services/stockNotifications.ts';
 import { forgetProduct } from '../services/wishlist.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
@@ -268,6 +269,8 @@ export const createProduct = async (req: Request, res: Reply<SaveProductResponse
     throw err;
   }
 
+  // Semantic search: its embedding is made in the background within seconds (docs/SEMANTIC_SEARCH.md).
+  kickEmbeddingWorker();
   audit(req, { action: 'product.created', category: 'business', description: `Product created: ${String(product.title)}`, resourceType: 'product', resourceId: product._id, metadata: { title: String(product.title), status: String(product.status), byRole: role } });
   const json = saved(product, admin);
   res.status(201).json({
@@ -387,6 +390,8 @@ export const updateProduct = async (req: Request, res: Reply<SaveProductResponse
   if (!couldBeBought && canBeBought(product)) void announceRestock([product._id]);
   // Low, sold out or cheaper since this change: the seller and the customers who saved it are told.
   void productsChanged([product._id]);
+  // A new name, description, category... : its semantic-search embedding is made again (models/Product.js pre save).
+  kickEmbeddingWorker();
   const isOffSale = offSale(product.status);
   if (changed) {
     audit(req, {

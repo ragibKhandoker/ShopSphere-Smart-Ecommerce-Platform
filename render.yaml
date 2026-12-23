@@ -65,6 +65,11 @@ services:
       # /var/data, set this to true and LOCAL_UPLOAD_DIR=/var/data/uploads/products.
       - key: ENABLE_LOCAL_FALLBACK
         value: "false"
+      # Semantic product search (docs/SEMANTIC_SEARCH.md): the OpenAI key, entered in the dashboard. Empty: keywords only.
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_EMBEDDING_MODEL
+        value: text-embedding-3-small
       # Error monitoring (docs/MONITORING.md): the backend project's Sentry DSN, entered in the dashboard.
       # Empty: nothing is reported. The release defaults to the deployed commit (RENDER_GIT_COMMIT).
       - key: SENTRY_DSN

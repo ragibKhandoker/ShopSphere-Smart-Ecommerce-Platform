@@ -8,6 +8,11 @@ import { slugFromName } from '../validators/categoryValidator.ts';
 import { skipFor } from '../validators/commonValidator.ts';
 import { escapeRegex } from './productListing.ts';
 import { clearRecommendationCache } from './recommendations.ts';
+import { markEmbeddingsStale } from './semanticSearch/embeddingJobs.ts';
+
+/** The brand's name is in its products' embedded text (docs/SEMANTIC_SEARCH.md). Never fails the change. */
+const reembed = (filter: Record<string, unknown>) =>
+  void markEmbeddingsStale(filter).catch((err: Error) => console.error('[semantic] products not queued:', err.message));
 
 // Brands: reading them with their product counts, and keeping products in step (docs/BRANDS.md).
 //
@@ -183,6 +188,7 @@ export const linkProductsByName = async (brand: { _id: Id; name: string }) => {
     { timestamps: false },
   );
   if (modifiedCount) clearRecommendationCache();
+  if (modifiedCount) reembed({ brandId: brand._id });
   return modifiedCount;
 };
 
@@ -190,16 +196,19 @@ export const linkProductsByName = async (brand: { _id: Id; name: string }) => {
 export const renameOnProducts = async (brand: { _id: Id; name: string }) => {
   await Product.updateMany({ brandId: brand._id }, { $set: { brand: brand.name } }, { timestamps: false });
   clearRecommendationCache();
+  reembed({ brandId: brand._id });
 };
 
 /** Gives every product of a brand another one, or none. How many there were. */
 export const moveProducts = async (from: Id, to: { _id: Id; name: string } | null) => {
+  const moved = await Product.find({ brandId: from }).distinct('_id');
   const { modifiedCount } = await Product.updateMany(
     { brandId: from },
     { $set: { brandId: to?._id ?? null, brand: to?.name ?? '' } },
     { timestamps: false },
   );
   clearRecommendationCache();
+  if (moved.length) reembed({ _id: { $in: moved } });
   return modifiedCount;
 };
 

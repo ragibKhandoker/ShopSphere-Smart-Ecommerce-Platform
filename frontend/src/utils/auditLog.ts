@@ -30,6 +30,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'product.created': 'Product created',
   'product.updated': 'Product updated',
   'product.deleted': 'Product deleted',
+  'semantic_search.retry': 'Product embeddings retried',
   'brand.created': 'Brand created',
   'brand.updated': 'Brand updated',
   'brand.status_changed': 'Brand status changed',
