@@ -41,6 +41,8 @@ router
   .route('/:id')
   .get(validateRequest(productPageRequest), getProductById)
   .put(...canManage, productImageUpload, validateRequest(updateProductRequest), updateProduct)
+  // The same partial update under the method its spec names (docs/LISTING_MODERATION.md): every field is optional.
+  .patch(...canManage, productImageUpload, validateRequest(updateProductRequest), updateProduct)
   .delete(...canManage, validateRequest(productRequest), deleteProduct);
 
 export default router;

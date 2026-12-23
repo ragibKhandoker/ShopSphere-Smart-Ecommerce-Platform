@@ -18,9 +18,17 @@ export const EMBEDDED_FIELDS = ['title', 'brand', 'category', 'categoryId', 'sub
 /** Names one version of a product's embedded text: changes with every edit of an embedded field. */
 export const embeddingRevision = () => crypto.randomBytes(8).toString('hex');
 
+// Listing moderation (docs/LISTING_MODERATION.md). Only `approved` listings are shown; products from before
+// moderation have no status and stay as they were.
+export const MODERATION_STATUSES = ['checking', 'approved', 'flagged', 'pending_review', 'rejected', 'changes_requested'];
+export const MODERATION_HIDDEN = MODERATION_STATUSES.filter((s) => s !== 'approved');
+// What a listing is checked on: a change to any of these is checked again. Stock, availability, visibility and the
+// like never are.
+export const MODERATED_FIELDS = ['title', 'brand', 'category', 'subcategory', 'sku', 'shortDescription', 'description', 'highlights', 'tags', 'price', 'oldPrice', 'images'];
+
 // Products customers can open (by link): not drafts / archived, not hidden because their
-// seller isn't approved. Older products without a status count as active.
-export const LIVE = { isActive: { $ne: false }, status: { $nin: ['draft', 'archived'] } };
+// seller isn't approved, not held back by moderation. Older products without a status count as active.
+export const LIVE = { isActive: { $ne: false }, status: { $nin: ['draft', 'archived'] }, 'moderation.status': { $nin: MODERATION_HIDDEN } };
 // Products listed in the shop, search and category counts.
 export const LISTED = { ...LIVE, visibility: { $ne: 'unlisted' } };
 // Products that can be ordered right now.
@@ -145,6 +153,20 @@ const productSchema = new mongoose.Schema(
     seller: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
     // false hides it from the shop (e.g. while its seller is not approved).
     isActive: { type: Boolean, default: true },
+    // Listing moderation (docs/LISTING_MODERATION.md). Set by the backend only: no request can write it. The full
+    // report is a ListingModeration; this is what the shop's filters read (LIVE). rev names the version checked, so a
+    // background check that finishes after a newer edit is thrown away.
+    moderation: {
+      type: new mongoose.Schema(
+        {
+          status: { type: String, enum: MODERATION_STATUSES },
+          rev: { type: String },
+          checkedAt: { type: Date },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
     // Semantic search (docs/SEMANTIC_SEARCH.md): what the product's text means, as a vector of
     // OPENAI_EMBEDDING_DIMENSIONS numbers, searched by the Atlas Vector Search index on this field. Written only by
     // the embedding worker (services/semanticSearch/embeddingJobs.ts). Never sent to anybody, never loaded unless asked.
@@ -186,6 +208,8 @@ productSchema.set('toJSON', {
     delete ret.inventoryAlertStatus;
     delete ret.inventoryAlert;
     delete ret.customerAlert;
+    // Listing moderation: the seller and admins get it from the moderation APIs, never with the product.
+    delete ret.moderation;
     // Semantic search: internal, and big (docs/SEMANTIC_SEARCH.md).
     delete ret.embedding;
     delete ret.embeddingSync;
@@ -304,6 +328,8 @@ productSchema.index({ slug: 1 }, { unique: true, sparse: true });
 productSchema.index({ sku: 1 }, { unique: true, sparse: true });
 productSchema.index({ tags: 1 });
 productSchema.index({ status: 1, createdAt: -1 });
+// Listings held back by moderation (the few that aren't approved).
+productSchema.index({ 'moderation.status': 1 }, { partialFilterExpression: { 'moderation.status': { $type: 'string' } } });
 // A seller's products that need restocking, the emptiest first.
 productSchema.index({ seller: 1, stock: 1 });
 // The few alerts that still have to be sent.

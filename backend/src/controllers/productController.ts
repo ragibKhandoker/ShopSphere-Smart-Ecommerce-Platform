@@ -29,6 +29,7 @@ import { tell } from '../services/noticeDelivery.ts';
 import { forgetInCarts } from '../services/cart.ts';
 import { productsChanged } from '../services/productEvents.ts';
 import { kickEmbeddingWorker } from '../services/semanticSearch/embeddingJobs.ts';
+import { moderateBeforeSave, recordModeration, sellerSummary, type PendingModeration } from '../services/listingModeration/listing-moderation.service.ts';
 import { announceRestock, canBeBought, forgetStockNotifications } from '../services/stockNotifications.ts';
 import { forgetProduct } from '../services/wishlist.ts';
 import { fail, validationError, type Reply } from '../utils/apiResponse.ts';
@@ -194,6 +195,20 @@ const storageNote = (fallback: number) =>
       }
     : {};
 
+/**
+ * Listing moderation (docs/LISTING_MODERATION.md): the report, audit entry and notification, once the product is saved.
+ * A failure here is logged; the product keeps the status it was saved with, so a held listing stays hidden.
+ */
+const afterModeration = async (pending: PendingModeration | null) => {
+  if (!pending) return undefined;
+  try {
+    await recordModeration(pending);
+  } catch (err) {
+    console.error('[moderation] report not saved:', (err as Error).message);
+  }
+  return sellerSummary(pending.status, { status: pending.status, reasons: pending.reasons, feedback: '', updatedAt: new Date() });
+};
+
 const saved = (product: Doc, admin: boolean) => {
   const json = productJson(product);
   if (!admin) delete json.costPrice;
@@ -251,8 +266,9 @@ export const createProduct = async (req: Request, res: Reply<SaveProductResponse
       : [];
 
   let product: Doc;
+  let pending: PendingModeration | null = null;
   try {
-    product = await Product.create({
+    product = new Product({
       ...fields,
       ...(brand.error === undefined && brand.set),
       ...(sku && { sku }),
@@ -262,6 +278,10 @@ export const createProduct = async (req: Request, res: Reply<SaveProductResponse
       ...(role === 'seller' && { seller: id }),
       isActive: true,
     });
+    // A seller's listing is checked before it is saved: it is saved already with its moderation status, so it is
+    // never visible before the check (docs/LISTING_MODERATION.md).
+    pending = await moderateBeforeSave(product, { actorRole: role, actorId: id });
+    await product.save();
   } catch (err) {
     // Nothing points to the new photos: remove them so no orphan files are left behind.
     await cleanupUploadedImages(upload.images, { checkReferences: false });
@@ -272,13 +292,15 @@ export const createProduct = async (req: Request, res: Reply<SaveProductResponse
   // Semantic search: its embedding is made in the background within seconds (docs/SEMANTIC_SEARCH.md).
   kickEmbeddingWorker();
   audit(req, { action: 'product.created', category: 'business', description: `Product created: ${String(product.title)}`, resourceType: 'product', resourceId: product._id, metadata: { title: String(product.title), status: String(product.status), byRole: role } });
+  const moderation = await afterModeration(pending);
   const json = saved(product, admin);
   res.status(201).json({
     success: true,
-    message: 'Product created successfully',
+    message: moderation && moderation.status !== 'approved' ? `Product saved. ${moderation.message}` : 'Product created successfully',
     data: { product: json },
     product: json,
     ...storageNote(upload.fallback),
+    ...(moderation && { moderation }),
   });
 };
 
@@ -376,7 +398,11 @@ export const updateProduct = async (req: Request, res: Reply<SaveProductResponse
   // Which fields, not their values (prices and stock are in the product's own history).
   const changedFields = [...new Set(product.directModifiedPaths().map((path) => path.split('.')[0]))].slice(0, 15);
 
+  let pending: PendingModeration | null = null;
   try {
+    // A seller's change to what the listing says or shows is checked again before it is saved; stock, availability
+    // and the like aren't (docs/LISTING_MODERATION.md).
+    pending = await moderateBeforeSave(product, { actorRole: role, actorId: authUser(req).id });
     await product.save();
   } catch (err) {
     await cleanupUploadedImages(upload.images, { checkReferences: false });
@@ -410,14 +436,16 @@ export const updateProduct = async (req: Request, res: Reply<SaveProductResponse
 
   // Its category, tags or price may have changed: Similar Products and companions are worked out again.
   clearRecommendationCache();
+  const moderation = await afterModeration(pending);
   const json = saved(product, admin);
   res.json({
     success: true,
-    message: 'Product updated successfully',
+    message: moderation && moderation.status !== 'approved' ? `Product saved. ${moderation.message}` : 'Product updated successfully',
     data: { product: json },
     product: json,
     ...storageNote(upload.fallback),
     ...(cleanup?.failed && { cleanup: { failed: cleanup.failed } }),
+    ...(moderation && { moderation }),
   });
 };
 

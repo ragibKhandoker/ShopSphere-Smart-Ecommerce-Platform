@@ -487,8 +487,9 @@ const searchByWords = async (text: string, filters: ResolvedFilters, tree: Categ
 };
 
 /** The whole ranking of a search: meaning and/or words, combined, with the keyword fallback. */
-const rank = async (text: string, mode: SemanticSearchMode, filters: ResolvedFilters, tree: CategoryTree, metrics: SearchMetrics, signal?: AbortSignal) => {
+const rank = async (text: string, mode: SemanticSearchMode, filters: ResolvedFilters, tree: CategoryTree, metrics: SearchMetrics, signal?: AbortSignal, emptyPolicy?: 'keyword' | 'none') => {
   const config = semanticSearchConfig();
+  const emptySemanticFallback = emptyPolicy ?? config.emptySemanticFallback;
   const info: CachedRanking['info'] = { requestedMode: mode, mode, semantic: { used: false }, keywordEngine: 'regex', ranking: 'rrf' };
   if (matchesNothing(filters)) {
     info.keywordEngine = await keywordEngine();
@@ -523,7 +524,7 @@ const rank = async (text: string, mode: SemanticSearchMode, filters: ResolvedFil
   const m = await searchByMeaning(text, filters, metrics, signal);
   if (m.used) {
     info.semantic = { used: true };
-    if (m.rows.length || config.emptySemanticFallback === 'none') {
+    if (m.rows.length || emptySemanticFallback === 'none') {
       info.keywordEngine = await keywordEngine();
       return { ranked: fuseRankings(m.rows, [], text), info };
     }
@@ -538,21 +539,32 @@ const rank = async (text: string, mode: SemanticSearchMode, filters: ResolvedFil
 };
 
 /** One page of a search, with scores. Falls back to keywords instead of failing when meaning can't be used. */
-export const semanticSearch = async ({ q, mode, page, limit, filters, useHints = true }: SemanticSearchRequest, { signal }: { signal?: AbortSignal } = {}): Promise<SemanticSearchAnswer> => {
+export interface SemanticSearchOptions {
+  signal?: AbortSignal;
+  /**
+   * false: the ranking cache is neither read nor written (the evaluation suite, docs/ASSISTANT_EVALUATION.md: each run
+   * measures a real search and leaves shoppers' cache alone). Query embeddings are still cached. Default true.
+   */
+  cache?: boolean;
+  /** Overrides SEARCH_EMPTY_SEMANTIC_FALLBACK for this search (the evaluation suite scores pure semantic results). */
+  emptySemanticFallback?: 'keyword' | 'none';
+}
+
+export const semanticSearch = async ({ q, mode, page, limit, filters, useHints = true }: SemanticSearchRequest, { signal, cache = true, emptySemanticFallback }: SemanticSearchOptions = {}): Promise<SemanticSearchAnswer> => {
   const started = Date.now();
   const read = readQueryHints(q);
   const tree = await loadCategoryTree();
   const resolved = await resolveFilters(filters, useHints ? read.hints : {}, tree);
   const metrics: SearchMetrics = { embeddingMs: null, vectorMs: null, keywordMs: null, embeddingCached: false, errorStage: null };
 
-  const key = JSON.stringify([mode, normalizeKeyword(read.text), resolved.applied]);
-  let hit = cachedRanking(key);
+  const key = JSON.stringify([mode, normalizeKeyword(read.text), resolved.applied, emptySemanticFallback ?? null]);
+  let hit = cache ? cachedRanking(key) : null;
   const cached = Boolean(hit);
   if (!hit) {
-    const { ranked, info } = await rank(read.text, mode, resolved, tree, metrics, signal);
+    const { ranked, info } = await rank(read.text, mode, resolved, tree, metrics, signal, emptySemanticFallback);
     hit = { at: Date.now(), ranked, info };
     // A degraded answer (meaning failed for a moment) isn't kept: the next search tries meaning again.
-    if (info.semantic.used || mode === 'keyword' || info.semantic.reason === 'disabled' || info.semantic.reason === 'not_configured') keepRanking(key, hit);
+    if (cache && (info.semantic.used || mode === 'keyword' || info.semantic.reason === 'disabled' || info.semantic.reason === 'not_configured')) keepRanking(key, hit);
   }
 
   const total = hit.ranked.length;

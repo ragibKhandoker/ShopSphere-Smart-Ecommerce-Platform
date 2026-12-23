@@ -242,6 +242,13 @@ export const searchFeedbackLimiter = limiter(
   'Too much feedback in a short time. Please wait a few minutes and try again.',
 );
 
+/** Admin > Search evaluation: changes and runs, 120 per IP per 15 minutes (runs are also limited by the queue). */
+export const evaluationWriteLimiter = limiter(
+  'ASSISTANT_EVALUATION_RATE_LIMIT',
+  120,
+  'Too many evaluation changes in a short time. Please wait a few minutes and try again.',
+);
+
 const byAccount = { keyGenerator: (req: Request) => (req as Request & { user: { id: string } }).user.id };
 
 /**
@@ -537,3 +544,17 @@ export const assistantReadLimiter = limiter('ASSISTANT_READ_RATE_LIMIT', 300, 'T
 
 /** Writing, publishing and deleting Help Center articles: 120 per admin per 15 minutes. */
 export const helpArticleWriteLimiter = limiter('HELP_ARTICLE_WRITE_RATE_LIMIT', 120, 'Too many article changes in a short time. Please wait a few minutes.', byAccount);
+
+// Listing moderation (docs/LISTING_MODERATION.md): admin decisions and rule changes, per admin account.
+export const moderationWriteLimiter = limiter(
+  'LISTING_MODERATION_RATE_LIMIT',
+  300,
+  'Too many moderation actions in a short time. Please wait a few minutes and try again.',
+);
+
+// Sellers reading their listings' moderation status.
+export const moderationReadLimiter = limiter(
+  'LISTING_MODERATION_SELLER_RATE_LIMIT',
+  300,
+  'Too many requests. Please wait a few minutes and try again.',
+);

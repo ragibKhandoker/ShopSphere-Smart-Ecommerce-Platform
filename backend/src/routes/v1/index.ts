@@ -9,6 +9,9 @@ import adminHelpRoutes from '../adminHelpRoutes.ts';
 import adminQuestionRoutes from '../adminQuestionRoutes.ts';
 import assistantRoutes from '../assistantRoutes.ts';
 import adminRoutes from '../adminRoutes.ts';
+import adminAssistantEvaluationRoutes from '../adminAssistantEvaluationRoutes.ts';
+import adminModerationRoutes from '../adminModerationRoutes.ts';
+import sellerModerationRoutes from '../sellerModerationRoutes.ts';
 import adminSearchAnalyticsRoutes from '../adminSearchAnalyticsRoutes.ts';
 import adminSemanticSearchRoutes from '../adminSemanticSearchRoutes.ts';
 import auditLogRoutes from '../auditLogRoutes.ts';
@@ -77,6 +80,10 @@ export const V1_MOUNTS: [string, Router][] = [
   ['/admin/database', adminDatabaseRoutes],
   // Shopping assistant and Help Center (docs/AI_TOOL_BASED_ANSWERS.md).
   ['/admin/help-articles', adminHelpRoutes],
+  // Smart search evaluation suite (docs/ASSISTANT_EVALUATION.md), before /admin/assistant and /admin.
+  ['/admin/assistant-evaluation', adminAssistantEvaluationRoutes],
+  ['/admin/moderation', adminModerationRoutes],
+  ['/seller/moderation', sellerModerationRoutes],
   ['/admin/assistant', adminAssistantRoutes],
   ['/assistant', assistantRoutes],
   // Semantic product search (docs/SEMANTIC_SEARCH.md), before /products and /admin.

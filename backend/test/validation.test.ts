@@ -259,6 +259,7 @@ const NO_INPUT = [
   'GET /api/v1/products/semantic-search/status',
   'GET /api/v1/admin/semantic-search',
   'POST /api/v1/admin/semantic-search/retry',
+  'GET /api/v1/admin/assistant-evaluation/datasets',
   'GET /api/v1/categories',
   'GET /api/v1/categories/tree',
   'GET /api/v1/testimonials',

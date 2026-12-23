@@ -16,6 +16,8 @@ import { Link } from 'react-router-dom';
 import { sellerApi } from '../../api/sellerApi.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
 import ConfirmDialog from '../../components/common/ConfirmDialog.tsx';
+import { ModerationStatusBadge } from '../../components/moderation/moderationUi.tsx';
+import ModerationAttention from '../../components/seller/ModerationAttention.tsx';
 import SellerStatusBanner from '../../components/seller/SellerStatusBanner.tsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useCategories } from '../../context/CategoryContext.tsx';
@@ -108,6 +110,8 @@ export default function SellerProducts() {
   return (
     <div className="seller-page">
       {user?.seller && <SellerStatusBanner seller={user.seller} />}
+
+      {approved && <ModerationAttention />}
 
       <AccountPanel title="My products" description="Everything you sell on ShopSphere. Keep prices and stock up to date." action={addButton}>
         <div className="seller-toolbar">
@@ -232,7 +236,11 @@ export default function SellerProducts() {
                       </td>
                       <td data-label="Sold">{p.sold}</td>
                       <td data-label="Status">
-                        {p.isActive ? (
+                        {p.moderation && p.moderation.status !== 'approved' ? (
+                          <Link to={`/seller/products/${p.id}/edit`} className="mod-seller-chip" title={p.moderation.message}>
+                            <ModerationStatusBadge status={p.moderation.status} />
+                          </Link>
+                        ) : p.isActive ? (
                           <Link to={`/product/${p.id}`} className="live-chip">
                             <span aria-hidden="true" /> Live
                           </Link>

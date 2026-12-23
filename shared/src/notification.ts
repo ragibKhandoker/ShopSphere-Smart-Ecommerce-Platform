@@ -34,6 +34,11 @@ export type NotificationType =
   | 'product_on_sale'
   | 'product_off_sale'
   | 'product_deleted'
+  // listing moderation (docs/LISTING_MODERATION.md)
+  | 'listing_approved'
+  | 'listing_rejected'
+  | 'listing_changes_requested'
+  | 'listing_in_review'
   | 'low_stock'
   | 'out_of_stock'
   // a product the customer asked to hear about (POST /stock-notifications/subscribe)

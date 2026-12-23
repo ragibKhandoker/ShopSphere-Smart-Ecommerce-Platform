@@ -361,6 +361,22 @@ export const productNotice = (p: AboutProduct, change: ProductChange): Notice =>
   return { type: `product_${change}`, title, message, ...(change === 'deleted' ? { link: '/seller/products' } : productPage(p)) };
 };
 
+export type ListingNoticeKind = 'approved' | 'rejected' | 'changes_requested' | 'in_review';
+
+/** Listing moderation (docs/LISTING_MODERATION.md): what happened to a seller's listing. `reason`: the admin's words. */
+export const listingNotice = (p: AboutProduct, kind: ListingNoticeKind, reason = ''): Notice => {
+  const name = `“${short(p.title)}”`;
+  const why = reason ? ` ${short(reason.replace(/\s+/g, ' '), 250)}` : '';
+  const texts: Record<ListingNoticeKind, [title: string, message: string]> = {
+    approved: ['Product listing approved', `${name} passed review and is on sale now.`],
+    rejected: ['Product listing rejected', `${name} was rejected.${why || ' Open it to see why; you can edit it and submit it again.'}`],
+    changes_requested: ['Changes requested for your product', `${name} needs changes before it can be sold.${why}`],
+    in_review: ['Product waiting for review', `${name} is being reviewed by the ${BRAND} team. It will be on sale once approved.`],
+  };
+  const [title, message] = texts[kind];
+  return { type: `listing_${kind}`, title, message, ...productPage(p) };
+};
+
 export const shopNotice = (shopName: string, status: 'approved' | 'rejected', reason = ''): Notice =>
   status === 'approved'
     ? { type: 'shop_approved', title: 'Your shop is approved', message: `${shopName} is open: your products are on sale now.`, link: '/seller' }

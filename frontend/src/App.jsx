@@ -88,6 +88,8 @@ const AdminHelpArticlesPage = lazy(() => import('./pages/admin/AdminHelpArticles
 const AdminHelpArticleFormPage = lazy(() => import('./pages/admin/AdminHelpArticleFormPage.tsx'));
 const AdminAssistantAnalyticsPage = lazy(() => import('./pages/admin/AdminAssistantAnalyticsPage.tsx'));
 const AdminSearchAnalyticsPage = lazy(() => import('./pages/admin/AdminSearchAnalyticsPage.tsx'));
+const AdminAssistantEvaluationPage = lazy(() => import('./pages/admin/AdminAssistantEvaluationPage.tsx'));
+const AdminListingModerationPage = lazy(() => import('./pages/admin/AdminListingModerationPage.tsx'));
 const GuidePage = lazy(() => import('./pages/GuidePage.tsx'));
 const CookiePolicyPage = lazy(() => import('./pages/CookiePolicyPage.tsx'));
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage.tsx'));
@@ -201,6 +203,8 @@ export default function App() {
                 <Route path="admin/help-articles/:id/edit" element={<AdminHelpArticleFormPage />} />
                 <Route path="admin/assistant" element={<AdminAssistantAnalyticsPage />} />
                 <Route path="admin/search-analytics" element={<AdminSearchAnalyticsPage />} />
+                <Route path="admin/assistant-evaluation" element={<AdminAssistantEvaluationPage />} />
+                <Route path="admin/listing-moderation" element={<AdminListingModerationPage />} />
                 <Route path="admin/campaigns" element={<AdminCampaignsPage />} />
                 <Route path="admin/campaigns/new" element={<AdminCampaignFormPage />} />
                 <Route path="admin/campaigns/:id" element={<AdminCampaignDetailsPage />} />

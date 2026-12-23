@@ -3,6 +3,7 @@ import type { ProductBrand } from './brand.ts';
 import type { ProductCampaign } from './campaign.ts';
 import type { Breadcrumb } from './category.ts';
 import type { ApiOk, ApiResponse, FilterOptions, IsoDate, PageOptions, PaginatedResponse, PaginationMeta, SortOptions } from './common.ts';
+import type { SellerModerationSummary } from './listingModeration.ts';
 
 export type ProductStatus = 'active' | 'draft' | 'archived';
 export type ProductVisibility = 'public' | 'unlisted';
@@ -290,6 +291,8 @@ export interface SellerProduct {
   rating: number;
   image: string;
   isActive: boolean;
+  /** Listing moderation (docs/LISTING_MODERATION.md). Missing for products from before it. */
+  moderation?: SellerModerationSummary;
   createdAt: IsoDate;
   updatedAt: IsoDate;
 }
@@ -305,6 +308,8 @@ export type SaveProductResponse<P = SavedProduct> = ApiResponse<{ product: P }> 
   storage?: { fallback: number; warning: string };
   /** Old photos that couldn't be deleted from storage. */
   cleanup?: { failed: number };
+  /** Listing moderation: what the check decided (docs/LISTING_MODERATION.md). */
+  moderation?: SellerModerationSummary;
 };
 
 // ---------- Admin lists ----------

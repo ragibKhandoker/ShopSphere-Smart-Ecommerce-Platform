@@ -47,3 +47,5 @@ export type * from './databaseMaintenance.ts';
 export type * from './help.ts';
 export type * from './assistant.ts';
 export type * from './semanticSearch.ts';
+export type * from './assistantEvaluation.ts';
+export type * from './listingModeration.ts';

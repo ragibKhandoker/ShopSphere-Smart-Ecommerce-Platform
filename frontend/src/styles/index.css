@@ -2,6 +2,8 @@
 @import './layout.css';
 @import './search.css';
 @import './search-analytics.css';
+@import './evaluation.css';
+@import './moderation.css';
 @import './home.css';
 @import './product.css';
 @import './shelves.css';

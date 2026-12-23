@@ -1,0 +1,334 @@
+// Listing moderation (docs/LISTING_MODERATION.md): the moderation engine applied to product saves.
+//
+//   createProduct / updateProduct
+//     └─ moderateBeforeSave(product)   deterministic rules, synchronously (a few ms and 3 small queries)
+//          sets product.moderation = { status, rev }       ← what the shop filters on (models/Product.js LIVE)
+//     └─ product.save()
+//     └─ recordModeration(pending)     the report (ListingModeration), the audit entry, the seller's notification,
+//                                      and the background job when the AI provider is to look at it (worker.ts)
+//
+// Only sellers' listings are moderated, and only when they are created or a moderated field changes (title,
+// description, category, brand, tags, highlights, SKU, prices, photos). Admins' own products and admins' edits are
+// not: admins decide on the moderation dashboard. Nothing a request sends can set a moderation status.
+
+import crypto from 'node:crypto';
+import mongoose from 'mongoose';
+import type { ModerationCategory, ModerationHit, ModerationStatus, SellerModerationReason, SellerModerationSummary } from '@shopsphere/shared';
+import { listingModerationConfig } from '../../config/listingModeration.ts';
+import ListingModeration from '../../models/ListingModeration.ts';
+import ModerationAuditLog, { MODERATION_AUDIT_ACTIONS } from '../../models/ModerationAuditLog.ts';
+import Product, { MODERATED_FIELDS } from '../../models/Product.js';
+import { listingNotice, type ListingNoticeKind } from '../../views/notifications/index.ts';
+import { tell } from '../noticeDelivery.ts';
+import { buildContext, descriptionHash, imageHash, textHash } from './context.ts';
+import { STATUS_MESSAGES, decide, runRules, sellerReasons, type EngineConfig, type ListingInput, type RuleConfig } from './engine.ts';
+import { moderationProvider } from './provider.ts';
+import { loadRules } from './rules.ts';
+
+type Doc = InstanceType<typeof Product>;
+type Id = mongoose.Types.ObjectId | string;
+
+/** Statuses that keep a listing out of the shop until something changes. */
+export const HELD: ModerationStatus[] = ['flagged', 'pending_review', 'rejected', 'changes_requested'];
+/** The seller may edit these to have them checked again. */
+const RESUBMITTABLE: ModerationStatus[] = ['flagged', 'pending_review', 'rejected', 'changes_requested'];
+
+export const engineConfig = (): EngineConfig => {
+  const c = listingModerationConfig();
+  return { autoApproveThreshold: c.autoApproveThreshold, manualReviewEnabled: c.manualReviewEnabled };
+};
+
+export const newRevision = () => crypto.randomBytes(8).toString('hex');
+
+interface ProductLike {
+  title?: unknown;
+  brand?: unknown;
+  category?: unknown;
+  subcategory?: unknown;
+  sku?: unknown;
+  shortDescription?: unknown;
+  description?: unknown;
+  highlights?: unknown;
+  tags?: unknown;
+  price?: unknown;
+  oldPrice?: unknown;
+  image?: unknown;
+  images?: unknown;
+}
+
+/** A product (document or lean) as the engine reads it. */
+export const listingInputOf = (p: ProductLike): ListingInput => {
+  const images = (Array.isArray(p.images) ? p.images : []) as { secure_url?: string; provider?: string; public_id?: string }[];
+  return {
+    title: String(p.title ?? ''),
+    brand: String(p.brand ?? ''),
+    category: String(p.category ?? ''),
+    subcategory: String(p.subcategory ?? ''),
+    sku: String(p.sku ?? ''),
+    shortDescription: String(p.shortDescription ?? ''),
+    description: String(p.description ?? ''),
+    highlights: Array.isArray(p.highlights) ? p.highlights.map(String) : [],
+    tags: Array.isArray(p.tags) ? p.tags.map(String) : [],
+    price: Number(p.price) || 0,
+    oldPrice: p.oldPrice == null ? null : Number(p.oldPrice),
+    images: images.length
+      ? images.map((i) => ({ url: String(i.secure_url ?? ''), provider: String(i.provider ?? 'external'), publicId: String(i.public_id ?? '') }))
+      : p.image
+        ? [{ url: String(p.image), provider: 'external', publicId: '' }]
+        : [],
+  };
+};
+
+const aiRule = (rules: readonly RuleConfig[], analyzer: 'ai_text' | 'ai_image') => rules.some((r) => r.analyzer === analyzer);
+
+export interface PendingModeration {
+  productId: Id;
+  sellerId: Id | null;
+  title: string;
+  status: ModerationStatus;
+  previousStatus: ModerationStatus | null;
+  score: number;
+  hits: ModerationHit[];
+  reasons: SellerModerationReason[];
+  rev: string;
+  textHash: string;
+  imageHash: string;
+  descriptionHash: string;
+  provider: string;
+  providerState: 'not_used' | 'pending' | 'ok' | 'skipped';
+  job: boolean;
+  /** What the job sends to the provider. */
+  jobText: boolean;
+  jobImages: boolean;
+  /** Earlier provider answers that still hold (same text / same photos). */
+  aiChecked: { text: boolean; images: boolean };
+  firstCheck: boolean;
+  wasApproved: boolean;
+  resubmitted: boolean;
+  processingMs: number;
+  actorId: Id | null;
+}
+
+/** Does this save need a check? A seller's product, new or with a moderated field changed. */
+export const needsModeration = (product: Doc, actorRole: string) => {
+  if (!listingModerationConfig().enabled || actorRole !== 'seller' || !product.seller) return false;
+  return product.isNew || MODERATED_FIELDS.some((f) => product.isModified(f));
+};
+
+/**
+ * Checks the listing as it is about to be saved and sets product.moderation. Returns what recordModeration writes
+ * after the save, or null when no check was needed. Throws only for database errors (the save then doesn't happen).
+ */
+export const moderateBeforeSave = async (product: Doc, { actorRole, actorId }: { actorRole: string; actorId: Id | null }): Promise<PendingModeration | null> => {
+  if (!needsModeration(product, actorRole)) return null;
+  const started = performance.now();
+  const input = listingInputOf(product as unknown as ProductLike);
+  const isNew = product.isNew;
+  const previousStatus = ((product.get('moderation.status') as ModerationStatus | undefined) ?? null) as ModerationStatus | null;
+  const [rules, ctx, previous] = await Promise.all([
+    loadRules(),
+    buildContext(input, { productId: product._id, sellerId: product.seller as Id, categoryId: product.categoryId }),
+    isNew
+      ? null
+      : (ListingModeration.findOne({ product: product._id }).select('hits textHash imageHash aiChecked').lean() as unknown as Promise<{
+          hits: ModerationHit[];
+          textHash: string;
+          imageHash: string;
+          aiChecked?: { text?: boolean; images?: boolean };
+        } | null>),
+  ]);
+
+  const hashes = { textHash: textHash(input), imageHash: imageHash(input), descriptionHash: descriptionHash(input) };
+  const config = listingModerationConfig();
+  const provider = moderationProvider();
+  // The provider's earlier answers still hold for what didn't change: never ask twice for the same text or photos.
+  const reuseText = Boolean(previous?.aiChecked?.text && previous.textHash === hashes.textHash);
+  const reuseImages = Boolean(previous?.aiChecked?.images && previous.imageHash === hashes.imageHash);
+  const reused = (previous?.hits ?? []).filter((h) => (h.source === 'ai_text' && reuseText) || (h.source === 'ai_image' && reuseImages));
+
+  const hits = [...runRules(input, rules, ctx, (r) => r.analyzer !== 'ai_text' && r.analyzer !== 'ai_image'), ...reused];
+  const decision = decide(hits, engineConfig());
+
+  const wantsText = Boolean(provider) && aiRule(rules, 'ai_text') && !reuseText;
+  const wantsImages = Boolean(provider) && config.imageCheckEnabled && aiRule(rules, 'ai_image') && input.images.length > 0 && !reuseImages;
+  // The provider only matters while the listing could still be published; a rejected or reviewed one waits for a person.
+  const job = (wantsText || wantsImages) && (decision.status === 'approved' || decision.status === 'flagged');
+  const status: ModerationStatus = job && decision.status === 'approved' ? 'checking' : decision.status;
+
+  const rev = newRevision();
+  product.set('moderation', { status, rev, checkedAt: new Date() });
+  return {
+    productId: product._id,
+    sellerId: (product.seller as Id) ?? null,
+    title: input.title,
+    status,
+    previousStatus,
+    score: decision.score,
+    hits,
+    reasons: sellerReasons(hits, rules),
+    rev,
+    ...hashes,
+    provider: provider?.name ?? 'rules',
+    providerState: job ? 'pending' : provider ? (reused.length ? 'ok' : 'skipped') : 'not_used',
+    job,
+    jobText: job && wantsText,
+    jobImages: job && wantsImages,
+    aiChecked: { text: reuseText, images: reuseImages },
+    firstCheck: isNew,
+    // A product from before moderation (no status) was on sale: it counts as approved.
+    wasApproved: !isNew && (previousStatus === 'approved' || previousStatus === null),
+    resubmitted: !isNew && previousStatus !== null && RESUBMITTABLE.includes(previousStatus),
+    processingMs: Math.round(performance.now() - started),
+    actorId,
+  };
+};
+
+// ---------- After the save ----------
+
+const severityOf = (hits: readonly ModerationHit[]) => {
+  const order = ['low', 'medium', 'high', 'critical'];
+  return hits.reduce<string | null>((top, h) => (!top || order.indexOf(h.severity) > order.indexOf(top) ? h.severity : top), null);
+};
+
+const noticeKind = (status: ModerationStatus, previous: ModerationStatus | null): ListingNoticeKind | null => {
+  if (status === 'rejected') return 'rejected';
+  if (status === 'changes_requested') return 'changes_requested';
+  if (status === 'pending_review' || status === 'flagged') return 'in_review';
+  // An approval is news only after the listing was held back.
+  if (status === 'approved' && previous && HELD.includes(previous)) return 'approved';
+  return null;
+};
+
+/** Tells the seller, once per listing version and status (the key makes a repeat a no-op). Never throws. */
+export const notifySeller = async (p: { productId: Id; sellerId: Id | null; title: string }, status: ModerationStatus, previous: ModerationStatus | null, key: string, reason = '') => {
+  const kind = noticeKind(status, previous);
+  if (!kind || !p.sellerId) return;
+  try {
+    await tell(p.sellerId, `listing:${p.productId}:${kind}:${key}`, listingNotice({ id: String(p.productId), title: p.title }, kind, reason));
+  } catch (err) {
+    console.error('[moderation] notification not sent:', (err as Error).message);
+  }
+};
+
+export const writeAudit = (entry: {
+  product?: Id | null;
+  seller?: Id | null;
+  actor?: Id | null;
+  actorRole: 'system' | 'admin' | 'seller';
+  action: (typeof MODERATION_AUDIT_ACTIONS)[number];
+  previousStatus?: ModerationStatus | null;
+  newStatus?: ModerationStatus | null;
+  reason?: string;
+  sellerReason?: string;
+  ruleIds?: string[];
+  categories?: ModerationCategory[];
+  processingMs?: number | null;
+  rule?: Id | null;
+}) =>
+  ModerationAuditLog.create({ at: new Date(), ...entry } as Record<string, unknown>).catch((err: Error) => {
+    console.error('[moderation] audit entry not saved:', err.message);
+    return null;
+  });
+
+/** Decided ("auto_decision") as opposed to still being checked. */
+const isFinal = (status: ModerationStatus) => status !== 'checking';
+
+/** Writes the report, the audit trail and the seller's notification; queues the background check. */
+export const recordModeration = async (p: PendingModeration) => {
+  const now = new Date();
+  await ListingModeration.updateOne(
+    { product: p.productId },
+    {
+      $set: {
+        seller: p.sellerId,
+        status: p.status,
+        score: p.score,
+        categories: [...new Set(p.hits.filter((h) => h.appliedAction !== 'allow').map((h) => h.category))],
+        severity: severityOf(p.hits.filter((h) => h.appliedAction !== 'allow')),
+        hits: p.hits,
+        reasons: p.reasons,
+        provider: p.provider,
+        providerState: p.providerState,
+        providerError: null,
+        requiresManualReview: p.status === 'pending_review' || p.status === 'flagged',
+        decidedBy: 'system',
+        autoStatus: isFinal(p.status) ? p.status : null,
+        falsePositive: false,
+        reviewedBy: null,
+        reviewedAt: null,
+        // The admin's words were about the version before.
+        feedback: '',
+        rev: p.rev,
+        textHash: p.textHash,
+        imageHash: p.imageHash,
+        aiChecked: p.aiChecked,
+        descriptionHash: p.descriptionHash,
+        wasApproved: p.wasApproved,
+        firstCheck: p.firstCheck,
+        processingMs: p.processingMs,
+        submittedAt: now,
+        checkedAt: isFinal(p.status) ? now : null,
+        job: { due: p.job, text: p.jobText, images: p.jobImages, attempts: 0, retryAt: p.job ? now : null, lockedUntil: null, lockToken: null, lastError: null },
+      },
+    },
+    { upsert: true },
+  );
+  if (p.resubmitted) {
+    await writeAudit({ product: p.productId, seller: p.sellerId, actor: p.actorId, actorRole: 'seller', action: 'resubmit', previousStatus: p.previousStatus, newStatus: p.status, sellerReason: 'You edited the listing; it was checked again.' });
+  }
+  if (isFinal(p.status)) {
+    const ruleIds = p.hits.filter((h) => h.appliedAction !== 'allow').map((h) => h.ruleId);
+    await writeAudit({
+      product: p.productId,
+      seller: p.sellerId,
+      actorRole: 'system',
+      action: 'auto_decision',
+      previousStatus: p.previousStatus,
+      newStatus: p.status,
+      reason: p.hits.filter((h) => h.appliedAction !== 'allow').map((h) => `${h.ruleId}: ${h.reason}`).join(' · ').slice(0, 1900),
+      sellerReason: p.reasons.filter((r) => r.message).map((r) => r.message).join(' ').slice(0, 1900),
+      ruleIds,
+      categories: [...new Set(p.hits.filter((h) => h.appliedAction !== 'allow').map((h) => h.category))],
+      processingMs: p.processingMs,
+    });
+    await notifySeller(p, p.status, p.previousStatus, p.rev);
+  }
+  if (p.job) {
+    const { kickModerationWorker } = await import('./worker.ts');
+    kickModerationWorker();
+  }
+};
+
+// ---------- What sellers see ----------
+
+export interface ModerationRecordLike {
+  status: ModerationStatus;
+  reasons?: SellerModerationReason[];
+  feedback?: string;
+  updatedAt?: Date | string | null;
+}
+
+export const sellerSummary = (status: ModerationStatus, record: ModerationRecordLike | null): SellerModerationSummary => ({
+  status,
+  message: STATUS_MESSAGES[status],
+  // An approved listing shows its warnings as tips; a held one, what to fix.
+  reasons: (record?.reasons ?? []).map((r) => ({ category: r.category, message: r.message, policyReference: r.policyReference ?? '', requirements: r.requirements ?? null })),
+  feedback: record?.feedback ?? '',
+  canResubmit: RESUBMITTABLE.includes(status),
+  updatedAt: record?.updatedAt ? new Date(record.updatedAt).toISOString() : null,
+});
+
+/** The summaries of several products of one seller, by product id. Products from before moderation have none. */
+export const summariesFor = async (products: { _id: unknown; moderation?: { status?: ModerationStatus } | null }[]) => {
+  const ids = products.filter((p) => p.moderation?.status).map((p) => p._id);
+  const records = ids.length
+    ? ((await ListingModeration.find({ product: { $in: ids } } as Record<string, unknown>).select('product status reasons feedback updatedAt').lean()) as unknown as (ModerationRecordLike & { product: unknown })[])
+    : [];
+  const byProduct = new Map(records.map((r) => [String(r.product), r]));
+  const out = new Map<string, SellerModerationSummary>();
+  for (const p of products) {
+    const status = p.moderation?.status;
+    if (status) out.set(String(p._id), sellerSummary(status, byProduct.get(String(p._id)) ?? null));
+  }
+  return out;
+};

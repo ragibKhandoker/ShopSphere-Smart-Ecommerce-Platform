@@ -189,7 +189,17 @@ Same body as create; every field is optional (only the fields sent change).
   `[{ "file": 0, "primary": true }, { "id": "6660…b2" }]`
 
 Returns `200` with the same shape as create (`message: "Product updated successfully"`).
-Sellers get `404` for products that aren't theirs.
+Sellers get `404` for products that aren't theirs. `PATCH /api/v1/products/:id` does the same.
+
+### Listing moderation
+
+A seller's new listing, and every edit that changes what shoppers read or see (title, brand,
+category, SKU, descriptions, highlights, tags, prices, photos), is checked before it is saved. Stock
+changes are not checked again. Create and edit responses then also carry
+`moderation: { status, message, reasons, feedback, canResubmit, updatedAt }`, and the listing is
+only shown in the shop, search and recommendations once its status is `approved`. Products from before
+moderation have no status and stay on sale. Admin products and admin edits are not checked. The
+status can never be set by the client. See [LISTING_MODERATION.md](LISTING_MODERATION.md).
 
 ### `DELETE /api/v1/products/:id`
 

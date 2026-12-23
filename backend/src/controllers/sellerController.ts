@@ -5,6 +5,7 @@ import type {
   SellerProductResponse,
   ShopStatsResponse,
 } from '@shopsphere/shared';
+import { summariesFor } from '../services/listingModeration/listing-moderation.service.ts';
 import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { uploadConfig } from '../config/uploadConfig.ts';
@@ -118,7 +119,15 @@ export const getMyProducts = async (req: Request, res: Reply<SellerProductListRe
     Product.find(filter).sort({ createdAt: -1 }).skip(skipFor({ page, limit })).limit(limit),
     Product.countDocuments(filter),
   ]);
-  res.json({ success: true, products: products.map(productJson), total, page, pages: Math.max(1, Math.ceil(total / limit)) });
+  // Listing moderation: where each one stands (docs/LISTING_MODERATION.md).
+  const moderation = await summariesFor(products as unknown as Parameters<typeof summariesFor>[0]);
+  res.json({
+    success: true,
+    products: products.map((p) => ({ ...productJson(p), ...(moderation.has(String(p._id)) && { moderation: moderation.get(String(p._id)) }) })),
+    total,
+    page,
+    pages: Math.max(1, Math.ceil(total / limit)),
+  });
 };
 
 // GET /api/v1/seller/products/:id   (to fill the edit form; own products only)
@@ -126,7 +135,8 @@ export const getMyProduct = async (req: Request, res: Reply<SellerProductRespons
   const { id } = validated(req, sellerProductRequest).params;
   const product = await Product.findOne({ _id: id, seller: sellerId(req) });
   if (!product) return fail(res, 404, 'PRODUCT_NOT_FOUND', 'Product not found');
-  res.json({ success: true, product: productJson(product) });
+  const moderation = (await summariesFor([product as unknown as Parameters<typeof summariesFor>[0][number]])).get(String(product._id));
+  res.json({ success: true, product: { ...productJson(product), ...(moderation && { moderation }) } });
 };
 
 // ---------- Shop settings ----------

@@ -169,7 +169,26 @@ type AssistantCode =
   | 'CONVERSATION_NOT_FOUND' // 404: also someone else's conversation
   | 'HELP_ARTICLE_NOT_FOUND' // 404: also a draft, for everyone but admins
   | 'HELP_SLUG_TAKEN' // 409: another article has this slug
-  | 'SEARCH_NOT_FOUND'; // 404: feedback for a search that doesn't exist, is too old, or isn't the signed-in user's (docs/SEARCH_ANALYTICS.md)
+  | 'SEARCH_NOT_FOUND' // 404: feedback for a search that doesn't exist, is too old, or isn't the signed-in user's (docs/SEARCH_ANALYTICS.md)
+  // Search evaluation suite (docs/ASSISTANT_EVALUATION.md)
+  | 'EVALUATION_DISABLED' // 503: ASSISTANT_EVALUATION_ENABLED=false
+  | 'EVALUATION_DATASET_NOT_FOUND' // 404
+  | 'EVALUATION_CASE_NOT_FOUND' // 404
+  | 'EVALUATION_RUN_NOT_FOUND' // 404
+  | 'EVALUATION_BUSY' // 409: ASSISTANT_EVALUATION_MAX_CONCURRENT_RUNS runs are queued or running
+  | 'EVALUATION_NO_CASES' // 409: the selection has no active cases
+  | 'EVALUATION_RUN_NOT_FINISHED' // 409: a baseline needs a completed run with that strategy
+  | 'BASELINE_WORSE' // 409: the run is worse than the current baseline; send force to save it anyway
+  | 'INVALID_EXPECTED_PRODUCTS'; // 400: expected product ids that aren't products
+
+/** Automatic listing moderation (docs/LISTING_MODERATION.md). */
+type ModerationCode =
+  | 'MODERATION_RULE_NOT_FOUND' // 404
+  | 'MODERATION_RULE_PROTECTED' // 409: a built-in rule can't be deleted; a protected one needs a changeReason to be turned off or softened
+  | 'MODERATION_RULE_EXISTS' // 409: another rule has this ruleId
+  | 'MODERATION_LISTING_NOT_FOUND' // 404: no product, or no moderation record for it
+  | 'MODERATION_STATE_CHANGED' // 409: the listing was checked or decided meanwhile; reload it
+  | 'MODERATION_INVALID_PATTERN'; // 400: a pattern that isn't a safe regular expression
 
 /** Database maintenance (docs/DATABASE_MAINTENANCE.md). */
 type MaintenanceCode =
@@ -204,7 +223,8 @@ export type ApiErrorCode =
   | PushCode
   | MessageCode
   | MaintenanceCode
-  | AssistantCode;
+  | AssistantCode
+  | ModerationCode;
 
 /** Facts that come with certain codes. */
 export interface ApiErrorDetails {

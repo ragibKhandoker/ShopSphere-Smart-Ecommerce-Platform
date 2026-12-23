@@ -7,6 +7,9 @@
 // types: a field added to the contract and not here fails `npm run typecheck`.
 
 import type {
+  ModerationRequirements,
+  SellerModerationReason,
+  SellerModerationSummary,
   Address,
   AdminUser,
   AdminUserDetail,
@@ -349,6 +352,20 @@ const suggestion = obj<SearchSuggestion>({
   availability: opt(availability),
 });
 const adminProduct = obj<AdminProduct>({ ...adminProductFields, seller: orNull(obj({ shopName: str })) });
+const moderationReason = obj<SellerModerationReason>({
+  category: oneOf('spam', 'abuse', 'banned', 'restricted', 'misleading', 'fraud', 'duplicate', 'manipulation'),
+  message: str,
+  policyReference: str,
+  requirements: orNull(obj<ModerationRequirements>({ sellerVerification: bool, documentation: list(str), adminApproval: bool })),
+});
+const moderationSummary = obj<SellerModerationSummary>({
+  status: oneOf('checking', 'approved', 'flagged', 'pending_review', 'rejected', 'changes_requested'),
+  message: str,
+  reasons: list(moderationReason),
+  feedback: str,
+  canResubmit: bool,
+  updatedAt: orNull(iso),
+});
 const sellerProduct = obj<SellerProduct>({
   _id: str,
   id: str,
@@ -368,6 +385,7 @@ const sellerProduct = obj<SellerProduct>({
   rating: num,
   image: str,
   isActive: bool,
+  moderation: opt(moderationSummary),
   createdAt: iso,
   updatedAt: iso,
 });

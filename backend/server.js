@@ -34,6 +34,8 @@ import { assistantConfig } from './src/config/assistant.ts';
 import { semanticSearchConfig } from './src/config/semanticSearch.ts';
 import { searchAnalyticsConfig } from './src/config/searchAnalytics.ts';
 import { stopSearchRecorder } from './src/services/searchAnalytics/recorder.ts';
+import { startEvaluationWorker } from './src/services/assistantEvaluation/runner.ts';
+import { startModerationWorker } from './src/services/listingModeration/worker.ts';
 import { startEmbeddingWorker } from './src/services/semanticSearch/embeddingJobs.ts';
 import { searchIndexStates } from './src/services/semanticSearch/searchIndexes.ts';
 
@@ -166,7 +168,13 @@ const start = async () => {
       const stopMaintenance = maintenanceConfig().schedulerOn ? startMaintenanceScheduler() : async () => {};
       // Semantic search: embeds new and edited products in the background (docs/SEMANTIC_SEARCH.md).
       const stopEmbeddings = startEmbeddingWorker();
+      // Search evaluation runs queued by admins, in the background (docs/ASSISTANT_EVALUATION.md).
+      const stopEvaluations = startEvaluationWorker();
+      // Listing moderation: the AI provider's background checks (docs/LISTING_MODERATION.md).
+      const stopModeration = startModerationWorker();
       stopGracefully(server, async () => {
+        await stopEvaluations();
+        await stopModeration();
         await stopEmbeddings();
         // Search events still waiting in memory are written before the database closes (docs/SEARCH_ANALYTICS.md).
         await stopSearchRecorder();

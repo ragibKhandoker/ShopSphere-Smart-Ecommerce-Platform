@@ -3,6 +3,8 @@
 Smart search ([SEMANTIC_SEARCH.md](SEMANTIC_SEARCH.md)) finds products by meaning with OpenAI embeddings and Atlas
 Vector Search. This page covers what happens when that can't work, how shoppers rate their results, and the admin
 dashboard that shows how search performs.
+To measure result quality against known right answers, and to compare strategies and catch regressions, see
+[ASSISTANT_EVALUATION.md](ASSISTANT_EVALUATION.md).
 
 ## 1. Keyword fallback
 

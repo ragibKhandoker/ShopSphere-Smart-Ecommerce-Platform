@@ -7,6 +7,7 @@ import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.
 import BrandSelect, { NO_BRAND, type ChosenBrand } from '../../components/brand/BrandSelect.tsx';
 import CategorySelect from '../../components/category/CategorySelect.tsx';
 import Field from '../../components/common/ProductField.tsx';
+import ModerationStatusPanel from '../../components/seller/ModerationStatusPanel.tsx';
 import SellerStatusBanner from '../../components/seller/SellerStatusBanner.tsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useCategories } from '../../context/CategoryContext.tsx';
@@ -156,8 +157,21 @@ export default function SellerProductForm() {
     setFormError('');
     try {
       const data = toInput(form, product);
-      if (id) await sellerApi.updateProduct(id, data);
-      else await sellerApi.createProduct(data);
+      const res = id ? await sellerApi.updateProduct(id, data) : await sellerApi.createProduct(data);
+      const moderation = res.moderation;
+      // Listings are checked before they go live: say what happened instead of promising "live".
+      if (moderation && moderation.status !== 'approved') {
+        notify(`“${data.title}” was saved. ${moderation.message}`, { title: editing ? 'Product saved' : 'Product added', variant: 'info' });
+        if (id) {
+          // Same page: show the new review state right here.
+          setProduct({ ...res.product, moderation });
+          setSaving(false);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else {
+          navigate(`/seller/products/${res.product.id}/edit`, { replace: true });
+        }
+        return;
+      }
       notify(editing ? `“${data.title}” was updated.` : `“${data.title}” is now live in your shop.`, {
         title: editing ? 'Product saved' : 'Product added',
       });
@@ -202,7 +216,11 @@ export default function SellerProductForm() {
   return (
     <AccountPanel
       title={editing ? 'Edit product' : 'Add a new product'}
-      description={editing ? 'Changes show in the shop as soon as you save.' : 'It goes live in the shop as soon as you save.'}
+      description={
+        editing
+          ? 'Saved changes are checked automatically and show in the shop once the listing passes.'
+          : 'Listings are checked automatically when you publish; most go live straight away.'
+      }
       action={
         <Link to="/seller/products" className="btn btn--ghost btn--sm">
           <ArrowLeft size={15} aria-hidden="true" /> My products
@@ -218,6 +236,7 @@ export default function SellerProductForm() {
       ) : (
         <form className="product-form" onSubmit={onSubmit} noValidate>
           <div className="product-form__main">
+            {id && product?.moderation && <ModerationStatusPanel key={product.moderation.updatedAt ?? 'none'} productId={id} summary={product.moderation} />}
             {formError && (
               <div className="form-alert" role="alert">
                 <AlertCircle size={16} aria-hidden="true" /> <span>{formError}</span>

@@ -31,6 +31,11 @@ const OF_TYPE: Record<NotificationType, NotificationPreferenceCategory | null> =
   product_on_sale: 'sellerProducts',
   product_off_sale: 'sellerProducts',
   product_deleted: 'sellerProducts',
+  listing_approved: 'sellerProducts',
+  listing_in_review: 'sellerProducts',
+  // The listing can't sell until the seller acts: always delivered.
+  listing_rejected: null,
+  listing_changes_requested: null,
   low_stock: 'sellerInventory',
   out_of_stock: 'sellerInventory',
   back_in_stock: 'backInStockAlerts',
