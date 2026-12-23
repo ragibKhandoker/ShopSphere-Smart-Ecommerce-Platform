@@ -1,5 +1,5 @@
 // Listing moderation (docs/LISTING_MODERATION.md). Admins: the queue, reviews, rules, analytics and the audit trail.
-// Sellers: where their own listings stand (read-only; editing a listing submits it again).
+// Sellers: where their own listings stand; editing a listing submits it again, and a held one can be resubmitted.
 import type {
   CopiedPhotoDecision,
   CopiedPhotoDecisionRequest,
@@ -30,6 +30,16 @@ import type {
   PhotoCheckRequest,
   PhotoCheckResponse,
   SellerModerationQuery,
+  ModerationJobActionResponse,
+  ModerationJobPriority,
+  ModerationJobResponse,
+  ModerationJobsQuery,
+  ModerationJobsResponse,
+  ModerationQueueStatsResponse,
+  ModerationReviewRequest,
+  ModerationReviewResponse,
+  SellerModerationOverviewResponse,
+  SellerResubmitResponse,
 } from '@shopsphere/shared';
 import { request, send, toQuery } from './client.ts';
 
@@ -62,6 +72,18 @@ export const moderationApi = {
   reprocessHashes: (scope: HashReprocessScope) => send<HashReprocessResponse>('POST', `${BASE}/reprocess-image-hashes`, { scope }),
 };
 
+/** The AI Product Moderation Center (docs/AI_MODERATION_QUEUE.md): the job queue, results and reviews. */
+export const moderationJobsApi = {
+  jobs: (query: ModerationJobsQuery, signal?: AbortSignal) => request<ModerationJobsResponse>(`${BASE}/jobs${toQuery(query)}`, { signal }),
+  job: (jobId: string, signal?: AbortSignal) => request<ModerationJobResponse>(`${BASE}/jobs/${id(jobId)}`, { signal }),
+  stats: (signal?: AbortSignal) => request<ModerationQueueStatsResponse>(`${BASE}/queue/stats`, { signal }),
+  retry: (jobId: string, reason: string, priority?: ModerationJobPriority) => send<ModerationJobActionResponse>('POST', `${BASE}/jobs/${id(jobId)}/retry`, { reason, ...(priority && { priority }) }),
+  cancel: (jobId: string, reason: string) => send<ModerationJobActionResponse>('POST', `${BASE}/jobs/${id(jobId)}/cancel`, { reason }),
+  reanalyze: (productId: string, reason: string, priority?: ModerationJobPriority) =>
+    send<ModerationJobActionResponse>('POST', `${BASE}/listings/${id(productId)}/reanalyze`, { reason, ...(priority && { priority }) }),
+  review: (productId: string, body: ModerationReviewRequest) => send<ModerationReviewResponse>('PATCH', `${BASE}/listings/${id(productId)}/review`, body),
+};
+
 /** Checks a photo link against the catalogue before it is saved. Hashes are made on the server, never here. */
 export const photoCheckApi = {
   check: (body: PhotoCheckRequest) => send<PhotoCheckResponse>('POST', '/products/images/check-duplicates', body),
@@ -70,4 +92,6 @@ export const photoCheckApi = {
 export const sellerModerationApi = {
   listings: (query: SellerModerationQuery = {}, signal?: AbortSignal) => request<SellerModerationListResponse>(`/seller/moderation/listings${toQuery(query)}`, { signal }),
   listing: (productId: string, signal?: AbortSignal) => request<SellerModerationDetailResponse>(`/seller/moderation/listings/${id(productId)}`, { signal }),
+  overview: (signal?: AbortSignal) => request<SellerModerationOverviewResponse>('/seller/moderation/overview', { signal }),
+  resubmit: (productId: string, note?: string) => send<SellerResubmitResponse>('POST', `/seller/moderation/listings/${id(productId)}/resubmit`, note ? { note } : {}),
 };

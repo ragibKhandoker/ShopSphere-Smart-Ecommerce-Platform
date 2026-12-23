@@ -8,7 +8,7 @@ import { CategoryChips, ModerationStatusBadge, SeverityBadge, when } from './mod
 
 // Admin > Listing moderation > Queue: the listings the system held back, newest first, with filters and search.
 
-type FilterKey = 'attention' | 'all' | 'pending_review' | 'flagged' | 'rejected' | 'changes_requested' | 'spam' | 'abuse' | 'banned' | 'high' | 'critical';
+type FilterKey = 'attention' | 'all' | 'pending_review' | 'flagged' | 'rejected' | 'changes_requested' | 'suspended' | 'spam' | 'abuse' | 'banned' | 'high' | 'critical';
 
 const FILTERS: { key: FilterKey; label: string; query: Partial<ModerationQueueQuery> }[] = [
   { key: 'attention', label: 'Needs attention', query: { status: 'attention' } },
@@ -17,6 +17,7 @@ const FILTERS: { key: FilterKey; label: string; query: Partial<ModerationQueueQu
   { key: 'flagged', label: 'Flagged', query: { status: 'flagged' } },
   { key: 'rejected', label: 'Rejected', query: { status: 'rejected' } },
   { key: 'changes_requested', label: 'Awaiting seller', query: { status: 'changes_requested' } },
+  { key: 'suspended', label: 'Suspended', query: { status: 'suspended' } },
   { key: 'spam', label: 'Spam', query: { status: 'all', category: 'spam' } },
   { key: 'abuse', label: 'Abuse', query: { status: 'all', category: 'abuse' } },
   { key: 'banned', label: 'Banned items', query: { status: 'all', category: 'banned' } },
@@ -31,6 +32,7 @@ const COUNTED: Partial<Record<FilterKey, keyof ModerationQueueResponse['counts']
   flagged: 'flagged',
   rejected: 'rejected',
   changes_requested: 'changes_requested',
+  suspended: 'suspended',
 };
 
 export default function ModerationQueue({ onOpen, version }: { onOpen: (productId: string) => void; version: number }) {

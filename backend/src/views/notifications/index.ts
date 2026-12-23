@@ -361,7 +361,7 @@ export const productNotice = (p: AboutProduct, change: ProductChange): Notice =>
   return { type: `product_${change}`, title, message, ...(change === 'deleted' ? { link: '/seller/products' } : productPage(p)) };
 };
 
-export type ListingNoticeKind = 'approved' | 'rejected' | 'changes_requested' | 'in_review';
+export type ListingNoticeKind = 'approved' | 'rejected' | 'changes_requested' | 'in_review' | 'checking' | 'suspended';
 
 /** Listing moderation (docs/LISTING_MODERATION.md): what happened to a seller's listing. `reason`: the admin's words. */
 export const listingNotice = (p: AboutProduct, kind: ListingNoticeKind, reason = ''): Notice => {
@@ -372,6 +372,8 @@ export const listingNotice = (p: AboutProduct, kind: ListingNoticeKind, reason =
     rejected: ['Product listing rejected', `${name} was rejected.${why || ' Open it to see why; you can edit it and submit it again.'}`],
     changes_requested: ['Changes requested for your product', `${name} needs changes before it can be sold.${why}`],
     in_review: ['Product waiting for review', `${name} is being reviewed by the ${BRAND} team. It will be on sale once approved.`],
+    checking: ['Product being checked', `${name} is being checked before it goes on sale. This usually takes a minute; we’ll tell you if anything needs your attention.`],
+    suspended: ['Product listing suspended', `${name} was suspended and is hidden from the shop.${why}`],
   };
   const [title, message] = texts[kind];
   return { type: `listing_${kind}`, title, message, ...productPage(p) };

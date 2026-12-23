@@ -149,7 +149,8 @@
   color: var(--mod-review-ink);
 }
 
-.mod-status.is-rejected {
+.mod-status.is-rejected,
+.mod-status.is-suspended {
   background: var(--danger-soft);
   color: var(--danger-ink);
 }
@@ -1061,7 +1062,8 @@ ul.mod-text {
   border-left-color: var(--mod-review);
 }
 
-.mod-seller.is-rejected {
+.mod-seller.is-rejected,
+.mod-seller.is-suspended {
   border-left-color: var(--mod-rejected);
 }
 
@@ -1094,7 +1096,8 @@ ul.mod-text {
   color: var(--mod-review);
 }
 
-.mod-seller.is-rejected .mod-seller__head > svg {
+.mod-seller.is-rejected .mod-seller__head > svg,
+.mod-seller.is-suspended .mod-seller__head > svg {
   color: var(--mod-rejected);
 }
 

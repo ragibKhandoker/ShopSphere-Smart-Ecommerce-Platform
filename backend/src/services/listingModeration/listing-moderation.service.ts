@@ -5,7 +5,8 @@
 //          sets product.moderation = { status, rev }       ← what the shop filters on (models/Product.js LIVE)
 //     └─ product.save()
 //     └─ recordModeration(pending)     the report (ListingModeration), the audit entry, the seller's notification,
-//                                      and the background job when the AI provider is to look at it (worker.ts)
+//                                      and the background job when the AI provider is to look at it (worker.ts),
+//                                      recorded as a ModerationJob (docs/AI_MODERATION_QUEUE.md)
 //
 // Only sellers' listings are moderated, and only when they are created or a moderated field changes (title,
 // description, category, brand, tags, highlights, SKU, prices, photos). Admins' own products and admins' edits are
@@ -13,7 +14,8 @@
 
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
-import type { ModerationCategory, ModerationHit, ModerationStatus, SellerModerationReason, SellerModerationSummary } from '@shopsphere/shared';
+import type { ModerationCategory, ModerationHit, ModerationJobType, ModerationStatus, SellerModerationReason, SellerModerationSummary } from '@shopsphere/shared';
+import { aiModerationConfig } from '../../config/aiModeration.ts';
 import { listingModerationConfig } from '../../config/listingModeration.ts';
 import ListingModeration from '../../models/ListingModeration.ts';
 import ModerationAuditLog, { MODERATION_AUDIT_ACTIONS } from '../../models/ModerationAuditLog.ts';
@@ -26,7 +28,9 @@ import { priceAnomalyConfig } from '../../config/priceAnomaly.ts';
 import PriceAnomaly from '../../models/PriceAnomaly.ts';
 import { analyzePrice, type PriceAnalysisResult } from '../priceAnomaly/priceAnomalyDetection.service.ts';
 import { savePriceAnalysis } from '../priceAnomaly/priceAnomalyRecords.service.ts';
-import { PHOTO_ANALYZERS, STATUS_MESSAGES, decide, isAsyncRule, runRules, sellerReasons, type EngineConfig, type ListingInput, type RuleConfig } from './engine.ts';
+import { aiReviewProvider } from './aiModeration.service.ts';
+import { PHOTO_ANALYZERS, REVIEW_ANALYZERS, STATUS_MESSAGES, decide, isAsyncRule, runRules, sellerReasons, type EngineConfig, type ListingInput, type RuleConfig } from './engine.ts';
+import { finalStatus, priorityNumber, recordInstantCheck, recordQueuedJob, reviewHash, saveJobId, unifiedRisk, type UnifiedRisk } from './moderationOrchestrator.service.ts';
 import { moderationProvider } from './provider.ts';
 import { loadRules } from './rules.ts';
 
@@ -34,7 +38,7 @@ type Doc = InstanceType<typeof Product>;
 type Id = mongoose.Types.ObjectId | string;
 
 /** Statuses that keep a listing out of the shop until something changes. */
-export const HELD: ModerationStatus[] = ['flagged', 'pending_review', 'rejected', 'changes_requested'];
+export const HELD: ModerationStatus[] = ['flagged', 'pending_review', 'rejected', 'changes_requested', 'suspended'];
 /** The seller may edit these to have them checked again. */
 const RESUBMITTABLE: ModerationStatus[] = ['flagged', 'pending_review', 'rejected', 'changes_requested'];
 
@@ -107,8 +111,16 @@ export interface PendingModeration {
   jobImages: boolean;
   /** Copied-photo detection compares the photos in the background. */
   jobPhotos: boolean;
-  /** Earlier provider answers (and photo comparisons) that still hold (same text / same photos). */
-  aiChecked: { text: boolean; images: boolean; photos: boolean };
+  /** The AI product review reads the listing in the background (docs/AI_MODERATION_QUEUE.md). */
+  jobReview: boolean;
+  /** What the AI review reads, hashed (moderationOrchestrator reviewHash). */
+  reviewHash: string;
+  /** Why it is checked: a new listing, an edit, or a resubmission after a hold. */
+  moderationType: ModerationJobType;
+  /** The unified risk of what was found while saving. */
+  risk: UnifiedRisk;
+  /** Earlier provider answers (and photo comparisons, AI reviews) that still hold (same text / same photos). */
+  aiChecked: { text: boolean; images: boolean; photos: boolean; review: boolean };
   firstCheck: boolean;
   wasApproved: boolean;
   resubmitted: boolean;
@@ -177,16 +189,19 @@ export const moderateBeforeSave = async (
   const input = listingInputOf(product as unknown as ProductLike);
   const isNew = product.isNew;
   const previousStatus = ((product.get('moderation.status') as ModerationStatus | undefined) ?? null) as ModerationStatus | null;
+  // Suspended by an admin (docs/AI_MODERATION_QUEUE.md): the seller's edits are saved, but only an admin brings it back.
+  if (previousStatus === 'suspended') return null;
   const [rules, baseCtx, previous] = await Promise.all([
     loadRules(),
     buildContext(input, { productId: product._id, sellerId: product.seller as Id, categoryId: product.categoryId }),
     isNew
       ? null
-      : (ListingModeration.findOne({ product: product._id }).select('hits textHash imageHash aiChecked').lean() as unknown as Promise<{
+      : (ListingModeration.findOne({ product: product._id }).select('hits textHash imageHash reviewHash aiChecked').lean() as unknown as Promise<{
           hits: ModerationHit[];
           textHash: string;
           imageHash: string;
-          aiChecked?: { text?: boolean; images?: boolean; photos?: boolean };
+          reviewHash?: string;
+          aiChecked?: { text?: boolean; images?: boolean; photos?: boolean; review?: boolean };
         } | null>),
   ]);
 
@@ -201,8 +216,11 @@ export const moderateBeforeSave = async (
   const reuseImages = Boolean(previous?.aiChecked?.images && previous.imageHash === hashes.imageHash);
   // Copied-photo matches (docs/COPIED_PHOTOS.md) still hold for the same photos.
   const reusePhotos = Boolean(previous?.aiChecked?.photos && previous.imageHash === hashes.imageHash);
+  // The AI review (docs/AI_MODERATION_QUEUE.md) still holds for exactly the same content.
+  const contentHash = reviewHash(input, baseCtx.categoryPath);
+  const reuseReview = Boolean(previous?.aiChecked?.review && previous.reviewHash === contentHash);
   const reused = (previous?.hits ?? []).filter(
-    (h) => (h.source === 'ai_text' && reuseText) || (h.source === 'ai_image' && reuseImages) || (h.source === 'image_hash' && reusePhotos),
+    (h) => (h.source === 'ai_text' && reuseText) || (h.source === 'ai_image' && reuseImages) || (h.source === 'image_hash' && reusePhotos) || (h.source === 'ai_review' && reuseReview),
   );
 
   const hits = [...runRules(input, rules, ctx, (r) => !isAsyncRule(r)), ...reused];
@@ -216,8 +234,14 @@ export const moderateBeforeSave = async (
   const couldPublish = decision.status === 'approved' || decision.status === 'flagged';
   const jobText = couldPublish && wantsText;
   const jobImages = couldPublish && wantsImages;
-  const job = jobText || jobImages || wantsPhotos;
-  const status: ModerationStatus = job && decision.status === 'approved' ? 'checking' : decision.status;
+  // The AI review also reads listings already held for review, so the admin sees its findings; not rejected ones.
+  const jobReview =
+    Boolean(aiReviewProvider()) && rules.some((r) => r.enabled && !r.archived && r.analyzer && REVIEW_ANALYZERS.has(r.analyzer)) && !reuseReview && decision.status !== 'rejected';
+  const job = jobText || jobImages || wantsPhotos || jobReview;
+  const risk = unifiedRisk(hits, undefined);
+  // Decided now: a HIGH / CRITICAL risk is never approved automatically.
+  const status: ModerationStatus = job && decision.status === 'approved' ? 'checking' : finalStatus(decision.status, risk.level, false);
+  const resubmitted = !isNew && previousStatus !== null && RESUBMITTABLE.includes(previousStatus);
 
   const rev = newRevision();
   product.set('moderation', { status, rev, checkedAt: new Date() });
@@ -238,11 +262,15 @@ export const moderateBeforeSave = async (
     jobText,
     jobImages,
     jobPhotos: wantsPhotos,
-    aiChecked: { text: reuseText, images: reuseImages, photos: reusePhotos },
+    jobReview,
+    reviewHash: reuseReview ? contentHash : (previous?.reviewHash ?? ''),
+    moderationType: isNew ? 'create' : resubmitted ? 'resubmit' : 'update',
+    risk,
+    aiChecked: { text: reuseText, images: reuseImages, photos: reusePhotos, review: reuseReview },
     firstCheck: isNew,
     // A product from before moderation (no status) was on sale: it counts as approved.
     wasApproved: !isNew && (previousStatus === 'approved' || previousStatus === null),
-    resubmitted: !isNew && previousStatus !== null && RESUBMITTABLE.includes(previousStatus),
+    resubmitted,
     processingMs: Math.round(performance.now() - started),
     actorId,
     ...(price && {
@@ -259,6 +287,9 @@ const severityOf = (hits: readonly ModerationHit[]) => {
 };
 
 const noticeKind = (status: ModerationStatus, previous: ModerationStatus | null): ListingNoticeKind | null => {
+  if (status === 'suspended') return 'suspended';
+  // The check started: news for a new listing and a resubmission only (recordModeration), never for each edit.
+  if (status === 'checking') return 'checking';
   if (status === 'rejected') return 'rejected';
   if (status === 'changes_requested') return 'changes_requested';
   if (status === 'pending_review' || status === 'flagged') return 'in_review';
@@ -331,13 +362,29 @@ export const recordModeration = async (p: PendingModeration) => {
         textHash: p.textHash,
         imageHash: p.imageHash,
         aiChecked: p.aiChecked,
+        reviewHash: p.reviewHash,
+        riskScore: p.risk.score,
+        riskLevel: p.risk.level,
         descriptionHash: p.descriptionHash,
         wasApproved: p.wasApproved,
         firstCheck: p.firstCheck,
         processingMs: p.processingMs,
         submittedAt: now,
         checkedAt: isFinal(p.status) ? now : null,
-        job: { due: p.job, text: p.jobText, images: p.jobImages, photos: p.jobPhotos, attempts: 0, retryAt: p.job ? now : null, lockedUntil: null, lockToken: null, lastError: null },
+        job: {
+          due: p.job,
+          text: p.jobText,
+          images: p.jobImages,
+          photos: p.jobPhotos,
+          review: p.jobReview,
+          jobId: p.job ? saveJobId(p.productId, p.rev) : null,
+          priority: priorityNumber(p.moderationType),
+          attempts: 0,
+          retryAt: p.job ? now : null,
+          lockedUntil: null,
+          lockToken: null,
+          lastError: null,
+        },
       },
     },
     { upsert: true },
@@ -363,8 +410,30 @@ export const recordModeration = async (p: PendingModeration) => {
     await notifySeller(p, p.status, p.previousStatus, p.rev);
   }
   if (p.job) {
+    await recordQueuedJob({
+      productId: p.productId,
+      sellerId: p.sellerId,
+      rev: p.rev,
+      type: p.moderationType,
+      parts: { text: p.jobText, images: p.jobImages, photos: p.jobPhotos, review: p.jobReview },
+      requestedBy: p.actorId,
+    });
+    if (p.status === 'checking' && (p.firstCheck || p.resubmitted)) await notifySeller(p, 'checking', p.previousStatus, p.rev);
     const { kickModerationWorker } = await import('./worker.ts');
     kickModerationWorker();
+  } else {
+    await recordInstantCheck({
+      productId: p.productId,
+      sellerId: p.sellerId,
+      title: p.title,
+      rev: p.rev,
+      type: p.moderationType,
+      status: p.status,
+      hits: p.hits,
+      risk: p.risk,
+      aiState: aiModerationConfig().enabled ? (p.aiChecked.review ? 'cached' : 'skipped') : 'not_used',
+      durationMs: p.processingMs,
+    });
   }
   if (p.price) await savePriceAnalysis({ productId: p.productId, sellerId: p.sellerId, ...p.price });
 };

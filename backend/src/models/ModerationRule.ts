@@ -28,6 +28,8 @@ export const MODERATION_ANALYZERS = [
   'own_photo_duplicate',
   'price_risk_high',
   'price_risk_medium',
+  'ai_review',
+  'ai_category_mismatch',
 ] as const;
 export const MODERATION_FIELDS = ['title', 'brand', 'category', 'description', 'highlights', 'tags', 'sku', 'price', 'images'] as const;
 

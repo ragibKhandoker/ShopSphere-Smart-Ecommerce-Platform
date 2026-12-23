@@ -559,6 +559,14 @@ export const moderationReadLimiter = limiter(
   'Too many requests. Please wait a few minutes and try again.',
 );
 
+// The moderation job queue (docs/AI_MODERATION_QUEUE.md): re-analyses and retries queue paid AI reviews, and a seller's
+// resubmission a check, so they are limited more than other moderation actions.
+export const moderationRequeueLimiter = limiter(
+  'MODERATION_REQUEUE_RATE_LIMIT',
+  60,
+  'Too many checks queued in a short time. Please wait a few minutes and try again.',
+);
+
 // Copied-photo detection (docs/COPIED_PHOTOS.md): checking a photo downloads and decodes it, so it is limited more
 // tightly than other reads.
 export const photoCheckLimiter = limiter(

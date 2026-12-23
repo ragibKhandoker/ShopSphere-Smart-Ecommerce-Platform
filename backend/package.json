@@ -18,6 +18,7 @@
     "organize-categories": "node src/scripts/organizeCategories.ts",
     "email:preview": "node src/scripts/emailPreview.ts",
     "email:worker": "node src/workers/emailWorker.ts",
+    "worker:moderation": "node src/workers/moderationWorker.ts",
     "api:routes": "node src/scripts/apiRoutes.ts",
     "db:maintenance": "node src/scripts/databaseMaintenance.ts",
     "migration:encrypt": "node src/scripts/encryptExistingData.ts",

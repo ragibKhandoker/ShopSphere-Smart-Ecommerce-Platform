@@ -12,6 +12,9 @@
 // (a book or a toy, a word only in the description, low confidence), and then it goes to review, never to approval.
 
 import type {
+  AiFindingType,
+  AiReview,
+  AiReviewFinding,
   ModerationAction,
   ModerationAnalyzer,
   ModerationCategory,
@@ -122,6 +125,8 @@ export interface EngineContext {
   /** Provider results: undefined = not asked (yet); null = asked and failed. */
   aiText?: ProviderScore[] | null;
   aiImages?: ProviderScore[] | null;
+  /** AI product review (docs/AI_MODERATION_QUEUE.md): undefined = not asked (yet); null = asked and failed. */
+  aiReview?: AiReview | null;
 }
 
 /** One photo of the listing that matched an existing photo (services/imageHashing/copied-photo-detection.service.ts). */
@@ -140,7 +145,8 @@ export interface PhotoMatchFinding {
 }
 
 /** Analyzers whose answers come from the background worker, not from the listing's text. */
-export const ASYNC_ANALYZERS = new Set<ModerationAnalyzer>(['ai_text', 'ai_image', 'copied_photo', 'own_photo_duplicate']);
+export const ASYNC_ANALYZERS = new Set<ModerationAnalyzer>(['ai_text', 'ai_image', 'copied_photo', 'own_photo_duplicate', 'ai_review', 'ai_category_mismatch']);
+export const REVIEW_ANALYZERS = new Set<ModerationAnalyzer>(['ai_review', 'ai_category_mismatch']);
 export const PHOTO_ANALYZERS = new Set<ModerationAnalyzer>(['copied_photo', 'own_photo_duplicate']);
 export const isAsyncRule = (r: { analyzer?: ModerationAnalyzer | null }) => Boolean(r.analyzer && ASYNC_ANALYZERS.has(r.analyzer));
 
@@ -476,6 +482,8 @@ const analyzers: Record<ModerationAnalyzer, (l: ListingInput, rule: RuleConfig, 
   own_photo_duplicate: (_l, _rule, ctx) => photoFindings(ctx.photoMatches, true),
   price_risk_high: (_l, _rule, ctx) => priceFindings(ctx.priceAnalysis, 'high'),
   price_risk_medium: (_l, _rule, ctx) => priceFindings(ctx.priceAnalysis, 'medium'),
+  ai_review: (_l, _rule, ctx) => reviewFindings(ctx.aiReview),
+  ai_category_mismatch: (l, _rule, ctx) => categoryFindings(l, ctx.aiReview),
 };
 
 /** Analyzers whose threshold is a parameter of their own (similarity, price share), not a minimum confidence. */
@@ -516,6 +524,73 @@ const providerFindings = (scores: ProviderScore[] | null | undefined, rule: Rule
         severity: known.severity,
       };
     });
+};
+
+// ---------- AI product review ----------
+
+const REVIEW_CATEGORIES: Record<AiFindingType, ModerationCategory> = {
+  prohibited_item: 'banned',
+  counterfeit: 'fraud',
+  misleading_claim: 'misleading',
+  unsafe_product: 'restricted',
+  adult_content: 'abuse',
+  hate_or_abuse: 'abuse',
+  spam: 'spam',
+  off_platform_contact: 'fraud',
+  category_mismatch: 'misleading',
+  image_mismatch: 'misleading',
+  other: 'misleading',
+};
+const REVIEW_FIELDS: Record<AiReviewFinding['field'], ModerationField | null> = { title: 'title', description: 'description', brand: 'brand', category: 'category', images: 'images', other: null };
+const REVIEW_LABELS: Record<AiFindingType, string> = {
+  prohibited_item: 'a prohibited or restricted item',
+  counterfeit: 'a possible counterfeit',
+  misleading_claim: 'a misleading claim',
+  unsafe_product: 'an unsafe product',
+  adult_content: 'adult content',
+  hate_or_abuse: 'abusive content',
+  spam: 'spam',
+  off_platform_contact: 'contact or payment outside ShopSphere',
+  category_mismatch: 'a category that doesn’t fit',
+  image_mismatch: 'photos that don’t match the product',
+  other: 'a policy concern',
+};
+
+/** The review's findings (the category is its own rule). The model only advises: these become flag / review hits. */
+const reviewFindings = (review: AiReview | null | undefined): Finding[] => {
+  if (!review) return [];
+  const out: Finding[] = review.findings
+    .filter((f) => f.type !== 'category_mismatch')
+    .map((f) => ({
+      field: REVIEW_FIELDS[f.field],
+      confidence: f.confidence,
+      reason: `The AI review found ${REVIEW_LABELS[f.type]}: ${f.reason}`,
+      evidence: `${f.type} · ${f.severity} · ${Math.round(f.confidence * 100)}%`,
+      category: REVIEW_CATEGORIES[f.type],
+      severity: f.severity,
+      // A minor concern is a warning for an admin to look at, not a reason to wait for review.
+      ...(f.severity === 'low' && { soften: 'a minor concern of the AI review' }),
+    }));
+  if (review.brandClaim.authenticityConcern && !out.some((f) => f.category === 'fraud')) {
+    out.push({ field: 'brand', confidence: 0.7, reason: `The AI review doubts the ${review.brandClaim.brand ? `“${review.brandClaim.brand}” ` : ''}brand claim: ${review.brandClaim.reason}`, evidence: 'brand authenticity', category: 'fraud', severity: 'high' });
+  }
+  if (review.promptInjectionDetected && !out.some((f) => f.category === 'spam' && f.severity === 'high')) {
+    out.push({ field: 'description', confidence: 0.9, reason: 'The listing text tries to give instructions to the automatic review.', evidence: 'prompt injection', category: 'spam', severity: 'high' });
+  }
+  return out;
+};
+
+const categoryFindings = (l: ListingInput, review: AiReview | null | undefined): Finding[] => {
+  if (!review || review.categoryConsistency.consistent) return [];
+  const c = review.categoryConsistency;
+  return [
+    {
+      field: 'category',
+      confidence: c.confidence,
+      reason: `The AI review thinks the product doesn’t belong in “${l.subcategory || l.category}”${c.suggestedCategory ? `; a better fit may be “${c.suggestedCategory}”` : ''}.`,
+      evidence: c.suggestedCategory || 'category mismatch',
+    },
+  ];
 };
 
 // ---------- Copied photos ----------
@@ -637,7 +712,7 @@ export const runRule = (l: ListingInput, rule: RuleConfig, ctx: EngineContext): 
     appliedAction: applied,
     field: best.field,
     evidence: short(best.evidence, 160),
-    source: rule.analyzer === 'ai_text' ? 'ai_text' : rule.analyzer === 'ai_image' ? 'ai_image' : rule.analyzer && PHOTO_ANALYZERS.has(rule.analyzer) ? 'image_hash' : 'rules',
+    source: rule.analyzer === 'ai_text' ? 'ai_text' : rule.analyzer === 'ai_image' ? 'ai_image' : rule.analyzer && PHOTO_ANALYZERS.has(rule.analyzer) ? 'image_hash' : rule.analyzer && REVIEW_ANALYZERS.has(rule.analyzer) ? 'ai_review' : 'rules',
     contextNote: notes.length ? notes.join('; ') : null,
   };
 };
@@ -710,6 +785,7 @@ export const STATUS_MESSAGES: Record<ModerationStatus, string> = {
   flagged: 'Your product needs attention. Please review the moderation feedback.',
   rejected: 'Your product listing was rejected.',
   changes_requested: 'An administrator asked for changes to your product. Edit it to submit it again.',
+  suspended: 'An administrator suspended this listing. It is hidden from the shop; contact support if you think this is a mistake.',
 };
 
 /** Keyword checks are case- and form-insensitive; exported for the rule tester. */

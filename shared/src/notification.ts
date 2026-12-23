@@ -45,6 +45,9 @@ export type NotificationType =
   | 'listing_rejected'
   | 'listing_changes_requested'
   | 'listing_in_review'
+  | 'listing_checking'
+  | 'listing_suspended'
+  | 'moderation_alert'
   | 'low_stock'
   | 'out_of_stock'
   // a product the customer asked to hear about (POST /stock-notifications/subscribe)

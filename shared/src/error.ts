@@ -189,6 +189,9 @@ type ModerationCode =
   | 'MODERATION_LISTING_NOT_FOUND' // 404: no product, or no moderation record for it
   | 'MODERATION_STATE_CHANGED' // 409: the listing was checked or decided meanwhile; reload it
   | 'MODERATION_INVALID_PATTERN' // 400: a pattern that isn't a safe regular expression
+  | 'MODERATION_JOB_NOT_FOUND' // 404: no such moderation job
+  | 'MODERATION_JOB_CONFLICT' // 409: the job can't be retried / cancelled in its state, or another check of the listing is queued
+  | 'MODERATION_RESUBMIT_NOT_ALLOWED' // 409: the listing can't be sent for another check now (status, or too soon)
   | 'PHOTO_MATCH_NOT_FOUND' // 404: no such copied-photo match
   | 'PHOTO_UNREADABLE' // 422: the photo couldn't be downloaded or isn't a valid JPG / PNG / WEBP image
   | 'PRICE_ANOMALY_NOT_FOUND' // 404: no such price alert

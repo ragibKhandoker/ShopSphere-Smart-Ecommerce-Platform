@@ -39,6 +39,9 @@ const OF_TYPE: Record<NotificationType, NotificationPreferenceCategory | null> =
   product_deleted: 'sellerProducts',
   listing_approved: 'sellerProducts',
   listing_in_review: 'sellerProducts',
+  listing_checking: 'sellerProducts',
+  listing_suspended: null,
+  moderation_alert: null,
   // The listing can't sell until the seller acts: always delivered.
   listing_rejected: null,
   listing_changes_requested: null,

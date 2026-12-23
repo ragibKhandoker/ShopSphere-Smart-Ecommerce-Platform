@@ -1,5 +1,5 @@
 import type { ModerationAction, ModerationAuditAction, ModerationCategory, ModerationSeverity, ModerationStatus } from '@shopsphere/shared';
-import { Ban, CheckCircle2, Clock, Flag, Hourglass, Loader2, PencilLine } from 'lucide-react';
+import { Ban, CheckCircle2, CirclePause, Clock, Flag, Hourglass, Loader2, PencilLine } from 'lucide-react';
 
 // Shared pieces of listing moderation (docs/LISTING_MODERATION.md): labels and badges. Every badge carries its
 // meaning in words and an icon, never in colour alone.
@@ -11,6 +11,7 @@ export const STATUS_LABELS: Record<ModerationStatus, string> = {
   pending_review: 'Pending review',
   rejected: 'Rejected',
   changes_requested: 'Changes requested',
+  suspended: 'Suspended',
 };
 
 export const CATEGORY_LABELS: Record<ModerationCategory, string> = {
@@ -45,6 +46,14 @@ export const AUDIT_LABELS: Record<ModerationAuditAction, string> = {
   photo_flagged: 'Photo match flagged',
   photo_confirmed: 'Copied photo confirmed',
   photo_whitelisted: 'Photo whitelisted',
+  job_retried: 'Check retried',
+  job_cancelled: 'Check cancelled',
+  job_failed: 'Check failed',
+  reanalyzed: 'Re-analyzed',
+  suspend: 'Suspended by admin',
+  evidence_requested: 'Evidence requested',
+  false_positive: 'Marked false positive',
+  note: 'Admin note',
 };
 
 const STATUS_ICONS = {
@@ -54,6 +63,7 @@ const STATUS_ICONS = {
   pending_review: Hourglass,
   rejected: Ban,
   changes_requested: PencilLine,
+  suspended: CirclePause,
 } as const;
 
 export function ModerationStatusBadge({ status }: { status: ModerationStatus }) {

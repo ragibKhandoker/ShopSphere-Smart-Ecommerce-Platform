@@ -49,6 +49,7 @@ export type * from './assistant.ts';
 export type * from './semanticSearch.ts';
 export type * from './assistantEvaluation.ts';
 export type * from './listingModeration.ts';
+export type * from './moderationJobs.ts';
 export type * from './copiedPhoto.ts';
 export type * from './priceAnomaly.ts';
 export type * from './codRisk.ts';

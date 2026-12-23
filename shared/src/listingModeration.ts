@@ -1,11 +1,13 @@
 // Automatic listing moderation (docs/LISTING_MODERATION.md): /api/v1/admin/moderation and /api/v1/seller/moderation.
 import type { ApiOk, IsoDate, PaginatedResponse } from './common.ts';
+import type { SellerModerationCheck } from './moderationJobs.ts';
 
 /**
  * Where a listing stands. Only `approved` (and products from before moderation, which have no status) can be seen in
- * the shop. `checking`: the background check (AI text / image provider) hasn't finished yet.
+ * the shop. `checking`: the background check (AI text / image provider) hasn't finished yet. `suspended`: an admin
+ * took a listing off sale (docs/AI_MODERATION_QUEUE.md); the seller's edits don't bring it back, only an admin.
  */
-export type ModerationStatus = 'checking' | 'approved' | 'flagged' | 'pending_review' | 'rejected' | 'changes_requested';
+export type ModerationStatus = 'checking' | 'approved' | 'flagged' | 'pending_review' | 'rejected' | 'changes_requested' | 'suspended';
 
 export type ModerationCategory = 'spam' | 'abuse' | 'banned' | 'restricted' | 'misleading' | 'fraud' | 'duplicate' | 'manipulation';
 export type ModerationSeverity = 'low' | 'medium' | 'high' | 'critical';
@@ -34,7 +36,10 @@ export type ModerationAnalyzer =
   | 'own_photo_duplicate'
   // Odd-price detection (docs/PRICE_ANOMALY.md): high / critical risk, and medium risk.
   | 'price_risk_high'
-  | 'price_risk_medium';
+  | 'price_risk_medium'
+  // AI product review (docs/AI_MODERATION_QUEUE.md): the model's findings, and a category that doesn't fit the product.
+  | 'ai_review'
+  | 'ai_category_mismatch';
 /** Which part of the listing a rule reads. */
 export type ModerationField = 'title' | 'brand' | 'category' | 'description' | 'highlights' | 'tags' | 'sku' | 'price' | 'images';
 /** Who decided: the engine, or an admin. */
@@ -63,7 +68,7 @@ export interface ModerationHit {
   field: ModerationField | null;
   /** What matched, shortened. Admins only. */
   evidence: string;
-  source: 'rules' | 'ai_text' | 'ai_image' | 'image_hash';
+  source: 'rules' | 'ai_text' | 'ai_image' | 'image_hash' | 'ai_review';
   /** Why the action was softened, when it was. */
   contextNote: string | null;
 }
@@ -129,7 +134,16 @@ export type ModerationAuditAction =
   | 'photo_false_positive'
   | 'photo_flagged'
   | 'photo_confirmed'
-  | 'photo_whitelisted';
+  | 'photo_whitelisted'
+  // The moderation job queue (docs/AI_MODERATION_QUEUE.md).
+  | 'job_retried'
+  | 'job_cancelled'
+  | 'job_failed'
+  | 'reanalyzed'
+  | 'suspend'
+  | 'evidence_requested'
+  | 'false_positive'
+  | 'note';
 
 // ---------- Seller API ----------
 
@@ -155,7 +169,7 @@ export type SellerModerationListResponse = PaginatedResponse<'listings', SellerM
 };
 
 /** GET /seller/moderation/listings/:productId */
-export type SellerModerationDetailResponse = ApiOk<{ listing: SellerModerationListing; history: ModerationHistoryEntry[] }>;
+export type SellerModerationDetailResponse = ApiOk<{ listing: SellerModerationListing; history: ModerationHistoryEntry[]; check: SellerModerationCheck | null }>;
 
 // ---------- Admin: rules ----------
 

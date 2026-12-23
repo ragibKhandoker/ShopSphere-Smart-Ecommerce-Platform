@@ -92,6 +92,7 @@ const AdminAssistantEvaluationPage = lazy(() => import('./pages/admin/AdminAssis
 const AdminListingModerationPage = lazy(() => import('./pages/admin/AdminListingModerationPage.tsx'));
 const AdminPriceAnomalyPage = lazy(() => import('./pages/admin/AdminPriceAnomalyPage.tsx'));
 const AdminCodRiskPage = lazy(() => import('./pages/admin/AdminCodRiskPage.tsx'));
+const AdminModerationCenterPage = lazy(() => import('./pages/admin/AdminModerationCenterPage.tsx'));
 const GuidePage = lazy(() => import('./pages/GuidePage.tsx'));
 const CookiePolicyPage = lazy(() => import('./pages/CookiePolicyPage.tsx'));
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage.tsx'));
@@ -209,6 +210,7 @@ export default function App() {
                 <Route path="admin/listing-moderation" element={<AdminListingModerationPage />} />
                 <Route path="admin/price-anomaly" element={<AdminPriceAnomalyPage />} />
                 <Route path="admin/cod-risk" element={<AdminCodRiskPage />} />
+                <Route path="admin/moderation-center" element={<AdminModerationCenterPage />} />
                 <Route path="admin/campaigns" element={<AdminCampaignsPage />} />
                 <Route path="admin/campaigns/new" element={<AdminCampaignFormPage />} />
                 <Route path="admin/campaigns/:id" element={<AdminCampaignDetailsPage />} />

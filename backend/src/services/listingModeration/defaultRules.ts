@@ -669,6 +669,39 @@ export const DEFAULT_RULES: RuleDefinition[] = [
     version: 1,
   },
 
+  // ---------- AI product review (docs/AI_MODERATION_QUEUE.md) ----------
+  {
+    ruleId: 'AI-REVIEW',
+    name: 'AI product review',
+    category: 'misleading',
+    description:
+      'Claude’s structured review of the whole listing (prohibited items, counterfeits and brand claims, misleading or unsafe claims, abuse, spam, photos). The strongest finding counts, with its own category and severity; below the threshold confidence, and for minor findings, the action is softened one step. Never rejects by itself: an admin decides. Needs MODERATION_AI_PROVIDER=anthropic.',
+    severity: 'high',
+    detectionType: 'builtin',
+    analyzer: 'ai_review',
+    fields: ['title', 'brand', 'category', 'description', 'images'],
+    threshold: 0.6,
+    action: 'review',
+    policyReference: 'Listing policy §1 Prohibited and restricted items; Community standards',
+    sellerMessage: 'Our automatic review found something in the listing that an administrator needs to check before it goes on sale.',
+    version: 1,
+  },
+  {
+    ruleId: 'AI-CATEGORY',
+    name: 'AI review: category doesn’t fit',
+    category: 'misleading',
+    description: 'The AI review thinks the product doesn’t belong in the category it is listed under. Flagged from the threshold confidence (a warning only below it).',
+    severity: 'low',
+    detectionType: 'builtin',
+    analyzer: 'ai_category_mismatch',
+    fields: ['category'],
+    threshold: 0.8,
+    action: 'flag',
+    policyReference: 'Listing policy §2.3 Categories',
+    sellerMessage: 'The product may be listed under the wrong category. Choose the category that best describes it, then save.',
+    version: 1,
+  },
+
   // ---------- Copied photos (docs/COPIED_PHOTOS.md) ----------
   {
     ruleId: 'IMG-COPIED',

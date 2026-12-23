@@ -169,3 +169,10 @@ Tests: `backend/test/notifications.test.ts`, `backend/test/realtime.test.ts` (li
 ## COD checks
 
 `cod_verification_required`, `cod_confirmation_requested`, `cod_order_approved` and `cod_order_rejected` go to customers about their own cash on delivery orders. None of them mentions a score or a risk level. `cod_risk_alert` goes to admins. See [COD_RISK.md](COD_RISK.md).
+
+## Moderation queue
+
+`listing_checking` tells a seller their new or resubmitted listing is being checked, and `listing_suspended` that an
+admin took it off the shop (it can't be turned off in the settings). `moderation_alert` goes to admins: a critical
+listing, a check that failed for good, a backlog, a stuck queue or repeated AI failures, each sent once per key. None of
+them shows a score or the AI's findings to sellers. See [AI_MODERATION_QUEUE.md](AI_MODERATION_QUEUE.md).

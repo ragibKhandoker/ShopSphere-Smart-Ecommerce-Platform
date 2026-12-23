@@ -6,6 +6,8 @@ import type {
   ModerationCategory,
   ModerationHistoryEntry,
   ModerationHit,
+  ModerationJobStatus,
+  ModerationJobType,
   ModerationListingDetail,
   ModerationQueueItem,
   ModerationRule as RuleJson,
@@ -17,6 +19,7 @@ import type {
 import mongoose from 'mongoose';
 import ListingModeration from '../../models/ListingModeration.ts';
 import ModerationAuditLog from '../../models/ModerationAuditLog.ts';
+import ModerationJob from '../../models/ModerationJob.ts';
 import Product from '../../models/Product.js';
 import User from '../../models/User.js';
 import type { BeforeJson } from '../../utils/apiResponse.ts';
@@ -25,6 +28,7 @@ import { buildContext } from './context.ts';
 import { syncPriceDecision } from '../priceAnomaly/priceAnomalyRecords.service.ts';
 import { decide, isAsyncRule, runRules, sellerReasons } from './engine.ts';
 import { HELD, engineConfig, listingInputOf, newRevision, notifySeller, sellerSummary, writeAudit } from './listing-moderation.service.ts';
+import { cancelActiveJobs } from './moderationOrchestrator.service.ts';
 import { loadRules } from './rules.ts';
 
 type Id = mongoose.Types.ObjectId;
@@ -36,8 +40,8 @@ const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const ATTENTION: ModerationStatus[] = ['checking', 'flagged', 'pending_review'];
 /** For sellers, "attention" means the seller has to act; checking and pending_review are only waiting. */
-const SELLER_ATTENTION: ModerationStatus[] = ['flagged', 'rejected', 'changes_requested'];
-const STATUSES: ModerationStatus[] = ['checking', 'approved', 'flagged', 'pending_review', 'rejected', 'changes_requested'];
+const SELLER_ATTENTION: ModerationStatus[] = ['flagged', 'rejected', 'changes_requested', 'suspended'];
+const STATUSES: ModerationStatus[] = ['checking', 'approved', 'flagged', 'pending_review', 'rejected', 'changes_requested', 'suspended'];
 
 interface RecordDoc {
   _id: Id;
@@ -286,13 +290,14 @@ export const listingDetail = async (productId: string): Promise<BeforeJson<Moder
 
 // ---------- Admin decisions ----------
 
-export type AdminDecision = 'approve' | 'reject' | 'request_changes' | 'escalate';
-const TARGET: Record<AdminDecision, ModerationStatus> = { approve: 'approved', reject: 'rejected', request_changes: 'changes_requested', escalate: 'pending_review' };
+export type AdminDecision = 'approve' | 'reject' | 'request_changes' | 'escalate' | 'suspend';
+const TARGET: Record<AdminDecision, ModerationStatus> = { approve: 'approved', reject: 'rejected', request_changes: 'changes_requested', escalate: 'pending_review', suspend: 'suspended' };
 export const DECISION_MESSAGES: Record<AdminDecision, string> = {
   approve: 'Listing approved: it is on sale now.',
   reject: 'Listing rejected. The seller was told why.',
   request_changes: 'Changes requested. The seller was asked to edit the listing.',
   escalate: 'Escalated for further review.',
+  suspend: 'Listing suspended: it is hidden from the shop. The seller was told why.',
 };
 
 export type DecisionOutcome = { ok: true; status: ModerationStatus; previous: ModerationStatus } | { ok: false; why: 'not_found' | 'changed' | 'no_seller' };
@@ -301,7 +306,14 @@ export type DecisionOutcome = { ok: true; status: ModerationStatus; previous: Mo
  * An admin's decision. Conditional on the status the admin saw being still current: a check or another admin
  * finishing meanwhile makes it fail with `changed` instead of overwriting. Ends any background check of the listing.
  */
-export const decideListing = async (productId: string, decision: AdminDecision, reason: string, adminId: string): Promise<DecisionOutcome> => {
+export interface DecisionOptions {
+  /** The audit entry's action when it isn't the decision's own (moderation center: evidence_requested, false_positive). */
+  auditAction?: 'evidence_requested' | 'false_positive';
+  /** An admin marked the engine's hold a false positive. */
+  falsePositive?: boolean;
+}
+
+export const decideListing = async (productId: string, decision: AdminDecision, reason: string, adminId: string, opts: DecisionOptions = {}): Promise<DecisionOutcome> => {
   const product = await loadProduct(productId);
   if (!product) return { ok: false, why: 'not_found' };
   if (!product.seller) return { ok: false, why: 'no_seller' };
@@ -332,7 +344,7 @@ export const decideListing = async (productId: string, decision: AdminDecision, 
         reviewedAt: now,
         requiresManualReview: decision === 'escalate',
         ...(sellerVisible && { feedback: reason }),
-        falsePositive: decision === 'approve' && autoHeld,
+        falsePositive: decision === 'approve' && (autoHeld || Boolean(opts.falsePositive)),
         'job.due': false,
         'job.lockedUntil': null,
         'job.lockToken': null,
@@ -347,7 +359,7 @@ export const decideListing = async (productId: string, decision: AdminDecision, 
     seller: product.seller,
     actor: adminId,
     actorRole: 'admin',
-    action: decision,
+    action: opts.auditAction ?? decision,
     previousStatus: previous,
     newStatus: target,
     reason,
@@ -357,7 +369,9 @@ export const decideListing = async (productId: string, decision: AdminDecision, 
     await notifySeller({ productId: product._id, sellerId: product.seller, title: product.title }, target, previous, `admin-${now.getTime()}`, sellerVisible ? reason : '');
   }
   // An open price alert of the listing follows the decision (docs/PRICE_ANOMALY.md).
-  await syncPriceDecision(product._id, decision, adminId, reason);
+  if (decision !== 'suspend') await syncPriceDecision(product._id, decision, adminId, reason);
+  // A check still queued for the listing is no longer needed (docs/AI_MODERATION_QUEUE.md).
+  await cancelActiveJobs(product._id, 'Decided by an admin');
   return { ok: true, status: target, previous };
 };
 
@@ -545,9 +559,17 @@ export const sellerListingDetail = async (sellerId: string, productId: string) =
   if (!product) return null;
   const record = (await ListingModeration.findOne({ product: product._id }).select('reasons feedback updatedAt status').lean()) as unknown as { status: ModerationStatus; reasons: SellerModerationReason[]; feedback: string; updatedAt: Date } | null;
   const status = product.moderation?.status ?? 'approved';
+  // The latest background check (docs/AI_MODERATION_QUEUE.md): its state only, never scores or AI findings.
+  const job = (await ModerationJob.findOne({ product: product._id }).sort({ queuedAt: -1 }).select('status moderationType queuedAt completedAt').lean()) as unknown as {
+    status: ModerationJobStatus;
+    moderationType: ModerationJobType;
+    queuedAt: Date;
+    completedAt: Date | null;
+  } | null;
   return {
     listing: { productId: String(product._id), title: product.title, image: product.image ?? '', category: product.category, moderation: sellerSummary(status, record) },
     history: await historyOf({ product: product._id }, true),
+    check: job ? { status: job.status, moderationType: job.moderationType, queuedAt: job.queuedAt.toISOString(), completedAt: iso(job.completedAt) } : null,
   };
 };
 

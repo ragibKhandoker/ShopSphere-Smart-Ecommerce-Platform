@@ -25,8 +25,17 @@ import {
   reprocessHashes,
   whitelistCopiedPhoto,
 } from '../controllers/copiedPhotoController.ts';
+import {
+  cancelModerationJob,
+  getJob,
+  getJobs,
+  getQueueStats,
+  reanalyzeModerationListing,
+  retryModerationJob,
+  reviewModerationListing,
+} from '../controllers/moderationJobController.ts';
 import { authMiddleware, authorize } from '../middleware/authMiddleware.ts';
-import { moderationWriteLimiter } from '../middleware/rateLimitMiddleware.ts';
+import { moderationRequeueLimiter, moderationWriteLimiter } from '../middleware/rateLimitMiddleware.ts';
 import { validateRequest } from '../middleware/validateMiddleware.ts';
 import {
   analyticsRequest,
@@ -49,6 +58,7 @@ import {
   matchesRequest,
   reprocessRequest,
 } from '../validators/copiedPhotoValidator.ts';
+import { cancelJobRequest, jobActionRequest, jobRequest, jobsRequest, reanalyzeRequest, reviewRequest } from '../validators/moderationJobValidator.ts';
 
 // Listing moderation, admins only (docs/LISTING_MODERATION.md). Sellers have their own read-only routes
 // (sellerModerationRoutes.ts) and never reach these.
@@ -68,6 +78,15 @@ router.post('/listings/:productId/approve', moderationWriteLimiter, validateRequ
 router.post('/listings/:productId/reject', moderationWriteLimiter, validateRequest(decisionRequest), rejectListing);
 router.post('/listings/:productId/request-changes', moderationWriteLimiter, validateRequest(decisionRequest), requestChanges);
 router.post('/listings/:productId/escalate', moderationWriteLimiter, validateRequest(escalateRequest), escalateListing);
+
+// The AI Product Moderation Center (docs/AI_MODERATION_QUEUE.md).
+router.get('/jobs', validateRequest(jobsRequest), getJobs);
+router.get('/jobs/:jobId', validateRequest(jobRequest), getJob);
+router.post('/jobs/:jobId/retry', moderationRequeueLimiter, validateRequest(jobActionRequest), retryModerationJob);
+router.post('/jobs/:jobId/cancel', moderationWriteLimiter, validateRequest(cancelJobRequest), cancelModerationJob);
+router.get('/queue/stats', getQueueStats);
+router.patch('/listings/:productId/review', moderationWriteLimiter, validateRequest(reviewRequest), reviewModerationListing);
+router.post('/listings/:productId/reanalyze', moderationRequeueLimiter, validateRequest(reanalyzeRequest), reanalyzeModerationListing);
 
 // Copied-photo detection (docs/COPIED_PHOTOS.md).
 router.get('/copied-images', validateRequest(matchesRequest), listCopiedPhotos);

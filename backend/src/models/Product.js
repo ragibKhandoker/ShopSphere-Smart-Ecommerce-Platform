@@ -20,7 +20,7 @@ export const embeddingRevision = () => crypto.randomBytes(8).toString('hex');
 
 // Listing moderation (docs/LISTING_MODERATION.md). Only `approved` listings are shown; products from before
 // moderation have no status and stay as they were.
-export const MODERATION_STATUSES = ['checking', 'approved', 'flagged', 'pending_review', 'rejected', 'changes_requested'];
+export const MODERATION_STATUSES = ['checking', 'approved', 'flagged', 'pending_review', 'rejected', 'changes_requested', 'suspended'];
 export const MODERATION_HIDDEN = MODERATION_STATUSES.filter((s) => s !== 'approved');
 // What a listing is checked on: a change to any of these is checked again. Stock, availability, visibility and the
 // like never are.

@@ -19,7 +19,7 @@ const hitSchema = new mongoose.Schema(
     field: { type: String, enum: [...MODERATION_FIELDS, null], default: null },
     // What matched, at most 120 characters. Never shown to sellers.
     evidence: { type: String, default: '' },
-    source: { type: String, enum: ['rules', 'ai_text', 'ai_image', 'image_hash'], default: 'rules' },
+    source: { type: String, enum: ['rules', 'ai_text', 'ai_image', 'image_hash', 'ai_review'], default: 'rules' },
     contextNote: { type: String, default: null },
   },
   { _id: false },
@@ -70,7 +70,15 @@ const listingModerationSchema = new mongoose.Schema(
       images: { type: Boolean, default: false },
       // Copied-photo detection compared these photos (docs/COPIED_PHOTOS.md).
       photos: { type: Boolean, default: false },
+      // The AI product review (docs/AI_MODERATION_QUEUE.md) read this text and these photos (reviewHash).
+      review: { type: Boolean, default: false },
     },
+    // The content the AI review read (moderationOrchestrator reviewHash): an unchanged listing isn't reviewed again.
+    reviewHash: { type: String, default: '' },
+    // The unified risk of the last check (docs/AI_MODERATION_QUEUE.md) and its full result.
+    riskScore: { type: Number, default: null },
+    riskLevel: { type: String, enum: ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL', null], default: null },
+    lastResult: { type: mongoose.Schema.Types.ObjectId, ref: 'ModerationResult', default: null },
     // The listing was live (approved) before this edit: kept live if the provider fails and the rules found nothing.
     wasApproved: { type: Boolean, default: false },
     // The listing's first check (a new product).
@@ -85,6 +93,13 @@ const listingModerationSchema = new mongoose.Schema(
       text: { type: Boolean, default: false },
       images: { type: Boolean, default: false },
       photos: { type: Boolean, default: false },
+      // The AI product review still has to read the listing.
+      review: { type: Boolean, default: false },
+      // An admin's re-analysis: the AI reviews the listing afresh instead of reusing an earlier review.
+      fresh: { type: Boolean, default: false },
+      // The ModerationJob this is (its jobId) and how soon it is taken: 1 (high) to 9 (low).
+      jobId: { type: String, default: null },
+      priority: { type: Number, default: 5 },
       attempts: { type: Number, default: 0 },
       retryAt: { type: Date, default: null },
       lockedUntil: { type: Date, default: null },
@@ -102,6 +117,9 @@ listingModerationSchema.index({ seller: 1, status: 1 });
 listingModerationSchema.index({ categories: 1, submittedAt: -1 });
 // The background worker: the few listings still to check.
 listingModerationSchema.index({ 'job.retryAt': 1 }, { partialFilterExpression: { 'job.due': true }, name: 'moderation_job_due' });
+// The same, highest priority first (docs/AI_MODERATION_QUEUE.md).
+listingModerationSchema.index({ 'job.priority': 1, 'job.retryAt': 1 }, { partialFilterExpression: { 'job.due': true }, name: 'moderation_job_priority' });
+listingModerationSchema.index({ riskLevel: 1, submittedAt: -1 });
 // Descriptions copied across sellers.
 listingModerationSchema.index({ descriptionHash: 1 }, { partialFilterExpression: { descriptionHash: { $gt: '' } } });
 

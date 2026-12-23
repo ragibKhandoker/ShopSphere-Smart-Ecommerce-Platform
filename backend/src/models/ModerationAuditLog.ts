@@ -23,6 +23,15 @@ export const MODERATION_AUDIT_ACTIONS = [
   'photo_flagged',
   'photo_confirmed',
   'photo_whitelisted',
+  // The moderation job queue (docs/AI_MODERATION_QUEUE.md).
+  'job_retried',
+  'job_cancelled',
+  'job_failed',
+  'reanalyzed',
+  'suspend',
+  'evidence_requested',
+  'false_positive',
+  'note',
 ] as const;
 
 const moderationAuditLogSchema = new mongoose.Schema(

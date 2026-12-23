@@ -56,6 +56,15 @@ When the seller edits a held listing, it is checked again automatically.
 Statuses: `approved`, `checking`, `flagged`, `pending_review`, `changes_requested`, `rejected`.
 Only `approved` listings, and products from before moderation that have no status, appear in the shop.
 
+## AI review and the job queue
+
+Background checks run as **moderation jobs**, with an optional **AI product review** (Claude) and a unified risk
+score (0–100) across rules, AI, copied photos and prices. HIGH and CRITICAL risk is never approved automatically. A
+new `suspended` status takes a live listing off the shop. Admins work the queue in the **AI Product Moderation
+Center** (`/admin/moderation-center`); sellers can send a flagged or rejected listing for another check. See
+[AI_MODERATION_QUEUE.md](AI_MODERATION_QUEUE.md), which also covers running the worker on its own
+(`npm run worker:moderation`).
+
 ## Architecture and files
 
 The project's MVC layout: models, controllers, routes and views, plus a service layer for the engine.

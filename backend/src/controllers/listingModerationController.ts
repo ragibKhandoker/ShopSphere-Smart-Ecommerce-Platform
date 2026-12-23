@@ -187,7 +187,7 @@ export const getListing = async (req: Request, res: Reply<ModerationListingRespo
   res.json({ success: true, listing });
 };
 
-const AUDIT_ACTION = { approve: 'listing.approved', reject: 'listing.rejected', request_changes: 'listing.changes_requested', escalate: 'listing.escalated' } as const;
+const AUDIT_ACTION = { approve: 'listing.approved', reject: 'listing.rejected', request_changes: 'listing.changes_requested', escalate: 'listing.escalated', suspend: 'listing.reviewed' } as const;
 
 const decide = (decision: AdminDecision) => async (req: Request, res: Reply<ModerationDecisionResponse>) => {
   const { params, body } =

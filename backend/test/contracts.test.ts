@@ -359,7 +359,7 @@ const moderationReason = obj<SellerModerationReason>({
   requirements: orNull(obj<ModerationRequirements>({ sellerVerification: bool, documentation: list(str), adminApproval: bool })),
 });
 const moderationSummary = obj<SellerModerationSummary>({
-  status: oneOf('checking', 'approved', 'flagged', 'pending_review', 'rejected', 'changes_requested'),
+  status: oneOf('checking', 'approved', 'flagged', 'pending_review', 'rejected', 'changes_requested', 'suspended'),
   message: str,
   reasons: list(moderationReason),
   feedback: str,
