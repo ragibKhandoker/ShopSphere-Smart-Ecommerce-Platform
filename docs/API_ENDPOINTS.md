@@ -40,7 +40,7 @@ in production `<VITE_API_URL>/api/v1`). How versions work, the old unversioned p
 | POST | `/api/v1/auth/verify-otp` | Public | — | — | `otp`, `ticket`, `email` |
 | POST | `/api/v1/auth/resend-otp` | Public | — | — | `ticket`, `email` |
 | POST | `/api/v1/auth/login` | Public | — | — | `email`, `password`, `remember?`, `loginAs?` |
-| POST | `/api/v1/auth/google` | Public | — | — | `credential`, `referralToken?`, `loginAs?` |
+| POST | `/api/v1/auth/google` | Public | — | — | `credential`, `referralToken?`, `loginAs?`, `seller?` |
 | POST | `/api/v1/auth/two-factor/verify` | Public | — | — | `code`, `challengeToken` |
 | POST | `/api/v1/auth/two-factor/resend` | Public | — | — | `challengeToken` |
 | PATCH | `/api/v1/auth/two-factor/enable` | Signed in | — | — | `currentPassword` |

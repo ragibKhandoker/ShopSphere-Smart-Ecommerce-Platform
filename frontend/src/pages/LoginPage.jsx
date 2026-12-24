@@ -166,13 +166,13 @@ export default function LoginPage() {
   };
 
   // Google sign-in: signs in an existing account (linked by its verified email) or creates a
-  // new shopping account. GuestRoute then redirects, exactly as after a password sign-in.
+  // new shopping account. A new seller has to give the shop's details first, on the sign-up page. GuestRoute then redirects, exactly as after a password sign-in.
   const onGoogle = async (credential) => {
     if (busy) return;
     setGoogleBusy(true);
     setFormError('');
     try {
-      const { user, challenge, isNewUser, welcomeCoupon, referralCoupon } = await loginWithGoogle(credential);
+      const { user, challenge, isNewUser, welcomeCoupon, referralCoupon } = await loginWithGoogle(credential, { loginAs: isSeller ? 'seller' : 'customer' });
       if (challenge) return askForCode(challenge);
       if (isNewUser || welcomeCoupon || referralCoupon) return; // the welcome dialog greets them instead
       const first = user.name.split(' ')[0];
@@ -189,7 +189,13 @@ export default function LoginPage() {
         navigate('/restore-account', { state: location.state });
         return;
       }
-      failed(err.status ? err.message : 'Can’t reach the server. Check your connection and try again.');
+      failed(
+        err.code === 'SELLER_DETAILS_REQUIRED'
+          ? 'This Google account doesn’t have a seller account yet. Choose “Open your shop” above to create one.'
+          : err.status
+            ? err.message
+            : 'Can’t reach the server. Check your connection and try again.',
+      );
       setGoogleBusy(false);
     }
   };
@@ -301,8 +307,8 @@ export default function LoginPage() {
         </button>
       </form>
 
-      {/* Google creates shopping accounts only, so the other options keep to email sign-in. */}
-      {type === 'buyer' && (
+      {/* Admins sign in with their password only. */}
+      {!isAdmin && (
         <div className="auth__alt">
           <div className="auth__divider" role="separator">
             <span>or</span>

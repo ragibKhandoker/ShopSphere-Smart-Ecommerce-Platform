@@ -23,8 +23,13 @@ const SIGN_IN_OPTIONS: Option<SignInType>[] = [
 
 interface SwitchProps<T extends SignInType> {
   options: Option<T>[];
-  value: T;
+  /** null: nothing chosen yet. */
+  value: T | null;
   onChange: (type: T) => void;
+  /** Clicking the chosen card again takes the choice back. Without it, one card always stays chosen. */
+  onClear?: () => void;
+  /** Shown under the cards. */
+  error?: string;
   disabled?: boolean;
   /** "Sign up as" on the register page, "Sign in as" on the login page. */
   label?: string;
@@ -32,7 +37,7 @@ interface SwitchProps<T extends SignInType> {
 
 // Big cards at the top of the login / register forms: buyer, seller (or admin, login only).
 // A radio group: arrow keys switch between them.
-function TypeSwitch<T extends SignInType>({ options, value, onChange, disabled, label = 'I want to' }: SwitchProps<T>) {
+function TypeSwitch<T extends SignInType>({ options, value, onChange, onClear, error, disabled, label = 'I want to' }: SwitchProps<T>) {
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
     e.preventDefault();
@@ -48,8 +53,8 @@ function TypeSwitch<T extends SignInType>({ options, value, onChange, disabled, 
       <span className="type-switch__label" id="account-type-label">
         {label}
       </span>
-      <div className={`type-switch__options ${options.length > 2 ? 'type-switch__options--three' : ''}`} role="radiogroup" aria-labelledby="account-type-label" onKeyDown={onKeyDown}>
-        {options.map(({ value: v, title, text, icon: Icon }) => {
+      <div className={`type-switch__options ${options.length > 2 ? 'type-switch__options--three' : ''}`} role="radiogroup" aria-labelledby="account-type-label" aria-describedby={error ? 'account-type-error' : undefined} onKeyDown={onKeyDown}>
+        {options.map(({ value: v, title, text, icon: Icon }, i) => {
           const active = v === value;
           return (
             <button
@@ -57,10 +62,10 @@ function TypeSwitch<T extends SignInType>({ options, value, onChange, disabled, 
               type="button"
               role="radio"
               aria-checked={active}
-              tabIndex={active ? 0 : -1}
+              tabIndex={active || (value === null && i === 0) ? 0 : -1}
               data-type={v}
-              className={`type-switch__option ${active ? 'is-active' : ''}`}
-              onClick={() => !active && onChange(v)}
+              className={`type-switch__option ${active ? 'is-active' : ''} ${error ? 'is-invalid' : ''}`}
+              onClick={() => (active ? onClear?.() : onChange(v))}
               disabled={disabled}
             >
               <span className="type-switch__icon" aria-hidden="true">
@@ -77,6 +82,11 @@ function TypeSwitch<T extends SignInType>({ options, value, onChange, disabled, 
           );
         })}
       </div>
+      {error && (
+        <p className="field__error type-switch__error" id="account-type-error" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

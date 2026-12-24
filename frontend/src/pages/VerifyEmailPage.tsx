@@ -66,7 +66,7 @@ export default function VerifyEmailPage() {
 
   const restart = () => {
     pendingSignup.clear();
-    navigate(isSeller ? '/register?type=seller' : '/register', {
+    navigate(isSeller ? '/register?type=seller' : '/register?type=buyer', {
       replace: true,
       state: { ...(location.state as object | null), prefill: { name: pending.name, email: pending.email, shopName: pending.shopName } },
     });

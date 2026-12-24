@@ -76,8 +76,19 @@ export interface GoogleLoginRequest {
   credential: string;
   /** As for sign-up by email. Only counts when this makes a new account. */
   referralToken?: string;
-  /** Google is for shopping accounts: refuses sellers and admins (WRONG_ACCOUNT_TYPE). */
-  loginAs?: 'customer';
+  /** The option chosen on the form: any other kind of account is refused (WRONG_ACCOUNT_TYPE). Admins have no Google button. */
+  loginAs?: 'customer' | 'seller';
+  /** With loginAs 'seller': the shop to open when there is no account yet. Without it such a sign-in is refused (SELLER_DETAILS_REQUIRED). */
+  seller?: GoogleSellerDetails;
+}
+
+/** What Google can't tell us about a new seller. */
+export interface GoogleSellerDetails {
+  shopName: string;
+  phone: string;
+  businessType?: BusinessType;
+  /** As for sign-up by email. */
+  acceptedPolicies?: PolicyVersionRef[];
 }
 
 interface SignedIn {

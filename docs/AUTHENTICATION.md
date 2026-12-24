@@ -52,7 +52,11 @@ appears in a JSON response.
 - `loginAs: "customer" | "seller" | "admin"` (the form's **Buyer** / **Seller** / **Admin** option) lets only that kind
   of account in; others get `403 WRONG_ACCOUNT_TYPE` (`NOT_ADMIN` for `admin`) and no session, and the message names the
   right option. Checked after the password, so a wrong password reveals nothing. It never grants a role.
-- The Google button is for shopping accounts: it sends `loginAs: "customer"`, so sellers and admins are refused the same way.
+- The Google button is there for buyers and sellers and sends `loginAs: "customer"` or `"seller"`; the other kind of
+  account is refused the same way. Admins have no Google button.
+- A new Google account becomes a customer. With `loginAs: "seller"` it becomes a seller waiting for approval, and needs
+  `seller: { shopName, phone, businessType?, acceptedPolicies? }`. Without it the answer is `422 SELLER_DETAILS_REQUIRED`
+  and nothing is created: the sign-up page keeps the Google token in memory, asks for the shop details and sends both.
 
 ### Admin account
 

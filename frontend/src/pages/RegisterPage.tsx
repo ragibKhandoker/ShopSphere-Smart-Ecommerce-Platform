@@ -2,6 +2,7 @@ import {
   ArrowRight,
   BadgeCheck,
   Building2,
+  CheckCircle2,
   Loader2,
   LockKeyhole,
   Mail,
@@ -13,7 +14,7 @@ import {
   Store,
   UserRound,
 } from 'lucide-react';
-import { Fragment, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../api/client.ts';
 import AccountTypeSwitch from '../components/auth/AccountTypeSwitch.tsx';
@@ -73,25 +74,30 @@ const shopNameError = (raw: string) => {
   return '';
 };
 
+// What a Google account already covers.
+const FROM_GOOGLE = ['Name', 'Email', 'Password'];
+
 // Checklist shown above the form: which parts of the sign-up are already valid.
-const progressSteps = (f: Form, type: AccountType) => {
+const progressSteps = (f: Form, type: AccountType | null, withGoogle: boolean) => {
   const n = f.name.trim();
   const steps = [
+    { label: 'Account type', done: type !== null },
     { label: 'Name', done: n.length >= 2 && n.length <= 60 },
     { label: 'Email', done: EMAIL_RE.test(f.email.trim()) },
     { label: 'Password', done: isStrongPassword(f.password) && f.confirm === f.password },
     { label: 'Terms', done: f.terms },
   ];
   if (type === 'seller') {
-    steps.splice(1, 0, { label: 'Shop', done: !shopNameError(f.shopName) });
-    steps.splice(3, 0, { label: 'Phone', done: PHONE_RE.test(cleanPhone(f.phone)) });
+    steps.splice(2, 0, { label: 'Shop', done: !shopNameError(f.shopName) });
+    steps.splice(4, 0, { label: 'Phone', done: PHONE_RE.test(cleanPhone(f.phone)) });
   }
-  return steps;
+  return withGoogle ? steps.filter((s) => !FROM_GOOGLE.includes(s.label)) : steps;
 };
 
 // Same rules as the backend validator, checked here first for instant feedback.
-const validate = (f: Form, type: AccountType) => {
+const validate = (f: Form, type: AccountType | null) => {
   const errors: FieldErrors = {};
+  if (!type) errors.accountType = 'Choose Buyer or Seller to continue';
   const n = f.name.trim();
   if (!n) errors.name = 'Full name is required';
   else if (n.length < 2 || n.length > 60) errors.name = 'Full name must be 2–60 characters';
@@ -118,7 +124,14 @@ const validate = (f: Form, type: AccountType) => {
   return errors;
 };
 
-// /register (buyer) and /register?type=seller. One form; the seller version adds shop details,
+/** The part of the form a new seller still fills in when signing up with Google. */
+const validateShop = (f: Form) => {
+  const { shopName, phone, terms } = validate(f, 'seller');
+  return Object.fromEntries(Object.entries({ shopName, phone, terms }).filter(([, message]) => message)) as FieldErrors;
+};
+
+// /register: nothing chosen yet, the visitor picks Buyer or Seller. /register?type=buyer and ?type=seller open with
+// that one chosen; clicking it again takes the choice back. One form; the seller version adds shop details,
 // makes the phone number required, and the new shop waits for an admin to approve it.
 // ?ref=CODE: a friend's referral link (docs/REFERRALS.md).
 export default function RegisterPage() {
@@ -127,7 +140,10 @@ export default function RegisterPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const type: AccountType = params.get('type') === 'seller' ? 'seller' : 'buyer';
+  const asked = params.get('type');
+  const chosen: AccountType | null = asked === 'seller' || asked === 'buyer' ? asked : null;
+  // Until one is chosen the page looks like the buyer's.
+  const type: AccountType = chosen ?? 'buyer';
   const isSeller = type === 'seller';
   const offer = useWelcomeOffer();
   const { invitation, retry: checkInvitation } = useReferralInvitation(params.get('ref')?.trim() ?? '');
@@ -149,6 +165,16 @@ export default function RegisterPage() {
   const [submitting, setSubmitting] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
   const busy = submitting || googleBusy;
+  // A new seller who chose Google before the shop details were filled in: kept in memory only, until they are.
+  const [googleCredential, setGoogleCredential] = useState('');
+  const withGoogle = isSeller && googleCredential !== '';
+  const googleNotice = useRef<HTMLDivElement>(null);
+  // The Google button is at the end of the form, what is left to fill in at its start.
+  useEffect(() => {
+    if (!googleCredential) return;
+    googleNotice.current?.scrollIntoView({ block: 'center' });
+    document.querySelector<HTMLInputElement>('.seller-fields input')?.focus({ preventScroll: true });
+  }, [googleCredential]);
   const { policies, shownPolicies, reload: loadPolicies } = useSignUpPolicies(isSeller);
   // The tick counts for the policies that were named beside it: other ones (just loaded, for sellers too, a new version)
   // need a new tick.
@@ -160,12 +186,13 @@ export default function RegisterPage() {
   // AuthLayout asks for) so the card opens complete.
   const ready = usePreloader(1100, sized(IMAGES[type], 720));
 
-  const setType = (next: AccountType) => {
+  const setType = (next: AccountType | null) => {
     // Keep the URL in step so the choice survives a refresh and can be linked to.
     const ref = params.get('ref');
-    setParams({ ...(next === 'seller' && { type: 'seller' }), ...(ref && { ref }) }, { replace: true, state: location.state });
+    setParams({ ...(next && { type: next }), ...(ref && { ref }) }, { replace: true, state: location.state });
     setErrors({});
     setFormError('');
+    setGoogleCredential('');
   };
 
   const update = (field: keyof Form) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -178,9 +205,17 @@ export default function RegisterPage() {
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
+    if (withGoogle) {
+      const missing = validateShop(form);
+      setErrors(missing);
+      if (!Object.keys(missing).length) await onGoogle(googleCredential);
+      return;
+    }
 
-    const found = validate(form, type);
+    const found = validate(form, chosen);
     setErrors(found);
+    // The cards are above the form, maybe out of view: focus brings them back.
+    if (found.accountType) document.querySelector<HTMLButtonElement>('.type-switch__option')?.focus();
     if (Object.keys(found).length) return;
 
     setSubmitting(true);
@@ -225,8 +260,22 @@ export default function RegisterPage() {
     if (busy) return;
     setGoogleBusy(true);
     setFormError('');
+    // Sellers who have an account are signed in whatever the form says; the shop details are for a new one.
+    const missing = isSeller ? validateShop(form) : {};
+    const complete = Object.keys(missing).length === 0;
     try {
-      const result = await loginWithGoogle(credential);
+      const result = await loginWithGoogle(credential, {
+        loginAs: isSeller ? 'seller' : 'customer',
+        ...(isSeller &&
+          complete && {
+            seller: {
+              shopName: form.shopName.trim().replace(/\s+/g, ' '),
+              phone: cleanPhone(form.phone),
+              businessType: form.businessType,
+              ...(policies.length > 0 && { acceptedPolicies: policies.map(({ slug, version }) => ({ slug, version })) }),
+            },
+          }),
+      });
       if (result.challenge) {
         // They already have an account, and it uses two-step sign-in.
         pendingTwoFactor.save(twoFactorCode(result.challenge), type);
@@ -234,6 +283,12 @@ export default function RegisterPage() {
         return;
       }
       const { user, isNewUser, welcomeCoupon, referralCoupon } = result;
+      if (isNewUser && user.role === 'seller') {
+        notify(`Welcome, ${user.name.split(' ')[0]}. We’ll review ${user.seller?.shopName ?? 'your shop'} and let you know here.`, {
+          title: 'Seller account created',
+        });
+        return;
+      }
       if (isNewUser || welcomeCoupon || referralCoupon) return; // the welcome dialog greets them instead
       const first = user.name.split(' ')[0];
       notify(
@@ -243,8 +298,27 @@ export default function RegisterPage() {
         { title: isNewUser ? 'Signed up with Google' : 'Signed in with Google' },
       );
     } catch (err) {
-      setFormError(readApiError(err).message);
+      const { message, fields } = readApiError(err);
+      const code = err instanceof ApiError ? err.code : undefined;
       setGoogleBusy(false);
+      if (code === 'SELLER_DETAILS_REQUIRED') {
+        // Not a mistake: the notice above the form says what is left.
+        setGoogleCredential(credential);
+        setErrors(missing);
+        return;
+      }
+      if (code === 'SHOP_NAME_TAKEN' || code === 'POLICY_NOT_ACCEPTED') {
+        setGoogleCredential(credential);
+        setErrors(fields);
+        if (code === 'POLICY_NOT_ACCEPTED') {
+          setForm((f) => ({ ...f, terms: false }));
+          loadPolicies();
+        }
+      } else if (code === 'GOOGLE_SIGN_IN_FAILED' || code === 'WRONG_ACCOUNT_TYPE' || code === 'ACCOUNT_EXISTS') {
+        // Google's proof lasts an hour, or this account can't be used here: back to the button.
+        setGoogleCredential('');
+      }
+      setFormError(message);
     }
   };
 
@@ -310,9 +384,9 @@ export default function RegisterPage() {
 
       <ReferralInvitationBanner invitation={invitation} onRetry={checkInvitation} />
 
-      <AccountTypeSwitch value={type} onChange={setType} disabled={busy} label="Sign up as" />
+      <AccountTypeSwitch value={chosen} onChange={setType} onClear={() => setType(null)} error={errors.accountType} disabled={busy} label="Sign up as" />
 
-      <SignupProgress steps={progressSteps(form, type)} />
+      <SignupProgress steps={progressSteps(form, chosen, withGoogle)} />
 
       {formError && (
         <div className="form-alert" role="alert">
@@ -321,6 +395,26 @@ export default function RegisterPage() {
       )}
 
       <form className="auth__form" onSubmit={onSubmit} noValidate>
+        {withGoogle && (
+          <div className="seller-note" role="status" ref={googleNotice}>
+            <CheckCircle2 size={16} aria-hidden="true" />
+            <span>
+              <strong>Google account connected.</strong> Your name and email come from Google. Add your shop details to finish.{' '}
+              <button
+                type="button"
+                className="seller-note__action"
+                disabled={busy}
+                onClick={() => {
+                  setGoogleCredential('');
+                  setErrors({});
+                  setFormError('');
+                }}
+              >
+                Use email instead
+              </button>
+            </span>
+          </div>
+        )}
         {isSeller && (
           <fieldset className="seller-fields">
             <legend>
@@ -366,31 +460,35 @@ export default function RegisterPage() {
           </fieldset>
         )}
 
-        <FormField
-          label={isSeller ? 'Your full name' : 'Full name'}
-          name="name"
-          autoComplete="name"
-          placeholder="John Doe"
-          icon={UserRound}
-          value={form.name}
-          onChange={update('name')}
-          error={errors.name}
-          disabled={busy}
-          autoFocus={!isSeller}
-        />
-        <div className="auth__row">
+        {!withGoogle && (
           <FormField
-            label="Email address"
-            type="email"
-            name="email"
-            autoComplete="email"
-            placeholder="you@example.com"
-            icon={Mail}
-            value={form.email}
-            onChange={update('email')}
-            error={errors.email}
+            label={isSeller ? 'Your full name' : 'Full name'}
+            name="name"
+            autoComplete="name"
+            placeholder="John Doe"
+            icon={UserRound}
+            value={form.name}
+            onChange={update('name')}
+            error={errors.name}
             disabled={busy}
+            autoFocus={chosen === 'buyer'}
           />
+        )}
+        <div className={withGoogle ? undefined : 'auth__row'}>
+          {!withGoogle && (
+            <FormField
+              label="Email address"
+              type="email"
+              name="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              icon={Mail}
+              value={form.email}
+              onChange={update('email')}
+              error={errors.email}
+              disabled={busy}
+            />
+          )}
           <FormField
             label={
               isSeller ? (
@@ -412,33 +510,37 @@ export default function RegisterPage() {
             disabled={busy}
           />
         </div>
-        <div className="auth__row">
-          <FormField
-            label="Password"
-            type="password"
-            name="password"
-            autoComplete="new-password"
-            placeholder="Create a password"
-            icon={LockKeyhole}
-            value={form.password}
-            onChange={update('password')}
-            error={errors.password}
-            disabled={busy}
-          />
-          <FormField
-            label="Confirm password"
-            type="password"
-            name="confirm"
-            autoComplete="new-password"
-            placeholder="Re-enter password"
-            icon={LockKeyhole}
-            value={form.confirm}
-            onChange={update('confirm')}
-            error={errors.confirm}
-            disabled={busy}
-          />
-        </div>
-        <PasswordStrength password={form.password} />
+        {!withGoogle && (
+          <>
+            <div className="auth__row">
+              <FormField
+                label="Password"
+                type="password"
+                name="password"
+                autoComplete="new-password"
+                placeholder="Create a password"
+                icon={LockKeyhole}
+                value={form.password}
+                onChange={update('password')}
+                error={errors.password}
+                disabled={busy}
+              />
+              <FormField
+                label="Confirm password"
+                type="password"
+                name="confirm"
+                autoComplete="new-password"
+                placeholder="Re-enter password"
+                icon={LockKeyhole}
+                value={form.confirm}
+                onChange={update('confirm')}
+                error={errors.confirm}
+                disabled={busy}
+              />
+            </div>
+            <PasswordStrength password={form.password} />
+          </>
+        )}
         <div>
           <label className={`checkbox ${errors.terms ? 'checkbox--error' : ''}`}>
             <input type="checkbox" checked={form.terms} onChange={update('terms')} disabled={busy} />
@@ -466,6 +568,10 @@ export default function RegisterPage() {
             <>
               <Loader2 size={18} className="spin" /> Sending your verification code…
             </>
+          ) : withGoogle && googleBusy ? (
+            <>
+              <Loader2 size={18} className="spin" /> Creating your seller account…
+            </>
           ) : (
             <>
               {isSeller ? 'Create seller account' : 'Create my account'} <ArrowRight size={18} className="auth__submit-arrow" />
@@ -473,15 +579,8 @@ export default function RegisterPage() {
           )}
         </button>
 
-        {isSeller ? (
-          <p className="seller-note">
-            <ShieldCheck size={16} aria-hidden="true" />
-            <span>
-              After you sign up, an admin reviews your shop. You can set up your shop right away and start listing
-              products as soon as it’s approved.
-            </span>
-          </p>
-        ) : (
+        {/* Google needs to know which kind of account to open, so only once one is chosen. */}
+        {chosen && !withGoogle && (
           <>
             <div className="auth__divider" role="separator">
               <span>or</span>
@@ -492,11 +591,23 @@ export default function RegisterPage() {
                 <Loader2 size={15} className="spin" /> Signing you in with Google…
               </p>
             )}
-            <p className="auth__google-note">
-              {policies.length > 0 && 'New with Google? We’ll ask you to review and accept our policies once you’re signed in. '}
-              See our <Link to="/terms-and-conditions">Terms &amp; Conditions</Link> and <Link to="/privacy-policy">Privacy Policy</Link>.
-            </p>
+            {isSeller && <p className="auth__google-note">New with Google? We’ll only need your shop details and phone number.</p>}
           </>
+        )}
+
+        {isSeller ? (
+          <p className="seller-note">
+            <ShieldCheck size={16} aria-hidden="true" />
+            <span>
+              After you sign up, an admin reviews your shop. You can set up your shop right away and start listing
+              products as soon as it’s approved.
+            </span>
+          </p>
+        ) : (
+          <p className="auth__google-note">
+            {chosen === 'buyer' && policies.length > 0 && 'New with Google? We’ll ask you to review and accept our policies once you’re signed in. '}
+            See our <Link to="/terms-and-conditions">Terms &amp; Conditions</Link> and <Link to="/privacy-policy">Privacy Policy</Link>.
+          </p>
         )}
 
         <ul className="auth__trust">

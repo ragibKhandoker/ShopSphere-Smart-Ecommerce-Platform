@@ -1987,6 +1987,14 @@
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 12%, transparent);
 }
 
+.type-switch__option.is-invalid {
+  border-color: var(--danger);
+}
+
+.type-switch__error {
+  margin-top: 6px;
+}
+
 .type-switch__option:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
@@ -2142,9 +2150,23 @@
   color: var(--primary);
 }
 
-.seller-note a {
+.seller-note a,
+.seller-note__action {
   font-weight: 600;
   color: var(--primary);
+}
+
+.seller-note__action {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.seller-note__action:hover:not(:disabled) {
+  text-decoration: underline;
 }
 
 /* "How it works" on the seller photo panel */

@@ -30,6 +30,9 @@ export const shopName = z
 
 export const businessType = z.enum(BUSINESS_TYPES, 'Choose individual or registered business');
 
+// What the ticked box stood for (docs/LEGAL_PAGES.md). The controller compares it with what is published.
+const signUpPolicies = z.array(policyVersionRef, 'acceptedPolicies must be a list').max(10, 'acceptedPolicies has too many entries').optional();
+
 // POST /api/v1/auth/register
 // The role comes only from accountType (buyer -> customer, seller -> seller), never admin: a `role`
 // in the body is refused, like any other field that isn't listed here.
@@ -49,8 +52,7 @@ export const registerRequest = {
       shopName: shopName.optional(),
       businessType: businessType.default('individual'),
       referralToken,
-      // What the ticked box stood for (docs/LEGAL_PAGES.md). The controller compares it with what is published.
-      acceptedPolicies: z.array(policyVersionRef, 'acceptedPolicies must be a list').max(10, 'acceptedPolicies has too many entries').optional(),
+      acceptedPolicies: signUpPolicies,
     })
     .refine(...samePassword('password', 'Passwords don’t match'))
     .refine((form) => form.accountType !== 'seller' || form.phone !== '', {
@@ -89,13 +91,25 @@ export const loginRequest = {
   }) satisfies z.ZodType<LoginRequest>,
 };
 
+/** A new seller's shop, for sign-up with Google: the rest comes from the Google account. */
+const googleSeller = z
+  .strictObject({
+    shopName,
+    phone: optionalPhone.unwrap().refine((v) => v !== '', 'Phone number is required for seller accounts'),
+    businessType: businessType.default('individual'),
+    acceptedPolicies: signUpPolicies,
+  })
+  .transform(({ phone, acceptedPolicies, ...shop }) => ({ phone, acceptedPolicies, shop: { ...shop, slug: shopSlug(shop.shopName) } }));
+
 // POST /api/v1/auth/google   (the token itself is verified with Google, see googleAuthController)
 export const googleLoginRequest = {
   body: z.strictObject({
     credential: z.string('Missing Google credential').min(1, 'Missing Google credential').max(8192, 'This Google credential is not valid'),
     referralToken,
-    loginAs: z.literal('customer', 'loginAs can only be customer').optional(),
-  }) satisfies z.ZodType<GoogleLoginRequest>,
+    // The option chosen on the form. The most it can lead to is a seller account that waits for approval, never an admin.
+    loginAs: z.enum(['customer', 'seller'], 'loginAs must be customer or seller').optional(),
+    seller: googleSeller.optional(),
+  }) satisfies z.ZodType<unknown, GoogleLoginRequest>,
 };
 
 const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
