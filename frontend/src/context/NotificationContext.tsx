@@ -5,6 +5,7 @@ import { notificationApi } from '../api/notificationApi.ts';
 import { connectLive } from '../api/socket.ts';
 import type { Notification } from '../types/notification.ts';
 import { readApiError } from '../utils/accountValidation.ts';
+import { isOwnNotice } from '../utils/ownActions.ts';
 import { listenToPushWorker, syncPush } from '../utils/pushNotifications.ts';
 import { useAuth } from './AuthContext.jsx';
 import { useShop } from './ShopContext.tsx';
@@ -103,6 +104,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       if (isNew && !seen.current.has(latest.id)) {
         seen.current.add(latest.id);
         setArrivals((a) => a + 1);
+        if (added <= 1 && isOwnNotice(latest)) return;
         notify(added > 1 ? `You have ${added} new notifications.` : latest.message, { title: added > 1 ? 'New notifications' : latest.title, variant: 'info' });
       }
     } catch {
@@ -125,6 +127,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       setArrivals((a) => a + 1);
       // On the messages page the conversation list already shows it.
       if (notification.type === 'new_message' && /^\/(account|seller)\/messages/.test(where.current)) return;
+      // The page has just said it itself.
+      if (isOwnNotice(notification)) return;
       notify(notification.message, { title: notification.title, variant: 'info' });
     },
     [keep, notify],

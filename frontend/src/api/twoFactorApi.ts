@@ -8,6 +8,7 @@ import type {
   TwoFactorPasswordRequest,
   VerifyTwoFactorRequest,
 } from '@shopsphere/shared';
+import { ownAction } from '../utils/ownActions.ts';
 import { send } from './client.ts';
 
 export const twoFactorApi = {
@@ -20,7 +21,10 @@ export const twoFactorApi = {
   /** Emails a code. Nothing is turned on until `confirm`. */
   enable: (currentPassword: string) =>
     send<TwoFactorCodeResponse>('PATCH', '/auth/two-factor/enable', { currentPassword } satisfies TwoFactorPasswordRequest),
-  confirm: (data: VerifyTwoFactorRequest) => send<TwoFactorChangedResponse>('POST', '/auth/two-factor/enable/verify', data),
+  confirm: (data: VerifyTwoFactorRequest) =>
+    ownAction(['Two-step sign-in is on'], () => send<TwoFactorChangedResponse>('POST', '/auth/two-factor/enable/verify', data)),
   disable: (currentPassword: string) =>
-    send<TwoFactorChangedResponse>('PATCH', '/auth/two-factor/disable', { currentPassword } satisfies TwoFactorPasswordRequest),
+    ownAction(['Two-step sign-in is off'], () =>
+      send<TwoFactorChangedResponse>('PATCH', '/auth/two-factor/disable', { currentPassword } satisfies TwoFactorPasswordRequest),
+    ),
 };

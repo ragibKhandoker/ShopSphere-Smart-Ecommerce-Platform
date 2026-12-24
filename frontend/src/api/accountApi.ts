@@ -23,16 +23,18 @@ import type {
   UserResponse,
   VerifyEmailCodeRequest,
 } from '@shopsphere/shared';
+import { ownAction } from '../utils/ownActions.ts';
 import { request, send } from './client.ts';
 
 export const accountApi = {
   getProfile: () => request<ProfileResponse>('/users/profile'),
-  updateProfile: (data: UpdateUserRequest) => send<UserResponse>('PUT', '/users/profile', data),
+  updateProfile: (data: UpdateUserRequest) =>
+    ownAction(['Profile updated', 'Email address changed'], () => send<UserResponse>('PUT', '/users/profile', data)),
   getCompletion: () => request<ProfileCompletionResponse>('/users/profile/completion'),
   /** Emails a code to the account's address, to confirm it. */
   sendEmailCode: () => send<SendEmailCodeResponse>('POST', '/users/profile/email/send-code'),
   verifyEmailCode: (code: string) =>
-    send<UserResponse>('POST', '/users/profile/email/verify', { code } satisfies VerifyEmailCodeRequest),
+    ownAction(['Email address verified'], () => send<UserResponse>('POST', '/users/profile/email/verify', { code } satisfies VerifyEmailCodeRequest)),
   /** Sends the image file itself as the request body (JPEG, PNG or WebP). */
   uploadPhoto: (image: Blob) =>
     request<UserResponse>('/users/profile/photo', { method: 'PUT', body: image, headers: { 'Content-Type': image.type } }),
@@ -47,7 +49,8 @@ export const accountApi = {
     send<AddressesChangedResponse>('PATCH', `/users/addresses/${encodeURIComponent(id)}/default`),
 
   /** Also signs the user out on their other devices (signedOutSessions of them). */
-  changePassword: (data: ChangePasswordRequest) => send<ChangePasswordResponse>('PUT', '/users/change-password', data),
+  changePassword: (data: ChangePasswordRequest) =>
+    ownAction(['Password changed', 'Password added'], () => send<ChangePasswordResponse>('PUT', '/users/change-password', data)),
 
   // Where the user is signed in (/api/v1/auth/sessions).
   getSessions: async (): Promise<SignInSession[]> => (await request<SessionsResponse>('/auth/sessions')).data.sessions,
