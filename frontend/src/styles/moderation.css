@@ -17,21 +17,6 @@
   --mod-info-ink: #1d4ed8;
 }
 
-:root[data-theme='dark'] {
-  --mod-approved: #22c55e;
-  --mod-flagged: #f59e0b;
-  --mod-review: #fb923c;
-  --mod-rejected: #f87171;
-  --mod-approved-soft: rgba(34, 197, 94, 0.12);
-  --mod-approved-ink: #86efac;
-  --mod-flagged-soft: rgba(245, 158, 11, 0.12);
-  --mod-flagged-ink: #fcd34d;
-  --mod-review-soft: rgba(251, 146, 60, 0.12);
-  --mod-review-ink: #fdba74;
-  --mod-info-soft: rgba(59, 130, 246, 0.14);
-  --mod-info-ink: #93c5fd;
-}
-
 .mod {
   display: grid;
   gap: 18px;

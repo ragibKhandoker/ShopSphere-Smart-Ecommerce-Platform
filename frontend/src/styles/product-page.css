@@ -124,10 +124,6 @@
   font-weight: 600;
 }
 
-:root[data-theme='dark'] .pdp__save {
-  color: var(--accent);
-}
-
 .pdp__stock {
   display: inline-flex;
   align-items: center;

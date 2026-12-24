@@ -333,17 +333,9 @@
   color: #b45309;
 }
 
-:root[data-theme='dark'] .ref-status--pending_purchase {
-  color: #fbbf24;
-}
-
 .ref-status--completed {
   background: rgba(22, 163, 74, 0.12);
   color: #15803d;
-}
-
-:root[data-theme='dark'] .ref-status--completed {
-  color: #4ade80;
 }
 
 .ref-status--cancelled {

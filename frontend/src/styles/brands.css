@@ -13,7 +13,7 @@
   background: #fff;
 }
 
-/* Logos come in every shape, so they are shown whole. White in dark mode too: most are drawn for it. */
+/* Logos come in every shape, so they are shown whole. */
 .brand-logo img {
   width: 100%;
   height: 100%;

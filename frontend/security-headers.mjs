@@ -19,8 +19,8 @@
 //   VITE_SENTRY_DSN   error reporting (docs/MONITORING.md): its ingest origin, e.g. https://o123.ingest.sentry.io,
 //                     may be connected to. Empty: nothing is added. The DSN is public by design (it can only send).
 //
-// No 'unsafe-inline', no 'unsafe-eval', no nonces: the shop has no inline script or style at all (the theme
-// script before the first paint is public/theme-init.js, styles are files, React sets styles through the DOM,
+// No 'unsafe-inline', no 'unsafe-eval', no nonces: the shop has no inline script or style at all (styles
+// are files, React sets styles through the DOM,
 // which CSP allows). The pages are static files on a CDN, so a per-request nonce couldn't be put in them anyway.
 //
 // The one exception is Google's sign-in button, whose script styles it inline. It is kept out of the shop's

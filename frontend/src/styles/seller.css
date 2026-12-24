@@ -15,11 +15,6 @@
   animation: fade-in 0.3s var(--ease);
 }
 
-:root[data-theme='dark'] .seller-page {
-  --info: #5aa2f0;
-  --info-soft: rgba(90, 162, 240, 0.14);
-}
-
 /* ---------- Shop header ---------- */
 
 .seller-hero {
@@ -117,14 +112,6 @@
 .seller-pill--rejected {
   background: var(--danger-soft);
   color: var(--danger-ink);
-}
-
-:root[data-theme='dark'] .seller-pill--pending {
-  color: #fbbf24;
-}
-
-:root[data-theme='dark'] .seller-pill--approved {
-  color: #4ade80;
 }
 
 .seller-banner {
@@ -275,14 +262,6 @@
 .stock-chip--out {
   background: var(--danger-soft);
   color: var(--danger-ink);
-}
-
-:root[data-theme='dark'] .stock-chip--ok {
-  color: #4ade80;
-}
-
-:root[data-theme='dark'] .stock-chip--low {
-  color: #fbbf24;
 }
 
 .live-chip {
@@ -887,10 +866,6 @@ a.live-chip:hover {
   font-size: 12px;
   font-weight: 700;
   color: #15803d;
-}
-
-:root[data-theme='dark'] .pdp__seller-badge {
-  color: #4ade80;
 }
 
 /* ---------- Responsive ---------- */

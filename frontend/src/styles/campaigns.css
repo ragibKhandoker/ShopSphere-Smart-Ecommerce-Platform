@@ -853,9 +853,6 @@ div.acc-stat {
   border-radius: inherit;
   background: linear-gradient(90deg, var(--surface) 0%, var(--surface) 45%, rgba(255, 255, 255, 0.4) 100%);
 }
-:root[data-theme='dark'] .camp-hero.has-banner::before {
-  background: linear-gradient(90deg, var(--surface) 0%, var(--surface) 45%, rgba(0, 0, 0, 0.35) 100%);
-}
 .camp-hero__info {
   display: flex;
   flex-direction: column;

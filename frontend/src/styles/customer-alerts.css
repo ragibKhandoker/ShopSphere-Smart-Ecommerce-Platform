@@ -31,10 +31,6 @@
   color: var(--danger-ink);
 }
 
-:root[data-theme='dark'] .saved-alerts__tag--drop {
-  color: #4ade80;
-}
-
 .saved-alerts__was {
   display: flex;
   flex-basis: 100%;

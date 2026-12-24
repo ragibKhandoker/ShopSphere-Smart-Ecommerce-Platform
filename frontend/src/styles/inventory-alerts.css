@@ -123,10 +123,6 @@
   color: var(--danger-ink);
 }
 
-:root[data-theme='dark'] .inv-stock--low_stock {
-  color: #fbbf24;
-}
-
 .inv-time {
   font-size: 13px;
   color: var(--muted);

@@ -13,15 +13,6 @@
   gap: 18px;
 }
 
-:root[data-theme='dark'] .ev {
-  --ev-series-1: #338ced;
-  --ev-series-2: #e76624;
-  --ev-series-3: #00a888;
-  --ev-warn: #fbbf24;
-  --ev-warn-soft: rgba(251, 191, 36, 0.12);
-  --ev-good-soft: rgba(34, 197, 94, 0.12);
-}
-
 .ev-span {
   grid-column: 1 / -1;
 }
@@ -45,10 +36,6 @@
 .ev-bad {
   color: var(--danger-ink);
   font-weight: 600;
-}
-
-:root[data-theme='dark'] .ev-bad {
-  color: #fca5a5;
 }
 
 /* ---- Dataset bar, notices, active run ---- */
@@ -176,21 +163,6 @@
   justify-content: center;
   padding: 1px 6px;
   font-variant-numeric: tabular-nums;
-}
-
-:root[data-theme='dark'] .ev-status.is-failed,
-:root[data-theme='dark'] .ev-pass.is-fail,
-:root[data-theme='dark'] .ev-change.is-regressed,
-:root[data-theme='dark'] .ev-priority.is-critical {
-  background: rgba(239, 68, 68, 0.14);
-  color: #fca5a5;
-}
-
-:root[data-theme='dark'] .ev-status.is-running,
-:root[data-theme='dark'] .ev-status.is-queued,
-:root[data-theme='dark'] .ev-priority.is-medium {
-  background: rgba(124, 99, 255, 0.16);
-  color: #b9adff;
 }
 
 /* ---- Progress ---- */
@@ -627,11 +599,6 @@ ul.ev-plist {
   font-weight: 500;
 }
 
-:root[data-theme='dark'] .ev-field__error,
-:root[data-theme='dark'] .ev-form__error {
-  color: #fca5a5;
-}
-
 .ev-fieldset {
   display: grid;
   gap: 8px;
@@ -714,11 +681,6 @@ ul.ev-plist {
 .ev-picker__list button:focus-visible {
   background: var(--primary-soft);
   outline: none;
-}
-
-:root[data-theme='dark'] .ev-picker__list button:hover,
-:root[data-theme='dark'] .ev-picker__list button:focus-visible {
-  background: rgba(124, 99, 255, 0.16);
 }
 
 .ev-picker__note {

@@ -12,7 +12,6 @@ const PUBLIC_FILES = [
   '/offline.html',
   '/offline.css',
   '/offline.js',
-  '/theme-init.js',
   '/manifest.webmanifest',
   '/favicon.svg',
   '/icons/icon-32.png',

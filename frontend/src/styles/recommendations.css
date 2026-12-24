@@ -323,35 +323,6 @@ a.fbt__name:hover {
   color: var(--primary);
 }
 
-/* ---------- Night mode ---------- */
-:root[data-theme='dark'] .fbt {
-  border-color: #2e3b5a;
-  background: linear-gradient(180deg, #16213a 0%, #121b2d 100%);
-}
-
-:root[data-theme='dark'] .fbt__card {
-  border-color: #2e3b5a;
-  background: #1a2540;
-}
-
-:root[data-theme='dark'] .fbt__item.is-selected .fbt__card {
-  border-color: var(--primary);
-  background: rgba(124, 102, 255, 0.14);
-}
-
-:root[data-theme='dark'] .fbt__summary {
-  background: rgba(7, 11, 20, 0.45);
-  border: 1px solid #2e3b5a;
-}
-
-:root[data-theme='dark'] .fbt__check {
-  background: #1c2742;
-}
-
-:root[data-theme='dark'] .fbt__stock.is-out {
-  color: var(--danger-ink);
-}
-
 /* ---------- Smaller screens ---------- */
 @media (max-width: 1024px) {
   .fbt__body {

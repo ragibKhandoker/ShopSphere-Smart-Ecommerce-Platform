@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { useTheme } from '../../context/ThemeContext.jsx';
 
 // "Continue with Google" button, drawn by Google Identity Services (GIS).
 // GIS hands back an ID token ("credential"), which the backend verifies at POST /api/v1/auth/google.
@@ -39,7 +38,6 @@ const GoogleLogo = () => (
 );
 
 export default function GoogleButton({ onCredential, onError, disabled = false, text = 'continue_with' }: Props) {
-  const { isDark } = useTheme() as unknown as { isDark: boolean };
   const wrapRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [width, setWidth] = useState(0);
@@ -77,9 +75,9 @@ export default function GoogleButton({ onCredential, onError, disabled = false, 
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
-  // A new frame (other theme or width) starts again from "loading".
+  // A new frame (another width) starts again from "loading".
   const src = width
-    ? `${FRAME}?${new URLSearchParams({ client_id: CLIENT_ID, theme: isDark ? 'dark' : 'light', text, width: String(width) })}`
+    ? `${FRAME}?${new URLSearchParams({ client_id: CLIENT_ID, text, width: String(width) })}`
     : '';
   useEffect(() => setReady(false), [src]);
 

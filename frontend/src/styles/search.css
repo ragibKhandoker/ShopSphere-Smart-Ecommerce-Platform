@@ -149,10 +149,6 @@ a.suggestion.is-active {
   color: #0f172a;
 }
 
-:root[data-theme='dark'] .suggestion mark {
-  background: #fcd34d;
-}
-
 .suggestion__price {
   display: grid;
   flex: none;

@@ -347,4 +347,4 @@ By hand:
    - The district has a marker. Click it, then **Show only this district**.
    - The new customers show under *New*.
 4. Order again with the same customer account. The next period shows them under *Returning*.
-5. Change the period, try a custom range, download each CSV, and check light/dark mode and a phone-width window.
+5. Change the period, try a custom range, download each CSV, and check a phone-width window.

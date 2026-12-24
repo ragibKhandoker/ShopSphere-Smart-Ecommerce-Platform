@@ -524,22 +524,6 @@
   gap: 8px;
 }
 
-/* ---- Dark mode ---- */
-
-:root[data-theme='dark'] .mc-chip button:hover,
-:root[data-theme='dark'] .mc-chip button:focus-visible {
-  background: rgba(255, 255, 255, 0.12);
-}
-
-:root[data-theme='dark'] .mc .pa-filters input[type='text'],
-:root[data-theme='dark'] .mod-seller__resubmit-form textarea {
-  background: var(--surface-2);
-}
-
-:root[data-theme='dark'] .mc-findings li {
-  background: rgba(255, 255, 255, 0.03);
-}
-
 /* ---- Small screens ---- */
 
 @media (max-width: 640px) {

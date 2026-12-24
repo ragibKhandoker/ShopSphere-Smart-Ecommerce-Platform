@@ -4,7 +4,6 @@ import { useShop } from '../../context/ShopContext.tsx';
 import { useWishlist } from '../../context/WishlistContext.tsx';
 import { formatPrice } from '../../utils/format.js';
 import Logo from '../common/Logo.jsx';
-import ThemeToggle from '../common/ThemeToggle.jsx';
 import NotificationBell from '../notifications/NotificationBell.tsx';
 import SearchBar from '../search/SearchBar.tsx';
 import WishlistCount from '../wishlist/WishlistCount.tsx';
@@ -27,8 +26,6 @@ export default function Header({ onOpenMenu }) {
 
         <div className="header__actions">
           <AccountMenu />
-
-          <ThemeToggle />
 
           <NotificationBell />
 

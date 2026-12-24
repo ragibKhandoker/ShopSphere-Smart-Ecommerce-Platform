@@ -62,10 +62,6 @@
   color-scheme: light;
 }
 
-:root[data-theme='dark'] .usr-field input {
-  color-scheme: dark;
-}
-
 .usr-select select:focus-visible,
 .usr-field select:focus-visible,
 .usr-field input:focus-visible,
@@ -319,10 +315,6 @@
   color: inherit;
 }
 
-:root[data-theme='dark'] .usr-mark {
-  background: rgba(250, 204, 21, 0.3);
-}
-
 .usr-none {
   font-size: 13px;
   color: var(--muted);
@@ -349,10 +341,6 @@
 .usr-role--admin {
   background: var(--primary-soft);
   color: var(--primary);
-}
-
-:root[data-theme='dark'] .usr-role--seller {
-  color: var(--accent);
 }
 
 .admin-table .usr-shop {
@@ -658,10 +646,6 @@
 
 .usr-warn {
   color: var(--accent-dark);
-}
-
-:root[data-theme='dark'] .usr-warn {
-  color: var(--accent);
 }
 
 .usr-shop-row small {

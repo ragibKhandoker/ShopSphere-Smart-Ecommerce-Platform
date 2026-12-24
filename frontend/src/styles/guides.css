@@ -653,10 +653,6 @@
   color: #15803d;
 }
 
-:root[data-theme='dark'] .hiw-check em {
-  color: #4ade80;
-}
-
 .hiw-check__guest {
   margin-top: 16px;
   font-size: 14px;
@@ -943,10 +939,6 @@
 .scene-pill--warn {
   background: rgba(245, 158, 11, 0.16);
   color: #b45309;
-}
-
-:root[data-theme='dark'] .scene-pill--warn {
-  color: #fbbf24;
 }
 
 .scene-pill--bad {

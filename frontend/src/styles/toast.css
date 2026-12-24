@@ -63,22 +63,6 @@
   --tone: #b45309;
   --tone-soft: rgba(245, 158, 11, 0.16);
 }
-/* Clear of the dark page behind it. */
-:root[data-theme='dark'] .toast {
-  background: var(--surface-2);
-}
-:root[data-theme='dark'] .toast__close:hover {
-  background: var(--border);
-}
-:root[data-theme='dark'] .toast--success {
-  --tone: #4ade80;
-}
-:root[data-theme='dark'] .toast--error {
-  --tone: #f87171;
-}
-:root[data-theme='dark'] .toast--warning {
-  --tone: #fbbf24;
-}
 
 .toast__icon {
   display: grid;

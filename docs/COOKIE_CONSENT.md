@@ -24,7 +24,7 @@ and nothing in those categories is read, written or loaded before then.
 | Category | What it controls | When off |
 |---|---|---|
 | Necessary | `ss_refresh`, `ss_device` (httpOnly, API), `ss_consent`, `ss_cart`, `ss_session`, checkout and sign-in steps in session storage, Google Sign-In on the sign-in pages; only after the user turns on [push notifications](PUSH_NOTIFICATIONS.md): `ss_push`, the service worker and Firebase's token in IndexedDB | Always on |
-| Functional | `shopsphere-theme` (day/night), `ss_recent_searches` (a guest's recent searches) | Applies to this visit only; the keys are deleted |
+| Functional | `ss_recent_searches` (a guest's recent searches) | Applies to this visit only; the keys are deleted |
 | Analytics | Counting searches, failed searches, product views and store visits; the `ss_guest` cookie (httpOnly, path `/api`, 30 days) | Nothing is counted; `ss_guest` is deleted |
 | Marketing | Nothing today. Future advertising scripts go through the script loader | Never loaded |
 
@@ -35,7 +35,7 @@ Every item is listed once in `frontend/src/data/cookieCatalog.ts`, and both the 
 
 ```
 ss_consent cookie ──▶ utils/consent.ts (store) ──▶ hasConsent('functional' | 'analytics' | 'marketing')
-                          │   subscribeConsent()      ├─ ThemeContext / theme-init.js   (functional)
+                          │   subscribeConsent()      ├─ guestSearches                  (functional)
                           │                           ├─ utils/guestSearches.ts         (functional)
                           │                           ├─ api/client.ts → X-Analytics-Consent header (analytics)
                           │                           ├─ hooks useRecentSearches / useStore (analytics calls)
@@ -71,9 +71,8 @@ how many decisions each version has.
 
 ### Enforcement
 
-- **Functional:** `ThemeContext` and `guestSearches` read and write only with consent. `public/theme-init.js` reads
-  the consent cookie before reading the saved theme. A theme picked before consent is saved the moment functional is
-  allowed. Refusing or withdrawing deletes both keys (`FUNCTIONAL_STORAGE_KEYS`).
+- **Functional:** `guestSearches` reads and writes only with consent. Refusing or
+  withdrawing deletes the functional keys (`FUNCTIONAL_STORAGE_KEYS`).
 - **Analytics:** enforced on the server, not only in the page. The frontend and the API run on different sites
   (Vercel / Render), so the consent cookie never reaches the API. Instead `api/client.ts` adds
   `X-Analytics-Consent: granted` to API calls while analytics is allowed.
@@ -169,7 +168,7 @@ Sidebar → Store admin → **Cookie consent** (and the account menu). It has:
 - filters by version and by category on/off;
 - sort and page size.
 
-Filters live in the URL. It shows loading skeletons, empty and error states, and works on phones and in dark mode.
+Filters live in the URL. It shows loading skeletons, empty and error states, and works on phones.
 
 ## Configuration
 

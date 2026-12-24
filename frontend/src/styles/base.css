@@ -10,10 +10,10 @@
   --danger: #ef4444;
   --ink: #0f172a;
   --text: #1f2937;
-  --muted: #64748b;
+  --muted: #56647a; /* readable on the page colour too */
   --light: #94a3b8;
-  --border: #dde2ea;
-  --bg: #eef1f6; /* page: a clear step darker than the white cards */
+  --border: #c9d2e0;
+  --bg: #e3e8f1; /* page: a clear step darker than the white cards */
   --surface: #ffffff;
   --surface-2: #f3f5f9;
   --night: #0f172a; /* deep panels: top bar, footer, dark buttons */
@@ -28,9 +28,9 @@
   --promo-border: #ffe3d6;
   --radius: 14px;
   --radius-lg: 20px;
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 2px 8px rgba(15, 23, 42, 0.05);
-  --shadow: 0 2px 4px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.07);
-  --shadow-lg: 0 18px 40px rgba(15, 23, 42, 0.14);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.08), 0 4px 12px rgba(15, 23, 42, 0.09);
+  --shadow: 0 2px 4px rgba(15, 23, 42, 0.07), 0 8px 24px rgba(15, 23, 42, 0.11);
+  --shadow-lg: 0 18px 40px rgba(15, 23, 42, 0.2);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   color-scheme: light;
@@ -42,109 +42,6 @@
   background: var(--bg);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-}
-
-/* ---------- Night mode ---------- */
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --primary: #7c66ff;
-  --primary-dark: #6a52ff;
-  --primary-soft: rgba(124, 102, 255, 0.16);
-  --accent-soft: rgba(255, 107, 53, 0.14);
-  --accent-soft-hover: rgba(255, 107, 53, 0.24);
-  --ink: #f1f5f9;
-  --text: #cbd5e1;
-  --muted: #94a3b8;
-  --light: #64748b;
-  --border: #2a3650;
-  --bg: #070b14; /* page: darker than the cards so they stand out */
-  --surface: #121b2d;
-  --surface-2: #1b263b;
-  --night: #060a14;
-  --danger-soft: rgba(239, 68, 68, 0.12);
-  --danger-border: rgba(239, 68, 68, 0.35);
-  --danger-ink: #fca5a5;
-  --skeleton-a: #172033;
-  --skeleton-b: #222d44;
-  --promo-a: #120e22;
-  --promo-b: #0f1229;
-  --promo-border: #2c2650;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
-  --shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
-  --shadow-lg: 0 18px 40px rgba(0, 0, 0, 0.55);
-}
-
-/* Dialogs at night: a shadow can't be seen on a dark page, so every <dialog> is a step lighter than the cards, has a
-   visible edge, and the page behind it goes darker and out of focus. The edge is a shadow: it takes no space. */
-:root[data-theme='dark'] dialog {
-  --surface: #1a2540;
-  --surface-2: #243152;
-  --border: #40507a;
-  box-shadow:
-    0 0 0 1px #4a5b88,
-    0 24px 64px rgba(0, 0, 0, 0.75);
-}
-
-:root[data-theme='dark'] dialog::backdrop {
-  background: rgba(2, 4, 10, 0.72);
-  backdrop-filter: blur(3px);
-}
-
-/* Dialogs at night: a shadow can't be seen on a dark page, so every <dialog> is a step lighter than the cards, has a
-   visible edge, and the page behind it goes darker and out of focus. The edge is a shadow: it takes no space. */
-:root[data-theme='dark'] dialog {
-  --surface: #1a2540;
-  --surface-2: #243152;
-  --border: #40507a;
-  box-shadow:
-    0 0 0 1px #4a5b88,
-    0 24px 64px rgba(0, 0, 0, 0.75);
-}
-
-:root[data-theme='dark'] dialog::backdrop {
-  background: rgba(2, 4, 10, 0.72);
-  backdrop-filter: blur(3px);
-}
-
-/* Smooth colour change while switching themes (class added for ~400ms by ThemeContext). */
-.theme-switching,
-.theme-switching *,
-.theme-switching *::before,
-.theme-switching *::after {
-  transition: background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease, fill 0.35s ease,
-    box-shadow 0.35s ease !important;
-}
-
-/* ---------- Theme toggle button ---------- */
-.theme-toggle {
-  position: relative;
-  overflow: hidden;
-}
-
-.theme-toggle svg {
-  position: absolute;
-  transition: transform 0.45s var(--ease), opacity 0.3s ease;
-}
-
-.theme-toggle__sun {
-  opacity: 0;
-  transform: rotate(-90deg) scale(0.4);
-}
-
-.theme-toggle__moon {
-  opacity: 1;
-  transform: rotate(0) scale(1);
-}
-
-:root[data-theme='dark'] .theme-toggle__sun {
-  opacity: 1;
-  transform: rotate(0) scale(1);
-  color: #fbbf24;
-}
-
-:root[data-theme='dark'] .theme-toggle__moon {
-  opacity: 0;
-  transform: rotate(90deg) scale(0.4);
 }
 
 *,

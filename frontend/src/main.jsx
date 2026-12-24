@@ -17,7 +17,6 @@ import { OnboardingProvider } from './context/OnboardingContext.tsx';
 import { ShopProvider } from './context/ShopContext.tsx';
 import { StockNotifyProvider } from './context/StockNotifyContext.tsx';
 import { WishlistProvider } from './context/WishlistContext.tsx';
-import { ThemeProvider } from './context/ThemeContext.jsx';
 import { registerServiceWorker } from './pwa/serviceWorker.ts';
 import './styles/index.css';
 
@@ -31,27 +30,25 @@ createRoot(document.getElementById('root'), { onCaughtError: () => {} }).render(
   <StrictMode>
     <AppErrorBoundary>
       <ConsentProvider>
-        <ThemeProvider>
-          <BrowserRouter>
-            <AuthProvider>
-              <ShopProvider>
-                <WishlistProvider>
-                  <StockNotifyProvider>
-                    <NotificationProvider>
-                      <ChatProvider>
-                        <CategoryProvider>
-                          <OnboardingProvider>
-                            <App />
-                          </OnboardingProvider>
-                        </CategoryProvider>
-                      </ChatProvider>
-                    </NotificationProvider>
-                  </StockNotifyProvider>
-                </WishlistProvider>
-              </ShopProvider>
-            </AuthProvider>
-          </BrowserRouter>
-        </ThemeProvider>
+        <BrowserRouter>
+          <AuthProvider>
+            <ShopProvider>
+              <WishlistProvider>
+                <StockNotifyProvider>
+                  <NotificationProvider>
+                    <ChatProvider>
+                      <CategoryProvider>
+                        <OnboardingProvider>
+                          <App />
+                        </OnboardingProvider>
+                      </CategoryProvider>
+                    </ChatProvider>
+                  </NotificationProvider>
+                </StockNotifyProvider>
+              </WishlistProvider>
+            </ShopProvider>
+          </AuthProvider>
+        </BrowserRouter>
       </ConsentProvider>
     </AppErrorBoundary>
   </StrictMode>,

@@ -1,6 +1,6 @@
 /* Odd-price detection (docs/PRICE_ANOMALY.md): the seller's price check and Price Anomaly Monitoring.
    Risk colours follow severity (low = info, medium = warning, high = serious, critical = critical), always with an
-   icon and a label, never colour alone. Uses the moderation palette (moderation.css) for both themes. */
+   icon and a label, never colour alone. Uses the moderation palette (moderation.css). */
 
 /* ---- Badges ---- */
 

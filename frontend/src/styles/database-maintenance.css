@@ -21,10 +21,6 @@
   color: #b45309;
 }
 
-[data-theme='dark'] .dbm-env__warn {
-  color: #fbbf24;
-}
-
 .dbm-chip {
   display: inline-flex;
   align-items: center;
@@ -270,11 +266,6 @@
 .dbm-badge--verification_failed {
   background: rgba(245, 158, 11, 0.14);
   color: #b45309;
-}
-
-[data-theme='dark'] .dbm-badge--partial,
-[data-theme='dark'] .dbm-badge--verification_failed {
-  color: #fbbf24;
 }
 
 .dbm-badge--failed {

@@ -7,12 +7,6 @@
   --sa-series-3: #00b894;
 }
 
-:root[data-theme='dark'] .sa {
-  --sa-series-1: #338ced;
-  --sa-series-2: #e76624;
-  --sa-series-3: #00a888;
-}
-
 .sa-filters {
   display: flex;
   flex-wrap: wrap;

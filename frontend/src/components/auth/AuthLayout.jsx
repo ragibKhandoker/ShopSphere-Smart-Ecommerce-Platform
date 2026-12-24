@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom';
 import { sized } from '../../utils/image.js';
 import Logo from '../common/Logo.jsx';
-import ThemeToggle from '../common/ThemeToggle.jsx';
 
 const PERKS = [
   'Free delivery on orders over ৳999',
@@ -58,7 +57,6 @@ export default function AuthLayout({ image, eyebrow, heading, text, variant = 'd
           <div className="auth__topbar">
             <Logo />
             <div className="auth__topbar-actions">
-              <ThemeToggle />
               <Link to="/" className="auth__back">
                 Back to shop
               </Link>

@@ -15,15 +15,6 @@
   --sa-warning-soft: rgba(217, 119, 6, 0.12);
 }
 
-:root[data-theme='dark'] .seller-analytics {
-  --sa-pending: #7b8aa3;
-  --sa-shipping: #f59e0b;
-  --sa-delivery_failed: #fb923c;
-  --sa-returned: #a78bfa;
-  --sa-warning: #f59e0b;
-  --sa-warning-soft: rgba(245, 158, 11, 0.14);
-}
-
 .seller-analytics .dash-stat__icon--warning {
   background: var(--sa-warning-soft);
   color: var(--sa-warning);
@@ -61,7 +52,7 @@
   color: var(--text);
   font: inherit;
   font-size: 14px;
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
 .sa-filter__select {

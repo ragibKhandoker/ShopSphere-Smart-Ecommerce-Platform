@@ -16,7 +16,7 @@ import '../utils/consentScripts.ts';
 
 // The visitor's cookie decision for React: the banner, the preferences panel and the footer link
 // (docs/COOKIE_CONSENT.md). The decision itself lives in utils/consent.ts (the ss_consent cookie), so code
-// outside React (the API client, the theme, recent searches) reads the same thing.
+// outside React (the API client, recent searches) reads the same thing.
 //
 // Every decision is also sent to the API as an anonymous record for the admin totals. That copy may fail
 // (offline, server down): the cookie remembers it is unsent, and it is sent again on the next visit, when the

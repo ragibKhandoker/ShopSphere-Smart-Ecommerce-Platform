@@ -28,6 +28,8 @@
   position: relative;
   aspect-ratio: 1;
   overflow: hidden;
+  /* Many photos are white at the edges: a line keeps them apart from the text below. */
+  border-bottom: 1px solid var(--border);
   background: var(--surface-2);
 }
 
@@ -329,42 +331,4 @@
 
 .product-card--skeleton .product-card__media {
   aspect-ratio: 1;
-}
-
-/* ----- Night mode -----
-   The cards are lifted a clear step above the page and the Flash Deals panel, and the parts
-   inside them (stock box, button) get enough contrast to read as separate pieces. */
-:root[data-theme='dark'] .product-card {
-  border-color: #2e3b5a;
-  background: linear-gradient(180deg, #1c2742 0%, #18223a 100%);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 8px 24px rgba(0, 0, 0, 0.45);
-}
-
-:root[data-theme='dark'] .product-card:hover {
-  border-color: rgba(124, 102, 255, 0.55);
-}
-
-:root[data-theme='dark'] .product-card__brand {
-  color: #a898ff;
-}
-
-:root[data-theme='dark'] .product-card__stock {
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(7, 11, 20, 0.45);
-}
-
-:root[data-theme='dark'] .product-card__bar {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-:root[data-theme='dark'] .product-card__details {
-  border: 1px solid rgba(124, 102, 255, 0.4);
-  background: rgba(124, 102, 255, 0.18);
-  color: #c4b9ff;
-}
-
-:root[data-theme='dark'] .product-card__details:hover {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: #fff;
 }

@@ -114,8 +114,7 @@
   color: #fff;
 }
 
-/* The photo and its white overlay stay light in night mode too, so the text colour is fixed
-   rather than var(--ink), which turns near-white in night mode. */
+/* Dark text on the white overlay. */
 .hero__slide--light .hero__content {
   color: #0f172a;
 }
@@ -179,7 +178,7 @@
   height: 44px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.9);
-  color: #0f172a; /* sits on a photo: same in day and night mode */
+  color: #0f172a;
   box-shadow: var(--shadow);
   opacity: 0;
   transform: translateY(-50%);
@@ -544,7 +543,7 @@
   padding: 9px 18px;
   border-radius: 999px;
   background: #fff;
-  color: #0f172a; /* sits on a photo: same in day and night mode */
+  color: #0f172a;
   font-size: 14px;
   font-weight: 700;
   transition: gap 0.2s;

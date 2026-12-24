@@ -151,12 +151,6 @@
   --brand: var(--accent);
 }
 
-/* Black on a dark card would disappear. */
-:root[data-theme='dark'] .share-option--x .share-option__icon {
-  background: #000;
-  box-shadow: inset 0 0 0 1px var(--light);
-}
-
 .share-dialog__copy {
   display: flex;
   gap: 8px;

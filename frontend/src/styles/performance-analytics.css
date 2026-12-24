@@ -120,10 +120,6 @@
   color: var(--muted);
 }
 
-:root[data-theme='dark'] .pa-growth--up {
-  color: #4ade80;
-}
-
 .pa-check {
   position: relative;
   display: inline-flex;
@@ -250,10 +246,6 @@
 .pa-status--active {
   background: rgba(22, 163, 74, 0.12);
   color: #15803d;
-}
-
-:root[data-theme='dark'] .pa-status--active {
-  color: #4ade80;
 }
 
 .pa-versus th .aa-key {

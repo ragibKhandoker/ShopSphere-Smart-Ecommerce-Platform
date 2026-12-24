@@ -49,14 +49,6 @@
   color: var(--primary);
 }
 
-:root[data-theme='dark'] .status-chip--active {
-  color: #4ade80;
-}
-
-:root[data-theme='dark'] .status-chip--draft {
-  color: #fbbf24;
-}
-
 /* ---------- Product list ---------- */
 
 .admin-products-toolbar {
@@ -541,10 +533,6 @@
   border-radius: 10px;
   background: rgba(245, 158, 11, 0.12);
   color: #b45309;
-}
-
-:root[data-theme='dark'] .img-manager__note--warn {
-  color: #fbbf24;
 }
 
 .img-manager__errors {

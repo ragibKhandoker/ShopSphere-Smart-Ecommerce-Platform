@@ -728,11 +728,6 @@
   white-space: nowrap;
 }
 
-:root[data-theme='dark'] .cns-badge--rejected_optional,
-:root[data-theme='dark'] .cns-hint {
-  color: var(--accent);
-}
-
 @media (max-width: 1280px) {
   .cns-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));

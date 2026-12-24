@@ -23,24 +23,6 @@
   --aa-returning: #f47230;
 }
 
-:root[data-theme='dark'] .advanced-analytics {
-  --cat-1: #338ced;
-  --cat-2: #e76624;
-  --cat-3: #00a888;
-  --cat-4: #d28e05;
-  --cat-5: #e24d8b;
-  --cat-6: #0aac23;
-  --cat-7: #9887ef;
-  --cat-8: #eb6263;
-  --cat-other: #5f6b80;
-  --heat-1: #0f4a96;
-  --heat-2: #1b64be;
-  --heat-3: #519ced;
-  --heat-4: #9dc8f7;
-  --aa-new: #338ced;
-  --aa-returning: #e76624;
-}
-
 .aa-head-actions {
   display: flex;
   flex-wrap: wrap;
@@ -147,7 +129,7 @@
   font: inherit;
   font-size: 13.5px;
   font-weight: 600;
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
 .aa-select select:focus-visible {
@@ -451,10 +433,6 @@
   border-radius: 12px;
   overflow: hidden;
   z-index: 0;
-}
-
-:root[data-theme='dark'] .aa-map .leaflet-tile-pane {
-  filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9);
 }
 
 .aa-pin {

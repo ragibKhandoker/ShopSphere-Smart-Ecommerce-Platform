@@ -311,20 +311,3 @@
     gap: 2px;
   }
 }
-
-/* Dark mode: brighter text on the tinted pills. */
-:root[data-theme='dark'] .sec-pill--pass {
-  color: #4ade80;
-}
-
-:root[data-theme='dark'] .sec-pill--warn {
-  color: #fbbf24;
-}
-
-:root[data-theme='dark'] .sec-mode--enforced > svg {
-  color: #4ade80;
-}
-
-:root[data-theme='dark'] .sec-mode--report-only > svg {
-  color: #fbbf24;
-}

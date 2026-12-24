@@ -36,10 +36,6 @@
   color: var(--danger);
 }
 
-:root[data-theme='dark'] .order-badge--placed {
-  color: #facc15;
-}
-
 /* ---------- Order list (My orders) ---------- */
 .order-card__parts {
   display: flex;

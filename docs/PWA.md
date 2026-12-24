@@ -145,7 +145,7 @@ Where it appears:
 and lasts for the tab only without it. It is listed in the cookie policy and removed when consent is withdrawn.
 
 Standalone mode is detected with `display-mode: standalone` / `minimal-ui`, or with `navigator.standalone` on iOS.
-The theme colour `#5B3DF5` tints the browser UI and title bar. The background `#EEF1F6` is the splash screen
+The theme colour `#5B3DF5` tints the browser UI and title bar. The background `#E3E8F1` is the splash screen
 colour. `index.html` carries the manifest link, `apple-touch-icon` and the `apple-mobile-web-app-*` tags for iOS.
 
 ## Deployment

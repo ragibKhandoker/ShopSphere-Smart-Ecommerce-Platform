@@ -9,7 +9,6 @@
 (() => {
   const params = new URLSearchParams(window.location.search);
   const clientId = params.get('client_id') || '';
-  const dark = params.get('theme') === 'dark';
   const text = ['continue_with', 'signup_with', 'signin_with'].includes(params.get('text')) ? params.get('text') : 'continue_with';
   const width = Math.round(Math.min(400, Math.max(200, Number(params.get('width')) || 400)));
 
@@ -36,7 +35,7 @@
     });
     gis.renderButton(slot, {
       type: 'standard',
-      theme: dark ? 'filled_black' : 'outline',
+      theme: 'outline',
       size: 'large',
       text,
       shape: 'pill',

@@ -141,10 +141,9 @@ export const COOKIE_CATEGORIES: CookieCategory[] = [
   {
     id: 'functional',
     title: 'Functional',
-    summary: 'Remember your preferences on this device, such as night mode and your recent searches.',
-    whenOff: 'Your theme and recent searches apply to this visit only and aren’t saved.',
+    summary: 'Remember your preferences on this device, such as your recent searches.',
+    whenOff: 'Your recent searches apply to this visit only and aren’t saved.',
     items: [
-      { name: 'shopsphere-theme', kind: 'Local storage', purpose: 'Day or night mode, as you last chose it.', duration: 'Until you change it or withdraw consent', party: 'First-party' },
       {
         name: 'ss_recent_searches',
         kind: 'Local storage',

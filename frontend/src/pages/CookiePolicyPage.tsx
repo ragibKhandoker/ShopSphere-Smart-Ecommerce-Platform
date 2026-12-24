@@ -120,7 +120,7 @@ export default function CookiePolicyPage() {
             on or off at any time. Your change applies at once.
           </li>
           <li>
-            When you turn <strong>Functional</strong> off, your saved theme and recent searches are deleted from this
+            When you turn <strong>Functional</strong> off, your saved recent searches are deleted from this
             browser. When you turn <strong>Analytics</strong> off, counting stops and the <code>ss_guest</code> cookie is
             deleted.
           </li>

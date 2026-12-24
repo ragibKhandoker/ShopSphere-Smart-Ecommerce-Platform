@@ -44,7 +44,7 @@
   font: inherit;
   font-size: 13.5px;
   font-weight: 600;
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
 .pd-search input:focus-visible {
@@ -160,14 +160,6 @@
 .pd-insight--good .pd-insight__icon {
   background: rgba(22, 163, 74, 0.12);
   color: #15803d;
-}
-
-:root[data-theme='dark'] .pd-insight--warning .pd-insight__icon {
-  color: #fbbf24;
-}
-
-:root[data-theme='dark'] .pd-insight--good .pd-insight__icon {
-  color: #4ade80;
 }
 
 .pd-insight__text {

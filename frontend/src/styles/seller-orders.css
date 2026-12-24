@@ -40,30 +40,6 @@
   color: var(--muted);
 }
 
-:root[data-theme='dark'] .order-badge--pending {
-  color: #facc15;
-}
-
-:root[data-theme='dark'] .order-badge--confirmed {
-  color: #7db8f5;
-}
-
-:root[data-theme='dark'] .order-badge--processing {
-  color: #e879f9;
-}
-
-:root[data-theme='dark'] .order-badge--packed {
-  color: #22d3ee;
-}
-
-:root[data-theme='dark'] .order-badge--out_for_delivery {
-  color: #2dd4bf;
-}
-
-:root[data-theme='dark'] .order-badge--delivery_failed {
-  color: #fb923c;
-}
-
 /* ---------- Page header ---------- */
 .so-head {
   display: flex;

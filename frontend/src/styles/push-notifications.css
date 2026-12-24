@@ -226,10 +226,6 @@
   color: var(--muted);
 }
 
-:root[data-theme='dark'] .pushset__state.is-warn {
-  color: #fbbf24;
-}
-
 @media (max-width: 560px) {
   .pushset {
     padding: 14px;

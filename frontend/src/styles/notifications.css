@@ -430,7 +430,7 @@
   font-size: 14px;
   font-weight: 500;
   color: var(--ink);
-  color-scheme: light dark;
+  color-scheme: light;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 

@@ -237,8 +237,8 @@ projects only the seller's lines and part, and groups on the server. Orders are 
   previous period.
 - **Top products** and **Recent orders**, each with a *View* link to `/seller/orders/:id`.
 - Each section loads on its own, so one failure doesn't blank the others. A section shows a skeleton while loading, an
-  empty state when there is nothing to show, and an error with **Try again** if it fails. Light and dark modes and
-  phone, tablet and desktop layouts are supported.
+  empty state when there is nothing to show, and an error with **Try again** if it fails. Phone, tablet and
+  desktop layouts are supported.
 
 ## Testing
 
@@ -275,4 +275,4 @@ By hand:
 4. As a seller, open `/seller/analytics`. Sales, fees (at that shop's rate) and net earnings show only that shop's part.
 5. As an admin, cancel one item of a paid order (`/admin/orders`, with an override). The seller's *Refunds* goes up, and
    sales and fees go down.
-6. Change the period, try a custom range, sort the top products, and switch between light and dark mode.
+6. Change the period, try a custom range, and sort the top products.

@@ -6,10 +6,6 @@
   color: var(--warning-ink, #b45309);
 }
 
-:root[data-theme='dark'] .returned-note {
-  color: #fbbf24;
-}
-
 .return-entry__pills {
   display: inline-flex;
   flex-wrap: wrap;

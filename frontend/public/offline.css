@@ -1,21 +1,12 @@
-/* The offline page (offline.html): the shop's colours and font, day and night (theme-init.js sets data-theme). */
+/* The offline page (offline.html): the shop's colours and font. */
 :root {
   --primary: #5b3df5;
-  --bg: #eef1f6;
+  --bg: #e3e8f1;
   --surface: #ffffff;
   --text: #111827;
   --muted: #5b6475;
   --border: #dfe3ec;
   color-scheme: light;
-}
-:root[data-theme='dark'] {
-  --primary: #7c66ff;
-  --bg: #070b14;
-  --surface: #121b2d;
-  --text: #e8ecf5;
-  --muted: #9aa4b8;
-  --border: #24304a;
-  color-scheme: dark;
 }
 * { box-sizing: border-box; }
 body {

@@ -1,5 +1,5 @@
 /* Installable app (docs/PWA.md): install banner and button, update offer, connection notice, offline screen.
-   The shop's colours through its variables, so day and night both work. Under dialogs; above the cookie banner's
+   The shop's colours through its variables. Under dialogs; above the cookie banner's
    layer only for the short update and connection notices. */
 
 /* ---------- Install app ---------- */
@@ -171,9 +171,6 @@
   line-height: 1.45;
   box-shadow: 0 14px 34px rgba(15, 23, 42, 0.3);
   animation: pwa-rise 0.3s ease both;
-}
-:root[data-theme='dark'] .pwa-net {
-  background: #26314a;
 }
 .pwa-net > svg {
   flex: 0 0 auto;

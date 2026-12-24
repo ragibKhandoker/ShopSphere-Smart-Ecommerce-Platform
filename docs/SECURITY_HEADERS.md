@@ -32,7 +32,7 @@ report-uri https://api.example.com/api/v1/security/csp-report
 | Directive | Why it is set this way |
 |---|---|
 | `default-src 'self'` | Anything not listed below may only come from the shop's own origin. |
-| `script-src 'self'` | The Vite bundle (`/assets/*.js`) and `public/theme-init.js` (the dark-mode script that runs before the first paint, moved out of `index.html` so it isn't inline). Nothing else: Google's script runs only on the sign-in frame page (below). **No `'unsafe-inline'`, no `'unsafe-eval'`, no nonce, no hash.** |
+| `script-src 'self'` | The Vite bundle (`/assets/*.js`). Nothing else: Google's script runs only on the sign-in frame page (below). **No `'unsafe-inline'`, no `'unsafe-eval'`, no nonce, no hash.** |
 | `style-src` | The bundle's CSS and the Google Fonts stylesheet. No `'unsafe-inline'`: the app has no `<style>` elements and no `style="…"` in HTML. React's `style={…}` props are set through the DOM (CSSOM), which CSP doesn't restrict. |
 | `font-src` | Self and Google Fonts' files. `data:` is gone: no font uses it. |
 | `img-src 'self' blob: https:` | `blob:` = previews of photos picked for upload (`URL.createObjectURL`). `https:` is a **documented exception** to "no wildcards": admins add product photos by link from any HTTPS site (product form → image link), and banners and avatars come from Unsplash, Cloudinary and Google. Images can't run code or read the page. `data:` is gone: the favicon is now `public/favicon.svg`. |

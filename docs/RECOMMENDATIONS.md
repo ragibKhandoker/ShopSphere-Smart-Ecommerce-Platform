@@ -149,7 +149,7 @@ The store has no product variants, so each product is one cart line.
   - `ProductRecommendations` (one request, through `hooks/useRecommendations.ts`)
   - `FrequentlyBoughtTogether`
   - `RecommendationSection`, which reuses the shop's `ProductCard`, the homepage carousel, the skeleton and the empty state
-- **Styles** are in `styles/recommendations.css`, with dark mode. On phones, Frequently Bought Together becomes a list.
+- **Styles** are in `styles/recommendations.css`. On phones, Frequently Bought Together becomes a list.
 
 ## Known limitations
 

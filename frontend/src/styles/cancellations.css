@@ -9,10 +9,6 @@
   color: #b45309;
 }
 
-:root[data-theme='dark'] .order-badge--partly {
-  color: #fbbf24;
-}
-
 .cancelled-note {
   font-size: 12.5px;
   font-style: normal;
@@ -45,10 +41,6 @@
 
 .request-flag:hover {
   text-decoration: underline;
-}
-
-:root[data-theme='dark'] .request-flag {
-  color: #fbbf24;
 }
 
 .admin-table td .order-badge--partly,

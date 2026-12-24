@@ -1,5 +1,5 @@
 // The visitor's cookie and storage consent (docs/COOKIE_CONSENT.md), usable anywhere: the API client, the
-// theme, recent searches and the script loader ask it before doing anything optional.
+// recent searches and the script loader ask it before doing anything optional.
 //
 // The decision is kept in the first-party cookie ss_consent (no personal data: a random id, four choices, when,
 // and the policy version). A missing, broken, expired or outdated cookie counts as "not decided": every optional
@@ -31,7 +31,7 @@ const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 /** A clock a few minutes fast must not make a fresh decision look like it comes from the future. */
 const CLOCK_SKEW_MS = 10 * 60_000;
 
-/** Storage that is optional: removed when functional consent is refused or withdrawn. */
+/** Storage that is optional: removed when functional consent is refused or withdrawn. shopsphere-theme: left by the former night mode. */
 export const FUNCTIONAL_STORAGE_KEYS = ['shopsphere-theme', 'ss_recent_searches', 'ss_install_dismissed'] as const;
 
 // ---------- The cookie ----------

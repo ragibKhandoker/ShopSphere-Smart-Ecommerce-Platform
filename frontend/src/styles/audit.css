@@ -265,12 +265,6 @@
   color-scheme: light;
 }
 
-:root[data-theme='dark'] .aud-select select,
-:root[data-theme='dark'] .aud-field select,
-:root[data-theme='dark'] .aud-field input {
-  color-scheme: dark;
-}
-
 .aud-select select {
   min-width: 150px;
 }
@@ -746,27 +740,4 @@
   .aud-mine__time {
     grid-column: 2;
   }
-}
-
-/* Dark mode: brighter text on the tinted badges. */
-:root[data-theme='dark'] .aud-status--success,
-:root[data-theme='dark'] .aud-mine__icon {
-  background: rgba(34, 197, 94, 0.16);
-  color: #86efac;
-}
-
-:root[data-theme='dark'] .aud-status--warning,
-:root[data-theme='dark'] .aud-mine__item--warning .aud-mine__icon,
-:root[data-theme='dark'] .aud-mine__hint {
-  background: rgba(245, 158, 11, 0.16);
-  color: #fcd34d;
-}
-
-:root[data-theme='dark'] .aud-mine__item--failed .aud-mine__icon {
-  background: var(--danger-soft);
-  color: var(--danger-ink);
-}
-
-:root[data-theme='dark'] .aud-cat--business {
-  color: #fdba74;
 }

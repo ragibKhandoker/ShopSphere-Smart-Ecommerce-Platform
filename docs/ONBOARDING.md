@@ -57,7 +57,7 @@ out when it isn't (another screen size, say).
 - Every step is saved, so it resumes where it was, also after signing out or on another device.
 - Going to another page by themselves (a link, the back button) pauses it. Closing it leaves the page as it was.
 - The element is pointed at, not clickable, and a click beside the box does nothing.
-- Reduced motion: no animation. Colours follow light and dark mode.
+- Reduced motion: no animation.
 - **"Site tour"** in the account menu starts it again at any time (resumes, or restarts a finished one). The link
   `?tour=start` on `/account` or `/seller` does the same; notifications and emails use it. **"Setup checklist"**
   (`?setup=open`) brings back a checklist that was hidden.

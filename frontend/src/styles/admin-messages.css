@@ -34,9 +34,6 @@
   background: var(--surface-2);
   color: var(--text);
 }
-[data-theme='dark'] .mbadge--partially_failed {
-  color: #fbbf24;
-}
 
 .msg-muted {
   color: var(--muted);
@@ -49,9 +46,6 @@
   margin: 0;
   font-size: 13px;
   color: #b45309;
-}
-[data-theme='dark'] .msg-warn {
-  color: #fbbf24;
 }
 .msg-warn svg {
   flex: 0 0 auto;

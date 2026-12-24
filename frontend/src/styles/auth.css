@@ -731,11 +731,6 @@
   gap: 10px;
 }
 
-.auth__topbar-actions .theme-toggle {
-  width: 40px;
-  height: 40px;
-}
-
 .auth__back {
   display: inline-flex;
   align-items: center;
@@ -835,20 +830,6 @@
   pointer-events: none;
 }
 
-:root[data-theme='dark'] .auth--signup::before {
-  background:
-    radial-gradient(closest-side at 22% 28%, rgba(124, 102, 255, 0.3), transparent),
-    radial-gradient(closest-side at 78% 22%, rgba(139, 92, 246, 0.18), transparent),
-    radial-gradient(closest-side at 70% 80%, rgba(255, 107, 53, 0.14), transparent),
-    radial-gradient(closest-side at 18% 82%, rgba(56, 189, 248, 0.1), transparent);
-}
-
-:root[data-theme='dark'] .auth--signup::after {
-  background:
-    linear-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px) 0 0 / 44px 44px,
-    linear-gradient(90deg, rgba(148, 163, 184, 0.06) 1px, transparent 1px) 0 0 / 44px 44px;
-}
-
 @keyframes aurora {
   0% {
     transform: translate(0, 0) rotate(0deg) scale(1);
@@ -877,13 +858,6 @@
   box-shadow:
     0 40px 100px -20px rgba(49, 28, 160, 0.28),
     0 12px 30px -10px rgba(15, 23, 42, 0.12);
-}
-
-:root[data-theme='dark'] .auth--signup .auth__card {
-  background:
-    linear-gradient(color-mix(in srgb, var(--surface) 82%, transparent), color-mix(in srgb, var(--surface) 82%, transparent)) padding-box,
-    linear-gradient(140deg, rgba(124, 102, 255, 0.6), rgba(255, 255, 255, 0.08) 45%, rgba(255, 107, 53, 0.45)) border-box;
-  box-shadow: 0 40px 100px -20px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.02) inset;
 }
 
 /* The photo sits inset in the card like a framed print, with a slow zoom. */
@@ -1037,16 +1011,6 @@
   top: 120px;
   left: 26px;
   animation-delay: -3.5s;
-}
-
-:root[data-theme='dark'] .float-card {
-  border-color: rgba(255, 255, 255, 0.1);
-  background: rgba(15, 23, 42, 0.72);
-  color: #f1f5f9;
-}
-
-:root[data-theme='dark'] .float-card small {
-  color: #94a3b8;
 }
 
 @keyframes float-card {
@@ -1357,10 +1321,6 @@
   box-shadow:
     0 0 0 4px color-mix(in srgb, var(--primary) 14%, transparent),
     0 10px 24px -8px color-mix(in srgb, var(--primary) 35%, transparent);
-}
-
-:root[data-theme='dark'] .auth--signup .field__control input:hover:not(:focus) {
-  border-color: #3b4a6b;
 }
 
 .auth--signup .field--error .field__control input {
@@ -1889,7 +1849,7 @@
   justify-content: center;
   width: 100%;
   min-height: 44px;
-  /* The frame's page uses the normal colour scheme too: so its background stays transparent on dark cards */
+  /* The frame's page uses the normal colour scheme too, so its background stays transparent. */
   color-scheme: normal;
 }
 
