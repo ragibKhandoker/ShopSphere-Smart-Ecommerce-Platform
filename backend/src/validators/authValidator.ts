@@ -1,7 +1,7 @@
 import type { AccountType, BusinessType, GoogleLoginRequest, LoginRequest } from '@shopsphere/shared';
 import * as z from 'zod';
 import { referralToken } from './referralValidator.ts';
-import { ALWAYS, email, newPassword, oneLine, optionalPhone, personName, refuseWith, samePassword } from './commonValidator.ts';
+import { email, newPassword, oneLine, optionalPhone, personName, refuseWith, samePassword } from './commonValidator.ts';
 import { policyVersionRef } from './legalPageValidator.ts';
 
 // What the sign-up and sign-in endpoints (/api/v1/auth) accept.
@@ -55,18 +55,8 @@ export const registerRequest = {
       acceptedPolicies: signUpPolicies,
     })
     .refine(...samePassword('password', 'Passwords don’t match'))
-    .refine((form) => form.accountType !== 'seller' || form.phone !== '', {
-      error: 'Phone number is required for seller accounts',
-      path: ['phone'],
-      ...ALWAYS,
-    })
-    .refine((form) => form.accountType !== 'seller' || form.shopName !== undefined, {
-      error: 'Shop name is required',
-      path: ['shopName'],
-      ...ALWAYS,
-    })
     // confirmPassword was only needed for the check above, so it isn't passed on.
-    .transform(({ name, email, password, accountType, phone, shopName = '', businessType, referralToken, acceptedPolicies }) => ({
+    .transform(({ name, email, password, accountType, phone, shopName, businessType, referralToken, acceptedPolicies }) => ({
       name,
       email,
       password,
@@ -74,7 +64,8 @@ export const registerRequest = {
       phone,
       referralToken,
       acceptedPolicies,
-      seller: accountType === 'seller' ? { shopName, slug: shopSlug(shopName), businessType } : undefined,
+      // Without a shop name the seller sets the shop up later, in the Seller Center.
+      seller: accountType === 'seller' && shopName ? { shopName, slug: shopSlug(shopName), businessType } : undefined,
     })),
 };
 
@@ -91,25 +82,14 @@ export const loginRequest = {
   }) satisfies z.ZodType<LoginRequest>,
 };
 
-/** A new seller's shop, for sign-up with Google: the rest comes from the Google account. */
-const googleSeller = z
-  .strictObject({
-    shopName,
-    phone: optionalPhone.unwrap().refine((v) => v !== '', 'Phone number is required for seller accounts'),
-    businessType: businessType.default('individual'),
-    acceptedPolicies: signUpPolicies,
-  })
-  .transform(({ phone, acceptedPolicies, ...shop }) => ({ phone, acceptedPolicies, shop: { ...shop, slug: shopSlug(shop.shopName) } }));
-
 // POST /api/v1/auth/google   (the token itself is verified with Google, see googleAuthController)
 export const googleLoginRequest = {
   body: z.strictObject({
     credential: z.string('Missing Google credential').min(1, 'Missing Google credential').max(8192, 'This Google credential is not valid'),
     referralToken,
-    // The option chosen on the form. The most it can lead to is a seller account that waits for approval, never an admin.
+    // The option chosen on the form. The most it can lead to is a seller account without a shop, never an admin.
     loginAs: z.enum(['customer', 'seller'], 'loginAs must be customer or seller').optional(),
-    seller: googleSeller.optional(),
-  }) satisfies z.ZodType<unknown, GoogleLoginRequest>,
+  }) satisfies z.ZodType<GoogleLoginRequest>,
 };
 
 const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

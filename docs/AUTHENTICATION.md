@@ -54,9 +54,10 @@ appears in a JSON response.
   right option. Checked after the password, so a wrong password reveals nothing. It never grants a role.
 - The Google button is there for buyers and sellers and sends `loginAs: "customer"` or `"seller"`; the other kind of
   account is refused the same way. Admins have no Google button.
-- A new Google account becomes a customer. With `loginAs: "seller"` it becomes a seller waiting for approval, and needs
-  `seller: { shopName, phone, businessType?, acceptedPolicies? }`. Without it the answer is `422 SELLER_DETAILS_REQUIRED`
-  and nothing is created: the sign-up page keeps the Google token in memory, asks for the shop details and sends both.
+- A new Google account becomes a customer, or a seller with `loginAs: "seller"`.
+- Buyers and sellers fill in the same sign-up form. A new seller account has no shop (`user.seller` is `null`) until its
+  name and details are saved in the Seller Center (`PUT /api/v1/seller/shop`). That is the application: admins are
+  told, and the shop waits for approval. `shopName` sent with `POST /auth/register` still opens the shop right away.
 
 ### Admin account
 

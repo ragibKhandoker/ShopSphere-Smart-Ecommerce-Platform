@@ -451,7 +451,8 @@ describe('signing up and in', () => {
   it('3. names every empty required field', async () => {
     refused(await call('post', '/auth/register').send({}), ['name', 'email', 'password', 'confirmPassword', 'accountType']);
     refused(await register({ name: '   ', email: '' }), ['name', 'email']);
-    refused(await register({ accountType: 'seller' }), ['phone', 'shopName']);
+    // The same form for buyers and sellers: the shop is set up later.
+    refused(await register({ accountType: 'seller', name: '' }), ['name']);
   });
 
   it('4. refuses a weak password and says what it lacks', async () => {

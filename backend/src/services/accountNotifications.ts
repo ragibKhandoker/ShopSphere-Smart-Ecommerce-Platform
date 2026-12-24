@@ -24,8 +24,9 @@ const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
 /** Once per account, when it is created (services/welcome.ts). */
 export const sendWelcome = async (user: AccountUser, coupon: CouponDoc | null) => {
-  const shopName = user.role === 'seller' ? text((user.seller as { shopName?: unknown } | null)?.shopName) : '';
-  const notified = await notify(user._id, 'welcome', welcomeNotice({ shopName, coupon: coupon && { code: coupon.code, percent: coupon.value } }));
+  const seller = user.role === 'seller';
+  const shopName = seller ? text((user.seller as { shopName?: unknown } | null)?.shopName) : '';
+  const notified = await notify(user._id, 'welcome', welcomeNotice({ seller, shopName, coupon: coupon && { code: coupon.code, percent: coupon.value } }));
   const queued = await queueEmail({
     key: `welcome:${user._id}`,
     to: text(user.email),
@@ -33,7 +34,7 @@ export const sendWelcome = async (user: AccountUser, coupon: CouponDoc | null) =
     template: 'welcome',
     data: {
       name: text(user.name),
-      ...(shopName && { shopName }),
+      ...(seller && { seller, shopName }),
       ...(coupon && {
         coupon: {
           code: coupon.code,

@@ -27,8 +27,8 @@ export function SellerFloatCards() {
 }
 
 const STEPS = [
-  { icon: Store, title: 'Create your seller account', text: 'Your details and shop name' },
-  { icon: ClipboardCheck, title: 'We review your shop', text: 'An admin checks and approves it' },
+  { icon: Store, title: 'Create your seller account', text: 'Your name, email and a password' },
+  { icon: ClipboardCheck, title: 'Set up your shop', text: 'Add its name; an admin approves it' },
   { icon: PackagePlus, title: 'List products and sell', text: 'Go live to shoppers nationwide' },
 ];
 

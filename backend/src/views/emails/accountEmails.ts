@@ -5,7 +5,9 @@ import { BRAND, VIOLET, button, day, escapeHtml, firstName, heading, layout, mon
 
 export interface WelcomeData {
   name: string;
-  /** Sellers are told about the review of their shop. */
+  /** Sellers are told what comes next for their shop. */
+  seller?: boolean;
+  /** Empty while the shop isn't set up. */
   shopName?: string;
   coupon?: WelcomeCoupon;
 }
@@ -51,13 +53,15 @@ const couponText = (c: WelcomeCoupon) => [
   '',
 ];
 
-export const welcomeEmail = ({ name, shopName, coupon }: WelcomeData) => {
+export const welcomeEmail = ({ name, shopName, seller = Boolean(shopName), coupon }: WelcomeData) => {
   const intro = `Thank you for joining ${BRAND}. Your account is ready: save products to your wishlist, check out faster and follow every order from one place.`;
   const shop = shopName
     ? `Our team is reviewing ${shopName}. You can complete your store profile in the Seller Center meanwhile, and add products as soon as the shop is approved.`
-    : '';
+    : seller
+      ? 'To start selling, set up your shop in the Seller Center: its name and what you sell. Our team reviews it, and you can add products as soon as it is approved.'
+      : '';
   const gift = coupon ? `As a special welcome gift, here is an exclusive ${coupon.percent}% discount to start shopping with.` : '';
-  const [label, path] = shopName ? ['Open Seller Center', '/seller'] : [coupon ? 'Shop Now' : 'Start Shopping', '/shop'];
+  const [label, path] = shopName ? ['Open Seller Center', '/seller'] : seller ? ['Set up your shop', '/seller/shop'] : [coupon ? 'Shop Now' : 'Start Shopping', '/shop'];
   return {
     subject: coupon
       ? `Welcome to ${BRAND}! Enjoy Your Exclusive ${coupon.percent}% Discount`
@@ -73,7 +77,7 @@ export const welcomeEmail = ({ name, shopName, coupon }: WelcomeData) => {
         gift && paragraph(escapeHtml(gift)),
         coupon ? couponBlock(coupon) : '',
         button(label, path),
-        shopName ? '' : secondaryButton('Take the site tour', TOUR_LINK.customer),
+        seller ? '' : secondaryButton('Take the site tour', TOUR_LINK.customer),
         signOff,
       ].join('\n'),
     }),
@@ -85,7 +89,7 @@ export const welcomeEmail = ({ name, shopName, coupon }: WelcomeData) => {
       ...(shop ? [shop, ''] : []),
       ...(coupon ? [gift, '', ...couponText(coupon)] : []),
       ...textLink(label, path),
-      ...(shopName ? [] : textLink('Take the site tour', TOUR_LINK.customer)),
+      ...(seller ? [] : textLink('Take the site tour', TOUR_LINK.customer)),
       ...textFooter(),
     ].join('\n'),
   };

@@ -50,7 +50,6 @@ export interface PendingSignup {
   ticket: string;
   name: string;
   accountType: AccountType;
-  shopName?: string;
   /** Epoch ms, in this browser's clock. */
   expiresAt: number;
   resendAt: number;
@@ -92,8 +91,8 @@ export interface AuthContextValue {
   /** Checks the emailed code, creates the account and signs in. */
   verifyEmail: (data: VerifyEmailRequest) => Promise<{ user: User; welcomeCoupon: Coupon | null; referralCoupon: Coupon | null }>;
   resendCode: (data: ResendCodeRequest) => Promise<{ message: string; verification: VerificationInfo }>;
-  /** As a buyer unless `loginAs` says otherwise. `seller`: the shop to open if there is no account yet. */
-  loginWithGoogle: (credential: string, as?: Pick<GoogleLoginRequest, 'loginAs' | 'seller'>) => Promise<SignInResult<{ isNewUser: boolean; welcomeCoupon: Coupon | null; referralCoupon: Coupon | null }>>;
+  /** `loginAs`: a buyer unless it says otherwise, also for a new account. */
+  loginWithGoogle: (credential: string, loginAs?: GoogleLoginRequest['loginAs']) => Promise<SignInResult<{ isNewUser: boolean; welcomeCoupon: Coupon | null; referralCoupon: Coupon | null }>>;
   /** A new customer's coupon, until they close the dialog that shows it. */
   welcomeCoupon: Coupon | null;
   /** Their coupon for joining through a friend's link, shown in the same dialog. */

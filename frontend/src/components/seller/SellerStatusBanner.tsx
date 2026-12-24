@@ -1,4 +1,5 @@
-import { BadgeCheck, CircleAlert, Clock3 } from 'lucide-react';
+import { BadgeCheck, CircleAlert, Clock3, Store } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { SellerInfo } from '../../types/account.ts';
 import { formatDate } from '../../utils/orderStatus.ts';
@@ -18,8 +19,23 @@ export function SellerStatusPill({ status }: { status: SellerInfo['status'] }) {
   );
 }
 
-// Banner at the top of Seller Center pages while the shop isn't approved yet.
-export default function SellerStatusBanner({ seller }: { seller: SellerInfo }) {
+// Banner at the top of Seller Center pages while the shop isn't approved yet. `seller` null: it isn't set up yet.
+export default function SellerStatusBanner({ seller, children }: { seller: SellerInfo | null; children?: ReactNode }) {
+  if (!seller) {
+    return (
+      <div className="seller-banner seller-banner--pending" role="status">
+        <span className="seller-banner__icon" aria-hidden="true">
+          <Store size={20} />
+        </span>
+        <div>
+          <strong>Set up your shop to start selling</strong>
+          <p>Add your shop’s name and details and save them. An admin then reviews your shop, and you can add products once it’s approved.</p>
+        </div>
+        {children}
+      </div>
+    );
+  }
+
   if (seller.status === 'approved') return null;
 
   if (seller.status === 'pending') {

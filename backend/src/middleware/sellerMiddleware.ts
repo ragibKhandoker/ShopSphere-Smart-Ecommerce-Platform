@@ -17,6 +17,7 @@ export const requireApprovedSeller = async (req: Request, res: Response, next: N
 
   const user = (await User.findById(id).select('seller.status').lean()) as { seller?: { status?: SellerStatus } } | null;
   const status = user?.seller?.status ?? 'pending';
+  if (!user?.seller) return fail(res, 403, 'SELLER_NOT_APPROVED', 'Set up your shop first. You can add products once an admin approves it.', { sellerStatus: status });
   if (status !== 'approved') {
     return fail(res, 403, 'SELLER_NOT_APPROVED', MESSAGES[status], { sellerStatus: status });
   }

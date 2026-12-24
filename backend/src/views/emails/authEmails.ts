@@ -35,7 +35,7 @@ export const verificationCodeEmail = ({ name, otp, expiresInMinutes, role }: Otp
   const who = escapeHtml(firstName(name));
   const roleLine =
     role === 'seller'
-      ? 'Thank you for opening a seller account. Once your email is verified, our team will review your shop.'
+      ? 'Thank you for opening a seller account. Once your email is verified, you can set up your shop.'
       : 'Thank you for registering with our platform. One quick step and your account is ready.';
 
   const body = `

@@ -241,9 +241,9 @@ const seller: GuideContent<SellerGuideStep, SellerGuideTask> = {
       description: 'Start your online business by registering as a seller on ShopSphere.',
       points: [
         'Choose Seller on the sign-up page.',
-        'Enter your name, email address, phone number and a password.',
-        'Add your shop name, and whether you sell as an individual or a registered business.',
-        'Enter the 6-digit code we email you. No documents are needed.',
+        'Enter your name, email address and a password, or continue with Google.',
+        'Signing up by email? Enter the 6-digit code we send you. No documents are needed.',
+        'In the Seller Center, add your shop name, and whether you sell as an individual or a registered business.',
         'An admin then reviews your shop, and we tell you as soon as it is approved.',
       ],
       note: 'A shop has its own account. If you already shop here, register with another email address.',
@@ -257,7 +257,8 @@ const seller: GuideContent<SellerGuideStep, SellerGuideTask> = {
       description: 'Create a professional seller profile to build trust with customers.',
       points: [
         'Open Shop settings in your Seller Center.',
-        'Upload a logo and a banner, and check your shop name.',
+        'Enter your shop name and save: that sends your shop for review.',
+        'Upload a logo and a banner.',
         'Describe what you sell, and choose your main category.',
         'Add your location, contact email and phone number for customers.',
         'Choose the address of your public store page. Customers can visit and follow it once your shop is approved.',
@@ -371,7 +372,7 @@ const seller: GuideContent<SellerGuideStep, SellerGuideTask> = {
   faq: [
     {
       question: 'How do I become a seller?',
-      answer: 'Press Register, choose Seller and enter your details and shop name. After you verify your email address, an admin reviews your shop. Opening a shop is free.',
+      answer: 'Press Register, choose Seller and create your account by email or with Google. Then add your shop name in the Seller Center, and an admin reviews your shop. Opening a shop is free.',
     },
     { question: 'How can I add a new product?', answer: 'In the Seller Center, open My products and press Add product. Fill in the form and publish it. Your shop has to be approved first.' },
     {

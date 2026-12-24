@@ -146,13 +146,14 @@ const issueNewCode = async (prev: Pending, now: Date, cfg: Config, extraSet: Rec
 
 // POST /api/v1/auth/register
 // body: { name, email, password, confirmPassword, accountType: 'buyer' | 'customer' | 'seller', phone?,
-//         shopName?, businessType? }
+//         shopName?, businessType? }   The same for buyers and sellers: without a shop name, a seller sets the shop up
+// later in the Seller Center (sellerController.updateShop), and it is reviewed from then on.
 export const register = async (req: Request, res: Reply<RegisterResponse>) => {
   const { body: data } = validated(req, registerRequest);
 
   const isSeller = data.accountType === 'seller';
   // Shop names are public (they're on every product), so saying one is taken reveals nothing.
-  if (isSeller && (await shopTaken(data.seller!.slug))) return shopNameTaken(res);
+  if (data.seller && (await shopTaken(data.seller.slug))) return shopNameTaken(res);
 
   // The box stands for the policies as they are published now. Nothing is required, or recorded, while none is.
   const policies = await checkSignUpAcceptance(isSeller ? 'seller' : 'customer', data.acceptedPolicies);
@@ -182,7 +183,7 @@ export const register = async (req: Request, res: Reply<RegisterResponse>) => {
   const referrer = await referrerFor(data.referralToken, data.email);
 
   // The role comes only from the account type chosen on the form, never from a `role` field:
-  // a public sign-up is a customer or a seller (pending admin approval), never an admin.
+  // a public sign-up is a customer or a seller (whose shop needs an admin's approval), never an admin.
   const doc = {
     _id: id,
     email: data.email,
@@ -316,10 +317,12 @@ export const verifyOtp = async (req: Request, res: Reply<VerifyEmailResponse>) =
     // The account exists: they are asked again after signing in rather than being marked as having agreed.
     console.error('[sign-up] policy acceptance not saved:', (err as Error).message);
   }
-  audit(req, { action: 'user.registered', category: 'user', description: claimed.role === 'seller' ? 'Seller account created: email verified, waiting for approval' : 'Account created: email verified', actor: user, resourceType: 'user', resourceId: user._id, metadata: { method: 'email', role: claimed.role } });
-  if (claimed.role === 'seller') {
-    audit(req, { action: 'seller.applied', category: 'business', description: 'Applied to sell on ShopSphere', actor: user, resourceType: 'seller', resourceId: user._id, metadata: { shopName: String(claimed.seller?.shopName ?? '') } });
-    void tellAdminsSellerApplied(user._id, String(claimed.seller?.shopName ?? ''));
+  // Named at sign-up already: the application is in.
+  const shopName = claimed.role === 'seller' ? String(claimed.seller?.shopName ?? '') : '';
+  audit(req, { action: 'user.registered', category: 'user', description: claimed.role === 'seller' ? `Seller account created: email verified${shopName && ', waiting for approval'}` : 'Account created: email verified', actor: user, resourceType: 'user', resourceId: user._id, metadata: { method: 'email', role: claimed.role } });
+  if (shopName) {
+    audit(req, { action: 'seller.applied', category: 'business', description: 'Applied to sell on ShopSphere', actor: user, resourceType: 'seller', resourceId: user._id, metadata: { shopName } });
+    void tellAdminsSellerApplied(user._id, shopName);
   }
   const coupon = await welcomeNewMember(user);
   const referralCoupon = await joinReferral(user, req.ip);
@@ -328,7 +331,11 @@ export const verifyOtp = async (req: Request, res: Reply<VerifyEmailResponse>) =
     .status(201)
     .json(
       signedInBody(
-        claimed.role === 'seller' ? 'Email verified. Your seller account is waiting for approval.' : 'Email verified. Your account is ready.',
+        shopName
+          ? 'Email verified. Your seller account is waiting for approval.'
+          : claimed.role === 'seller'
+            ? 'Email verified. Set up your shop to send it for review.'
+            : 'Email verified. Your account is ready.',
         accessToken,
         user,
         { welcomeCoupon: coupon && couponView(coupon), referralCoupon: referralCoupon && couponView(referralCoupon) },

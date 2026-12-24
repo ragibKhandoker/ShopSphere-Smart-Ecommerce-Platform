@@ -61,7 +61,7 @@ export default function SellerOverview() {
 
   // An admin may have approved / rejected the shop since sign-in: show the latest status everywhere.
   useEffect(() => {
-    if (user && data && (user.seller?.status !== data.seller.status || user.seller?.shopName !== data.seller.shopName)) {
+    if (user && data && (user.seller?.status !== data.seller?.status || user.seller?.shopName !== data.seller?.shopName)) {
       updateUser({ ...user, seller: data.seller });
     }
   }, [data, user, updateUser]);
@@ -84,7 +84,7 @@ export default function SellerOverview() {
     );
   }
 
-  const seller = data?.seller ?? user?.seller;
+  const seller = data ? data.seller : user?.seller;
   const s = data?.stats;
   const approved = seller?.status === 'approved';
 
@@ -121,7 +121,13 @@ export default function SellerOverview() {
         )}
       </header>
 
-      {seller && <SellerStatusBanner seller={seller} />}
+      {seller !== undefined && (
+        <SellerStatusBanner seller={seller}>
+          <Link to="/seller/shop" className="btn btn--primary btn--sm">
+            Set up shop
+          </Link>
+        </SellerStatusBanner>
+      )}
 
       <StoreSetupCard products={s ? { listed: s.products, live: s.liveProducts } : null} />
 

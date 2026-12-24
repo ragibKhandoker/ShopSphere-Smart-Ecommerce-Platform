@@ -154,8 +154,8 @@ export function AuthProvider({ children }) {
   // `credential` is the ID token from the Google button. Returns whether the account is new, or a
   // { challenge } like login().
   const loginWithGoogle = useCallback(
-    async (credential, { loginAs = 'customer', seller } = {}) => {
-      const res = await api.auth.google({ credential, referralToken: referralAttribution.get()?.token, loginAs, ...(seller && { seller }) });
+    async (credential, loginAs = 'customer') => {
+      const res = await api.auth.google({ credential, referralToken: referralAttribution.get()?.token, loginAs });
       if (res.data.twoFactorRequired) return { challenge: res.data.challenge };
       const isNewUser = Boolean(res.data.isNewUser);
       if (isNewUser) referralAttribution.clear();

@@ -64,6 +64,7 @@ export default function StoreSetupCard({ products }: StoreSetupCardProps) {
     .map((t) => actionOf(t.key as StoreTaskKey, false))
     .find((a) => a?.to);
   const noteOf = (key: StoreTaskKey) => {
+    if (key === 'sellerVerification' && !user.seller) return 'Starts when you save your shop’s name and details.';
     if (key === 'sellerVerification') return user.seller?.status === 'rejected' ? 'Not approved: see the reason above.' : 'Waiting for our team’s review.';
     if (key === 'firstProduct' && !approved) return 'Opens as soon as your shop is approved.';
     return TASKS[key].why;

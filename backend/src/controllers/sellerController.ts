@@ -53,7 +53,7 @@ const loadSeller = async (req: Request) =>
 export const getOverview = async (req: Request, res: Reply<SellerOverviewResponse>) => {
   const me = sellerId(req);
   const user = await loadSeller(req);
-  if (!user?.seller) return sellerNotFound(res);
+  if (!user) return sellerNotFound(res);
 
   const [productStats, orderStats, recent, lowStock] = await Promise.all([
     Product.aggregate([
@@ -83,7 +83,8 @@ export const getOverview = async (req: Request, res: Reply<SellerOverviewRespons
 
   res.json({
     success: true,
-    seller: sellerResponse(user.seller),
+    // null until the shop is set up.
+    seller: user.seller ? sellerResponse(user.seller) : null,
     stats: {
       products: p.total,
       liveProducts: p.live,
@@ -149,6 +150,13 @@ const storeUrlTaken = (res: Response) =>
     errors: { slug: 'This store address is already taken' },
   });
 
+/** Another seller took the name or the address since it was checked. Any other error is thrown again. */
+const shopTakenMeanwhile = (res: Response, err: unknown) => {
+  const e = err as { code?: number; keyPattern?: Record<string, unknown> };
+  if (e.code !== 11000) throw err;
+  return e.keyPattern?.['seller.slug'] ? storeUrlTaken(res) : shopNameTaken(res);
+};
+
 interface ShopDoc {
   seller: { status: string; slug: string; previousSlugs?: string[]; logo?: StoredImage; banner?: StoredImage };
 }
@@ -156,13 +164,46 @@ interface ShopDoc {
 const loadShop = async (me: mongoose.Types.ObjectId) =>
   (await User.findOne({ _id: me, role: 'seller', seller: { $exists: true } }).select('seller').lean()) as ShopDoc | null;
 
+/**
+ * The first time a seller saves the shop's details: that is their application, and an admin reviews it.
+ * null: the account has a shop already (saved in another tab a moment ago), or is gone.
+ */
+const openShop = async (req: Request, { fields, slug, nameKey }: ReturnType<typeof validated<typeof updateShopRequest>>['body']) => {
+  const me = sellerId(req);
+  const user = (await User.findOneAndUpdate(
+    { _id: me, role: 'seller', seller: { $exists: false } },
+    { $set: { seller: { ...fields, slug: slug ?? nameKey, nameKey, status: 'pending', appliedAt: new Date() } } },
+    { returnDocument: 'after', runValidators: true },
+  )
+    .select('seller')
+    .lean()) as SellerDoc | null;
+  if (!user?.seller) return null;
+  const { shopName } = user.seller;
+  audit(req, { action: 'seller.applied', category: 'business', description: 'Applied to sell on ShopSphere', resourceType: 'seller', resourceId: me, metadata: { shopName } });
+  void tellAdminsSellerApplied(me, shopName);
+  return user.seller;
+};
+
 // PUT /api/v1/seller/shop   body: { shopName, businessType, description, slug?, category?, location?, contactEmail?, contactPhone? }
-export const updateShop = async (req: Request, res: Reply<SellerInfoResponse>) => {
-  const { fields, slug, nameKey } = validated(req, updateShopRequest).body;
+// Opens the shop when the seller has none yet.
+export const updateShop = async (req: Request, res: Reply<SellerInfoResponse>): Promise<unknown> => {
+  const { body } = validated(req, updateShopRequest);
+  const { fields, slug, nameKey } = body;
 
   const me = sellerId(req);
   const current = await loadShop(me);
-  if (!current) return sellerNotFound(res);
+  if (!current) {
+    if (await nameTaken(nameKey, me)) return shopNameTaken(res);
+    if (await slugTaken(slug ?? nameKey, me)) return slug ? storeUrlTaken(res) : shopNameTaken(res);
+    try {
+      const opened = await openShop(req, body);
+      // Sent twice at the same moment: the other one opened it, so this is a normal change.
+      if (!opened) return (await loadShop(me)) ? updateShop(req, res) : sellerNotFound(res);
+      return void res.json({ success: true, message: 'Shop details saved and sent for review', seller: sellerResponse(opened) });
+    } catch (err) {
+      return shopTakenMeanwhile(res, err);
+    }
+  }
   const { status, slug: oldSlug, previousSlugs = [] } = current.seller;
 
   if (await nameTaken(nameKey, me)) return shopNameTaken(res);
@@ -207,9 +248,7 @@ export const updateShop = async (req: Request, res: Reply<SellerInfoResponse>) =
       seller: sellerResponse(user.seller),
     });
   } catch (err) {
-    const e = err as { code?: number; keyPattern?: Record<string, unknown> };
-    if (e.code !== 11000) throw err;
-    return e.keyPattern?.['seller.slug'] ? storeUrlTaken(res) : shopNameTaken(res);
+    return shopTakenMeanwhile(res, err);
   }
 };
 

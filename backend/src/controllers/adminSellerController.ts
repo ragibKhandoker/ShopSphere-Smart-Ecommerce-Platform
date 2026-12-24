@@ -88,8 +88,9 @@ export const reviewSeller = async (req: Request, res: Reply<SellerInfoResponse>)
 
   const reviewedAt = new Date();
   const before = (await User.findOne({ _id: params.id, role: 'seller' }).select('seller.status').lean()) as { seller?: { status: string } } | null;
+  // Only a shop that was set up can be reviewed: this must not make one without a name.
   const user = (await User.findOneAndUpdate(
-    { _id: params.id, role: 'seller' },
+    { _id: params.id, role: 'seller', 'seller.slug': { $exists: true } },
     { $set: { 'seller.status': data.status, 'seller.statusReason': data.reason, 'seller.reviewedAt': reviewedAt } },
     { returnDocument: 'after' },
   )

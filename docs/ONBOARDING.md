@@ -18,8 +18,8 @@ What a new customer or seller sees in the first days, and how to change it.
 
 ## Sellers
 
-1. **At sign-up** they are only told that the application is in, and that products can be added after approval. No
-   seller welcome before that: the shop isn't open.
+1. **At sign-up** they are told to set up their shop. Saving its name and details (`/seller/shop`) sends it for review;
+   products can be added after approval. No seller welcome before that: the shop isn't open.
 2. **When an admin approves the shop for the first time** (`adminSellerController.reviewSeller` →
    `welcomeApprovedSeller`): the notification "Welcome to ShopSphere Seller Community! 🎉" (link `/seller?tour=start`)
    and the email of the same name, with *Start the seller tour* and *Complete your store profile*. Rejected and

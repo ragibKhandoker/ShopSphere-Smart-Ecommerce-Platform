@@ -117,7 +117,8 @@ export interface SellerOrderStats {
 }
 
 export interface SellerOverview {
-  seller: SellerInfo;
+  /** null: the shop isn't set up yet. */
+  seller: SellerInfo | null;
   stats: {
     products: number;
     liveProducts: number;

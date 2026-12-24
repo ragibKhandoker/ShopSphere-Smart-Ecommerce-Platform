@@ -63,7 +63,7 @@ Placeholders are filled in **when a page is published**. The text somebody agree
 Everybody agrees to the Terms and the Privacy Policy, sellers to the Seller Policy as well. The other pages are for information.
 
 - **Signing up**: the box names the policies published at that moment, and the form sends their versions. A missing or older version is refused (`POLICY_NOT_ACCEPTED`). The acceptance is saved once the email is verified and the account exists, with the time the box was ticked. If the list changes while the form is open, the tick is removed.
-- **Everyone else** (existing users, buyers who sign up with Google; new sellers tick the box with Google too): a notice above the page asks them. It blocks nothing, and nothing is saved until they press "I have read and accept".
+- **Everyone else** (existing users, sign-ups with Google): a notice above the page asks them. It blocks nothing, and nothing is saved until they press "I have read and accept".
 - **New versions** ask again only if the admin marked the change as important. Small corrections don't.
 - Nothing is published: nothing is asked, required or saved.
 

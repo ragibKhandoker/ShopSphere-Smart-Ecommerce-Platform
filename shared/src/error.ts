@@ -41,7 +41,6 @@ type SignInCode =
   | 'EMAIL_NOT_VERIFIED' // with `verification`
   | 'NOT_ADMIN'
   | 'WRONG_ACCOUNT_TYPE' // 403: signed in under another account type than the account has
-  | 'SELLER_DETAILS_REQUIRED' // 422: Google sign-in as a seller, but there is no account yet and no shop details were sent
   | 'PASSWORD_REQUIRED'
   | 'TWO_FACTOR_ALREADY_ENABLED'
   | 'TWO_FACTOR_NOT_ENABLED'

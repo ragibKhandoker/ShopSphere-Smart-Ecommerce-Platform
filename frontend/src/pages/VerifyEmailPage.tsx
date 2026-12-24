@@ -22,6 +22,7 @@ import useNow from '../hooks/useNow.ts';
 import type { PendingSignup } from '../types/account.ts';
 import { clock, maskEmail } from '../utils/otpDisplay.ts';
 import { pendingSignup } from '../utils/pendingSignup.ts';
+import { newSellerGreeting } from '../utils/signInGreeting.ts';
 
 const IMAGES = {
   buyer: 'https://images.unsplash.com/photo-1555529669-e69e7aa0ba9a?w=1000&h=1400&fit=crop&auto=format&q=80',
@@ -68,7 +69,7 @@ export default function VerifyEmailPage() {
     pendingSignup.clear();
     navigate(isSeller ? '/register?type=seller' : '/register?type=buyer', {
       replace: true,
-      state: { ...(location.state as object | null), prefill: { name: pending.name, email: pending.email, shopName: pending.shopName } },
+      state: { ...(location.state as object | null), prefill: { name: pending.name, email: pending.email } },
     });
   };
 
@@ -81,13 +82,7 @@ export default function VerifyEmailPage() {
       pendingSignup.clear();
       // The welcome dialog greets new customers instead.
       if (user.role === 'customer') return;
-      const first = user.name.split(' ')[0];
-      notify(
-        user.role === 'seller'
-          ? `Your email is verified, ${first}. We’ll review ${user.seller?.shopName ?? 'your shop'} and let you know here.`
-          : `Welcome to ShopSphere, ${first}! Your account is ready.`,
-        { title: user.role === 'seller' ? 'Seller account created' : 'Email verified' },
-      );
+      notify(...newSellerGreeting(user));
       // Signed in now: GuestRoute redirects by role.
     } catch (err) {
       setVerifying(false);
@@ -203,13 +198,13 @@ export default function VerifyEmailPage() {
       asideExtra={
         <ol className="verify-steps">
           <li className="is-done">
-            <CheckCircle2 size={18} aria-hidden="true" /> {isSeller ? 'Shop details sent' : 'Account details sent'}
+            <CheckCircle2 size={18} aria-hidden="true" /> Account details sent
           </li>
           <li className="is-current">
             <MailCheck size={18} aria-hidden="true" /> Verify your email
           </li>
           <li>
-            <ArrowRight size={18} aria-hidden="true" /> {isSeller ? 'Set up your shop while we review it' : 'Start shopping'}
+            <ArrowRight size={18} aria-hidden="true" /> {isSeller ? 'Set up your shop' : 'Start shopping'}
           </li>
         </ol>
       }

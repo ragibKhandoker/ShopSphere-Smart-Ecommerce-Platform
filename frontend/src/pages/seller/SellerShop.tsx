@@ -20,12 +20,13 @@ import { storeUrl, toSlug } from '../../utils/stores.ts';
 const SHOP_NAME_RE = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} &'.-]*$/u;
 
 // /seller/shop: how the shop looks to customers (/store/<address>): its statistics, photos and details.
-// A rejected seller who saves here is sent back to the admin for review.
+// A new seller names the shop here first. Saving sends a new shop, or a rejected one, to the admin for review.
 export default function SellerShop() {
   const { user, updateUser } = useAuth();
   const { notify } = useShop();
   const { tree } = useCategories();
-  const seller = user?.seller;
+  // null until the shop is set up.
+  const seller = user?.seller ?? null;
 
   const [form, setForm] = useState({
     shopName: seller?.shopName ?? '',
@@ -45,7 +46,7 @@ export default function SellerShop() {
     document.title = 'Shop settings | Seller Center';
   }, []);
 
-  if (!user || !seller) return null;
+  if (!user) return null;
 
   const set = (changes: Partial<typeof form>) => {
     setForm((f) => ({ ...f, ...changes }));
@@ -59,12 +60,14 @@ export default function SellerShop() {
   });
   const onSeller = (next: SellerInfo) => updateUser({ ...user, seller: next });
 
+  // Until the shop exists or an address is typed, it follows the name.
+  const address = form.slug || (seller ? '' : toSlug(form.shopName));
   const category = tree.find((c) => c.slug === form.category);
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const name = form.shopName.trim().replace(/\s+/g, ' ');
-    const slug = toSlug(form.slug).replace(/-$/, '');
+    const slug = toSlug(address).replace(/-$/, '');
     const found: FieldErrors = {};
     if (name.length < 3 || name.length > 50) found.shopName = 'Shop name must be 3–50 characters';
     else if (!SHOP_NAME_RE.test(name)) found.shopName = 'Use letters, numbers, spaces, & . - or ’ only';
@@ -86,7 +89,7 @@ export default function SellerShop() {
       });
       onSeller(res.seller);
       setForm((f) => ({ ...f, ...res.seller }));
-      notify(res.message, { title: res.seller.status === 'pending' && seller.status === 'rejected' ? 'Sent for review' : 'Shop saved' });
+      notify(res.message, { title: res.seller.status === 'pending' && seller?.status !== 'pending' ? 'Sent for review' : 'Shop saved' });
     } catch (err) {
       const { message, fields } = readApiError(err);
       setErrors(fields);
@@ -96,48 +99,50 @@ export default function SellerShop() {
     }
   };
 
-  const approved = seller.status === 'approved';
+  const approved = seller?.status === 'approved';
 
   return (
     <div className="seller-page">
       <SellerStatusBanner seller={seller} />
       {approved && <ShopStats />}
 
-      <AccountPanel
-        title="Store preview"
-        description={approved ? 'What customers see at the top of your store, with your changes below.' : 'Customers can open your store once it is approved.'}
-        action={
-          approved && (
-            <Link to={storeUrl(seller.slug)} className="btn btn--ghost btn--sm">
-              <ExternalLink size={15} aria-hidden="true" /> View store
-            </Link>
-          )
-        }
-      >
-        <StoreHeader
-          heading="h3"
-          store={{
-            shopName: form.shopName.trim() || 'Your shop',
-            logo: seller.logo,
-            banner: seller.banner,
-            description: form.description.trim(),
-            businessType: form.businessType,
-            category: category ?? null,
-            location: form.location.trim(),
-            isVerified: approved,
-            memberSince: user.createdAt,
-          }}
-        />
-        <div className="shop-photos">
-          <ShopPhotoPicker photo="logo" url={seller.logo} onSaved={onSeller} />
-          <ShopPhotoPicker photo="banner" url={seller.banner} onSaved={onSeller} />
-        </div>
-      </AccountPanel>
+      {seller && (
+        <AccountPanel
+          title="Store preview"
+          description={approved ? 'What customers see at the top of your store, with your changes below.' : 'Customers can open your store once it is approved.'}
+          action={
+            approved && (
+              <Link to={storeUrl(seller.slug)} className="btn btn--ghost btn--sm">
+                <ExternalLink size={15} aria-hidden="true" /> View store
+              </Link>
+            )
+          }
+        >
+          <StoreHeader
+            heading="h3"
+            store={{
+              shopName: form.shopName.trim() || 'Your shop',
+              logo: seller.logo,
+              banner: seller.banner,
+              description: form.description.trim(),
+              businessType: form.businessType,
+              category: category ?? null,
+              location: form.location.trim(),
+              isVerified: approved,
+              memberSince: user.createdAt,
+            }}
+          />
+          <div className="shop-photos">
+            <ShopPhotoPicker photo="logo" url={seller.logo} onSaved={onSeller} />
+            <ShopPhotoPicker photo="banner" url={seller.banner} onSaved={onSeller} />
+          </div>
+        </AccountPanel>
+      )}
 
       <AccountPanel
-        title="Shop settings"
+        title={seller ? 'Shop settings' : 'Set up your shop'}
         description="How your shop appears to shoppers on ShopSphere."
-        action={<SellerStatusPill status={seller.status} />}
+        action={seller && <SellerStatusPill status={seller.status} />}
       >
         <form className="account-form" onSubmit={onSubmit} noValidate>
           <div className="account-form__grid">
@@ -146,14 +151,15 @@ export default function SellerShop() {
               label="Store address"
               icon={Link2}
               {...typed('slug')}
+              value={address}
               onChange={(e: ChangeEvent<HTMLInputElement>) => set({ slug: toSlug(e.target.value) })}
               maxLength={60}
               autoCapitalize="none"
               spellCheck={false}
               hint={
-                form.slug !== seller.slug
-                  ? `${window.location.host}/store/${form.slug || '…'}. Links to your old address will keep working.`
-                  : `${window.location.host}/store/${form.slug}`
+                seller && address !== seller.slug
+                  ? `${window.location.host}/store/${address || '…'}. Links to your old address will keep working.`
+                  : `${window.location.host}/store/${address || '…'}`
               }
             />
             <div className="field">
@@ -225,16 +231,18 @@ export default function SellerShop() {
             </label>
           </div>
 
-          <dl className="info-list">
-            <div>
-              <dt>Applied</dt>
-              <dd>{formatDate(seller.appliedAt)}</dd>
-            </div>
-            <div>
-              <dt>Reviewed</dt>
-              <dd className={seller.reviewedAt ? '' : 'is-missing'}>{seller.reviewedAt ? formatDate(seller.reviewedAt) : 'Not yet'}</dd>
-            </div>
-          </dl>
+          {seller && (
+            <dl className="info-list">
+              <div>
+                <dt>Applied</dt>
+                <dd>{formatDate(seller.appliedAt)}</dd>
+              </div>
+              <div>
+                <dt>Reviewed</dt>
+                <dd className={seller.reviewedAt ? '' : 'is-missing'}>{seller.reviewedAt ? formatDate(seller.reviewedAt) : 'Not yet'}</dd>
+              </div>
+            </dl>
+          )}
 
           {alert && (
             <p className="form-alert" role="alert">
@@ -245,7 +253,7 @@ export default function SellerShop() {
           <div className="account-form__actions">
             <button type="submit" className="btn btn--primary" disabled={saving}>
               {saving ? <Loader2 size={16} className="spin" /> : <Save size={16} aria-hidden="true" />}
-              {seller.status === 'rejected' ? 'Save and send for review' : 'Save changes'}
+              {!seller || seller.status === 'rejected' ? 'Save and send for review' : 'Save changes'}
             </button>
           </div>
         </form>

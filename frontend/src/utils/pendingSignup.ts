@@ -24,7 +24,7 @@ export const pendingSignup = {
   /** Store what register / resend / sign-in returned. Relative times become this clock's epoch ms. */
   save(
     info: VerificationInfo,
-    details: { name: string; accountType: AccountType; shopName?: string },
+    details: { name: string; accountType: AccountType },
   ): PendingSignup {
     const now = Date.now();
     const value: PendingSignup = {
@@ -32,7 +32,6 @@ export const pendingSignup = {
       ticket: info.ticket,
       name: details.name,
       accountType: details.accountType,
-      ...(details.shopName && { shopName: details.shopName }),
       expiresAt: now + info.expiresIn * 1000,
       resendAt: now + info.resendIn * 1000,
       maxAttempts: info.maxAttempts,

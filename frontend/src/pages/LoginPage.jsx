@@ -12,7 +12,7 @@ import { useShop } from '../context/ShopContext.tsx';
 import { sized } from '../utils/image.js';
 import { pendingSignup } from '../utils/pendingSignup.ts';
 import { pendingTwoFactor, twoFactorCode } from '../utils/pendingTwoFactor.ts';
-import { signInGreeting } from '../utils/signInGreeting.ts';
+import { newSellerGreeting, signInGreeting } from '../utils/signInGreeting.ts';
 import { toast } from '../utils/toast.ts';
 import { signInPause } from '../utils/signInPause.ts';
 import { closedAccountRefusal } from '../utils/pendingRestore.ts';
@@ -166,13 +166,14 @@ export default function LoginPage() {
   };
 
   // Google sign-in: signs in an existing account (linked by its verified email) or creates a
-  // new shopping account. A new seller has to give the shop's details first, on the sign-up page. GuestRoute then redirects, exactly as after a password sign-in.
+  // new one of the chosen type. GuestRoute then redirects, exactly as after a password sign-in.
   const onGoogle = async (credential) => {
     if (busy) return;
     setGoogleBusy(true);
     setFormError('');
     try {
-      const { user, challenge, isNewUser, welcomeCoupon, referralCoupon } = await loginWithGoogle(credential, { loginAs: isSeller ? 'seller' : 'customer' });
+      const { user, challenge, isNewUser, welcomeCoupon, referralCoupon } = await loginWithGoogle(credential, isSeller ? 'seller' : 'customer');
+      if (!challenge && isNewUser && user.role === 'seller') return void notify(...newSellerGreeting(user));
       if (challenge) return askForCode(challenge);
       if (isNewUser || welcomeCoupon || referralCoupon) return; // the welcome dialog greets them instead
       const first = user.name.split(' ')[0];
@@ -189,13 +190,7 @@ export default function LoginPage() {
         navigate('/restore-account', { state: location.state });
         return;
       }
-      failed(
-        err.code === 'SELLER_DETAILS_REQUIRED'
-          ? 'This Google account doesn’t have a seller account yet. Choose “Open your shop” above to create one.'
-          : err.status
-            ? err.message
-            : 'Can’t reach the server. Check your connection and try again.',
-      );
+      failed(err.status ? err.message : 'Can’t reach the server. Check your connection and try again.');
       setGoogleBusy(false);
     }
   };

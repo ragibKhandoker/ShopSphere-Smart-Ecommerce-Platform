@@ -423,17 +423,20 @@ export const messageNotice = ({ from, text, link, toSeller }: { from: string; te
 
 // ---------- The account ----------
 
-export const welcomeNotice = ({ shopName, coupon }: { shopName: string; coupon: { code: string; percent: number } | null }): Notice => ({
+/** `shopName`: '' while the seller hasn't set the shop up. */
+export const welcomeNotice = ({ seller, shopName, coupon }: { seller: boolean; shopName: string; coupon: { code: string; percent: number } | null }): Notice => ({
   type: 'welcome',
-  title: shopName ? 'Your seller application is in' : `Welcome to ${BRAND}! 🎉`,
+  title: shopName ? 'Your seller application is in' : seller ? 'Your seller account is ready' : `Welcome to ${BRAND}! 🎉`,
   message: [
     shopName
       ? `${shopName} is waiting for approval. Complete your store profile meanwhile: you can add products once the shop is approved.`
-      : 'Welcome aboard! We’re excited to have you here. Discover amazing products, save your favourites, and enjoy a smooth shopping experience.',
+      : seller
+        ? 'Next, set up your shop: add its name and details in Shop settings. Our team reviews it, and you can add products once it is approved.'
+        : 'Welcome aboard! We’re excited to have you here. Discover amazing products, save your favourites, and enjoy a smooth shopping experience.',
     ...(coupon ? [`Your welcome coupon ${coupon.code} takes ${coupon.percent}% off your order.`] : []),
   ].join(' '),
   // A seller's tour is offered with the approval.
-  link: shopName ? '/seller' : TOUR_LINK.customer,
+  link: shopName ? '/seller' : seller ? '/seller/shop' : TOUR_LINK.customer,
 });
 
 /** When the shop is approved for the first time. */

@@ -16,7 +16,7 @@ export interface RegisterRequest {
   confirmPassword: string;
   phone?: string;
   accountType: AccountType;
-  /** Seller accounts only. */
+  /** Seller accounts only. Usually left out: the shop is set up later (PUT /seller/shop). */
   shopName?: string;
   businessType?: BusinessType;
   /** From GET /referrals/validate/:code, when a friend's link was opened. One that isn't valid is ignored. */
@@ -76,19 +76,11 @@ export interface GoogleLoginRequest {
   credential: string;
   /** As for sign-up by email. Only counts when this makes a new account. */
   referralToken?: string;
-  /** The option chosen on the form: any other kind of account is refused (WRONG_ACCOUNT_TYPE). Admins have no Google button. */
+  /**
+   * The option chosen on the form: any other kind of account is refused (WRONG_ACCOUNT_TYPE), and a new account is of
+   * this kind. Admins have no Google button.
+   */
   loginAs?: 'customer' | 'seller';
-  /** With loginAs 'seller': the shop to open when there is no account yet. Without it such a sign-in is refused (SELLER_DETAILS_REQUIRED). */
-  seller?: GoogleSellerDetails;
-}
-
-/** What Google can't tell us about a new seller. */
-export interface GoogleSellerDetails {
-  shopName: string;
-  phone: string;
-  businessType?: BusinessType;
-  /** As for sign-up by email. */
-  acceptedPolicies?: PolicyVersionRef[];
 }
 
 interface SignedIn {
