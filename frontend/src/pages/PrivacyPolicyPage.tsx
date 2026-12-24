@@ -3,11 +3,15 @@ import { Link } from 'react-router-dom';
 import { COOKIE_POLICY_PATH } from '../config/consent.ts';
 import { useConsent } from '../context/ConsentContext.tsx';
 import { store } from '../data/siteContent.js';
+import useBusinessInfo from '../hooks/useBusinessInfo.ts';
 
+// Shown at /privacy-policy until an admin publishes the full policy (docs/LEGAL_PAGES.md).
+//
 // A short, factual privacy notice: what the shop keeps and why. Cookies are explained in full on the
 // Cookie Policy page.
 export default function PrivacyPolicyPage() {
   const { openPreferences } = useConsent();
+  const { email, hotline, address } = useBusinessInfo();
 
   return (
     <article className="policy-page">
@@ -79,7 +83,7 @@ export default function PrivacyPolicyPage() {
       <section>
         <h2>Contact</h2>
         <p>
-          Email <a href={`mailto:${store.email}`}>{store.email}</a>, call {store.hotline}, or write to {store.address}.
+          Email <a href={`mailto:${email}`}>{email}</a>, call {hotline}, use the <Link to="/contact">contact form</Link>, or write to {address}.
         </p>
       </section>
     </article>

@@ -259,6 +259,23 @@ export const helpArticleSeo = (site, article) => {
   };
 };
 
+/**
+ * A published legal page.
+ * @param {SeoSite} site
+ * @param {{ title: string; path: string; description?: string; content?: string; seoTitle?: string; seoDescription?: string }} page
+ * @returns {PageSeo}
+ */
+export const legalSeo = (site, page) => ({
+  title: withSite(site, page.seoTitle || page.title),
+  description: shorten(page.seoDescription || page.description || plain(page.content), DESCRIPTION_MAX),
+  index: true,
+  path: page.path,
+  jsonLd: [breadcrumbLd(site, [{ name: page.title, path: page.path }])],
+});
+
+/** One of the standard pages that isn't published yet. @param {SeoSite} site @param {string} name @returns {PageSeo} */
+export const unpublishedSeo = (site, name) => ({ title: `${name} | ${site.name}`, index: false });
+
 // ---------- The tags ----------
 
 /**

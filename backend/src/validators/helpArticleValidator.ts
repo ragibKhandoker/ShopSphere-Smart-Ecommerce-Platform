@@ -1,27 +1,11 @@
 import type { SaveHelpArticleRequest } from '@shopsphere/shared';
 import * as z from 'zod';
 import { HELP_ARTICLE_CATEGORIES, HELP_ARTICLE_STATUSES, HELP_CONTENT_MAX, HELP_TAGS_MAX, HELP_TITLE_MAX } from '../models/HelpArticle.ts';
-import { choice, idInUrl, optionalInUrl, paging, searchText, withoutTags } from './commonValidator.ts';
+import { choice, idInUrl, optionalInUrl, paging, plainText, searchText } from './commonValidator.ts';
 
 // The Help Center (docs/AI_TOOL_BASED_ANSWERS.md). Articles are plain text: tags are taken out, line breaks kept.
 
 const CATEGORY = `category must be one of: ${HELP_ARTICLE_CATEGORIES.join(', ')}`;
-
-const plainText = (label: string, min: number, max: number) => {
-  const length = `${label} must be ${min}–${max.toLocaleString('en-US')} characters`;
-  return z
-    .string(`Write the ${label.toLowerCase()}`)
-    .overwrite((v) =>
-      withoutTags(v)
-        .replace(/\r\n?/g, '\n')
-        .replace(/[^\P{Cc}\n\t]/gu, ' ')
-        .replace(/[ \t]+\n/g, '\n')
-        .replace(/\n{3,}/g, '\n\n')
-        .trim(),
-    )
-    .min(min, length)
-    .max(max, length);
-};
 
 const slug = z
   .string('slug must be a text')

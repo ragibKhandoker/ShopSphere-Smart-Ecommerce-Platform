@@ -13,8 +13,9 @@ import {
   Store,
   UserRound,
 } from 'lucide-react';
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { Fragment, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { ApiError } from '../api/client.ts';
 import AccountTypeSwitch from '../components/auth/AccountTypeSwitch.tsx';
 import AuthLayout from '../components/auth/AuthLayout.jsx';
 import FormField from '../components/auth/FormField.jsx';
@@ -26,6 +27,7 @@ import SignupProgress from '../components/auth/SignupProgress.tsx';
 import { SignupFloatCards, SignupPerks, SignupProof } from '../components/auth/SignupShowcase.tsx';
 import WelcomeCoupon from '../components/auth/WelcomeCoupon.tsx';
 import useReferralInvitation from '../hooks/useReferralInvitation.ts';
+import useSignUpPolicies from '../hooks/useSignUpPolicies.ts';
 import useWelcomeOffer from '../hooks/useWelcomeOffer.ts';
 import Preloader, { usePreloader } from '../components/common/Preloader.tsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -112,7 +114,7 @@ const validate = (f: Form, type: AccountType) => {
   if (!f.confirm) errors.confirm = 'Please confirm your password';
   else if (f.confirm !== f.password) errors.confirm = 'Passwords don’t match';
 
-  if (!f.terms) errors.terms = 'Please accept the Terms and Privacy Policy';
+  if (!f.terms) errors.terms = 'Please read the policies and tick the box';
   return errors;
 };
 
@@ -147,6 +149,13 @@ export default function RegisterPage() {
   const [submitting, setSubmitting] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
   const busy = submitting || googleBusy;
+  const { policies, shownPolicies, reload: loadPolicies } = useSignUpPolicies(isSeller);
+  // The tick counts for the policies that were named beside it: other ones (just loaded, for sellers too, a new version)
+  // need a new tick.
+  const policyKey = policies.map((p) => `${p.slug}@${p.version}`).join(' ');
+  useEffect(() => {
+    setForm((f) => (f.terms ? { ...f, terms: false } : f));
+  }, [policyKey]);
   // Short brand preloader before the form appears; it also fetches the side photo (same size
   // AuthLayout asks for) so the card opens complete.
   const ready = usePreloader(1100, sized(IMAGES[type], 720));
@@ -189,6 +198,8 @@ export default function RegisterPage() {
         confirmPassword: form.confirm,
         accountType: type,
         ...(isSeller && { shopName, businessType: form.businessType }),
+        // Exactly the versions the ticked box linked to.
+        ...(policies.length > 0 && { acceptedPolicies: policies.map(({ slug, version }) => ({ slug, version })) }),
       });
       pendingSignup.save(verification, { name, accountType: type, ...(isSeller && { shopName }) });
       notify(`We’ve sent a 6-digit code to ${verification.email}.`, { title: 'Check your email', variant: 'info' });
@@ -197,6 +208,11 @@ export default function RegisterPage() {
       navigate('/verify-email', { state });
     } catch (err) {
       const { message, fields } = readApiError(err);
+      // A policy was published or changed since the form was opened: show it, and let them tick the box again.
+      if (err instanceof ApiError && err.code === 'POLICY_NOT_ACCEPTED') {
+        setForm((f) => ({ ...f, terms: false }));
+        loadPolicies();
+      }
       // The server calls the confirmation field confirmPassword; the form calls it confirm.
       const { confirmPassword, ...rest } = fields;
       setErrors(confirmPassword ? { ...rest, confirm: confirmPassword } : rest);
@@ -427,13 +443,15 @@ export default function RegisterPage() {
           <label className={`checkbox ${errors.terms ? 'checkbox--error' : ''}`}>
             <input type="checkbox" checked={form.terms} onChange={update('terms')} disabled={busy} />
             <span>
-              I agree to the <a href="#">Terms of Use</a>
-              {isSeller && (
-                <>
-                  , <a href="#">Seller Policy</a>
-                </>
-              )}{' '}
-              and <a href="#">Privacy Policy</a>
+              {policies.length ? 'I agree to the ' : 'I have read the '}
+              {shownPolicies.map((p, i) => (
+                <Fragment key={p.path}>
+                  {i > 0 && (i === shownPolicies.length - 1 ? ' and ' : ', ')}
+                  <Link to={p.path} target="_blank">
+                    {p.title}
+                  </Link>
+                </Fragment>
+              ))}
             </span>
           </label>
           {errors.terms && (
@@ -475,7 +493,8 @@ export default function RegisterPage() {
               </p>
             )}
             <p className="auth__google-note">
-              By continuing with Google, you agree to our <a href="#">Terms of Use</a> and <a href="#">Privacy Policy</a>.
+              {policies.length > 0 && 'New with Google? We’ll ask you to review and accept our policies once you’re signed in. '}
+              See our <Link to="/terms-and-conditions">Terms &amp; Conditions</Link> and <Link to="/privacy-policy">Privacy Policy</Link>.
             </p>
           </>
         )}

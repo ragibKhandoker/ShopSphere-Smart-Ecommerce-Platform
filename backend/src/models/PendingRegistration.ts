@@ -29,6 +29,9 @@ const pendingRegistrationSchema = new mongoose.Schema(
     seller: { type: pendingSellerSchema, default: undefined },
     // The customer whose referral link was used, once the server has checked it (services/referrals.ts).
     referredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    // The policies agreed to on the form, and when: recorded once the account exists (docs/LEGAL_PAGES.md).
+    acceptedPolicies: { type: [new mongoose.Schema({ slug: { type: String, required: true }, version: { type: Number, required: true } }, { _id: false })], default: undefined },
+    policiesAcceptedAt: { type: Date },
     // The email already has an account. Kept so the reply to the sign-up form looks exactly
     // the same either way (no way to test which emails are registered); this row can never be
     // verified, and its "code" email tells the owner to sign in instead.

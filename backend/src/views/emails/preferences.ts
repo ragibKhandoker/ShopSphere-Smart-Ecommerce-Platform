@@ -29,6 +29,8 @@ const OF_TEMPLATE: Record<EmailTemplate, NotificationPreferenceCategory | null> 
   savedLowStock: 'wishlistUpdates',
   // To somebody without an account, who has no settings.
   referralInvitation: null,
+  // The answer to something they just sent, also without an account.
+  contactReceived: null,
   // Says itself what it is about.
   notice: null,
   adminMessage: null,

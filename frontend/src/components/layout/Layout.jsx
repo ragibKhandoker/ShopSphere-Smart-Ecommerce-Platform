@@ -9,6 +9,7 @@ import InstallBanner from '../pwa/InstallBanner.tsx';
 import NetworkStatus from '../pwa/NetworkStatus.tsx';
 import RouteErrorBoundary from '../pwa/RouteErrorBoundary.tsx';
 import UpdateBanner from '../pwa/UpdateBanner.tsx';
+import PolicyUpdateNotice from '../legal/PolicyUpdateNotice.tsx';
 import { useOnboarding } from '../../context/OnboardingContext.tsx';
 import CartDrawer from './CartDrawer.jsx';
 import Footer from './Footer.jsx';
@@ -40,6 +41,11 @@ export default function Layout() {
             <NavBar menuOpen={menuOpen} onCloseMenu={() => setMenuOpen(false)} />
           </div>
         </>
+      )}
+      {!isAuthPage && (
+        <ErrorBoundary area="policy notice" fallback={null}>
+          <PolicyUpdateNotice />
+        </ErrorBoundary>
       )}
       <main>
         {/* Pages other than home are loaded on demand; keep header and footer up meanwhile. */}

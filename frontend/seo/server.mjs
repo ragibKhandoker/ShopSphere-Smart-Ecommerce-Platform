@@ -2,8 +2,8 @@
 // link, share preview and structured data already in it, and the right status; robots.txt; the sitemap. Used by the
 // Vercel Functions in api/ and by vite.config.js (dev and preview). Visitors get the same page and the app fills these in.
 import { API_PREFIX } from '../api-version.mjs';
-import { NOINDEX_PATHS, PRIVATE_PATHS, STATIC_PAGES } from './config.mjs';
-import { brandSeo, campaignSeo, categorySeo, fixedSeo, headTags, helpArticleSeo, notFoundSeo, productSeo, storeSeo } from './pages.mjs';
+import { LEGAL_PATHS, NOINDEX_PATHS, PRIVATE_PATHS, STATIC_PAGES } from './config.mjs';
+import { brandSeo, campaignSeo, categorySeo, fixedSeo, headTags, helpArticleSeo, legalSeo, notFoundSeo, productSeo, storeSeo, unpublishedSeo } from './pages.mjs';
 import { productPath } from './structured-data.mjs';
 import { absoluteUrl, cleanPath, escapeHtml, jsonForScript } from './text.mjs';
 
@@ -51,6 +51,13 @@ const listed = async (ask, path, params, limit) => {
  */
 export const pageSeo = async (site, ask, pathname, params) => {
   const path = cleanPath(pathname);
+  const legal = Object.hasOwn(LEGAL_PATHS, path) ? LEGAL_PATHS[path] : null;
+  if (legal) {
+    const found = await read(ask, `/legal-pages/${legal.slug}`);
+    if (found) return { status: 200, seo: legalSeo(site, found.page) };
+    // Two of them have something to show anyway: the fixed tags below.
+    if (!Object.hasOwn(STATIC_PAGES, path)) return { status: 404, seo: unpublishedSeo(site, legal.name) };
+  }
   const fixed = fixedSeo(site, path, params);
   if (fixed) return { status: 200, seo: fixed };
 
@@ -99,6 +106,11 @@ export const pageSeo = async (site, ask, pathname, params) => {
     case 'help': {
       const found = await read(ask, `/help/articles/${ref}`);
       return found ? { status: 200, seo: helpArticleSeo(site, found.article) } : missing('Article');
+    }
+    case 'legal': {
+      const found = await read(ask, `/legal-pages/${encodeURIComponent(name.toLowerCase())}`);
+      if (!found) return missing('Page');
+      return moved(found.page.path) ?? { status: 200, seo: legalSeo(site, found.page) };
     }
     default:
       return missing('Page');

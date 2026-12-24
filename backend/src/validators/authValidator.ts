@@ -2,6 +2,7 @@ import type { AccountType, BusinessType, GoogleLoginRequest, LoginRequest } from
 import * as z from 'zod';
 import { referralToken } from './referralValidator.ts';
 import { ALWAYS, email, newPassword, oneLine, optionalPhone, personName, refuseWith, samePassword } from './commonValidator.ts';
+import { policyVersionRef } from './legalPageValidator.ts';
 
 // What the sign-up and sign-in endpoints (/api/v1/auth) accept.
 
@@ -48,6 +49,8 @@ export const registerRequest = {
       shopName: shopName.optional(),
       businessType: businessType.default('individual'),
       referralToken,
+      // What the ticked box stood for (docs/LEGAL_PAGES.md). The controller compares it with what is published.
+      acceptedPolicies: z.array(policyVersionRef, 'acceptedPolicies must be a list').max(10, 'acceptedPolicies has too many entries').optional(),
     })
     .refine(...samePassword('password', 'Passwords don’t match'))
     .refine((form) => form.accountType !== 'seller' || form.phone !== '', {
@@ -61,13 +64,14 @@ export const registerRequest = {
       ...ALWAYS,
     })
     // confirmPassword was only needed for the check above, so it isn't passed on.
-    .transform(({ name, email, password, accountType, phone, shopName = '', businessType, referralToken }) => ({
+    .transform(({ name, email, password, accountType, phone, shopName = '', businessType, referralToken, acceptedPolicies }) => ({
       name,
       email,
       password,
       accountType,
       phone,
       referralToken,
+      acceptedPolicies,
       seller: accountType === 'seller' ? { shopName, slug: shopSlug(shopName), businessType } : undefined,
     })),
 };

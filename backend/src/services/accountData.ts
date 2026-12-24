@@ -2,12 +2,14 @@ import mongoose from 'mongoose';
 import type { DataExportFormat, NotificationPreferences, UserRole } from '@shopsphere/shared';
 import AccountDeletion from '../models/AccountDeletion.ts';
 import Cart from '../models/Cart.ts';
+import ContactInquiry from '../models/ContactInquiry.ts';
 import Conversation from '../models/Conversation.ts';
 import Coupon from '../models/Coupon.ts';
 import CouponUsage from '../models/CouponUsage.ts';
 import Message from '../models/Message.ts';
 import Notification from '../models/Notification.ts';
 import Order from '../models/Order.ts';
+import PolicyAcceptance from '../models/PolicyAcceptance.ts';
 import Product from '../models/Product.js';
 import ProductInteraction from '../models/ProductInteraction.ts';
 import RecentSearch from '../models/RecentSearch.ts';
@@ -88,11 +90,13 @@ export interface AccountData {
   productQuestions: Record<string, unknown>[];
   notifications: Record<string, unknown>[];
   messages: Record<string, unknown>[];
+  /** Sent through the contact form while signed in. */
+  contactInquiries: Record<string, unknown>[];
   coupons: Record<string, unknown>[];
   /** Friends they invited, and how it went. */
   referrals: Record<string, unknown>[];
   security: { twoFactorEnabled: boolean; signInMethods: string[]; devices: Record<string, unknown>[] };
-  privacy: { notificationPreferences: NotificationPreferences; newsletter: { subscribed: boolean; since: string | null }; closureRequests: Record<string, unknown>[]; guides: Record<string, unknown>[]; siteTour: Record<string, unknown>[]; pushDevices: Record<string, unknown>[] };
+  privacy: { notificationPreferences: NotificationPreferences; newsletter: { subscribed: boolean; since: string | null }; closureRequests: Record<string, unknown>[]; guides: Record<string, unknown>[]; siteTour: Record<string, unknown>[]; pushDevices: Record<string, unknown>[]; acceptedPolicies: Record<string, unknown>[] };
   shop?: { profile: Record<string, unknown>; products: Record<string, unknown>[] };
 }
 
@@ -110,7 +114,7 @@ export const collectAccountData = async (userId: string | Id, format: DataExport
     return rows;
   };
 
-  const [orders, wishlist, searches, follows, reviews, notifications, coupons, usages, devices, subscriber, closures, interactions, questions, stockRequests, cart, referrals, guides, onboarding, pushDevices] = await Promise.all([
+  const [orders, wishlist, searches, follows, reviews, notifications, coupons, usages, devices, subscriber, closures, interactions, questions, stockRequests, cart, referrals, guides, onboarding, pushDevices, inquiries, acceptances] = await Promise.all([
     Order.find({ user: id }).sort({ createdAt: -1 }).limit(MAX_ROWS + 1).lean() as unknown as Promise<Doc[]>,
     Wishlist.findOne({ userId: id }).lean() as unknown as Promise<{ items: { productId: Id; addedAt: Date }[] } | null>,
     RecentSearch.find({ userId: id }).sort({ searchedAt: -1 }).lean() as unknown as Promise<Doc[]>,
@@ -130,6 +134,9 @@ export const collectAccountData = async (userId: string | Id, format: DataExport
     UserGuideProgress.find({ userId: id }).lean() as unknown as Promise<Doc[]>,
     UserOnboarding.find({ userId: id }).lean() as unknown as Promise<Doc[]>,
     PushDevice.find({ userId: id }).sort({ lastUsedAt: -1 }).lean() as unknown as Promise<Doc[]>,
+    // Without the admins' notes: only what the person wrote.
+    ContactInquiry.find({ user: id }).sort({ createdAt: -1 }).limit(MAX_ROWS + 1).select('-notes -history').lean() as unknown as Promise<Doc[]>,
+    PolicyAcceptance.find({ userId: id }).sort({ acceptedAt: -1 }).lean() as unknown as Promise<Doc[]>,
   ]);
 
   // Names of the products and shops mentioned, read once.
@@ -243,6 +250,7 @@ export const collectAccountData = async (userId: string | Id, format: DataExport
       readAt: iso(n.readAt),
     })),
     messages: await messagesOf(id, role, truncated),
+    contactInquiries: capped('contactInquiries', inquiries).map((i) => ({ reference: str(i.reference), name: str(i.name), email: str(i.email), category: str(i.category), subject: str(i.subject), message: str(i.message), status: str(i.status), sentAt: iso(i.createdAt) })),
     coupons: [
       ...coupons.map((c) => ({
         code: str(c.code),
@@ -285,6 +293,7 @@ export const collectAccountData = async (userId: string | Id, format: DataExport
       siteTour: onboarding.map((o) => ({ for: str(o.role), step: o.currentTourStep, started: o.tourStarted, completed: o.tourCompleted, skipped: o.skippedTour, since: iso(o.createdAt) })),
       // Where push notifications go. Not the token itself: it is only an address for Firebase.
       pushDevices: pushDevices.map((d) => ({ device: str(d.deviceName), platform: str(d.platform), active: d.isActive === true, since: iso(d.createdAt), lastUsedAt: iso(d.lastUsedAt) })),
+      acceptedPolicies: acceptances.map((a) => ({ policy: str(a.policySlug), version: a.policyVersion as number, acceptedAt: iso(a.acceptedAt), context: str(a.acceptanceContext) })),
       closureRequests: closures.map((c) => ({
         status: str(c.status),
         requestedAt: iso(c.requestedAt),
@@ -493,6 +502,8 @@ export const csvFiles = (data: AccountData): ZipEntry[] => {
     { name: 'product_questions.csv', data: csvOf(data.productQuestions, ['productId', 'product', 'question', 'askedAt', 'status', 'answer', 'answeredAt', 'hiddenByModerator']) },
     { name: 'notifications.csv', data: csvOf(data.notifications, ['type', 'category', 'title', 'message', 'orderNumber', 'receivedAt', 'readAt']) },
     { name: 'messages.csv', data: csvOf(data.messages, ['conversationWith', 'from', 'message', 'type', 'attachments', 'sentAt', 'readAt']) },
+    { name: 'contact_inquiries.csv', data: csvOf(data.contactInquiries, ['reference', 'name', 'email', 'category', 'subject', 'message', 'status', 'sentAt']) },
+    { name: 'accepted_policies.csv', data: csvOf(data.privacy.acceptedPolicies, ['policy', 'version', 'acceptedAt', 'context']) },
     { name: 'coupons.csv', data: csvOf(data.coupons, ['code', 'kind', 'discount', 'expiresAt', 'usedAt']) },
     { name: 'referrals.csv', data: csvOf(data.referrals, ['invitedEmail', 'status', 'invitedAt', 'friendJoinedAt', 'completedAt']) },
     { name: 'devices.csv', data: csvOf(data.security.devices, ['browser', 'operatingSystem', 'deviceType', 'ipAddress', 'approximateLocation', 'firstSeenAt', 'lastSeenAt', 'status']) },

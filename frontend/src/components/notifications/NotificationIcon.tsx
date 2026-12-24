@@ -69,6 +69,7 @@ const LOOKS: Record<NotificationType, [LucideIcon, Tone]> = {
   payment_refunded: [Undo2, 'success'],
   shop_approved: [Store, 'success'],
   seller_applied: [Store, 'primary'],
+  contact_inquiry: [HelpCircle, 'info'],
   shop_rejected: [Store, 'danger'],
   product_updated: [PencilLine, 'info'],
   product_on_sale: [BadgeCheck, 'success'],

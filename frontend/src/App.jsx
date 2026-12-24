@@ -108,6 +108,12 @@ const CampaignsPage = lazy(() => import('./pages/CampaignsPage.tsx'));
 const CampaignPage = lazy(() => import('./pages/CampaignPage.tsx'));
 const AdminSecurityHeadersPage = lazy(() => import('./pages/admin/AdminSecurityHeadersPage.tsx'));
 const AdminDatabaseMaintenancePage = lazy(() => import('./pages/admin/AdminDatabaseMaintenancePage.tsx'));
+const LegalDocumentPage = lazy(() => import('./pages/LegalDocumentPage.tsx'));
+const AboutPage = lazy(() => import('./pages/AboutPage.tsx'));
+const ContactPage = lazy(() => import('./pages/ContactPage.tsx'));
+const AdminLegalPagesPage = lazy(() => import('./pages/admin/AdminLegalPagesPage.tsx'));
+const AdminLegalPageEditorPage = lazy(() => import('./pages/admin/AdminLegalPageEditorPage.tsx'));
+const AdminContactInquiriesPage = lazy(() => import('./pages/admin/AdminContactInquiriesPage.tsx'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'));
 
 function ScrollToTop() {
@@ -147,7 +153,14 @@ export default function App() {
           <Route path="help" element={<HelpCenterPage />} />
           <Route path="help/:slug" element={<HelpArticlePage />} />
           <Route path="cookie-policy" element={<CookiePolicyPage />} />
-          <Route path="privacy-policy" element={<PrivacyPolicyPage />} />
+          {/* Written and published by admins (docs/LEGAL_PAGES.md). The built-in privacy notice shows until theirs is. */}
+          <Route path="about" element={<AboutPage />} />
+          <Route path="contact" element={<ContactPage />} />
+          <Route path="privacy-policy" element={<LegalDocumentPage key="privacy" slug="privacy-policy" fallback={<PrivacyPolicyPage />} />} />
+          <Route path="return-refund-policy" element={<LegalDocumentPage key="returns" slug="return-refund-policy" />} />
+          <Route path="terms-and-conditions" element={<LegalDocumentPage key="terms" slug="terms-and-conditions" />} />
+          <Route path="seller-policy" element={<LegalDocumentPage key="seller" slug="seller-policy" />} />
+          <Route path="legal/:slug" element={<LegalDocumentPage key="other" />} />
           <Route path="account-closed" element={<AccountClosedPage />} />
           <Route element={<GuestRoute />}>
             <Route path="login" element={<LoginPage />} />
@@ -206,6 +219,10 @@ export default function App() {
                 <Route path="admin/help-articles" element={<AdminHelpArticlesPage />} />
                 <Route path="admin/help-articles/new" element={<AdminHelpArticleFormPage />} />
                 <Route path="admin/help-articles/:id/edit" element={<AdminHelpArticleFormPage />} />
+                <Route path="admin/legal-pages" element={<AdminLegalPagesPage />} />
+                <Route path="admin/legal-pages/new" element={<AdminLegalPageEditorPage />} />
+                <Route path="admin/legal-pages/:id" element={<AdminLegalPageEditorPage />} />
+                <Route path="admin/contact-inquiries" element={<AdminContactInquiriesPage />} />
                 <Route path="admin/assistant" element={<AdminAssistantAnalyticsPage />} />
                 <Route path="admin/search-analytics" element={<AdminSearchAnalyticsPage />} />
                 <Route path="admin/assistant-evaluation" element={<AdminAssistantEvaluationPage />} />

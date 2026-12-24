@@ -1,3 +1,5 @@
+import useBusinessInfo from '../../hooks/useBusinessInfo.ts';
+
 // Simple brand glyphs (lucide-react no longer ships brand icons).
 const ICONS = {
   Facebook: (
@@ -19,11 +21,16 @@ const ICONS = {
   X: <path d="M4 4h4.5l4 5.6L17 4h3l-6.1 7.3L20.5 20H16l-4.3-6-5 6H4l6.4-7.7L4 4Z" fill="currentColor" />,
 };
 
+/** The profiles an admin filled in (docs/LEGAL_PAGES.md). None: nothing is shown. */
 export default function SocialIcons() {
+  const { confirmed } = useBusinessInfo();
+  const links = { Facebook: confirmed.facebookUrl, Instagram: confirmed.instagramUrl, YouTube: confirmed.youtubeUrl, X: confirmed.xUrl };
+  const shown = Object.entries(ICONS).filter(([name]) => links[name]);
+  if (!shown.length) return null;
   return (
     <div className="social">
-      {Object.entries(ICONS).map(([name, glyph]) => (
-        <a key={name} href="#" className="social__link" aria-label={name}>
+      {shown.map(([name, glyph]) => (
+        <a key={name} href={links[name]} target="_blank" rel="noopener noreferrer" className="social__link" aria-label={name}>
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
             {glyph}
           </svg>

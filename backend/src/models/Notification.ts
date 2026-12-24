@@ -57,6 +57,7 @@ export const NOTIFICATION_TYPES: Record<NotificationType, NotificationCategory> 
   data_export: 'account',
   welcome: 'marketplace',
   seller_applied: 'marketplace',
+  contact_inquiry: 'marketplace',
   new_review: 'marketplace',
   new_follower: 'marketplace',
   new_question: 'marketplace',

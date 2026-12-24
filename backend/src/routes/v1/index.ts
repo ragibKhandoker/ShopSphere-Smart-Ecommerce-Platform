@@ -52,6 +52,9 @@ import stockNotificationRoutes from '../stockNotificationRoutes.ts';
 import storeRoutes from '../storeRoutes.ts';
 import testimonialRoutes from '../testimonialRoutes.js';
 import userRoutes from '../userRoutes.ts';
+import { adminBusinessInfoRoutes, businessInfoRoutes } from '../businessInfoRoutes.ts';
+import { adminContactRoutes, contactRoutes } from '../contactRoutes.ts';
+import { adminLegalPageRoutes, legalPageRoutes } from '../legalPageRoutes.ts';
 import wishlistRoutes from '../wishlistRoutes.ts';
 
 // API version 1 (docs/API_VERSIONING.md): every module of the API, by its path under /api/v1. The routers,
@@ -105,6 +108,13 @@ export const V1_MOUNTS: [string, Router][] = [
   // The website's sitemap (docs/SEO.md).
   ['/seo', seoRoutes],
   ['/help', helpRoutes],
+  // Legal pages, business details and the contact form (docs/LEGAL_PAGES.md), before /admin.
+  ['/legal-pages', legalPageRoutes],
+  ['/business-info', businessInfoRoutes],
+  ['/contact', contactRoutes],
+  ['/admin/legal-pages', adminLegalPageRoutes],
+  ['/admin/business-info', adminBusinessInfoRoutes],
+  ['/admin/contact-inquiries', adminContactRoutes],
   ['/campaigns', campaignRoutes],
   ['/cart', cartRoutes],
   ['/admin', adminRoutes],

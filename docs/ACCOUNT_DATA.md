@@ -119,7 +119,7 @@ The deletion runs these steps in order. Each step is recorded on the request and
 | `security` | two-step codes, password resets, email verifications, unfinished sign-ups deleted |
 | `shopping` | wishlist, recent searches, followed shops, back-in-stock requests, progress in the guides and the site tour, unused personal coupons, newsletter subscription deleted; open [referrals](REFERRALS.md) ended and the addresses removed from all of them |
 | `reviews` | the user's reviews deleted one by one, so product ratings are recalculated |
-| `messages` | open conversations closed; the shop keeps its messages, shown from "Deleted user" |
+| `messages` | open conversations closed; the shop keeps its messages, shown from "Deleted user"; [contact form](LEGAL_PAGES.md) messages deleted |
 | `notifications` | deleted |
 | `exports` | download history and files deleted |
 | `store` | sellers: products archived (orders show them), logo and banner files deleted, followers and visit counts deleted |

@@ -10,6 +10,7 @@ import {
   dataExportReadyEmail,
   dataExportRequestedEmail,
 } from './privacyEmails.ts';
+import { contactReceivedEmail } from './contactEmails.ts';
 import { noticeEmail } from './noticeEmails.ts';
 import { adminMessageEmail, isPromotional } from './adminMessageEmails.ts';
 import { priceDropEmail, savedLowStockEmail } from './savedProductEmails.ts';
@@ -43,6 +44,7 @@ export const EMAIL_TEMPLATES = {
   priceDrop: priceDropEmail,
   savedLowStock: savedLowStockEmail,
   referralInvitation: referralInvitationEmail,
+  contactReceived: contactReceivedEmail,
   notice: noticeEmail,
   adminMessage: adminMessageEmail,
 };
@@ -83,6 +85,7 @@ const TEMPLATE_TYPES: Record<EmailTemplate, EmailType> = {
   priceDrop: 'price_drop',
   savedLowStock: 'saved_low_stock',
   referralInvitation: 'referral',
+  contactReceived: 'contact',
   notice: 'activity',
   adminMessage: 'announcement',
 };

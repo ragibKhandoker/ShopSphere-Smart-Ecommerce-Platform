@@ -1,12 +1,14 @@
 import { Link } from 'react-router-dom';
 import { useConsent } from '../../context/ConsentContext.tsx';
 import { footerColumns, paymentMethods, store } from '../../data/siteContent.js';
+import useBusinessInfo, { telOf } from '../../hooks/useBusinessInfo.ts';
 import Logo from '../common/Logo.jsx';
 import SocialIcons from '../common/SocialIcons.jsx';
 import InstallAppButton from '../pwa/InstallAppButton.tsx';
 
 export default function Footer() {
   const { openPreferences } = useConsent();
+  const { hotline, email, address } = useBusinessInfo();
   return (
     <footer className="footer">
       <div className="container footer__grid">
@@ -17,12 +19,12 @@ export default function Footer() {
             Shopping online since 2021.
           </p>
           <ul className="footer__contact">
-            <li>{store.address}</li>
+            <li>{address}</li>
             <li>
-              <a href={`tel:${store.hotline.replace(/[^+\d]/g, '')}`}>{store.hotline}</a>
+              <a href={telOf(hotline)}>{hotline}</a>
             </li>
             <li>
-              <a href={`mailto:${store.email}`}>{store.email}</a>
+              <a href={`mailto:${email}`}>{email}</a>
             </li>
           </ul>
           <SocialIcons />

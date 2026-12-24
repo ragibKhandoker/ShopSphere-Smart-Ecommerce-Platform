@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import GuideScene from '../components/guide/GuideScene.tsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { GUIDES } from '../data/guides.ts';
-import { store } from '../data/siteContent.js';
+import useBusinessInfo, { telOf } from '../hooks/useBusinessInfo.ts';
 import useGuideProgress from '../hooks/useGuideProgress.ts';
 import type { GuideType } from '../types/guide.ts';
 
@@ -24,6 +24,7 @@ const CARDS: Record<GuideType, { title: string; text: string; cta: string; scene
 
 // /how-it-works (docs/HOW_IT_WORKS.md): the way to the two guides.
 export default function HowItWorksPage() {
+  const { email, hotline } = useBusinessInfo();
   const { user } = useAuth();
 
   return (
@@ -43,7 +44,7 @@ export default function HowItWorksPage() {
         <div>
           <h2>Prefer to ask someone?</h2>
           <p>
-            Call <a href={`tel:${store.hotline.replace(/[^+\d]/g, '')}`}>{store.hotline}</a> or write to <a href={`mailto:${store.email}`}>{store.email}</a>.
+            Call <a href={telOf(hotline)}>{hotline}</a>, write to <a href={`mailto:${email}`}>{email}</a>, or use the <Link to="/contact">contact form</Link>.
           </p>
         </div>
       </section>

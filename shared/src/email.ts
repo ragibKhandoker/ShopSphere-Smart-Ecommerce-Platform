@@ -25,6 +25,7 @@ export type EmailType =
   | 'price_drop'
   | 'saved_low_stock'
   | 'referral'
+  | 'contact'
   // a notification that was also wanted by email: a review, a message, a product change…
   | 'activity'
   | 'promotion'

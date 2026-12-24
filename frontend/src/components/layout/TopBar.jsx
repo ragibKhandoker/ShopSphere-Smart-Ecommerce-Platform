@@ -1,13 +1,15 @@
 import { ChevronDown } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { announcements, store } from '../../data/siteContent.js';
+import { announcements } from '../../data/siteContent.js';
+import useBusinessInfo, { telOf } from '../../hooks/useBusinessInfo.ts';
 import useWelcomeOffer from '../../hooks/useWelcomeOffer.ts';
 import { formatPrice } from '../../utils/format.js';
 
 export default function TopBar() {
   const [i, setI] = useState(0);
   const offer = useWelcomeOffer();
+  const { hotline } = useBusinessInfo();
   const messages = offer
     ? [...announcements, `New here? Sign up for ${offer.discountPercent}% off, up to ${formatPrice(offer.maxDiscount)}`]
     : announcements;
@@ -25,8 +27,8 @@ export default function TopBar() {
         </p>
 
         <nav className="topbar__links" aria-label="Customer help">
-          <a href={`tel:${store.hotline.replace(/[^+\d]/g, '')}`} className="topbar__hotline">
-            Call {store.hotline}
+          <a href={telOf(hotline)} className="topbar__hotline">
+            Call {hotline}
           </a>
           <a href="#">
             Track Order

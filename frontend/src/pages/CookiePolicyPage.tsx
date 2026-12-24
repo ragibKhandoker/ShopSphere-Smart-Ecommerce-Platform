@@ -3,13 +3,14 @@ import { Link } from 'react-router-dom';
 import { CONSENT_MAX_AGE_DAYS, CONSENT_VERSION, PRIVACY_POLICY_PATH } from '../config/consent.ts';
 import { useConsent } from '../context/ConsentContext.tsx';
 import { COOKIE_CATEGORIES } from '../data/cookieCatalog.ts';
-import { store } from '../data/siteContent.js';
+import useBusinessInfo from '../hooks/useBusinessInfo.ts';
 import { formatDateTime } from '../utils/orderStatus.ts';
 
 // The Cookie Policy: every cookie and storage key the shop really uses (data/cookieCatalog.ts), the visitor's
 // current choice, and how to change or withdraw it (docs/COOKIE_CONSENT.md).
 export default function CookiePolicyPage() {
   const { consent, choices, openPreferences } = useConsent();
+  const { email, hotline } = useBusinessInfo();
 
   return (
     <article className="policy-page">
@@ -146,8 +147,8 @@ export default function CookiePolicyPage() {
       <section>
         <h2>Contact</h2>
         <p>
-          Questions about cookies or your data? Email <a href={`mailto:${store.email}`}>{store.email}</a> or call{' '}
-          {store.hotline}. See also our <Link to={PRIVACY_POLICY_PATH}>Privacy Policy</Link>.
+          Questions about cookies or your data? Email <a href={`mailto:${email}`}>{email}</a>, call{' '}
+          {hotline}, or use the <Link to="/contact">contact form</Link>. See also our <Link to={PRIVACY_POLICY_PATH}>Privacy Policy</Link>.
         </p>
       </section>
     </article>

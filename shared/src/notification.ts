@@ -64,6 +64,7 @@ export type NotificationType =
   | 'welcome'
   // admins: somebody applied to sell
   | 'seller_applied'
+  | 'contact_inquiry'
   | 'new_review'
   | 'new_follower'
   // product Q&A: a question for the seller (or ShopSphere), an answer for the customer

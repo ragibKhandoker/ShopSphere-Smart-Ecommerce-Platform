@@ -54,3 +54,5 @@ export type * from './moderationJobs.ts';
 export type * from './copiedPhoto.ts';
 export type * from './priceAnomaly.ts';
 export type * from './codRisk.ts';
+export type * from './legal.ts';
+export type * from './contact.ts';

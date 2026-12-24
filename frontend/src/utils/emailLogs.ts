@@ -17,6 +17,7 @@ export const EMAIL_TYPE_LABELS: Record<EmailType, string> = {
   security: 'Security alert',
   account_data: 'Account data',
   account_closure: 'Account closure',
+  contact: 'Contact form',
   back_in_stock: 'Back in stock',
   low_stock_alert: 'Low stock (seller)',
   sold_out_alert: 'Sold out (seller)',

@@ -90,6 +90,7 @@ export const actionLabel = ({ type, category, link, details }: Notification): st
   if (link.includes('tour=start')) return 'Start the tour';
   if (link.startsWith('/admin/orders')) return 'Manage order';
   if (link.startsWith('/admin/cancellations')) return 'Review request';
+  if (type === 'contact_inquiry') return 'Open the inquiry';
   if (type === 'order_shipped' && details?.trackingNumber) return 'Track order';
   if (category === 'orders' || category === 'payments') return 'View order';
   if (type === 'security_alert') return 'Review security';

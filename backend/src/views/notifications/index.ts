@@ -301,6 +301,15 @@ export const sellerAppliedNotice = (shopName: string): Notice => ({
   link: '/admin/sellers',
 });
 
+/** Somebody wrote through the contact form. Their message stays in the admin area. */
+export const contactInquiryNotice = (p: { id: string; reference: string; category: string; subject: string }): Notice => ({
+  type: 'contact_inquiry',
+  preference: null,
+  title: `New inquiry: ${p.category}`,
+  message: `${p.reference}: “${short(p.subject, 80)}”`,
+  link: `/admin/contact-inquiries?inquiry=${p.id}`,
+});
+
 export const adminPaidNotice = (d: AboutOrder & { total: number }): Notice => ({
   type: 'payment_received',
   preference: null,

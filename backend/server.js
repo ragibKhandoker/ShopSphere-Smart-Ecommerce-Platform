@@ -30,6 +30,8 @@ import { maintenanceConfig } from './src/config/databaseMaintenance.ts';
 import { assertDataEncryptionReady } from './src/services/dataEncryption.ts';
 import { checkStoredEncryption } from './src/services/dataEncryptionStatus.ts';
 import { addStarterHelpArticles } from './src/services/help/starterArticles.ts';
+import { addStarterLegalPages } from './src/services/legal/starterPages.ts';
+import { loadBusinessInfo } from './src/services/legal/businessInfo.ts';
 import { assistantConfig } from './src/config/assistant.ts';
 import { semanticSearchConfig } from './src/config/semanticSearch.ts';
 import { searchAnalyticsConfig } from './src/config/searchAnalytics.ts';
@@ -91,6 +93,11 @@ const start = async () => {
       const articles = await addStarterHelpArticles();
       if (articles) console.log(`📚 Added ${articles} starter Help Center articles`);
     }
+
+    // The six legal pages, each added once as a draft for the owner to review (docs/LEGAL_PAGES.md).
+    const legalPages = await addStarterLegalPages();
+    if (legalPages) console.log(`📄 Added ${legalPages} legal page drafts: review and publish them under Admin > Legal pages`);
+    await loadBusinessInfo();
 
     // Products from before categories had ids: link them to their category (by its slug).
     const linked = await linkProductsToCategories();

@@ -1,6 +1,7 @@
 import type { SitemapEntry, SitemapSection } from '@shopsphere/shared';
 import Brand from '../../models/Brand.ts';
 import HelpArticle from '../../models/HelpArticle.ts';
+import LegalPage, { ALWAYS_OPEN_LEGAL_SLUGS, legalPath } from '../../models/LegalPage.ts';
 import Product, { LISTED } from '../../models/Product.js';
 import User from '../../models/User.js';
 import type { BeforeJson } from '../../utils/apiResponse.ts';
@@ -58,6 +59,13 @@ export const SITEMAP_SECTIONS: Record<SitemapSection, Section> = {
   },
   help: whole(async () =>
     (await HelpArticle.find({ status: 'published' }).sort({ _id: 1 }).select('slug updatedAt').lean()).map((a) => ({ path: `/help/${a.slug}`, lastmod: at(a.updatedAt) })),
+  ),
+  // The privacy notice, the contact page and the cookie policy are always open: seo/config.mjs lists them already.
+  legal: whole(async () =>
+    (await LegalPage.find({ status: 'published', slug: { $nin: ALWAYS_OPEN_LEGAL_SLUGS } }).sort({ _id: 1 }).select('slug published.publishedAt').lean()).map((p) => ({
+      path: legalPath(p.slug),
+      lastmod: at(p.published?.publishedAt),
+    })),
   ),
 };
 

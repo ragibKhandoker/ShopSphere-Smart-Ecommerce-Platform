@@ -9,6 +9,7 @@ import {
   SHIPPING_FEE,
   returnWindowDays,
 } from '../../models/Order.ts';
+import { currentBusinessInfo } from '../legal/businessInfo.ts';
 
 // The shop's policies as the code applies them (docs/AI_TOOL_BASED_ANSWERS.md). The shopping assistant's
 // get_policy_information tool and the starter Help Center articles both read them from here, so an answer about
@@ -29,8 +30,14 @@ const taka = (n: number) => `৳${n.toLocaleString('en-US')}`;
 const words = (statuses: readonly string[]) => statuses.map((s) => s.replaceAll('_', ' ')).join(', ');
 const PAYMENT_LABELS: Record<string, string> = { cod: 'Cash on Delivery' };
 
-/** Contact details shown on the site (frontend/src/data/siteContent.js). */
-export const SUPPORT_CONTACT = { hotline: '+880 1700-000000', email: 'support@shopsphere.com.bd', hours: '9 am to 11 pm' };
+/** The site's own contact details (frontend/src/data/siteContent.js), until an admin fills in the business details. */
+const SITE_CONTACT = { hotline: '+880 1700-000000', email: 'support@shopsphere.com.bd', hours: '9 am to 11 pm' };
+
+/** What the site shows: the admins' business details first (docs/LEGAL_PAGES.md). */
+export const supportContact = () => {
+  const info = currentBusinessInfo();
+  return { hotline: info.contactPhone || SITE_CONTACT.hotline, email: info.contactEmail || SITE_CONTACT.email, hours: info.supportHours || SITE_CONTACT.hours };
+};
 
 export const policyFacts = (topic: PolicyTopic): PolicyFacts => {
   switch (topic) {
@@ -99,9 +106,9 @@ export const policyFacts = (topic: PolicyTopic): PolicyFacts => {
         title: 'Contact support',
         article: 'contact-support',
         facts: [
-          { label: 'Hotline', value: SUPPORT_CONTACT.hotline },
-          { label: 'Email', value: SUPPORT_CONTACT.email },
-          { label: 'Hours', value: SUPPORT_CONTACT.hours },
+          { label: 'Hotline', value: supportContact().hotline },
+          { label: 'Email', value: supportContact().email },
+          { label: 'Hours', value: supportContact().hours },
           { label: 'Product questions', value: 'Ask on the product page, or use Chat with seller' },
         ],
       };

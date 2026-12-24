@@ -95,6 +95,14 @@ export type AuditAction =
   | 'help_article.created'
   | 'help_article.updated'
   | 'help_article.deleted'
+  // Legal pages, business details and contact inquiries (docs/LEGAL_PAGES.md)
+  | 'legal_page.created'
+  | 'legal_page.updated'
+  | 'legal_page.published'
+  | 'legal_page.archived'
+  | 'legal_page.deleted'
+  | 'business_info.updated'
+  | 'contact_inquiry.updated'
   // Database maintenance (docs/DATABASE_MAINTENANCE.md)
   | 'database.backup_created'
   | 'database.backup_verified'

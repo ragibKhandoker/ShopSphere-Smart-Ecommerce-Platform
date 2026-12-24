@@ -170,6 +170,12 @@ type AssistantCode =
   | 'CONVERSATION_NOT_FOUND' // 404: also someone else's conversation
   | 'HELP_ARTICLE_NOT_FOUND' // 404: also a draft, for everyone but admins
   | 'HELP_SLUG_TAKEN' // 409: another article has this slug
+  // Legal pages and contact inquiries (docs/LEGAL_PAGES.md)
+  | 'LEGAL_PAGE_NOT_FOUND' // 404: also a draft or archived page, for everyone but admins
+  | 'LEGAL_PAGE_CONFLICT' // 409: changed by someone else meanwhile, a slug in use, or nothing to publish
+  | 'POLICY_NOT_ACCEPTED' // 400: the sign-up lacks the current version of a policy
+  | 'POLICY_VERSION_OUTDATED' // 409: a newer version was published
+  | 'INQUIRY_NOT_FOUND' // 404
   | 'SEARCH_NOT_FOUND' // 404: feedback for a search that doesn't exist, is too old, or isn't the signed-in user's (docs/SEARCH_ANALYTICS.md)
   // Search evaluation suite (docs/ASSISTANT_EVALUATION.md)
   | 'EVALUATION_DISABLED' // 503: ASSISTANT_EVALUATION_ENABLED=false

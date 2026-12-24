@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { helpApi } from '../api/helpApi.ts';
 import Pagination from '../components/common/Pagination.tsx';
-import { store } from '../data/siteContent.js';
+import useBusinessInfo, { telOf } from '../hooks/useBusinessInfo.ts';
 import { readApiError } from '../utils/accountValidation.ts';
 import { HELP_CATEGORIES, HELP_CATEGORY_LABELS, openAssistant } from '../utils/help.ts';
 import { formatDate } from '../utils/orderStatus.ts';
@@ -12,6 +12,7 @@ import { formatDate } from '../utils/orderStatus.ts';
 // /help: the Help Center (docs/AI_TOOL_BASED_ANSWERS.md). Search and browse published articles by category; the
 // shopping assistant answers from the same articles, and from the shop's live rules.
 export default function HelpCenterPage() {
+  const { email, hotline, hours } = useBusinessInfo();
   const [params, setParams] = useSearchParams();
   const search = params.get('search') ?? '';
   const rawCategory = params.get('category') as HelpArticleCategory | null;
@@ -164,14 +165,17 @@ export default function HelpCenterPage() {
           <BookOpen size={22} aria-hidden="true" />
           <div>
             <strong>Still need help?</strong>
-            <p>Our team answers every day, 9 am to 11 pm.</p>
+            <p>{hours ? `Our team answers ${hours}.` : 'Write to our team, and we’ll get back to you.'}</p>
           </div>
         </div>
-        <a href={`tel:${store.hotline.replace(/[^+\d]/g, '')}`} className="btn btn--ghost">
-          <Phone size={16} aria-hidden="true" /> {store.hotline}
+        <Link to="/contact" className="btn btn--primary">
+          Contact us
+        </Link>
+        <a href={telOf(hotline)} className="btn btn--ghost">
+          <Phone size={16} aria-hidden="true" /> {hotline}
         </a>
-        <a href={`mailto:${store.email}`} className="btn btn--ghost">
-          <Mail size={16} aria-hidden="true" /> {store.email}
+        <a href={`mailto:${email}`} className="btn btn--ghost">
+          <Mail size={16} aria-hidden="true" /> {email}
         </a>
       </section>
     </div>

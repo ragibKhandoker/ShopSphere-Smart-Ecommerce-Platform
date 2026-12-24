@@ -17,7 +17,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { CustomerGuideStep, CustomerGuideTask, GuideStep, GuideTask, GuideType, SellerGuideStep, SellerGuideTask } from '../types/guide.ts';
-import { store } from './siteContent.js';
 
 /**
  * Where the button of a step leads.
@@ -59,7 +58,7 @@ export interface GuideContent<Step extends GuideStep = GuideStep, Task extends G
   done: { title: string; text: string };
 }
 
-const SUPPORT = `call ${store.hotline} or write to ${store.email}`;
+const SUPPORT = 'write to us through the Contact us page';
 
 const customer: GuideContent<CustomerGuideStep, CustomerGuideTask> = {
   type: 'customer',

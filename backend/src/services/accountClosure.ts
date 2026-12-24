@@ -33,6 +33,7 @@ import Review from '../models/Review.ts';
 import StoreFollow from '../models/StoreFollow.ts';
 import { StoreDailyViews, StoreVisit } from '../models/StoreVisit.ts';
 import Cart from '../models/Cart.ts';
+import ContactInquiry from '../models/ContactInquiry.ts';
 import StockNotification from '../models/StockNotification.ts';
 import Subscriber from '../models/Subscriber.js';
 import TwoFactorChallenge from '../models/TwoFactorChallenge.ts';
@@ -179,6 +180,10 @@ const RETAINED = [
     description: 'Stay with the shop you wrote to, shown as from “Deleted user”.',
   },
   {
+    title: 'Policies you accepted',
+    description: 'Which version of our policies was accepted and when, without your name or email address.',
+  },
+  {
     title: 'Record of the deletion',
     description: 'The dates of your request and of the deletion, without your name or email address.',
   },
@@ -193,6 +198,7 @@ const DELETED = [
   'Your referral link, and the email addresses in your invitations',
   'Notifications, unused personal coupons and the newsletter subscription',
   'Data downloads and email history',
+  'Messages you sent through the contact form',
 ];
 
 const SELLER_DELETED = 'Your shop page, logo and banner; your products are taken off sale for good';
@@ -471,8 +477,10 @@ const STEPS: Record<DeletionStep, (ctx: StepContext) => Promise<number>> = {
   },
 
   // The messages stay with the other side, from "Deleted user"; the conversations end.
-  messages: async ({ userId, now }) =>
-    changed(await Conversation.updateMany({ participants: userId, status: 'active' }, { $set: { status: 'closed', closedAt: now, closedBy: userId } })),
+  messages: async ({ userId, email, now }) =>
+    changed(await Conversation.updateMany({ participants: userId, status: 'active' }, { $set: { status: 'closed', closedAt: now, closedBy: userId } })) +
+    // What they wrote through the contact form (docs/LEGAL_PAGES.md).
+    deleted(await ContactInquiry.deleteMany({ $or: [{ user: userId }, { email }] })),
 
   // With the settings about them.
   notifications: async ({ userId }) =>

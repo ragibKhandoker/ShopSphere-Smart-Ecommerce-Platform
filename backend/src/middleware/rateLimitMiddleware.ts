@@ -545,6 +545,17 @@ export const assistantReadLimiter = limiter('ASSISTANT_READ_RATE_LIMIT', 300, 'T
 /** Writing, publishing and deleting Help Center articles: 120 per admin per 15 minutes. */
 export const helpArticleWriteLimiter = limiter('HELP_ARTICLE_WRITE_RATE_LIMIT', 120, 'Too many article changes in a short time. Please wait a few minutes.', byAccount);
 
+// ---------- Legal pages and the contact form (docs/LEGAL_PAGES.md) ----------
+
+/** POST /api/v1/contact: 5 messages per IP address per 15 minutes. */
+export const contactLimiter = limiter('CONTACT_RATE_LIMIT', 5, 'You’ve sent several messages in a short time. Please wait a few minutes and try again.');
+
+/** Accepting policies: 60 per account per 15 minutes. Goes after authMiddleware. */
+export const policyAcceptLimiter = limiter('POLICY_ACCEPT_RATE_LIMIT', 60, 'Too many requests. Please wait a few minutes.', byAccount);
+
+/** Editing and publishing legal pages and business details, and handling inquiries: 200 per admin per 15 minutes. */
+export const legalWriteLimiter = limiter('LEGAL_WRITE_RATE_LIMIT', 200, 'Too many changes in a short time. Please wait a few minutes.', byAccount);
+
 // Listing moderation (docs/LISTING_MODERATION.md): admin decisions and rule changes, per admin account.
 export const moderationWriteLimiter = limiter(
   'LISTING_MODERATION_RATE_LIMIT',

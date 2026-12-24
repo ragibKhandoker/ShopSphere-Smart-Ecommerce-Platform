@@ -310,7 +310,7 @@ export default function LoginPage() {
       )}
 
       <p className="auth__legal">
-        By continuing you agree to ShopSphere’s <a href="#">Terms of Use</a> and <Link to="/privacy-policy">Privacy Policy</Link>.
+        See our <Link to="/terms-and-conditions">Terms &amp; Conditions</Link> and <Link to="/privacy-policy">Privacy Policy</Link>.
       </p>
     </AuthLayout>
   );

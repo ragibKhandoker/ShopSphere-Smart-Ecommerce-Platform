@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { ApiError, ApiErrorCode, RegisterResponse, VerificationInfo, VerifyEmailResponse } from '@shopsphere/shared';
+import type { ApiError, ApiErrorCode, PolicyVersionRef, RegisterResponse, VerificationInfo, VerifyEmailResponse } from '@shopsphere/shared';
 import bcrypt from 'bcrypt';
 import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
@@ -10,6 +10,7 @@ import User from '../models/User.js';
 import { tellAdminsSellerApplied } from '../services/accountNotifications.ts';
 import { audit } from '../services/auditLog.ts';
 import { couponView } from '../services/coupons.ts';
+import { checkSignUpAcceptance, recordAcceptances } from '../services/legal/acceptance.ts';
 import { joinReferral } from '../services/referralRewards.ts';
 import { referredFields, referrerFor } from '../services/referrals.ts';
 import { shopTaken } from '../services/stores.ts';
@@ -153,6 +154,13 @@ export const register = async (req: Request, res: Reply<RegisterResponse>) => {
   // Shop names are public (they're on every product), so saying one is taken reveals nothing.
   if (isSeller && (await shopTaken(data.seller!.slug))) return shopNameTaken(res);
 
+  // The box stands for the policies as they are published now. Nothing is required, or recorded, while none is.
+  const policies = await checkSignUpAcceptance(isSeller ? 'seller' : 'customer', data.acceptedPolicies);
+  if (!policies) {
+    const message = 'Please read and accept the current version of our policies';
+    return fail(res, 400, 'POLICY_NOT_ACCEPTED', message, { errors: { terms: message } });
+  }
+
   const cfg = otpConfig();
   const now = new Date();
   const [existingUser, prev] = await Promise.all([
@@ -185,6 +193,7 @@ export const register = async (req: Request, res: Reply<RegisterResponse>) => {
     seller: isSeller && !existingAccount ? data.seller : undefined,
     existingAccount,
     ...(referrer && !existingAccount && { referredBy: referrer }),
+    ...(policies.length > 0 && !existingAccount && { acceptedPolicies: policies, policiesAcceptedAt: now }),
     ticketHash: hashTicket(ticket),
     otpHash: existingAccount ? unguessableHash(id.toString()) : hashOtp(id.toString(), otp),
     otpExpiresAt: new Date(now.getTime() + cfg.expiryMs),
@@ -268,7 +277,7 @@ export const verifyOtp = async (req: Request, res: Reply<VerifyEmailResponse>) =
   // with the same code (double click, replay) finds nothing.
   const claimed = (await PendingRegistration.findOneAndDelete({ _id: pending._id, otpHash: pending.otpHash })
     .select('+passwordHash')
-    .lean()) as (Pending & { passwordHash?: string; phone: string; seller?: Record<string, unknown>; referredBy?: mongoose.Types.ObjectId }) | null;
+    .lean()) as (Pending & { passwordHash?: string; phone: string; seller?: Record<string, unknown>; referredBy?: mongoose.Types.ObjectId; acceptedPolicies?: PolicyVersionRef[]; policiesAcceptedAt?: Date }) | null;
   if (!claimed?.passwordHash) {
     return fail(res, 400, 'OTP_USED', 'This code has already been used. If your account isn’t ready, sign up again.');
   }
@@ -301,6 +310,12 @@ export const verifyOtp = async (req: Request, res: Reply<VerifyEmailResponse>) =
     throw err;
   }
 
+  try {
+    if (claimed.acceptedPolicies?.length) await recordAcceptances(user._id, claimed.acceptedPolicies, 'registration', claimed.policiesAcceptedAt ?? now);
+  } catch (err) {
+    // The account exists: they are asked again after signing in rather than being marked as having agreed.
+    console.error('[sign-up] policy acceptance not saved:', (err as Error).message);
+  }
   audit(req, { action: 'user.registered', category: 'user', description: claimed.role === 'seller' ? 'Seller account created: email verified, waiting for approval' : 'Account created: email verified', actor: user, resourceType: 'user', resourceId: user._id, metadata: { method: 'email', role: claimed.role } });
   if (claimed.role === 'seller') {
     audit(req, { action: 'seller.applied', category: 'business', description: 'Applied to sell on ShopSphere', actor: user, resourceType: 'seller', resourceId: user._id, metadata: { shopName: String(claimed.seller?.shopName ?? '') } });

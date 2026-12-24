@@ -69,8 +69,20 @@ export const STATIC_PAGES = {
   '/how-it-works/customer': { crumb: 'Customer Guide', parent: '/how-it-works', title: 'Customer Guide: How Shopping Works', description: 'A step-by-step guide for shoppers: find products, order, pay and follow your delivery.' },
   '/how-it-works/seller': { crumb: 'Seller Guide', parent: '/how-it-works', title: 'Seller Guide: How to Sell Online', description: 'A step-by-step guide for sellers: open a shop, list products, manage orders and stock, and grow your business.' },
   '/help': { crumb: 'Help Center', title: 'Help Center', description: 'Answers about ordering, delivery, payment, returns, cancellations and your account.' },
+  // These two always show something; an admin's published text takes over their tags (LEGAL_PATHS below).
+  '/contact': { crumb: 'Contact Us', title: 'Contact Us', description: 'Contact us about an order, a payment, a return, selling, or a technical problem.' },
   '/privacy-policy': { crumb: 'Privacy Policy', title: 'Privacy Policy', description: 'What we keep about you, why, and the choices you have.' },
   '/cookie-policy': { crumb: 'Cookie Policy', title: 'Cookie Policy', description: 'What the site stores in your browser, why, for how long, and how you control it.' },
+};
+
+/** The standard legal pages by address (docs/LEGAL_PAGES.md): admins write and publish them. Others are at /legal/<slug>. */
+export const LEGAL_PATHS = {
+  '/about': { slug: 'about', name: 'About Us' },
+  '/contact': { slug: 'contact', name: 'Contact Us' },
+  '/privacy-policy': { slug: 'privacy-policy', name: 'Privacy Policy' },
+  '/return-refund-policy': { slug: 'return-refund-policy', name: 'Return & Refund Policy' },
+  '/terms-and-conditions': { slug: 'terms-and-conditions', name: 'Terms & Conditions' },
+  '/seller-policy': { slug: 'seller-policy', name: 'Seller Policy' },
 };
 
 /** Behind a sign-in, or personal: never in search results, and robots.txt asks crawlers to stay out. (Security is the sign-in's job.) */

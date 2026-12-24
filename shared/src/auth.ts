@@ -1,6 +1,7 @@
 // /api/v1/auth: sign-up, sign-in, sessions, forgot password.
 import type { ApiOk, ApiResponse, IsoDate } from './common.ts';
 import type { Coupon } from './coupon.ts';
+import type { PolicyVersionRef } from './legal.ts';
 import type { BusinessType, User } from './user.ts';
 
 export type AccountType = 'buyer' | 'seller';
@@ -20,6 +21,8 @@ export interface RegisterRequest {
   businessType?: BusinessType;
   /** From GET /referrals/validate/:code, when a friend's link was opened. One that isn't valid is ignored. */
   referralToken?: string;
+  /** The published policies the person agreed to by ticking the box. Left out when none is published. */
+  acceptedPolicies?: PolicyVersionRef[];
 }
 
 /** The emailed code that is waiting to be entered. Times are seconds from when the reply arrived. */

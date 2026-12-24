@@ -38,6 +38,7 @@ If the API doesn't answer, crawlers get the plain app (200, not kept) instead of
 | Product | yes, unless "Link only" | its slug, or the "Original page" an admin set |
 | Category, brand | yes, unless empty | itself; page 2 and on: `?page=2` |
 | Store, campaign, help article | yes | itself |
+| [Legal page](LEGAL_PAGES.md) | yes, once published (`/contact` and `/privacy-policy` always) | itself |
 | Search (`?q=`), any filter | no | none |
 | Recommended for you, sign-in pages, account, orders, checkout, seller and admin area | no | none |
 | Something that doesn't exist | no, 404 | none |
@@ -89,7 +90,7 @@ In `frontend/.env`, and on Vercel under Settings > Environment Variables. All op
 
 - `/robots.txt` keeps crawlers out of private pages and names the sitemap. A Vercel preview deployment is closed to them altogether. It isn't security: the sign-in is.
 - `/sitemap.xml` lists the files: `/sitemaps/pages.xml`, `/sitemaps/products-1.xml`… (5,000 addresses each).
-- The entries come from `GET /api/v1/seo/sitemap` and `/seo/sitemap/:section?page=`: listed products, visible categories and active brands with products, open stores, published help articles. `lastmod` is the date in the database; stores have none.
+- The entries come from `GET /api/v1/seo/sitemap` and `/seo/sitemap/:section?page=`: listed products, visible categories and active brands with products, open stores, published help articles and legal pages. `lastmod` is the date in the database; stores have none.
 
 ## Checking it
 

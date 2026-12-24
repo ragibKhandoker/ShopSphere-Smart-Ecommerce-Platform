@@ -47,21 +47,22 @@ export const footerColumns = [
       { label: 'How It Works', to: '/how-it-works' },
       { label: 'Help Center', to: '/help' },
       { label: 'Track Your Order', to: '/help/tracking-your-order' },
-      { label: 'Returns & Refunds', to: '/help/how-returns-work' },
+      { label: 'Return & Refund Policy', to: '/return-refund-policy' },
       { label: 'Shipping Information', to: '/help/delivery-fees-and-times' },
+      { label: 'Contact Us', to: '/contact' },
     ],
   },
   {
     title: 'Company',
     links: [
-      { label: 'About Us', to: '#' },
-      { label: 'Careers', to: '#' },
+      { label: 'About Us', to: '/about' },
       { label: 'Sell on ShopSphere', to: '/how-it-works/seller' },
+      { label: 'Seller Policy', to: '/seller-policy' },
+      { label: 'Terms & Conditions', to: '/terms-and-conditions' },
       { label: 'Privacy Policy', to: '/privacy-policy' },
       { label: 'Cookie Policy', to: '/cookie-policy' },
       // Opens the cookie preferences panel instead of a page (components/layout/Footer.jsx).
       { label: 'Cookie Preferences', action: 'cookie-preferences' },
-      { label: 'Terms & Conditions', to: '#' },
     ],
   },
 ];

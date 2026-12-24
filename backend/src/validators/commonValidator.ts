@@ -73,6 +73,24 @@ export const requiredLine = (label: string, { min, max }: { min: number; max: nu
     .refine((v) => !MARKUP_RE.test(v), `${label} contains invalid characters`);
 };
 
+/** Text of several lines: tags and control characters are taken out, line breaks kept. '' is allowed when `min` is 0. */
+export const plainText = (label: string, min: number, max: number) => {
+  const top = max.toLocaleString('en-US');
+  const length = min ? `${label} must be ${min}–${top} characters` : `${label} must be at most ${top} characters`;
+  return z
+    .string(`Write the ${label.toLowerCase()}`)
+    .overwrite((v) =>
+      withoutTags(v)
+        .replace(/\r\n?/g, '\n')
+        .replace(/[^\P{Cc}\n\t]/gu, ' ')
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim(),
+    )
+    .min(min, length)
+    .max(max, length);
+};
+
 export const personName = requiredLine('Full name', { min: 2, max: 60 });
 
 export const email = z

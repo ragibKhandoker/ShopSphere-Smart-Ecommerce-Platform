@@ -1,5 +1,5 @@
 import HelpArticle from '../../models/HelpArticle.ts';
-import { policyFacts, SUPPORT_CONTACT, type PolicyTopic } from './policyFacts.ts';
+import { policyFacts, supportContact, type PolicyTopic } from './policyFacts.ts';
 
 // The Help Center's first articles (docs/AI_TOOL_BASED_ANSWERS.md), added once when the server starts, each only if
 // it was never added before (starterKey), so admins can edit or delete them freely afterwards. Their facts come from
@@ -101,7 +101,7 @@ const STARTERS: Starter[] = [
     tags: ['support', 'help', 'contact', 'hotline'],
     content: () =>
       [
-        `Our support team answers from ${SUPPORT_CONTACT.hours}, every day.`,
+        `Our support team answers from ${supportContact().hours}, every day.`,
         factList('support'),
         'For a question about one of your orders, have its order number ready (for example SS-261210-48213).',
       ].join('\n\n'),
