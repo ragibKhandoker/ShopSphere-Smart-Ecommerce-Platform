@@ -170,6 +170,10 @@ type AssistantCode =
   | 'CONVERSATION_NOT_FOUND' // 404: also someone else's conversation
   | 'HELP_ARTICLE_NOT_FOUND' // 404: also a draft, for everyone but admins
   | 'HELP_SLUG_TAKEN' // 409: another article has this slug
+  // Flagged chats (docs/FLAGGED_CHATS.md)
+  | 'CHAT_FLAG_NOT_FOUND' // 404
+  | 'CHAT_FLAG_CONFLICT' // 409: somebody else changed the flag, or it can't be done in its status
+  | 'AUDIT_LOG_UNAVAILABLE' // 503: the access couldn't be recorded, so nothing was shown or changed
   // Legal pages and contact inquiries (docs/LEGAL_PAGES.md)
   | 'LEGAL_PAGE_NOT_FOUND' // 404: also a draft or archived page, for everyone but admins
   | 'LEGAL_PAGE_CONFLICT' // 409: changed by someone else meanwhile, a slug in use, or nothing to publish

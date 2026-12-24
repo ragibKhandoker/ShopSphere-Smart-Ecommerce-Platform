@@ -15,6 +15,7 @@ import AssistantConversation from '../../models/AssistantConversation.ts';
 import AssistantMessage from '../../models/AssistantMessage.ts';
 import AssistantUsage from '../../models/AssistantUsage.ts';
 import type { BeforeJson } from '../../utils/apiResponse.ts';
+import { linkFlagsToAccount, screenMessage } from '../chatFlags/flagging.ts';
 import { assistantModel, isServiceProblem, serviceErrorCode } from './claudeClient.ts';
 import { detectLanguage } from './language.ts';
 import { contextNote, SYSTEM_PROMPT } from './prompt.ts';
@@ -69,6 +70,7 @@ interface ConversationDoc {
   language: AssistantLanguage;
   messageCount: number;
   lastMessageAt: Date;
+  createdAt?: Date;
 }
 
 /**
@@ -86,6 +88,7 @@ const ownConversation = async (id: string, who: Asker): Promise<ConversationDoc 
     await Promise.all([
       AssistantConversation.updateOne({ _id: conv._id, user: null }, { $set: { user, guestKey: null } }),
       AssistantMessage.updateMany({ conversation: conv._id }, { $set: { user } }),
+      linkFlagsToAccount(conv._id, user),
     ]);
     return { ...conv, user, guestKey: null };
   }
@@ -268,6 +271,8 @@ const tooManyCalls = (name: string): ToolCallRecord => ({
 interface TurnResult {
   text: string;
   outcome: 'answered' | 'refused' | 'failed';
+  /** Why the model declined, when it said so. */
+  refusalCategory?: string | null;
   calls: ToolCallRecord[];
   rounds: number;
   inputTokens: number;
@@ -317,6 +322,7 @@ const runTurn = async (messages: BetaMessageParam[], who: ToolContext, language:
 
     if (response.stop_reason === 'refusal') {
       result.outcome = 'refused';
+      result.refusalCategory = response.stop_details?.category ?? null;
       result.text = REFUSED[language];
       return result;
     }
@@ -465,6 +471,17 @@ export const sendMessage = async (who: Asker, { message, conversationId }: SendM
     AssistantMessage.updateMany({ conversation: conv._id, _id: { $nin: [userDoc._id, answerDoc._id] } }, { $set: { expiresAt } }),
   ]);
   await recordUsage(turn, { durationMs: Date.now() - started, language, signedIn: Boolean(who.userId) });
+  // Whether an admin should look at this (docs/FLAGGED_CHATS.md). Never throws, and changes nothing about the answer.
+  await screenMessage({
+    conversation: { _id: conv._id, startedAt: conv.createdAt ?? now },
+    userId: who.userId ?? null,
+    question: { _id: userDoc._id, text: message, at: userDoc.createdAt },
+    answer: { _id: answerDoc._id, text: turn.text, at: answerDoc.createdAt },
+    toolCalls: turn.calls.map((c) => ({ name: c.name, status: c.status, errorCode: c.result.success ? null : c.result.error.code })),
+    refused: turn.outcome === 'refused',
+    refusalCategory: turn.refusalCategory ?? null,
+    systemPrompt: SYSTEM_PROMPT,
+  });
 
   return {
     conversationId: String(conv._id),

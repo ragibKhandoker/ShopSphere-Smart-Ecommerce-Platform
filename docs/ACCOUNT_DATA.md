@@ -117,7 +117,7 @@ The deletion runs these steps in order. Each step is recorded on the request and
 | --- | --- |
 | `sessions` | refresh tokens, devices and [push notification devices](PUSH_NOTIFICATIONS.md) deleted |
 | `security` | two-step codes, password resets, email verifications, unfinished sign-ups deleted |
-| `shopping` | wishlist, recent searches, followed shops, back-in-stock requests, progress in the guides and the site tour, unused personal coupons, newsletter subscription deleted; open [referrals](REFERRALS.md) ended and the addresses removed from all of them |
+| `shopping` | wishlist, recent searches, followed shops, back-in-stock requests, progress in the guides and the site tour, unused personal coupons, newsletter subscription deleted; open [referrals](REFERRALS.md) ended and the addresses removed from all of them; assistant conversations deleted, and [flags](FLAGGED_CHATS.md) on them stripped of the person, the messages and the notes |
 | `reviews` | the user's reviews deleted one by one, so product ratings are recalculated |
 | `messages` | open conversations closed; the shop keeps its messages, shown from "Deleted user"; [contact form](LEGAL_PAGES.md) messages deleted |
 | `notifications` | deleted |

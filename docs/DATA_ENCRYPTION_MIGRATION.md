@@ -29,6 +29,8 @@ repeatable migration script.
 | `orders` | `shippingAddress.phone` | Copy of the delivery phone |
 | `orders` | `shippingAddress.street` | Copy of the delivery address line |
 | `pendingregistrations` | `phone` | Phone entered at sign-up, kept until the email code is verified (30 minutes at most) |
+| `flaggedchats` | `evidence[].text` | Messages of [flagged assistant chats](FLAGGED_CHATS.md) kept for the review |
+| `flaggedchatnotes` | `text` | What reviewers wrote about them |
 
 `users.phoneLookup` is a new field next to the encrypted phone: a keyed hash (HMAC-SHA-256) of its last 10 digits.
 Admins use it to find an account by its full phone number. It can't be turned back into the number. The field is
@@ -356,7 +358,9 @@ yearly).
    only numbers saved after step 3.
 5. Run the dry run with `--rotate` (`npm run migration:encrypt:dry-run -- --rotate`): it should report 0 fields to
    rotate.
-6. Remove `DATA_ENCRYPTION_PREVIOUS_KEYS` and restart.
+6. Remove `DATA_ENCRYPTION_PREVIOUS_KEYS` and restart. Skip this step if you use
+   [flagged chats](FLAGGED_CHATS.md): records of its access log stay signed with the key of their time, and can only
+   be checked while that key is configured.
 7. Keep the old key in your vault for as long as you keep backups encrypted with it, then destroy it.
 
 If a key leaked **together with** a copy of the database, rotating protects new and future copies only. Data in

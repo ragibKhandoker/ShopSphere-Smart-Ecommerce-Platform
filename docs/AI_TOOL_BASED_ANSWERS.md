@@ -66,6 +66,7 @@ Catalogue tools only see listed, live products: never drafts, archived or unlist
 - **Read-only:** no tool writes anything. A test checks that the eligibility tools leave the order unchanged.
 - **Prompt injection:** seller descriptions, highlights, reviews and articles are labelled in tool results as seller-provided, customer-written or article text. They are cut short, and the system prompt tells Claude to treat everything in tool results as data, never as instructions. Product search results carry no seller text at all.
 - **Abuse limits:** 30 questions per account (or guest network) per 15 minutes (`ASSISTANT_RATE_LIMIT`). Messages are capped at 1,000 characters. There are at most 6 tool rounds and 6 calls per round, and each tool call times out after 8 s.
+- **Flagging:** every answered message is checked for attacks, abuse and privacy problems. A flag never changes the answer or the account; admins with an access level review it: [FLAGGED_CHATS.md](FLAGGED_CHATS.md).
 - **Logging:** tool failures log only the tool's name and error message, never the arguments. Usage records hold no text and no account.
 - **Frontend:** answers and articles are rendered as React elements, never as HTML. Only in-shop paths (`/…`) and `https://` links become links.
 

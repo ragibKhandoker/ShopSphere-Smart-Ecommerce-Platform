@@ -17,7 +17,7 @@ if (!email) {
 
 try {
   await connectDB();
-  const user = await User.findOneAndUpdate({ email }, { role }, { returnDocument: 'after' });
+  const user = await User.findOneAndUpdate({ email }, { role, ...(role !== 'admin' && { chatAccess: null }) }, { returnDocument: 'after' });
   if (!user) {
     console.error(`No account found with the email ${email}`);
     process.exitCode = 1;

@@ -5,6 +5,7 @@ import accountRoutes from '../accountRoutes.ts';
 import adminCampaignRoutes from '../adminCampaignRoutes.ts';
 import adminDatabaseRoutes from '../adminDatabaseRoutes.ts';
 import adminAssistantRoutes from '../adminAssistantRoutes.ts';
+import adminFlaggedChatRoutes from '../adminFlaggedChatRoutes.ts';
 import adminHelpRoutes from '../adminHelpRoutes.ts';
 import adminQuestionRoutes from '../adminQuestionRoutes.ts';
 import assistantRoutes from '../assistantRoutes.ts';
@@ -98,6 +99,8 @@ export const V1_MOUNTS: [string, Router][] = [
   ['/admin/cod-risk', adminCodRiskRoutes],
   ['/cod-risk', codRiskRoutes],
   ['/seller/moderation', sellerModerationRoutes],
+  // "Flagged by System" (docs/FLAGGED_CHATS.md), before /admin.
+  ['/admin/flagged-chats', adminFlaggedChatRoutes],
   ['/admin/assistant', adminAssistantRoutes],
   ['/assistant', assistantRoutes],
   // Semantic product search (docs/SEMANTIC_SEARCH.md), before /products and /admin.

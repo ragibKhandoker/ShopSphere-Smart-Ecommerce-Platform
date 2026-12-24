@@ -56,3 +56,4 @@ export type * from './priceAnomaly.ts';
 export type * from './codRisk.ts';
 export type * from './legal.ts';
 export type * from './contact.ts';
+export type * from './chatFlags.ts';

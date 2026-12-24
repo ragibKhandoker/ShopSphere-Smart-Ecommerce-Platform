@@ -127,6 +127,13 @@ const userSchema = new mongoose.Schema(
       enum: USER_ROLES,
       default: 'customer',
     },
+    // Admins only: what they may do with flagged chats (services/chatFlags/access.ts). null: nothing.
+    chatAccess: {
+      type: String,
+      enum: ['super', 'security', 'compliance', 'support', null],
+      default: null,
+      select: false,
+    },
     // Email sign-ups are created only after the emailed code is verified (see
     // PendingRegistration), and Google sign-ins come with an email Google has verified.
     // Accounts made before email verification existed don't have the field (treated as false).
@@ -311,6 +318,7 @@ const userSchema = new mongoose.Schema(
         delete ret.devicesRevokedAt;
         delete ret.notificationPreferences;
         delete ret.phoneLookup;
+        delete ret.chatAccess;
         return ret;
       },
     },

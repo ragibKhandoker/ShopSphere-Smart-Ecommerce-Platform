@@ -1,6 +1,7 @@
 import { accountPrivacyConfig } from '../config/accountPrivacy.ts';
 import { processDeletions, sendDeletionReminders } from './accountClosure.ts';
 import { pruneAuditLogs } from './auditLog.ts';
+import { runChatFlagJobs } from './chatFlags/upkeep.ts';
 import { expireExports, processExports } from './dataExports.ts';
 
 // The background work of data downloads and account closing (docs/ACCOUNT_DATA.md), started by server.js.
@@ -12,6 +13,7 @@ import { expireExports, processExports } from './dataExports.ts';
 //   4. deletes the accounts whose grace period is over, and tries failed deletions again
 //   5. once an hour, only when AUDIT_LOG_RETENTION_DAYS is set: removes audit records older than that
 //      (docs/AUDIT_LOG.md). Without it no audit record is ever deleted.
+//   6. every five minutes: overdue reviews and the retention of flagged chats (docs/FLAGGED_CHATS.md)
 //
 // Each part claims its work in MongoDB, so several servers can run this side by side.
 
@@ -33,6 +35,7 @@ export const runAccountJobs = async () => {
     ['deletion reminders', () => sendDeletionReminders()],
     ['deletions', () => processDeletions()],
     ['audit log retention', () => pruneAuditLogsHourly()],
+    ['flagged chats', () => runChatFlagJobs()],
   ];
   for (const [name, job] of jobs) {
     try {

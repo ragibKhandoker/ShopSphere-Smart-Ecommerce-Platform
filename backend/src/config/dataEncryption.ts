@@ -120,6 +120,15 @@ export const ENCRYPTED_FIELDS = {
     model: 'PendingRegistration',
     paths: ['phone'],
   },
+  // Messages copied from flagged conversations, and admins' notes on them (docs/FLAGGED_CHATS.md).
+  flaggedchats: {
+    model: 'FlaggedChat',
+    paths: ['evidence.text'],
+  },
+  flaggedchatnotes: {
+    model: 'FlaggedChatNote',
+    paths: ['text'],
+  },
 } as const satisfies Record<string, EncryptedCollection>;
 
 export type EncryptedCollectionName = keyof typeof ENCRYPTED_FIELDS;

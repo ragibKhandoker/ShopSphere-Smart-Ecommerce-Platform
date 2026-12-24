@@ -16,6 +16,7 @@ import { accountPrivacyConfig } from '../config/accountPrivacy.ts';
 import AccountDeletion, { DELETION_STEPS } from '../models/AccountDeletion.ts';
 import Conversation from '../models/Conversation.ts';
 import { forgetAssistantDataOf } from './assistant/assistantService.ts';
+import { forgetChatFlagsOf } from './chatFlags/upkeep.ts';
 import Coupon from '../models/Coupon.ts';
 import EmailJob from '../models/EmailJob.ts';
 import EmailVerification from '../models/EmailVerification.ts';
@@ -462,6 +463,8 @@ const STEPS: Record<DeletionStep, (ctx: StepContext) => Promise<number>> = {
       Subscriber.deleteMany({ email }),
       StockNotification.deleteMany({ $or: [{ user: userId }, { email }] }),
     ]);
+    // First what was kept of their flagged conversations (docs/FLAGGED_CHATS.md): it is found through the conversations.
+    await forgetChatFlagsOf(userId);
     // Conversations with the shopping assistant (docs/AI_TOOL_BASED_ANSWERS.md).
     const assistant = await forgetAssistantDataOf(userId);
     return results.reduce((n, r) => n + deleted(r), referrals + assistant);

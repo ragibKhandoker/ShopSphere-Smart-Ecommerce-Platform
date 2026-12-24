@@ -221,6 +221,11 @@ const NO_INPUT = [
   'GET /api/v1/notifications/preferences',
   // The shopping assistant's settings for the chat (docs/AI_TOOL_BASED_ANSWERS.md).
   'GET /api/v1/assistant/status',
+  // Flagged chats (docs/FLAGGED_CHATS.md): who has access, the settings, and the check of the access log.
+  'GET /api/v1/admin/flagged-chats/access',
+  'GET /api/v1/admin/flagged-chats/admins',
+  'GET /api/v1/admin/flagged-chats/settings',
+  'POST /api/v1/admin/flagged-chats/audit-logs/verify',
   'GET /api/v1/notifications/push',
   // Sends a test to the signed-in account's own devices.
   'POST /api/v1/notifications/push/test',

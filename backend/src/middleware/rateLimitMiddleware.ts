@@ -593,6 +593,13 @@ export const priceAnalyzeLimiter = limiter(
   'Too many price checks. Please wait a few minutes, then try again.',
 );
 
+// Flagged chats (docs/FLAGGED_CHATS.md), per admin per 15 minutes. Conversations have a limit of their own, so an account that
+// was taken over can't copy them all.
+export const chatFlagReadLimiter = limiter('CHAT_FLAG_READ_RATE_LIMIT', 600, 'Too many requests. Please wait a few minutes.', byAccount);
+export const chatFlagWriteLimiter = limiter('CHAT_FLAG_WRITE_RATE_LIMIT', 200, 'Too many changes in a short time. Please wait a few minutes.', byAccount);
+export const chatFlagContentLimiter = limiter('CHAT_FLAG_CONTENT_RATE_LIMIT', 150, 'You’ve opened a lot of conversations in a short time. Please wait a few minutes.', byAccount);
+export const chatFlagExportLimiter = limiter('CHAT_FLAG_EXPORT_RATE_LIMIT', 10, 'Too many exports or checks in a short time. Please wait an hour.', { ...byAccount, windowMs: 60 * 60_000 });
+
 // COD checks (docs/COD_RISK.md): phone codes for COD orders (each order also has its own cooldown and hourly cap), and
 // the checkout preview.
 export const codVerificationLimiter = limiter(

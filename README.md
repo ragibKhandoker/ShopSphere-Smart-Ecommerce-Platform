@@ -400,7 +400,7 @@ to add a version: [docs/API_VERSIONING.md](docs/API_VERSIONING.md). Every endpoi
 >
 > Product endpoints in detail: [docs/PRODUCTS.md](docs/PRODUCTS.md). Search: [docs/SEARCH.md](docs/SEARCH.md). Stores: [docs/STORES.md](docs/STORES.md). Categories: [docs/CATEGORIES.md](docs/CATEGORIES.md). Brands: [docs/BRANDS.md](docs/BRANDS.md). Wishlist: [docs/WISHLIST.md](docs/WISHLIST.md).
 > Profile: [docs/PROFILE.md](docs/PROFILE.md). Coupons: [docs/COUPONS.md](docs/COUPONS.md). Referrals: [docs/REFERRALS.md](docs/REFERRALS.md).
-> Guides: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md). Search engines, structured data and the sitemap: [docs/SEO.md](docs/SEO.md). Legal pages, policy acceptance and the contact form: [docs/LEGAL_PAGES.md](docs/LEGAL_PAGES.md).
+> Guides: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md). Search engines, structured data and the sitemap: [docs/SEO.md](docs/SEO.md). Legal pages, policy acceptance and the contact form: [docs/LEGAL_PAGES.md](docs/LEGAL_PAGES.md). Flagged assistant chats, who may read them and the access log: [docs/FLAGGED_CHATS.md](docs/FLAGGED_CHATS.md).
 > The banner / testimonial write endpoints are not protected yet.
 
 ## Scripts
@@ -415,6 +415,7 @@ to add a version: [docs/API_VERSIONING.md](docs/API_VERSIONING.md). Every endpoi
 | `backend`  | `npm run create-brands` | Add a brand for every brand name products already have, and link them |
 | `backend`  | `npm run organize-categories` | Group the flat demo categories under Electronics and Fashion |
 | `backend`  | `npm run db:maintenance -- <command>` | Database clean-up, backups, verify, restore, retention ([docs/DATABASE_MAINTENANCE.md](docs/DATABASE_MAINTENANCE.md)) |
+| `backend`  | `npm run chat-access -- <email> <level>` | Give an admin access to flagged assistant chats ([docs/FLAGGED_CHATS.md](docs/FLAGGED_CHATS.md)) |
 | `backend`  | `npm test`             | Backend tests (in-memory MongoDB, never touches Atlas; temporary files go to `.tmp/`) |
 | `frontend` | `npm run dev`          | Start React dev server                     |
 | `frontend` | `npm run build`        | Production build into `frontend/dist`      |

@@ -6,6 +6,8 @@ requests. Admins read everything under **Admin → Audit logs**. Every user sees
 
 The server writes the records itself. No API endpoint creates, changes or deletes one.
 
+Who read flagged assistant chats is in a log of its own, for super admins only: [FLAGGED_CHATS.md](FLAGGED_CHATS.md).
+
 ## Files
 
 | Part | File |

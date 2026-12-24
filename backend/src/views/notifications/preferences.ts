@@ -59,6 +59,7 @@ const OF_TYPE: Record<NotificationType, NotificationPreferenceCategory | null> =
   // Admins' work: always delivered.
   seller_applied: null,
   contact_inquiry: null,
+  chat_flag: null,
   new_review: 'sellerCustomers',
   new_follower: 'sellerCustomers',
   new_question: 'sellerCustomers',

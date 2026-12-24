@@ -128,7 +128,7 @@ We don’t sell your personal information.
 
 ## Data retention
 
-We keep information for as long as your account is open or as long as it is needed for the purposes above. If you close your account, it is deleted {{account_grace_days}} days later. Orders are kept for accounting and for the shops’ records, and your messages stay with the shop you wrote to, without your account’s name. Some records are deleted automatically after a limited time, such as old conversations with the shopping assistant.
+We keep information for as long as your account is open or as long as it is needed for the purposes above. If you close your account, it is deleted {{account_grace_days}} days later. Orders are kept for accounting and for the shops’ records, and your messages stay with the shop you wrote to, without your account’s name. Some records are deleted automatically after a limited time, such as old conversations with the shopping assistant. A conversation that our system flags for safety reasons, such as an attempt to get at other people’s data, may be read by a small number of authorised staff, and its flagged messages can be kept longer for that review.
 
 ## Data security
 

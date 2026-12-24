@@ -58,6 +58,7 @@ export const NOTIFICATION_TYPES: Record<NotificationType, NotificationCategory> 
   welcome: 'marketplace',
   seller_applied: 'marketplace',
   contact_inquiry: 'marketplace',
+  chat_flag: 'system',
   new_review: 'marketplace',
   new_follower: 'marketplace',
   new_question: 'marketplace',

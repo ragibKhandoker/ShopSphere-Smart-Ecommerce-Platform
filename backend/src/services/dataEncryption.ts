@@ -133,6 +133,18 @@ export const revealValue = <T>(value: T): T | string => (isEncryptedValue(value)
 /** The keyed hash of an already normalised value, for exact-match lookups (base64url, 43 characters). */
 export const lookupHash = (normalized: string): string => createHmac('sha256', keyRing().current.mac).update(normalized, 'utf8').digest('base64url');
 
+/** Signs a text with the current key, for records that must show when they were changed (services/chatFlags/accessLog.ts). */
+export const signText = (text: string) => {
+  const { current } = keyRing();
+  return { keyId: current.id, signature: createHmac('sha256', current.mac).update(`signed:${text}`, 'utf8').digest('base64url') };
+};
+
+/** null: signed with a key that isn't configured any more. */
+export const isSignedText = (text: string, keyId: string, signature: string): boolean | null => {
+  const key = keyRing().byId.get(keyId);
+  return key ? sameLookup(createHmac('sha256', key.mac).update(`signed:${text}`, 'utf8').digest('base64url'), signature) : null;
+};
+
 /** Compares two lookup hashes in constant time. */
 export const sameLookup = (a: unknown, b: unknown) =>
   typeof a === 'string' && typeof b === 'string' && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));

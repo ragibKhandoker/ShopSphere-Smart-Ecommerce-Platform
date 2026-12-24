@@ -43,6 +43,7 @@ const ACTIONS: Partial<Record<NotificationType, string>> = {
   listing_suspended: 'See why',
   moderation_alert: 'Open the moderation center',
   contact_inquiry: 'Open the inquiry',
+  chat_flag: 'Open the review',
   referral_joined: 'See my referrals',
   referral_reward: 'View my coupon',
   referral_welcome: 'View my coupon',

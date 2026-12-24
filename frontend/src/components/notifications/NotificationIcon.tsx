@@ -70,6 +70,7 @@ const LOOKS: Record<NotificationType, [LucideIcon, Tone]> = {
   shop_approved: [Store, 'success'],
   seller_applied: [Store, 'primary'],
   contact_inquiry: [HelpCircle, 'info'],
+  chat_flag: [ShieldAlert, 'warning'],
   shop_rejected: [Store, 'danger'],
   product_updated: [PencilLine, 'info'],
   product_on_sale: [BadgeCheck, 'success'],

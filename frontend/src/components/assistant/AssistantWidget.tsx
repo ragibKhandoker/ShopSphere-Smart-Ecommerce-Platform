@@ -436,7 +436,7 @@ export default function AssistantWidget() {
                 </button>
               </form>
               <p className="ai-disclaimer">
-                {nearLimit ? `${text.length}/${max} characters · ` : ''}AI answers can be wrong: check the product or order page before you decide.
+                {nearLimit ? `${text.length}/${max} characters · ` : ''}AI answers can be wrong: check the product or order page before you decide. Chats may be reviewed for safety, so don’t share passwords or card numbers.
               </p>
             </>
           )}

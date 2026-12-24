@@ -176,3 +176,8 @@ Tests: `backend/test/notifications.test.ts`, `backend/test/realtime.test.ts` (li
 admin took it off the shop (it can't be turned off in the settings). `moderation_alert` goes to admins: a critical
 listing, a check that failed for good, a backlog, a stuck queue or repeated AI failures, each sent once per key. None of
 them shows a score or the AI's findings to sellers. See [AI_MODERATION_QUEUE.md](AI_MODERATION_QUEUE.md).
+
+## Flagged chats
+
+`chat_flag` goes to admins who may see that flag: a new high or critical one, one given to them, an escalation to their
+team, an overdue review. It never names the customer or quotes the conversation. See [FLAGGED_CHATS.md](FLAGGED_CHATS.md).

@@ -92,6 +92,8 @@ const AdminSearchAnalyticsPage = lazy(() => import('./pages/admin/AdminSearchAna
 const AdminAssistantEvaluationPage = lazy(() => import('./pages/admin/AdminAssistantEvaluationPage.tsx'));
 const AdminListingModerationPage = lazy(() => import('./pages/admin/AdminListingModerationPage.tsx'));
 const AdminPriceAnomalyPage = lazy(() => import('./pages/admin/AdminPriceAnomalyPage.tsx'));
+const AdminFlaggedChatsPage = lazy(() => import('./pages/admin/AdminFlaggedChatsPage.tsx'));
+const AdminFlaggedChatReviewPage = lazy(() => import('./pages/admin/AdminFlaggedChatReviewPage.tsx'));
 const AdminCodRiskPage = lazy(() => import('./pages/admin/AdminCodRiskPage.tsx'));
 const AdminModerationCenterPage = lazy(() => import('./pages/admin/AdminModerationCenterPage.tsx'));
 const GuidePage = lazy(() => import('./pages/GuidePage.tsx'));
@@ -228,6 +230,8 @@ export default function App() {
                 <Route path="admin/assistant-evaluation" element={<AdminAssistantEvaluationPage />} />
                 <Route path="admin/listing-moderation" element={<AdminListingModerationPage />} />
                 <Route path="admin/price-anomaly" element={<AdminPriceAnomalyPage />} />
+                <Route path="admin/flagged-chats" element={<AdminFlaggedChatsPage />} />
+                <Route path="admin/flagged-chats/:flagId" element={<AdminFlaggedChatReviewPage />} />
                 <Route path="admin/cod-risk" element={<AdminCodRiskPage />} />
                 <Route path="admin/moderation-center" element={<AdminModerationCenterPage />} />
                 <Route path="admin/campaigns" element={<AdminCampaignsPage />} />

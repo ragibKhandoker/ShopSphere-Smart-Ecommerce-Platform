@@ -23,6 +23,7 @@ import { sweepReferrals } from './src/services/referralRewards.ts';
 import { sweepRestocks } from './src/services/stockNotifications.ts';
 import { resumeWelcomes } from './src/services/welcome.ts';
 import { ensureAdminAccount } from './src/services/adminAccount.ts';
+import { ensureChatSuperAdmin } from './src/services/chatFlags/administration.ts';
 import { backfillLastLogins } from './src/services/adminUsers.ts';
 import { flushMonitoring } from './src/services/monitoring.ts';
 import { startMaintenanceScheduler } from './src/services/maintenance/scheduler.ts';
@@ -118,6 +119,10 @@ const start = async () => {
     if (admin.status === 'not-admin') {
       console.warn(` ⚠️  ADMIN_EMAIL belongs to a customer or seller account. To promote it: npm run make-admin -- ${admin.email}`);
     }
+
+    // Flagged chats (docs/FLAGGED_CHATS.md): somebody has to be able to give the other admins access.
+    const chatAdmin = await ensureChatSuperAdmin();
+    if (chatAdmin) console.log(`🛡️  ${chatAdmin} now has super access to flagged chats and can give it to other admins`);
 
     // Before the first order: what is low already is not news (docs/INVENTORY_ALERTS.md).
     await baselineStockAlerts();

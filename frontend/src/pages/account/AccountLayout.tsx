@@ -45,6 +45,7 @@ import {
   Megaphone,
   Zap,
   MessageSquareText,
+  MessageSquareWarning,
   MessagesSquare,
   MessageCircleQuestion,
   NotebookPen,
@@ -69,6 +70,7 @@ import UnreadCount from '../../components/notifications/UnreadCount.tsx';
 import InventoryAlertBadge from '../../components/seller/inventory/InventoryAlertBadge.tsx';
 import ChatUnreadBadge from '../../components/chat/ChatUnreadBadge.tsx';
 import WishlistCount from '../../components/wishlist/WishlistCount.tsx';
+import useChatFlagAccess from '../../hooks/useChatFlagAccess.ts';
 import useSignOut from '../../hooks/useSignOut.ts';
 
 interface NavItem {
@@ -107,6 +109,9 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   },
 ];
 
+/** Only for admins with an access level (docs/FLAGGED_CHATS.md). */
+const FLAGGED_CHATS = '/admin/flagged-chats';
+
 const ADMIN_GROUP: { title: string; items: NavItem[] } = {
   title: 'Store admin',
   items: [
@@ -128,6 +133,7 @@ const ADMIN_GROUP: { title: string; items: NavItem[] } = {
     { to: '/admin/legal-pages', label: 'Legal pages', icon: Scale },
     { to: '/admin/contact-inquiries', label: 'Contact inquiries', icon: Inbox },
     { to: '/admin/assistant', label: 'AI assistant', icon: Bot },
+    { to: FLAGGED_CHATS, label: 'Flagged by System', icon: MessageSquareWarning },
     { to: '/admin/search-analytics', label: 'Search analytics', icon: ScanSearch },
     { to: '/admin/assistant-evaluation', label: 'Search evaluation', icon: FlaskConical },
     { to: '/admin/campaigns', label: 'Flash sales', icon: Zap },
@@ -191,6 +197,7 @@ export default function AccountLayout() {
   const { pathname } = useLocation();
   const navRef = useRef<HTMLElement>(null);
   const { status } = useOnboarding();
+  const chatAccess = useChatFlagAccess();
 
   // On small screens the sections are a sideways-scrolling tab bar: keep the open one in view.
   useEffect(() => {
@@ -224,7 +231,9 @@ export default function AccountLayout() {
                 ? 'Edit brand'
                 : /^\/admin\/users\/[^/]+$/.test(pathname)
                   ? 'User details'
-                  : '';
+                  : /^\/admin\/flagged-chats\/[^/]+$/.test(pathname)
+                    ? 'Review'
+                    : '';
   const isAdmin = user.role === 'admin';
   const root = isAdmin ? { to: '/admin/dashboard', label: 'Store admin' } : { to: '/account', label: 'My account' };
   // Sellers see their Seller Center first; they can still shop with the same account.
@@ -281,7 +290,7 @@ export default function AccountLayout() {
               <div key={group.title} className="acc-side__group">
                 <p className="acc-side__title">{group.title}</p>
                 <ul>
-                  {group.items.map(({ to, label, icon: Icon, end }) => (
+                  {group.items.filter((item) => item.to !== FLAGGED_CHATS || chatAccess).map(({ to, label, icon: Icon, end }) => (
                     <li key={to}>
                       <NavLink to={to} end={end} data-tour={`nav:${to}`} className={({ isActive }) => (isActive ? 'is-active' : '')}>
                         <Icon size={18} aria-hidden="true" />
