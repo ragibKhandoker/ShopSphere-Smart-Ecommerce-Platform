@@ -62,6 +62,7 @@ import { revokeAllSessions } from './sessionService.ts';
 //   requestClosure()     after the checks: signed out everywhere, deleted after the grace period
 //   pendingDeletion()    a sign-in to such an account is refused with a token that can cancel it
 //   cancelClosure()      that token: the account is back as it was
+//   removeAccount()      an admin removes the account: deleted at once, without the grace period
 //   processDeletions()   the background job: deletes or anonymizes, step by step, again after a failure
 //
 // Orders, payments and refunds are kept (accounting, tax and the sellers' records), without the
@@ -619,7 +620,7 @@ const run = async (d: DeletionDoc) => {
   if (finished.modifiedCount) {
     await recordAudit(
       null,
-      { action: 'user.deleted', category: 'user', description: 'Account deleted after its closing period', actor: { id: String(d.user), name: 'Deleted user', email: '' }, resourceType: 'user', resourceId: String(d.user), metadata: { deletionId: String(d._id) } },
+      { action: 'user.deleted', category: 'user', description: d.events.some((e) => e.type === 'requested' && e.actor === 'admin') ? 'Account deleted after an admin removed it' : 'Account deleted after its closing period', actor: { id: String(d.user), name: 'Deleted user', email: '' }, resourceType: 'user', resourceId: String(d.user), metadata: { deletionId: String(d._id) } },
       { critical: true },
     );
   }
@@ -647,6 +648,41 @@ export const processDeletions = (): Promise<void> => {
 };
 
 // ---------- Admin ----------
+
+export type RemovalResult = { ok: true; completed: boolean } | { ok: false; dependencies: ClosureDependency[] };
+
+/**
+ * An admin removes the account: the same deletion as a closed account, now instead of after the grace period.
+ * Its email address is free again once it has finished. Orders that aren't settled stand in the way, as they do
+ * for the owner. A closure the owner asked for, or one that failed, is finished now.
+ */
+export const removeAccount = async (user: AccountLike, adminId: string): Promise<RemovalResult> => {
+  const dependencies = await closureDependencies(user);
+  if (dependencies.length) return { ok: false, dependencies };
+
+  const now = new Date();
+  const event = { type: 'requested', at: now, actor: 'admin', admin: oid(adminId) };
+  const open = await AccountDeletion.findOneAndUpdate(
+    { user: user._id, open: true, status: { $in: ['pending', 'failed'] } },
+    { $set: { status: 'pending', scheduledAt: now, lockedUntil: null }, $push: { events: event } },
+  );
+  if (!open) {
+    try {
+      // No notifyEmail: the "closed as you asked" email is only for owners who asked.
+      await AccountDeletion.create({ user: user._id, role: user.role, status: 'pending', open: true, requestedAt: now, scheduledAt: now, events: [event] });
+    } catch (err) {
+      // Being deleted already: the run below waits for it.
+      if ((err as { code?: number }).code !== 11000) throw err;
+    }
+  }
+  await User.updateOne({ _id: user._id, deletedAt: null }, { $set: { deletionScheduledAt: now } });
+  await revokeAllSessions(user._id, 'account_closed');
+
+  // Twice at most: a run that was just ending may have missed this one.
+  await processDeletions();
+  if (await AccountDeletion.exists({ user: user._id, status: 'pending' })) await processDeletions();
+  return { ok: true, completed: Boolean(await User.exists({ _id: user._id, deletedAt: { $ne: null } })) };
+};
 
 const canRetry = (d: Pick<DeletionDoc, 'status'>) => d.status === 'failed';
 

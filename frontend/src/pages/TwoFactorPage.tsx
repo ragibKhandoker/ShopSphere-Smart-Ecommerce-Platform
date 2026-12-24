@@ -42,7 +42,7 @@ export default function TwoFactorPage() {
       return;
     }
     pendingTwoFactor.clear();
-    notify(...signInGreeting(user, signInType));
+    notify(...signInGreeting(user));
   };
 
   return (

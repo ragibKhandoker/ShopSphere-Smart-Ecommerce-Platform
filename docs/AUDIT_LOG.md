@@ -89,6 +89,7 @@ addresses and order notes are not recorded.
 | user | `user.registered` | Email sign-up verified, or a new Google account |
 | | `user.profile_updated`, `user.phone_changed`, `user.email_changed` | Profile form and photo |
 | | `user.deactivated` / `user.activated` | An admin blocked or unblocked an account |
+| | `user.removed` | An admin removed an account |
 | | `user.closure_requested` / `_cancelled`, `user.deleted` | Closing, restoring and deleting an account |
 | | `user.data_export_requested` | A copy of the account's data was requested |
 | business | `product.created` / `updated` / `deleted` | Admin or seller. Changed field names only. |

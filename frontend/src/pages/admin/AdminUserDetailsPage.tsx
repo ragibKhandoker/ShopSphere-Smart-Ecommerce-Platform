@@ -13,12 +13,13 @@ import {
   ShoppingBag,
   Star,
   Store,
+  Trash2,
   UserCheck,
   UserX,
   Wallet,
 } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { adminUserApi } from '../../api/adminUserApi.ts';
 import { ApiError } from '../../api/client.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
@@ -41,6 +42,7 @@ const SELLER_LABELS: Record<string, string> = { pending: 'Waiting for approval',
 export default function AdminUserDetailsPage() {
   const { id = '' } = useParams();
   const { notify } = useShop();
+  const navigate = useNavigate();
   const [user, setUser] = useState<AdminUserDetail | null>(null);
   const [error, setError] = useState<{ message: string; missing: boolean } | null>(null);
   const [change, setChange] = useState<StatusChange | null>(null);
@@ -137,6 +139,11 @@ export default function AdminUserDetailsPage() {
           <Link to={`/admin/audit-logs?user=${user.id}`} className="btn btn--ghost">
             <ScrollText size={16} aria-hidden="true" /> Audit log
           </Link>
+          {user.canChangeStatus && (
+            <button type="button" className="btn btn--ghost usr-remove" onClick={() => setChange({ user, action: 'remove' })}>
+              <Trash2 size={16} aria-hidden="true" /> Remove user
+            </button>
+          )}
           {user.canChangeStatus ? (
             blocked ? (
               <button type="button" className="btn btn--primary" onClick={() => setChange({ user, action: 'unblock' })}>
@@ -280,7 +287,7 @@ export default function AdminUserDetailsPage() {
         </Section>
       </div>
 
-      <UserStatusDialog change={change} onClose={() => setChange(null)} onDone={(next) => setUser(next)} />
+      <UserStatusDialog change={change} onClose={() => setChange(null)} onDone={(next) => setUser(next)} onRemoved={() => navigate('/admin/users', { replace: true })} />
     </AccountPanel>
   );
 }

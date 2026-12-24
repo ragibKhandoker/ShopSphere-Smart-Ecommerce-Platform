@@ -403,6 +403,15 @@
   justify-content: center;
 }
 
+.btn.usr-remove {
+  color: var(--danger-ink);
+}
+
+.btn.usr-remove:hover {
+  border-color: var(--danger-ink);
+  background: var(--danger-soft);
+}
+
 .usr-protected {
   display: inline-flex;
   align-items: center;

@@ -49,8 +49,10 @@ appears in a JSON response.
 - Google sign-in (`POST /api/v1/auth/google`) ends the same way.
 - With [two-step sign-in](TWO_FACTOR.md) on, both answer `202` with a challenge instead and email a code. The session
   starts in `POST /api/v1/auth/two-factor/verify`.
-- `loginAs: "admin"` (the form's **Admin** option, `/login?type=admin`) lets only admin accounts in;
-  anyone else gets `403 NOT_ADMIN` and no session. It never grants a role.
+- `loginAs: "customer" | "seller" | "admin"` (the form's **Buyer** / **Seller** / **Admin** option) lets only that kind
+  of account in; others get `403 WRONG_ACCOUNT_TYPE` (`NOT_ADMIN` for `admin`) and no session, and the message names the
+  right option. Checked after the password, so a wrong password reveals nothing. It never grants a role.
+- The Google button is for shopping accounts: it sends `loginAs: "customer"`, so sellers and admins are refused the same way.
 
 ### Admin account
 

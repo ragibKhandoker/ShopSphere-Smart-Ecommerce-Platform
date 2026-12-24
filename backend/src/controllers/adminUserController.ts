@@ -1,8 +1,8 @@
-import type { AdminUserListResponse, AdminUserResponse, AdminUserStatsResponse, UserStatusResponse } from '@shopsphere/shared';
+import type { AdminUserListResponse, AdminUserResponse, AdminUserStatsResponse, ClosureDependency, RemoveUserResponse, UserStatusResponse } from '@shopsphere/shared';
 import type { Request, Response } from 'express';
 import { validated } from '../middleware/validateMiddleware.ts';
 import { recordAudit } from '../services/auditLog.ts';
-import { blockUser, getUser, listUsers, unblockUser, userStats, type StatusChange } from '../services/adminUsers.ts';
+import { blockUser, getUser, listUsers, removeUser, unblockUser, userStats, type StatusChange } from '../services/adminUsers.ts';
 import { fail, type Reply } from '../utils/apiResponse.ts';
 import { blockUserRequest, listUsersRequest, userRequest } from '../validators/adminUserValidator.ts';
 
@@ -74,4 +74,43 @@ export const unblock = async (req: Request, res: Reply<UserStatusResponse>) => {
     );
   }
   await answer(res, result, (name) => `${name} can sign in again.`);
+};
+
+/** What stands in the way, in words for the admin (the texts of closureDependencies are for the owner). */
+const UNSETTLED: Record<ClosureDependency['type'], string> = {
+  open_orders: 'orders not delivered yet',
+  pending_refunds: 'refunds in progress',
+  unpaid_orders: 'delivered orders not marked as paid',
+  open_cancel_requests: 'cancellation requests waiting',
+  seller_orders: 'shop orders to deliver',
+  admin_account: 'admin access',
+};
+
+// DELETE /api/v1/admin/users/:id   Deletes the account for good; its email address can register again.
+export const remove = async (req: Request, res: Reply<RemoveUserResponse>) => {
+  const { id } = validated(req, userRequest).params;
+  const result = await removeUser(me(req), id);
+  if (!result.ok) {
+    if (result.problem === 'unsettled') {
+      const { dependencies } = result;
+      const list = dependencies.map((d) => `${UNSETTLED[d.type]} (${d.count})`).join(', ');
+      return fail(res, 409, 'CLOSURE_BLOCKED', `This user can’t be removed yet: ${list}. Settle them first, or block the user meanwhile.`, { dependencies });
+    }
+    if (result.problem === 'not_found') return notFound(res);
+    if (result.problem === 'self') return fail(res, 403, 'FORBIDDEN', 'You can’t remove your own account.');
+    return fail(res, 403, 'FORBIDDEN', 'Admin accounts can’t be removed here.');
+  }
+  await recordAudit(
+    req,
+    { action: 'user.removed', category: 'user', status: 'WARNING', description: `Removed a ${result.role} account`, resourceType: 'user', resourceId: id, metadata: { completed: result.completed } },
+    { critical: true },
+  );
+  res.json({
+    success: true,
+    message: result.completed
+      ? 'The account was deleted. Its email address can be used to register again.'
+      : 'The account is closed, but deleting its data hasn’t finished. It is tried again automatically: see Account deletions.',
+    completed: result.completed,
+    stats: await userStats(),
+  });
 };

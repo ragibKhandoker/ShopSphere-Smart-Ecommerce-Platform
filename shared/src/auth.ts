@@ -66,8 +66,8 @@ export interface LoginRequest {
   password: string;
   /** false: signed out when the browser closes. */
   remember?: boolean;
-  /** Refuses accounts that aren't admins. */
-  loginAs?: 'admin';
+  /** The option chosen on the form: any other kind of account is refused (WRONG_ACCOUNT_TYPE, NOT_ADMIN). */
+  loginAs?: 'customer' | 'seller' | 'admin';
 }
 
 /** POST /auth/google */
@@ -76,6 +76,8 @@ export interface GoogleLoginRequest {
   credential: string;
   /** As for sign-up by email. Only counts when this makes a new account. */
   referralToken?: string;
+  /** Google is for shopping accounts: refuses sellers and admins (WRONG_ACCOUNT_TYPE). */
+  loginAs?: 'customer';
 }
 
 interface SignedIn {

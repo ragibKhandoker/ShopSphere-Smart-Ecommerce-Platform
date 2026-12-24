@@ -90,96 +90,99 @@ export default function AccountMenu() {
             <div>
               <strong>{user.name}</strong>
               <small>{user.email}</small>
-              {isAdmin && <span className="account-menu__role">Administrator</span>}
+              <span className="account-menu__role">{isAdmin ? 'Administrator' : user.role === 'seller' ? 'Seller' : 'Buyer'}</span>
             </div>
           </div>
-          {!isAdmin && (
-            <>
-              <Link to="/account" role="menuitem">
-                My account
+          {/* Only the links scroll when the list is taller than the window: name and Sign out stay in view. */}
+          <div className="account-menu__items" role="none">
+            {!isAdmin && (
+              <>
+                <Link to="/account" role="menuitem">
+                  My account
+                </Link>
+                <Link to="/my-orders" role="menuitem">
+                  My orders
+                </Link>
+                <Link to={notificationsHome(user.role)} role="menuitem">
+                  Notifications
+                </Link>
+                <Link to={chatHome(user.role)} role="menuitem" className="account-menu__with-badge">
+                  Messages
+                  <ChatUnreadBadge className="account-menu__badge" />
+                </Link>
+                <Link to="/wishlist" role="menuitem">
+                  Wishlist
+                </Link>
+                <Link to="/account/coupons" role="menuitem">
+                  My coupons
+                </Link>
+                <Link to="/account/addresses" role="menuitem">
+                  Saved addresses
+                </Link>
+              </>
+            )}
+            {isAdmin && (
+              <>
+                <Link to="/admin/profile" role="menuitem">
+                  Admin profile
+                </Link>
+                <Link to="/admin/dashboard" role="menuitem">
+                  Admin dashboard
+                </Link>
+                <Link to="/admin/products" role="menuitem">
+                  Products
+                </Link>
+                <Link to="/admin/products/new" role="menuitem">
+                  Add product
+                </Link>
+                <Link to="/admin/categories" role="menuitem">
+                  Categories
+                </Link>
+                <Link to="/admin/brands" role="menuitem">
+                  Brands
+                </Link>
+                <Link to="/admin/orders" role="menuitem">
+                  Manage orders
+                </Link>
+                <Link to="/admin/users" role="menuitem">
+                  Users
+                </Link>
+                <Link to="/admin/sellers" role="menuitem">
+                  Sellers
+                </Link>
+                <Link to="/admin/coupons" role="menuitem">
+                  Coupons
+                </Link>
+                <Link to="/admin/messages" role="menuitem">
+                  Admin messages
+                </Link>
+                <Link to="/admin/emails" role="menuitem">
+                  Email delivery
+                </Link>
+                <Link to="/admin/consent" role="menuitem">
+                  Cookie consent
+                </Link>
+                <Link to="/admin/account-deletions" role="menuitem">
+                  Account deletions
+                </Link>
+                <Link to="/admin/audit-logs" role="menuitem">
+                  Audit logs
+                </Link>
+                <Link to="/admin/security" role="menuitem">
+                  Security headers
+                </Link>
+                <Link to="/admin/database" role="menuitem">
+                  Database maintenance
+                </Link>
+              </>
+            )}
+            {user.role === 'seller' && (
+              <Link to="/seller" role="menuitem">
+                Seller Center
               </Link>
-              <Link to="/my-orders" role="menuitem">
-                My orders
-              </Link>
-              <Link to={notificationsHome(user.role)} role="menuitem">
-                Notifications
-              </Link>
-              <Link to={chatHome(user.role)} role="menuitem" className="account-menu__with-badge">
-                Messages
-                <ChatUnreadBadge className="account-menu__badge" />
-              </Link>
-              <Link to="/wishlist" role="menuitem">
-                Wishlist
-              </Link>
-              <Link to="/account/coupons" role="menuitem">
-                My coupons
-              </Link>
-              <Link to="/account/addresses" role="menuitem">
-                Saved addresses
-              </Link>
-            </>
-          )}
-          {isAdmin && (
-            <>
-              <Link to="/admin/profile" role="menuitem">
-                Admin profile
-              </Link>
-              <Link to="/admin/dashboard" role="menuitem">
-                Admin dashboard
-              </Link>
-              <Link to="/admin/products" role="menuitem">
-                Products
-              </Link>
-              <Link to="/admin/products/new" role="menuitem">
-                Add product
-              </Link>
-              <Link to="/admin/categories" role="menuitem">
-                Categories
-              </Link>
-              <Link to="/admin/brands" role="menuitem">
-                Brands
-              </Link>
-              <Link to="/admin/orders" role="menuitem">
-                Manage orders
-              </Link>
-              <Link to="/admin/users" role="menuitem">
-                Users
-              </Link>
-              <Link to="/admin/sellers" role="menuitem">
-                Sellers
-              </Link>
-              <Link to="/admin/coupons" role="menuitem">
-                Coupons
-              </Link>
-              <Link to="/admin/messages" role="menuitem">
-                Admin messages
-              </Link>
-              <Link to="/admin/emails" role="menuitem">
-                Email delivery
-              </Link>
-              <Link to="/admin/consent" role="menuitem">
-                Cookie consent
-              </Link>
-              <Link to="/admin/account-deletions" role="menuitem">
-                Account deletions
-              </Link>
-              <Link to="/admin/audit-logs" role="menuitem">
-                Audit logs
-              </Link>
-              <Link to="/admin/security" role="menuitem">
-                Security headers
-              </Link>
-              <Link to="/admin/database" role="menuitem">
-                Database maintenance
-              </Link>
-            </>
-          )}
-          {user.role === 'seller' && (
-            <Link to="/seller" role="menuitem">
-              Seller Center
-            </Link>
-          )}
-          <InstallAppButton variant="menu" onDone={() => setOpen(false)} />
+            )}
+            <InstallAppButton variant="menu" onDone={() => setOpen(false)} />
+          </div>
           <button role="menuitem" className="account-menu__logout" onClick={onLogout}>
             Sign out
           </button>

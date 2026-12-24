@@ -133,6 +133,7 @@ const DEFAULT_SEVERITY: Partial<Record<AuditAction, AuditSeverity>> = {
   'user.email_changed': 'medium',
   'user.deactivated': 'medium',
   'user.deleted': 'medium',
+  'user.removed': 'medium',
   'security.token_invalid': 'low',
   'security.unauthorized': 'low',
   'security.permission_denied': 'medium',

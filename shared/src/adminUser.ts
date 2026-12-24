@@ -103,4 +103,6 @@ export interface BlockUserBody {
   /** Optional, at most 300 characters. Only admins see it. */
   reason?: string;
 }
+/** DELETE /api/v1/admin/users/:id. completed false: a step failed and is tried again; the email isn't free yet. */
+export type RemoveUserResponse = ApiOk<{ message: string; completed: boolean; stats: AdminUserStats }>;
 export type UserStatusResponse = ApiOk<{ message: string; user: AdminUserDetail; stats: AdminUserStats }>;

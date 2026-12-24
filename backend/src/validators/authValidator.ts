@@ -85,7 +85,7 @@ export const loginRequest = {
     // "Keep me signed in" is on unless the form explicitly turned it off.
     remember: z.boolean('remember must be true or false').default(true),
     // The option chosen on the sign-in form. It narrows who may sign in and never grants a role.
-    loginAs: z.enum(['admin'], 'loginAs can only be admin').optional(),
+    loginAs: z.enum(['customer', 'seller', 'admin'], 'loginAs must be customer, seller or admin').optional(),
   }) satisfies z.ZodType<LoginRequest>,
 };
 
@@ -94,6 +94,7 @@ export const googleLoginRequest = {
   body: z.strictObject({
     credential: z.string('Missing Google credential').min(1, 'Missing Google credential').max(8192, 'This Google credential is not valid'),
     referralToken,
+    loginAs: z.literal('customer', 'loginAs can only be customer').optional(),
   }) satisfies z.ZodType<GoogleLoginRequest>,
 };
 

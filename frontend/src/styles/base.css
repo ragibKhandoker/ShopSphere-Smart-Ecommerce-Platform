@@ -74,6 +74,22 @@
   --shadow-lg: 0 18px 40px rgba(0, 0, 0, 0.55);
 }
 
+/* Dialogs at night: a shadow can't be seen on a dark page, so every <dialog> is a step lighter than the cards, has a
+   visible edge, and the page behind it goes darker and out of focus. The edge is a shadow: it takes no space. */
+:root[data-theme='dark'] dialog {
+  --surface: #1a2540;
+  --surface-2: #243152;
+  --border: #40507a;
+  box-shadow:
+    0 0 0 1px #4a5b88,
+    0 24px 64px rgba(0, 0, 0, 0.75);
+}
+
+:root[data-theme='dark'] dialog::backdrop {
+  background: rgba(2, 4, 10, 0.72);
+  backdrop-filter: blur(3px);
+}
+
 /* Smooth colour change while switching themes (class added for ~400ms by ThemeContext). */
 .theme-switching,
 .theme-switching *,

@@ -42,7 +42,7 @@ export type UserFilters = z.output<typeof listUsersRequest.query>;
 
 const params = z.object({ id: idInUrl('User not found', 'NOT_FOUND', 404) });
 
-// GET /api/v1/admin/users/:id, PATCH /api/v1/admin/users/:id/unblock
+// GET and DELETE /api/v1/admin/users/:id, PATCH /api/v1/admin/users/:id/unblock
 export const userRequest = { params };
 
 // PATCH /api/v1/admin/users/:id/block

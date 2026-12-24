@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api/client.ts';
 import { onSessionEnded, refreshAccessToken } from '../api/session.ts';
 import { twoFactorApi } from '../api/twoFactorApi.ts';
@@ -22,6 +22,9 @@ export function AuthProvider({ children }) {
   const [initializing, setInitializing] = useState(() => sessionHint.has());
   // Why the user was signed out without asking ('expired' | 'revoked'), shown on the login page.
   const [sessionNotice, setSessionNotice] = useState(null);
+  // True from the moment the user signs out until the next sign-in. Requests still running then are refused by the
+  // server, which is not a session that "expired": the user gets the signed-out message only.
+  const signedOutByUser = useRef(false);
   // Set right after a customer signs up: the welcome dialog (WelcomeModal) shows it once.
   const [welcomeCoupon, setWelcomeCoupon] = useState(null);
   // The same, for those who joined through a friend's link.
@@ -58,6 +61,7 @@ export function AuthProvider({ children }) {
   useEffect(
     () =>
       onSessionEnded((reason) => {
+        if (signedOutByUser.current) return;
         setUser(null);
         setSessionNotice(reason);
       }),
@@ -68,9 +72,13 @@ export function AuthProvider({ children }) {
     if (!channel) return;
     const onMessage = (e) => {
       if (e.data === 'logout') {
+        signedOutByUser.current = true;
         accessToken.clear();
+        setSessionNotice(null);
         setUser(null);
       } else if (e.data === 'login') {
+        signedOutByUser.current = false;
+        setSessionNotice(null);
         restore();
       }
     };
@@ -80,6 +88,7 @@ export function AuthProvider({ children }) {
 
   // Every sign-in reply is { data: { accessToken, user } }; the refresh cookie is already set.
   const startSession = useCallback((res) => {
+    signedOutByUser.current = false;
     accessToken.set(res.data.accessToken);
     sessionHint.set();
     setSessionNotice(null);
@@ -92,6 +101,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const endLocalSession = useCallback(() => {
+    signedOutByUser.current = true;
+    setSessionNotice(null);
     accessToken.clear();
     sessionHint.clear();
     setUser(null);
@@ -101,7 +112,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   // `remember` ("Keep me signed in"): off = the cookie is dropped when the browser closes.
-  // `loginAs: 'admin'`: the server refuses accounts that aren't admins.
+  // `loginAs` ('customer' | 'seller' | 'admin'): the server refuses any other kind of account.
   // Returns { user }, or { challenge } for an account with two-step sign-in: no session exists until
   // verifyTwoFactor() gets the emailed code.
   const login = useCallback(
@@ -144,7 +155,7 @@ export function AuthProvider({ children }) {
   // { challenge } like login().
   const loginWithGoogle = useCallback(
     async (credential) => {
-      const res = await api.auth.google({ credential, referralToken: referralAttribution.get()?.token });
+      const res = await api.auth.google({ credential, referralToken: referralAttribution.get()?.token, loginAs: 'customer' });
       if (res.data.twoFactorRequired) return { challenge: res.data.challenge };
       const isNewUser = Boolean(res.data.isNewUser);
       if (isNewUser) referralAttribution.clear();
@@ -157,6 +168,7 @@ export function AuthProvider({ children }) {
   // Signed out locally even if the server can't be reached. Push notifications stop first, while the
   // session can still say which device is this one.
   const logout = useCallback(async () => {
+    signedOutByUser.current = true;
     await pushBeforeSignOut(user?.id);
     try {
       await api.auth.logout();

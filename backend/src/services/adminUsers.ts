@@ -1,4 +1,4 @@
-import type { AdminUser, AdminUserDetail, AdminUserStats, UserAuditEntry, UserRole } from '@shopsphere/shared';
+import type { AdminUser, AdminUserDetail, AdminUserStats, ClosureDependency, UserAuditEntry, UserRole } from '@shopsphere/shared';
 import mongoose from 'mongoose';
 import { phoneLookupKey } from '../config/dataEncryption.ts';
 import AdminAuditLog from '../models/AdminAuditLog.ts';
@@ -10,6 +10,7 @@ import type { BeforeJson } from '../utils/apiResponse.ts';
 import { betweenDays, DAY_MS, today } from '../utils/days.ts';
 import type { UserFilters } from '../validators/adminUserValidator.ts';
 import { skipFor } from '../validators/commonValidator.ts';
+import { removeAccount, type AccountLike } from './accountClosure.ts';
 import { lookupHash } from './dataEncryption.ts';
 import { escapeRegex } from './productListing.ts';
 import { liveTokens, revokeAllSessions } from './sessionService.ts';
@@ -190,7 +191,7 @@ const history = async (userId: Id): Promise<BeforeJson<UserAuditEntry>[]> => {
 };
 
 export const getUser = async (adminId: string, id: string): Promise<BeforeJson<AdminUserDetail> | null> => {
-  const user = (await User.findById(id).select(DETAIL_FIELDS).lean()) as UserDoc | null;
+  const user = (await User.findOne({ _id: id, deletedAt: null }).select(DETAIL_FIELDS).lean()) as UserDoc | null;
   if (!user) return null;
   const counted = { user: user._id, status: { $ne: 'cancelled' } };
   const [orders, spentRows, reviews, activeSessions, recent, entries, blocker] = await Promise.all([
@@ -232,7 +233,7 @@ export type StatusChange = { ok: true; user: BeforeJson<AdminUserDetail>; sessio
 
 /** Why this admin may not change this account; null when they may. */
 const refuse = async (adminId: string, id: string): Promise<'not_found' | 'self' | 'admin' | null> => {
-  const user = (await User.findById(id).select('role').lean()) as Pick<UserDoc, '_id' | 'role'> | null;
+  const user = (await User.findOne({ _id: id, deletedAt: null }).select('role').lean()) as Pick<UserDoc, '_id' | 'role'> | null;
   if (!user) return 'not_found';
   if (id === adminId) return 'self';
   if (user.role === 'admin') return 'admin';
@@ -266,6 +267,27 @@ export const unblockUser = async (adminId: string, id: string): Promise<StatusCh
   if (!changed.modifiedCount) return { ok: false, problem: 'unchanged' };
   await AdminAuditLog.create({ admin: oid(adminId), target: oid(id), action: 'unblock' });
   return { ok: true, user: (await getUser(adminId, id))!, sessionsEnded: 0 };
+};
+
+// ---------- Removing ----------
+
+export type Removal =
+  | { ok: true; completed: boolean; role: UserRole }
+  | { ok: false; problem: 'not_found' | 'self' | 'admin' }
+  | { ok: false; problem: 'unsettled'; dependencies: ClosureDependency[] };
+
+/**
+ * Deletes the account for good (services/accountClosure.ts), so its email address can register again as a new
+ * user. Blocking keeps the account, and with it the address: a blocked person can't simply sign up again.
+ */
+export const removeUser = async (adminId: string, id: string): Promise<Removal> => {
+  const problem = await refuse(adminId, id);
+  if (problem) return { ok: false, problem };
+  const user = (await User.findOne({ _id: id, deletedAt: null }).select('name email role').lean()) as (AccountLike & { role: UserRole }) | null;
+  if (!user) return { ok: false, problem: 'not_found' };
+  const result = await removeAccount(user, adminId);
+  if (!result.ok) return { ok: false, problem: 'unsettled', dependencies: result.dependencies };
+  return { ok: true, completed: result.completed, role: user.role };
 };
 
 // ---------- Older accounts ----------

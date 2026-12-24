@@ -40,6 +40,7 @@ type SignInCode =
   | 'ACCOUNT_TEMPORARILY_LOCKED' // 423, with `lockedUntil` and `retryAfter`
   | 'EMAIL_NOT_VERIFIED' // with `verification`
   | 'NOT_ADMIN'
+  | 'WRONG_ACCOUNT_TYPE' // 403: signed in under another account type than the account has
   | 'PASSWORD_REQUIRED'
   | 'TWO_FACTOR_ALREADY_ENABLED'
   | 'TWO_FACTOR_NOT_ENABLED'

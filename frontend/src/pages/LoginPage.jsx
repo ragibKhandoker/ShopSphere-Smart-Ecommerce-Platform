@@ -70,8 +70,7 @@ export default function LoginPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  // Buyer or seller: the account itself decides where you land, this sets the page's wording.
-  // Admin: the server lets only admin accounts in.
+  // Sets the page's wording, and which accounts may sign in: the server refuses any other kind.
   const type = ['seller', 'admin'].includes(params.get('type')) ? params.get('type') : 'buyer';
   const isSeller = type === 'seller';
   const isAdmin = type === 'admin';
@@ -132,10 +131,10 @@ export default function LoginPage() {
     setFormError('');
     setPauseOver(false);
     try {
-      const { user, challenge } = await login({ email: form.email.trim(), password: form.password, remember: form.remember, loginAs: isAdmin ? 'admin' : undefined });
+      const { user, challenge } = await login({ email: form.email.trim(), password: form.password, remember: form.remember, loginAs: type === 'buyer' ? 'customer' : type });
       toast.dismiss('sign-in');
       if (challenge) return askForCode(challenge);
-      notify(...signInGreeting(user, type));
+      notify(...signInGreeting(user));
       // GuestRoute redirects as soon as they're signed in: sellers to the Seller Center,
       // everyone else back to where they came from.
     } catch (err) {

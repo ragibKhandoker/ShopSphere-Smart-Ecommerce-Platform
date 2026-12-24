@@ -36,6 +36,7 @@ export type AuditAction =
   | 'user.closure_requested'
   | 'user.closure_cancelled'
   | 'user.deleted'
+  | 'user.removed'
   | 'user.data_export_requested'
   // Business
   | 'product.created'

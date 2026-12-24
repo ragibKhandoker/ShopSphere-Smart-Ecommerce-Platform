@@ -480,13 +480,31 @@
   top: calc(100% + 12px);
   right: 0;
   z-index: 60;
+  display: flex;
+  flex-direction: column;
   width: 270px;
+  /* Never past the bottom of the window: 150px is the top bar and the header above it. */
+  max-height: max(260px, calc(100dvh - 150px));
   padding: 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow-lg);
   animation: fade-in 0.2s var(--ease);
+}
+
+.account-menu__items {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.account-menu__head,
+.account-menu__panel .account-menu__logout {
+  flex: 0 0 auto;
 }
 
 .account-menu__head {

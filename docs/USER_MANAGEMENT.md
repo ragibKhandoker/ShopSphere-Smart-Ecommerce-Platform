@@ -1,6 +1,6 @@
 # User management (admins)
 
-Admins find any account, see what it has done in the shop, and block or unblock it.
+Admins find any account, see what it has done in the shop, and block, unblock or remove it.
 
 | Page | What it shows |
 | --- | --- |
@@ -25,6 +25,10 @@ live in the URL, so Back, Refresh and a shared link show the same list.
 - Blocking an account that is already blocked (or unblocking an active one) answers `409 CONFLICT`; the update is atomic,
   so two admins clicking at once produce one audit entry.
 - The reason is optional (≤ 300 characters) and only admins see it.
+- **Removing** deletes the account for good, at once: the same steps as a closed account (`ACCOUNT_DATA.md`) without the
+  grace period. Orders stay, without a profile. Afterwards **the email address can register again as a new user**;
+  a blocked account keeps its address, so a blocked person can't sign up again with it. Admins and the admin's own
+  account can't be removed (`403`), nor an account with orders, refunds or payments that aren't settled (`409`).
 - Every block / unblock is written to the **audit log** (`AdminAuditLog`): admin, target, action, reason, how many sessions
   ended, time. The details page shows the latest 20.
 
@@ -77,7 +81,13 @@ Body `{ "reason": "optional, ≤ 300 chars" }` (other fields are refused). Answe
 
 No body. Same answer.
 
-Both are limited to `USER_STATUS_RATE_LIMIT` (default 120) per admin per 15 minutes.
+### `DELETE /api/v1/admin/users/:id`
+
+No body. Answers `{ success, message, completed, stats }`. `completed: false`: a step failed; it is tried again
+automatically, and the address is free once it has finished (**Account deletions** shows it).
+`409 CLOSURE_BLOCKED` with `dependencies` while something isn't settled. Audit log: `user.removed`.
+
+All three are limited to `USER_STATUS_RATE_LIMIT` (default 120) per admin per 15 minutes.
 
 Passwords, tokens, two-factor secrets and reset codes are never selected; the block fields are hidden from every
 other endpoint (`User.toJSON`).

@@ -115,8 +115,11 @@ const signInPaused = (res: Response, lockedUntil: Date) => {
   );
 };
 
+/** The account types as the sign-in form names them. */
+const TYPE_NAMES: Record<UserRole, string> = { customer: 'Buyer', seller: 'Seller', admin: 'Admin' };
+
 // POST /api/v1/auth/login   body: { email, password, remember?, loginAs? }
-// loginAs: 'admin' (the form's Admin option) lets only admin accounts in.
+// loginAs: 'customer' | 'seller' | 'admin' (the form's option) lets only that kind of account in.
 // Sets the refresh-token cookie and returns { data: { accessToken, user } }; with two-step sign-in,
 // emails a code instead and returns { data: { twoFactorRequired, challenge } } (202).
 // 5 wrong passwords in a row pause it for 15 minutes (services/signInLock.ts).
@@ -215,7 +218,12 @@ export const login = async (req: Request, res: Reply<LoginResponse>) => {
   // The password was right, so saying what kind of account this is reveals nothing new.
   if (data.loginAs === 'admin' && user.role !== 'admin') {
     audit(req, { action: 'security.permission_denied', category: 'security', status: 'FAILED', description: 'Tried to sign in as an admin without admin access', actor: user, resourceType: 'user', resourceId: user._id, metadata: { reason: 'not_admin', role: user.role as string } });
-    return fail(res, 403, 'NOT_ADMIN', 'This account doesn’t have admin access. Choose Buyer or Seller to sign in.');
+    return fail(res, 403, 'NOT_ADMIN', `This account doesn’t have admin access. Choose ${TYPE_NAMES[user.role as UserRole]} to sign in.`);
+  }
+  if (data.loginAs && data.loginAs !== user.role) {
+    const type = TYPE_NAMES[user.role as UserRole];
+    audit(req, { action: 'auth.login_failed', category: 'authentication', status: 'FAILED', description: 'Sign-in refused: another account type was chosen', actor: user, resourceType: 'user', resourceId: user._id, metadata: { reason: 'wrong_account_type', chosen: data.loginAs, role: user.role as string } });
+    return fail(res, 403, 'WRONG_ACCOUNT_TYPE', `This email is registered as ${type === 'Admin' ? 'an' : 'a'} ${type} account. Choose ${type} under “Sign in as” to sign in.`);
   }
 
   if (user.twoFactorEnabled) return askForCode(res, user, { persistent: data.remember });

@@ -27,7 +27,7 @@ const cleanName = (name: string | undefined, email: string) => {
   return fromEmail.length >= 2 ? fromEmail : 'ShopSphere Shopper';
 };
 
-// POST /api/v1/auth/google   body: { credential, referralToken? }   (the ID token from Google Identity Services)
+// POST /api/v1/auth/google   body: { credential, referralToken?, loginAs? }   (the ID token from Google Identity Services)
 // Signs in the Google account's user, linking it to an existing account with the same
 // email, or creates a new customer account.
 export const googleAuth = async (req: Request, res: Reply<GoogleLoginResponse>) => {
@@ -36,7 +36,7 @@ export const googleAuth = async (req: Request, res: Reply<GoogleLoginResponse>) 
     return fail(res, 503, 'GOOGLE_UNAVAILABLE', 'Google sign-in is not available right now');
   }
 
-  const { credential, referralToken } = validated(req, googleLoginRequest).body;
+  const { credential, referralToken, loginAs } = validated(req, googleLoginRequest).body;
 
   let payload;
   try {
@@ -58,6 +58,16 @@ export const googleAuth = async (req: Request, res: Reply<GoogleLoginResponse>) 
   let referralCoupon: CouponDoc | null = null;
   let user = await User.findOne({ googleId: payload.sub });
 
+  // The Google button is under Buyer: seller and admin accounts sign in with their password, under their own
+  // option. Checked before anything is linked. A blocked account is told that instead, below.
+  type Account = NonNullable<typeof user>;
+  const wrongType = (account: Account) => loginAs !== undefined && account.role !== loginAs && account.isActive !== false;
+  const refuseType = (account: Account) => {
+    const type = account.role === 'admin' ? 'Admin' : 'Seller';
+    audit(req, { action: 'auth.login_failed', category: 'authentication', status: 'FAILED', description: 'Google sign-in refused: another account type was chosen', actor: account, resourceType: 'user', resourceId: account._id, metadata: { reason: 'wrong_account_type', chosen: loginAs, role: account.role as string, method: 'google' } });
+    return fail(res, 403, 'WRONG_ACCOUNT_TYPE', `This email is registered as ${type === 'Admin' ? 'an' : 'a'} ${type} account. Choose ${type} on the sign-in page and use your email and password.`);
+  };
+
   if (!user) {
     user = await User.findOne({ email });
     if (user?.role === 'admin' && !user.isEmailVerified) {
@@ -65,6 +75,7 @@ export const googleAuth = async (req: Request, res: Reply<GoogleLoginResponse>) 
       // that inbox must not open the store's admin account.
       return fail(res, 403, 'PASSWORD_REQUIRED', 'Please sign in to this account with its email and password.');
     }
+    if (user && wrongType(user)) return refuseType(user);
     if (user) {
       // Same, Google-verified email: link Google to the existing account.
       user.googleId = payload.sub;
@@ -102,6 +113,8 @@ export const googleAuth = async (req: Request, res: Reply<GoogleLoginResponse>) 
     audit(req, { action: 'auth.login_failed', category: 'authentication', status: 'FAILED', description: 'Google sign-in refused: the account is blocked', actor: user, resourceType: 'user', resourceId: user._id, metadata: { reason: 'account_disabled', method: 'google' } });
     return fail(res, 403, 'ACCOUNT_DISABLED', 'This account has been blocked. Please contact support.');
   }
+
+  if (wrongType(user)) return refuseType(user);
 
   if (user.twoFactorEnabled) return askForCode(res, user);
 

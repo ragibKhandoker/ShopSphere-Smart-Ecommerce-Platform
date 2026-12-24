@@ -12,6 +12,7 @@ import {
   Search,
   ShieldCheck,
   SlidersHorizontal,
+  Trash2,
   UserCheck,
   UserPlus,
   Users,
@@ -75,7 +76,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
   );
 }
 
-// /admin/users: every account in the shop, to find one and block or unblock it.
+// /admin/users: every account in the shop, to find one and block, unblock or remove it.
 // Search, filters, sorting and paging live in the URL, so a link (or Back) shows the same list.
 export default function AdminUsersPage() {
   const { notify } = useShop();
@@ -230,6 +231,11 @@ export default function AdminUsersPage() {
     setData((d) => d && { ...d, users: d.users.map((u) => (u.id === user.id ? { ...u, status: user.status } : u)) });
     // Under a status filter the row may no longer belong in the list.
     if (status !== 'all') load();
+  };
+
+  const onRemoved = (numbers: AdminUserStats) => {
+    setStats(numbers);
+    load();
   };
 
   const first = data && data.total ? (page - 1) * limit + 1 : 0;
@@ -496,6 +502,11 @@ export default function AdminUsersPage() {
                             <UserCheck size={14} aria-hidden="true" /> Unblock
                           </button>
                         )}
+                        {u.role !== 'admin' && (
+                          <button type="button" className="btn btn--ghost btn--sm usr-remove" onClick={() => setChange({ user: u, action: 'remove' })} aria-label={`Remove ${u.name}`}>
+                            <Trash2 size={14} aria-hidden="true" /> Remove
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -507,7 +518,7 @@ export default function AdminUsersPage() {
         </>
       )}
 
-      <UserStatusDialog change={change} onClose={() => setChange(null)} onDone={onStatusChanged} />
+      <UserStatusDialog change={change} onClose={() => setChange(null)} onDone={onStatusChanged} onRemoved={onRemoved} />
     </AccountPanel>
   );
 }

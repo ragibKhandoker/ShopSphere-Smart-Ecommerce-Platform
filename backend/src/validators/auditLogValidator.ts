@@ -33,6 +33,7 @@ const ACTIONS: Record<AuditAction, true> = {
   'user.closure_requested': true,
   'user.closure_cancelled': true,
   'user.deleted': true,
+  'user.removed': true,
   'user.data_export_requested': true,
   'product.created': true,
   'product.updated': true,

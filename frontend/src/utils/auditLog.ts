@@ -26,6 +26,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'user.closure_requested': 'Account closing',
   'user.closure_cancelled': 'Account restored',
   'user.deleted': 'Account deleted',
+  'user.removed': 'Account removed by admin',
   'user.data_export_requested': 'Data download requested',
   'product.created': 'Product created',
   'product.updated': 'Product updated',
