@@ -104,7 +104,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
       setStep(null);
       if (how === 'paused') return;
       const saved = await save(how === 'completed' ? { tourCompleted: true } : { skippedTour: true });
-      if (!saved && who.current) notify('We couldn’t save that, so the tour may be offered again.', { title: 'No connection', variant: 'info' });
+      if (!saved && who.current) notify('We couldn’t save that, so the tour may be offered again.', { title: 'No connection', variant: 'warning' });
       else if (saved && how === 'skipped') notify('“Site tour” in the menu of your account opens it again.', { title: 'Tour skipped', variant: 'info' });
     },
     [save, notify],
@@ -118,7 +118,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
   const setWidget = useCallback(
     async (dismissed: boolean) => {
       const saved = await ask(() => onboardingApi.setWidget(dismissed));
-      if (!saved && who.current) notify('Please try again in a moment.', { title: 'Couldn’t save that', variant: 'info' });
+      if (!saved && who.current) notify('Please try again in a moment.', { title: 'Couldn’t save that', variant: 'error' });
       else if (saved && dismissed) notify('“Setup checklist” in the menu of your account brings it back.', { title: 'Checklist hidden', variant: 'info' });
     },
     [ask, notify],

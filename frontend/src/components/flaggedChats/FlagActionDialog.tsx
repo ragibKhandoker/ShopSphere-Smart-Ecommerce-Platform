@@ -102,7 +102,7 @@ export default function FlagActionDialog({ action, flag, onClose, onChanged, onS
       onClose();
     } catch (err) {
       if (err instanceof ApiError && err.code === 'CHAT_FLAG_CONFLICT') {
-        notify(err.message);
+        notify(err.message, { variant: 'error' });
         onStale();
         onClose();
         return;

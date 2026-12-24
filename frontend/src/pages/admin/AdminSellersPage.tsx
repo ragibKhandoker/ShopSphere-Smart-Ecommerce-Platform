@@ -63,7 +63,7 @@ export default function AdminSellersPage() {
       notify(`New orders now record a ${rate}% platform fee. Orders already placed keep theirs.`, { title: 'Commission updated' });
       return true;
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Couldn’t update the commission', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t update the commission', variant: 'error' });
       return false;
     }
   };
@@ -92,7 +92,7 @@ export default function AdminSellersPage() {
     } catch (err) {
       const { message, fields } = readApiError(err);
       if (fields.rate) setRateError(fields.rate);
-      else notify(message, { title: 'Couldn’t update the commission', variant: 'info' });
+      else notify(message, { title: 'Couldn’t update the commission', variant: 'error' });
     } finally {
       setBusy(false);
     }
@@ -137,7 +137,7 @@ export default function AdminSellersPage() {
     } catch (err) {
       const { message, fields } = readApiError(err);
       if (fields.reason) setReasonError(fields.reason);
-      else notify(message, { title: 'Couldn’t update the seller', variant: 'info' });
+      else notify(message, { title: 'Couldn’t update the seller', variant: 'error' });
     } finally {
       setBusy(false);
     }

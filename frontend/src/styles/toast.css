@@ -1,0 +1,305 @@
+/* Toasts and the back-to-top button (docs/UX_HELPERS.md). */
+
+/* ---------- Toasts ---------- */
+/* A see-through column: only the cards take clicks. Below the header, so search, account and cart stay in reach. */
+.toasts {
+  position: fixed;
+  inset: 188px 20px auto auto;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(380px, calc(100vw - 32px));
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: none;
+  color: inherit;
+  pointer-events: none;
+}
+/* The sign-in pages have no header. */
+.app:not(:has(.sticky-head)) .toasts {
+  top: 20px;
+}
+/* The open cart is on the right: beside it, not on it. */
+.app:has(.cart-drawer.is-open) .toasts {
+  top: 20px;
+  right: calc(min(420px, 92vw) + 16px);
+}
+
+.toast {
+  --tone: var(--primary);
+  --tone-soft: var(--primary-soft);
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 10px 14px 14px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--tone);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 18px 40px -10px rgba(15, 23, 42, 0.3), 0 2px 6px rgba(15, 23, 42, 0.06);
+  pointer-events: auto;
+  animation: toast-in 0.32s var(--ease) both;
+}
+.toast.is-leaving {
+  pointer-events: none;
+  animation: toast-out 0.2s ease-in both;
+}
+.toast--success {
+  --tone: #15803d;
+  --tone-soft: rgba(22, 163, 74, 0.13);
+}
+.toast--error {
+  --tone: #dc2626;
+  --tone-soft: rgba(239, 68, 68, 0.13);
+}
+.toast--warning {
+  --tone: #b45309;
+  --tone-soft: rgba(245, 158, 11, 0.16);
+}
+/* Clear of the dark page behind it. */
+:root[data-theme='dark'] .toast {
+  background: var(--surface-2);
+}
+:root[data-theme='dark'] .toast__close:hover {
+  background: var(--border);
+}
+:root[data-theme='dark'] .toast--success {
+  --tone: #4ade80;
+}
+:root[data-theme='dark'] .toast--error {
+  --tone: #f87171;
+}
+:root[data-theme='dark'] .toast--warning {
+  --tone: #fbbf24;
+}
+
+.toast__icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--tone-soft);
+  color: var(--tone);
+}
+.toast__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: center;
+  gap: 2px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.toast__text strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+.toast__text strong + .toast__message {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.toast__message {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+}
+/* "Error: ", for screen readers. */
+.toast__type {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.toast__action {
+  margin: 5px 0 0 -8px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  color: var(--primary);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.toast__action:hover {
+  background: var(--primary-soft);
+}
+.toast__close {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.toast__close:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.toast__action:focus-visible,
+.toast__close:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+/* Runs down until the toast closes; waits while somebody reads. */
+.toast__timer {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--tone);
+  opacity: 0.55;
+  transform-origin: left;
+  animation: toast-timer linear both;
+}
+.toasts:hover .toast__timer,
+.toasts:focus-within .toast__timer {
+  animation-play-state: paused;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateX(28px) scale(0.97);
+  }
+}
+@keyframes toast-timer {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* ---------- Back to top ---------- */
+/* As tall as the scroll after which the button shows (components/common/BackToTop.tsx). */
+.to-top__mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 400px;
+  pointer-events: none;
+}
+/* Above the sticky header (40), under the drawers (60) and everything that asks something of the visitor. */
+.to-top {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--primary);
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(12px) scale(0.9);
+  transition: opacity 0.22s, transform 0.22s var(--ease), visibility 0.22s, background 0.2s, color 0.2s;
+}
+.to-top.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+.to-top.is-visible:hover {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+  transform: translateY(-3px);
+}
+.to-top:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+/* The shopping assistant's button has the corner: this one goes above it. */
+.app:has(.ai-launcher) .to-top {
+  bottom: 84px;
+}
+/* A banner in this corner, or the open assistant, comes first. */
+.app:has(.cookie-banner, .pwa-banner, .pwa-update, .ai-panel) .to-top {
+  visibility: hidden;
+  opacity: 0;
+}
+main:focus {
+  outline: none;
+}
+
+@media (max-width: 640px) {
+  .toasts,
+  .app:not(:has(.sticky-head)) .toasts {
+    inset: 12px 12px auto;
+    width: auto;
+  }
+  .app:has(.sticky-head) .toasts {
+    top: 130px;
+  }
+  /* Between the open cart's heading and its first line. */
+  .app:has(.cart-drawer.is-open) .toasts {
+    top: 68px;
+    right: 12px;
+  }
+  .toast {
+    animation-name: toast-in-small;
+  }
+  .to-top {
+    right: 17px;
+    bottom: 16px;
+    width: 42px;
+    height: 42px;
+  }
+  .app:has(.ai-launcher) .to-top {
+    bottom: 72px;
+  }
+}
+@keyframes toast-in-small {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast,
+  .toast.is-leaving {
+    animation: none;
+  }
+  .toast.is-leaving {
+    opacity: 0;
+  }
+  .toast__timer {
+    display: none;
+  }
+  .to-top,
+  .to-top.is-visible:hover {
+    transform: none;
+    transition: none;
+  }
+}
+
+@media print {
+  .toasts,
+  .to-top {
+    display: none !important;
+  }
+}

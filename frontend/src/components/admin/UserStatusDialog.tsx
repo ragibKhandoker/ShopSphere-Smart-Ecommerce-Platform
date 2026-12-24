@@ -49,7 +49,7 @@ export default function UserStatusDialog({ change, onClose, onDone }: UserStatus
       const problem = readApiError(err);
       if (problem.fields?.reason) setError(problem.fields.reason);
       else {
-        notify(problem.message, { title: block ? 'Couldn’t block the user' : 'Couldn’t unblock the user', variant: 'info' });
+        notify(problem.message, { title: block ? 'Couldn’t block the user' : 'Couldn’t unblock the user', variant: 'error' });
         onClose();
       }
     } finally {

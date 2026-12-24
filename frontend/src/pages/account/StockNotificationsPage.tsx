@@ -64,7 +64,7 @@ export default function StockNotificationsPage() {
       if (cancelling.product.id) forget(cancelling.product.id);
       notify(message);
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Couldn’t cancel it', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t cancel it', variant: 'error' });
       load(); // e.g. the email went out a moment ago
     } finally {
       setBusy(false);

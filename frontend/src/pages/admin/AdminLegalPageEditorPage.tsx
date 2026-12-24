@@ -92,7 +92,7 @@ export default function AdminLegalPageEditorPage() {
   const failed = (err: unknown) => {
     const { message, fields } = readApiError(err);
     setErrors(fields as Record<string, string>);
-    notify(message);
+    notify(message, { variant: 'error' });
   };
 
   const openPreview = async () => {

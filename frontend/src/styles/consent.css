@@ -11,7 +11,7 @@
   background: var(--primary-soft);
 }
 
-/* Banner: a bar at the bottom, under toasts (z-index 100) and dialogs; the page stays usable. */
+/* Banner: a bar at the bottom, under toasts (z-index 120) and dialogs; the page stays usable. */
 .cookie-banner {
   position: fixed;
   left: 16px;

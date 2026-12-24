@@ -148,7 +148,7 @@ export default function AdminBrandFormPage() {
       const warning = res.storage?.warning;
       notify(warning ? `${res.message} ${warning}` : res.message, {
         title: editing ? 'Brand saved' : 'Brand created',
-        ...(warning && { variant: 'info' as const }),
+        ...(warning && { variant: 'warning' as const }),
       });
       navigate('/admin/brands');
     } catch (err) {

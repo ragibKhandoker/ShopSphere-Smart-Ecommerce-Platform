@@ -67,7 +67,7 @@ export default function ReturnList({ onOpen }: { onOpen: (open: number) => void 
       const { message, fields } = readApiError(err);
       if (Object.keys(fields).some((f) => f !== 'status')) return setErrors(fields);
       setRefunding(null);
-      notify(message, { title: 'Couldn’t update the refund', variant: 'info' });
+      notify(message, { title: 'Couldn’t update the refund', variant: 'error' });
       load();
     } finally {
       setBusy(false);

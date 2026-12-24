@@ -163,7 +163,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
           return;
         }
         setIds(had ? put : take);
-        notify(readApiError(err).message, { title: had ? 'Couldn’t remove it' : 'Couldn’t save it', variant: 'info' });
+        notify(readApiError(err).message, { title: had ? 'Couldn’t remove it' : 'Couldn’t save it', variant: 'error' });
       } finally {
         changes.current += 1;
         if (owner.current === who) {

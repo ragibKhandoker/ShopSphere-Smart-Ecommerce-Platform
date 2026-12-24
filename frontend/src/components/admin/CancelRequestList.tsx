@@ -60,7 +60,7 @@ export default function CancelRequestList({ onAnswered }: { onAnswered: () => vo
       const { message, fields } = readApiError(err);
       if (Object.keys(fields).some((f) => f !== 'status')) return setErrors(fields);
       setOpen(null);
-      notify(message, { title: 'Couldn’t answer the request', variant: 'info' });
+      notify(message, { title: 'Couldn’t answer the request', variant: 'error' });
       load();
     } finally {
       setBusy(false);

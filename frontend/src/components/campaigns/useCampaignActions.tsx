@@ -55,7 +55,7 @@ export default function useCampaignActions(onDone: (action: CampaignAction) => v
       setPending(null);
       onDone(action);
     } catch (err) {
-      notify(readApiError(err).message, { variant: 'info', title: 'Not done' });
+      notify(readApiError(err).message, { variant: 'error', title: 'Not done' });
     } finally {
       setBusy(false);
     }

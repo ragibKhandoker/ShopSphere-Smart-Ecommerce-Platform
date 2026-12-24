@@ -14,7 +14,7 @@ export default function CopyCodeButton({ code, className = 'btn btn--primary btn
       await navigator.clipboard.writeText(code);
     } catch {
       // The browser doesn't allow it here: the code is on the screen and can be selected.
-      notify('Couldn’t copy automatically. Please select the code and copy it.');
+      notify('Couldn’t copy automatically. Please select the code and copy it.', { variant: 'warning' });
       return;
     }
     notify(`Coupon code ${code} copied`);

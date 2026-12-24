@@ -46,7 +46,7 @@ export default function PolicyUpdateNotice() {
       setPolicies([]);
       notify('Thank you. Your choice is saved.', { variant: 'success' });
     } catch (err) {
-      notify(readApiError(err).message);
+      notify(readApiError(err).message, { variant: 'error' });
       // Some may be saved, or a newer version was published meanwhile.
       await legalApi
         .pending()

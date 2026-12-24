@@ -76,7 +76,7 @@ export default function AdminBrandsPage() {
       notify(message, { title: isActive ? 'Brand activated' : 'Brand deactivated' });
       await load();
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Couldn’t change the status', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t change the status', variant: 'error' });
     } finally {
       setSaving('');
       setToDeactivate(null);
@@ -100,7 +100,7 @@ export default function AdminBrandsPage() {
       );
       notify(message, { title: 'Brand deleted' });
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Couldn’t delete the brand', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t delete the brand', variant: 'error' });
     } finally {
       // Also after a problem: something changed since the list loaded (e.g. a new product).
       setToDelete(null);

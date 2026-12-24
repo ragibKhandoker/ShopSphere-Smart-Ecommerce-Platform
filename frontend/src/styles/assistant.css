@@ -1,5 +1,5 @@
 /* The shopping assistant's chat (docs/AI_TOOL_BASED_ANSWERS.md). Above the page and the cookie banner (90),
-   below toasts (100) and dialogs. Full screen on phones. Colours come from the theme variables, so night mode works. */
+   below toasts (120) and dialogs. Full screen on phones. Colours come from the theme variables, so night mode works. */
 
 .ai-launcher {
   position: fixed;

@@ -36,7 +36,7 @@ function Notes({ flag, onChanged }: { flag: ChatFlagDetails; onChanged: (flag: C
       setText('');
       notify('Note added', { variant: 'success' });
     } catch (err) {
-      notify(readApiError(err).message);
+      notify(readApiError(err).message, { variant: 'error' });
     } finally {
       setBusy(false);
     }

@@ -126,7 +126,7 @@ export default function ProductQuestions({ productId, productTitle }: Props) {
       setPages(res.pages);
       setTotal(res.total);
     } catch (err) {
-      notify(readApiError(err).message, { variant: 'info' });
+      notify(readApiError(err).message, { variant: 'error' });
     } finally {
       setLoadingMore(false);
     }
@@ -157,7 +157,7 @@ export default function ProductQuestions({ productId, productTitle }: Props) {
       const res = await questionApi.toggleHelpful(q.id);
       setQuestions((list) => list.map((item) => (item.id === q.id ? { ...item, helpful: res.helpful, votedByMe: res.votedByMe } : item)));
     } catch (err) {
-      notify(readApiError(err).message, { variant: 'info' });
+      notify(readApiError(err).message, { variant: 'error' });
     } finally {
       setVoting(null);
     }

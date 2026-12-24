@@ -13,6 +13,7 @@ import { sized } from '../utils/image.js';
 import { pendingSignup } from '../utils/pendingSignup.ts';
 import { pendingTwoFactor, twoFactorCode } from '../utils/pendingTwoFactor.ts';
 import { signInGreeting } from '../utils/signInGreeting.ts';
+import { toast } from '../utils/toast.ts';
 import { signInPause } from '../utils/signInPause.ts';
 import { closedAccountRefusal } from '../utils/pendingRestore.ts';
 
@@ -100,6 +101,12 @@ export default function LoginPage() {
   // AuthLayout asks for) so the card opens complete.
   const ready = usePreloader(1100, sized(IMAGE, 720));
 
+  // In the form, and as a toast: on a phone the form's alert can be off the screen.
+  const failed = (message) => {
+    setFormError(message);
+    toast.error(message, { id: 'sign-in', title: 'Couldn’t sign you in', quiet: true });
+  };
+
   const update = (field) => (e) => {
     const value = field === 'remember' ? e.target.checked : e.target.value;
     setForm((f) => ({ ...f, [field]: value }));
@@ -126,6 +133,7 @@ export default function LoginPage() {
     setPauseOver(false);
     try {
       const { user, challenge } = await login({ email: form.email.trim(), password: form.password, remember: form.remember, loginAs: isAdmin ? 'admin' : undefined });
+      toast.dismiss('sign-in');
       if (challenge) return askForCode(challenge);
       notify(...signInGreeting(user, type));
       // GuestRoute redirects as soon as they're signed in: sellers to the Seller Center,
@@ -154,7 +162,7 @@ export default function LoginPage() {
       const left = err.code === 'INVALID_CREDENTIALS' ? err.data.attemptsLeft : undefined;
       // Said when it starts to matter. The same for emails without an account.
       const warning = left === 1 || left === 2 ? `. ${left} more ${left === 1 ? 'try' : 'tries'} before sign-in is paused for a while.` : '';
-      setFormError(err.status ? err.message + warning : 'Can’t reach the server. Check your connection and try again.');
+      failed(err.status ? err.message + warning : 'Can’t reach the server. Check your connection and try again.');
     }
   };
 
@@ -182,7 +190,7 @@ export default function LoginPage() {
         navigate('/restore-account', { state: location.state });
         return;
       }
-      setFormError(err.status ? err.message : 'Can’t reach the server. Check your connection and try again.');
+      failed(err.status ? err.message : 'Can’t reach the server. Check your connection and try again.');
       setGoogleBusy(false);
     }
   };

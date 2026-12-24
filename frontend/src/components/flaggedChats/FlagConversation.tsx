@@ -83,7 +83,7 @@ export default function FlagConversation({ flag }: { flag: ChatFlagDetails }) {
       const res = await flaggedChatApi.reveal(flag.id, id, purpose);
       setRevealed((r) => ({ ...r, [id]: res.text }));
     } catch (err) {
-      notify(readApiError(err).message);
+      notify(readApiError(err).message, { variant: 'error' });
     } finally {
       setRevealing('');
     }
@@ -96,7 +96,7 @@ export default function FlagConversation({ flag }: { flag: ChatFlagDetails }) {
       setFound(messageIds);
       requestAnimationFrame(() => listRef.current?.querySelector('.is-found')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
     } catch (err) {
-      notify(readApiError(err).message);
+      notify(readApiError(err).message, { variant: 'error' });
     }
   };
 

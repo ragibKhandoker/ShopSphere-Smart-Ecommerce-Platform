@@ -104,7 +104,7 @@ export default function CancellationList({ refundsOnly, onTotals }: Cancellation
       const { message, fields } = readApiError(err);
       if (Object.keys(fields).some((f) => f !== 'status')) return setErrors(fields);
       setOpen(null);
-      notify(message, { title: 'Couldn’t update the refund', variant: 'info' });
+      notify(message, { title: 'Couldn’t update the refund', variant: 'error' });
       load();
     } finally {
       setBusy(false);

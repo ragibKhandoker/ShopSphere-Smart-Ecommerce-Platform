@@ -111,7 +111,7 @@ export default function PushNotificationSettings({ compact = false }: { compact?
       notify('You’ll get notifications on this device even when ShopSphere is closed.', { title: 'Push notifications are on' });
     } catch (err) {
       if (err instanceof PushProblem && err.reason === 'dismissed') setDismissed(true);
-      else notify(err instanceof Error ? err.message : 'Please try again.', { title: 'Couldn’t turn them on', variant: 'info' });
+      else notify(err instanceof Error ? err.message : 'Please try again.', { title: 'Couldn’t turn them on', variant: 'error' });
     } finally {
       setPermission(pushPermission());
       remember();
@@ -127,7 +127,7 @@ export default function PushNotificationSettings({ compact = false }: { compact?
       else await load();
       notify('This device won’t get push notifications any more. Your notifications are still on the site.', { title: 'Push notifications are off' });
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Couldn’t turn them off', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t turn them off', variant: 'error' });
     } finally {
       remember();
       setBusy(null);
@@ -143,7 +143,7 @@ export default function PushNotificationSettings({ compact = false }: { compact?
       notify(`${device.deviceName} won’t get push notifications any more.`, { title: 'Device removed' });
     } catch (err) {
       if (err instanceof ApiError && err.code === 'NOT_FOUND') await load();
-      else notify(readApiError(err).message, { title: 'Couldn’t remove the device', variant: 'info' });
+      else notify(readApiError(err).message, { title: 'Couldn’t remove the device', variant: 'error' });
     } finally {
       remember();
       setBusy(null);
@@ -156,11 +156,11 @@ export default function PushNotificationSettings({ compact = false }: { compact?
       const res = await pushApi.test();
       notify(res.sent ? 'It may take a few seconds. While this page is open it shows here; otherwise it pops up on your devices.' : res.message, {
         title: res.sent ? res.message : 'Not delivered',
-        variant: res.sent ? undefined : 'info',
+        variant: res.sent ? undefined : 'warning',
       });
       await load();
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Couldn’t send a test', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t send a test', variant: 'error' });
     } finally {
       setBusy(null);
     }

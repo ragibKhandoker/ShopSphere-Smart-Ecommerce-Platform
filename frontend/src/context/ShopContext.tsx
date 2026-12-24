@@ -1,26 +1,23 @@
 import type { CurrentPrice } from '@shopsphere/shared';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { homepageApi } from '../api/homepageApi.ts';
 import useCartSync from '../hooks/useCartSync.ts';
 import type { CartItem, Product } from '../types/catalog.ts';
 import { trackStep } from '../monitoring/sentry.ts';
+import { toast, type ToastOptions, type ToastType } from '../utils/toast.ts';
 
 type CartProduct = Pick<Product, 'id' | 'title' | 'brand' | 'price' | 'image'>;
 
-/** With a `title`, the toast is a larger notice at the top of the screen (sign in / out / up). */
-export interface ToastOptions {
-  title?: string;
-  variant?: 'success' | 'info';
-  /** How long it stays, in ms. Default: 2.5 s for a plain toast, 4.5 s for a titled notice. */
-  duration?: number;
+/** For notify(): a toast (utils/toast.ts) with its type as an option. Default: success. */
+export interface NotifyOptions extends ToastOptions {
+  variant?: Exclude<ToastType, 'loading'>;
 }
 
-export interface Toast extends ToastOptions {
-  message: string;
-  key: number;
-  duration: number;
-}
+/** The same as toast.success(), toast.error()... for components that have it from useShop(). */
+const notify = (message: string, { variant = 'success', ...options }: NotifyOptions = {}) => {
+  toast.show(variant, message, options);
+};
 
 export interface ShopContextValue {
   cart: CartItem[];
@@ -40,12 +37,10 @@ export interface ShopContextValue {
   clearCart: () => void;
   /** Prices changed since the products were added. `prices` is what the server says now. */
   updatePrices: (prices: CurrentPrice[]) => void;
-  toast: Toast | null;
-  notify: (message: string, options?: ToastOptions) => void;
-  dismissToast: () => void;
+  notify: (message: string, options?: NotifyOptions) => void;
 }
 
-// Cart (saved in localStorage, and in the account: hooks/useCartSync.ts) and toast state, shared across the app. The wishlist is in WishlistContext.
+// Cart (saved in localStorage, and in the account: hooks/useCartSync.ts) state, shared across the app. The wishlist is in WishlistContext.
 const ShopContext = createContext<ShopContextValue | null>(null);
 
 function load<T>(key: string, fallback: T): T {
@@ -72,8 +67,6 @@ const loadCart = () => load<CartItem[]>(CART, []).map((i) => (i.addedAt ? i : { 
 export function ShopProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>(loadCart);
   const [cartOpen, setCartOpen] = useState(false);
-  const [toast, setToast] = useState<Toast | null>(null);
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     save(CART, cart);
@@ -85,19 +78,6 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('storage', onStorage);
   }, []);
   useCartSync(cart, setCart);
-  useEffect(() => () => clearTimeout(toastTimer.current), []);
-
-  const notify = useCallback((message: string, options: ToastOptions = {}) => {
-    const duration = options.duration ?? (options.title ? 4500 : 2500);
-    setToast({ ...options, message, duration, key: Date.now() });
-    clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), duration);
-  }, []);
-
-  const dismissToast = useCallback(() => {
-    clearTimeout(toastTimer.current);
-    setToast(null);
-  }, []);
 
   const addToCart = useCallback(
     (product: CartProduct, qty = 1) => {
@@ -113,9 +93,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       // checkout prices every line from the server.
       homepageApi.track(product.id, 'cart');
       trackStep('cart', 'Added to cart', { productId: product.id, qty });
-      notify(`Added to cart: ${product.title}`);
+      toast.success(product.title, { id: `cart:${product.id}`, title: 'Added to cart', action: { label: 'View cart', onClick: () => setCartOpen(true) } });
     },
-    [notify],
+    [],
   );
 
   const addItemsToCart = useCallback(
@@ -136,19 +116,37 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         fresh.length
           ? `Added ${plural(fresh.length)} to cart${already ? ` (${plural(already)} already in your cart)` : ''}`
           : 'These items are already in your cart',
+        { variant: fresh.length ? 'success' : 'info', action: { label: 'View cart', onClick: () => setCartOpen(true) } },
       );
       return { added: fresh.length, already };
     },
-    [cart, notify],
+    [cart],
   );
 
-  const updateQty = useCallback((id: string, qty: number) => {
-    setCart((items) =>
-      qty <= 0 ? items.filter((i) => i.id !== id) : items.map((i) => (i.id === id ? { ...i, qty } : i)),
-    );
-  }, []);
+  const removeFromCart = useCallback(
+    (id: string) => {
+      const at = cart.findIndex((i) => i.id === id);
+      const line = cart[at];
+      if (!line) return;
+      setCart((items) => items.filter((i) => i.id !== id));
+      const undo = () => setCart((items) => (items.some((i) => i.id === id) ? items : [...items.slice(0, at), line, ...items.slice(at)]));
+      toast.info(line.title, { id: `cart:${id}`, title: 'Removed from cart', action: { label: 'Undo', onClick: undo } });
+    },
+    [cart],
+  );
 
-  const removeFromCart = useCallback((id: string) => setCart((items) => items.filter((i) => i.id !== id)), []);
+  const updateQty = useCallback(
+    (id: string, qty: number) => {
+      if (qty <= 0) return removeFromCart(id);
+      const line = cart.find((i) => i.id === id);
+      if (!line || line.qty === qty) return;
+      setCart((items) => items.map((i) => (i.id === id ? { ...i, qty } : i)));
+      // One toast for a row of presses.
+      toast.success(`${line.title}: ${qty}`, { id: `cart:${id}`, title: 'Quantity updated', duration: 2000 });
+    },
+    [cart, removeFromCart],
+  );
+
   const clearCart = useCallback(() => setCart([]), []);
   const updatePrices = useCallback((prices: CurrentPrice[]) => {
     const now = new Map(prices.map((p) => [p.productId, p.price]));
@@ -172,11 +170,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       removeFromCart,
       clearCart,
       updatePrices,
-      toast,
       notify,
-      dismissToast,
     };
-  }, [cart, cartOpen, toast, addToCart, addItemsToCart, updateQty, removeFromCart, clearCart, updatePrices, notify, dismissToast]);
+  }, [cart, cartOpen, addToCart, addItemsToCart, updateQty, removeFromCart, clearCart, updatePrices]);
 
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
 }

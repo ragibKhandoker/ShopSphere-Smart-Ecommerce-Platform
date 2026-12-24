@@ -102,7 +102,7 @@ export default function AdminMessageDetailsPage() {
         loadRows();
       }
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Not done', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Not done', variant: 'error' });
       load();
     } finally {
       setBusy(false);

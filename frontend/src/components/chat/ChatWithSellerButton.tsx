@@ -39,7 +39,7 @@ export default function ChatWithSellerButton({ store, productId, className = 'bt
       const { conversation } = await chatApi.start({ ...(store && { store }), ...(productId && { productId }) });
       navigate(`${home}/${conversation.id}${productId ? `?product=${productId}` : ''}`);
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Couldn’t open the chat', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t open the chat', variant: 'error' });
       setBusy(false);
     }
   };

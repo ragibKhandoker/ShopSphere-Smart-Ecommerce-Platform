@@ -66,7 +66,7 @@ export default function WelcomeCouponSettingsForm() {
     } catch (err) {
       const { message, fields } = readApiError(err);
       setErrors(fields);
-      if (!Object.keys(fields).length) notify(message, { title: 'Couldn’t save the settings', variant: 'info' });
+      if (!Object.keys(fields).length) notify(message, { title: 'Couldn’t save the settings', variant: 'error' });
     } finally {
       setBusy(false);
     }

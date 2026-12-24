@@ -46,7 +46,7 @@ export default function Schedules({ config, onChanged }: { config: MaintenanceOv
       load();
       onChanged();
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Couldn’t delete', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t delete', variant: 'error' });
     } finally {
       setDeleting(null);
       setWorking(false);

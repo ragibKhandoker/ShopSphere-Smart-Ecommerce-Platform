@@ -1,5 +1,6 @@
 import { AlertTriangle, Check, Copy, Home, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 
 interface Props {
   /** "page": a whole page or the app; "section": one part of a page (compact, inline). */
@@ -13,8 +14,12 @@ interface Props {
   reference?: string;
   /** Tries again without reloading (the boundary is reset). */
   onRetry?: () => void;
+  /** Trying again hasn't helped: "Reload the page" instead, which starts from scratch. */
+  stuck?: boolean;
   /** Shows "Go to the homepage". Off where the shopper is already there, or inside a small part of a page. */
   showHome?: boolean;
+  /** Only this page broke: go home through the router, without loading the app again. Needs the router around it. */
+  homeInApp?: boolean;
 }
 
 /** What a shopper sees when something broke: what happened, what to do, and a reference for support. */
@@ -25,6 +30,8 @@ export default function ErrorFallback({
   reference,
   onRetry,
   showHome = variant === 'page',
+  stuck = false,
+  homeInApp = false,
 }: Props) {
   const [copied, setCopied] = useState(false);
 
@@ -64,16 +71,21 @@ export default function ErrorFallback({
 
         <div className="error-fallback__actions">
           {onRetry && (
-            <button type="button" className="btn btn--primary" onClick={onRetry}>
-              <RotateCcw size={16} /> Try again
+            <button type="button" className="btn btn--primary" onClick={stuck ? () => window.location.reload() : onRetry}>
+              <RotateCcw size={16} aria-hidden="true" /> {stuck ? 'Reload the page' : 'Try again'}
             </button>
           )}
-          {showHome && (
-            // A full page load, not the router: after a crash the app's state may be what is broken.
-            <a className="btn btn--ghost" href="/">
-              <Home size={16} /> Go to the homepage
-            </a>
-          )}
+          {showHome &&
+            (homeInApp ? (
+              <Link className="btn btn--ghost" to="/">
+                <Home size={16} aria-hidden="true" /> Go to the homepage
+              </Link>
+            ) : (
+              // A full page load, not the router: after a crash the app's state may be what is broken.
+              <a className="btn btn--ghost" href="/">
+                <Home size={16} aria-hidden="true" /> Go to the homepage
+              </a>
+            ))}
         </div>
       </div>
     </section>

@@ -109,7 +109,7 @@ export default function BusinessDetailsForm({ onSaved }: { onSaved: () => void }
     } catch (err) {
       const { message, fields } = readApiError(err);
       setErrors(fields as Record<string, string>);
-      notify(message);
+      notify(message, { variant: 'error' });
     } finally {
       setSaving(false);
     }

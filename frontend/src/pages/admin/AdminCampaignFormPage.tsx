@@ -378,10 +378,10 @@ export default function AdminCampaignFormPage() {
         try {
           warning = (await adminCampaignApi.uploadBanner(res.campaign.id, banner)).warning ?? warning;
         } catch (err) {
-          notify(`Campaign saved, but the banner wasn’t: ${readApiError(err).message}`, { variant: 'info' });
+          notify(`Campaign saved, but the banner wasn’t: ${readApiError(err).message}`, { variant: 'error' });
         }
       }
-      notify(warning ?? res.message, { variant: warning ? 'info' : 'success', title: res.message });
+      notify(warning ?? res.message, { variant: warning ? 'warning' : 'success', title: res.message });
       navigate(`/admin/campaigns/${res.campaign.id}`);
     } catch (err) {
       const { message, fields } = readApiError(err);

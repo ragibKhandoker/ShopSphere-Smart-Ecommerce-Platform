@@ -42,7 +42,7 @@ export default function CustomerReturn({ order, onSaved, onStale }: CustomerRetu
       const { message, fields } = readApiError(err);
       if (Object.keys(fields).length) return setErrors(fields);
       setOpen(null);
-      notify(message, { title: 'Couldn’t ask to return', variant: 'info' });
+      notify(message, { title: 'Couldn’t ask to return', variant: 'error' });
       onStale();
     } finally {
       setBusy(false);

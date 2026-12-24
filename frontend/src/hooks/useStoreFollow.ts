@@ -32,7 +32,7 @@ export default function useStoreFollow(store: PublicStore, onCount: (followers: 
 
   const toggle = async () => {
     if (!userId) {
-      notify('Sign in to follow stores');
+      notify('Sign in to follow stores', { variant: 'info' });
       navigate('/login', { state: { from: location } });
       return;
     }
@@ -43,7 +43,7 @@ export default function useStoreFollow(store: PublicStore, onCount: (followers: 
       onCount(res.followers);
       notify(res.following ? `You’re following ${store.shopName}` : `You unfollowed ${store.shopName}`);
     } catch (err) {
-      notify(readApiError(err).message);
+      notify(readApiError(err).message, { variant: 'error' });
     } finally {
       setBusy(false);
     }

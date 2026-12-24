@@ -94,7 +94,7 @@ export default function WishlistPage() {
     const { id, title } = item.product;
     if (adding.has(id)) return;
     setAdding((s) => new Set(s).add(id));
-    const sorry = (message: string) => notify(message, { title: 'Not added to the cart', variant: 'info' });
+    const sorry = (message: string) => notify(message, { title: 'Not added to the cart', variant: 'warning' });
     try {
       const product = await api.getProduct(id);
       if (product.availability && product.availability !== 'available') sorry(`“${title}”: ${STATUS_LABELS[product.availability].toLowerCase()}.`);
@@ -141,9 +141,9 @@ export default function WishlistPage() {
       if (added) {
         notify(`${added} ${added === 1 ? 'product' : 'products'} added${out.length ? `; ${out.length} couldn’t be added` : ''}.`, { title: 'Added to cart' });
         if (!out.length) setCartOpen(true);
-      } else notify('None of your saved products could be added. The reasons are listed above them.', { title: 'Nothing was added', variant: 'info' });
+      } else notify('None of your saved products could be added. The reasons are listed above them.', { title: 'Nothing was added', variant: 'warning' });
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Couldn’t add them to the cart', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t add them to the cart', variant: 'error' });
     } finally {
       setAddingAll(false);
     }
@@ -156,7 +156,7 @@ export default function WishlistPage() {
       setLeftOut([]);
       notify('Every product was removed from your wishlist.', { title: 'Wishlist cleared' });
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Couldn’t clear your wishlist', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t clear your wishlist', variant: 'error' });
     } finally {
       setClearing(false);
       setConfirmClear(false);

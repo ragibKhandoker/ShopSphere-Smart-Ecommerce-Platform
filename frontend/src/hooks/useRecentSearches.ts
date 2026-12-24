@@ -106,7 +106,7 @@ export default function useRecentSearches(active: boolean) {
   );
 
   const refused = useCallback(
-    (err: unknown) => notify(`Couldn’t update your recent searches. ${readApiError(err).message}`),
+    (err: unknown) => notify(`Couldn’t update your recent searches. ${readApiError(err).message}`, { variant: 'error' }),
     [notify],
   );
 

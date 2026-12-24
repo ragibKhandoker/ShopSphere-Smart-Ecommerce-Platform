@@ -50,7 +50,7 @@ export default function AdminLegalPagesPage() {
       setPending(null);
       await load();
     } catch (err) {
-      notify(readApiError(err).message);
+      notify(readApiError(err).message, { variant: 'error' });
     } finally {
       setBusy(false);
     }

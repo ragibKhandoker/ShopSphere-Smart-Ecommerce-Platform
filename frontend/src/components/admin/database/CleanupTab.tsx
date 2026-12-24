@@ -73,12 +73,12 @@ export default function CleanupTab({ busy, onChanged }: Props) {
       const { run } = await databaseMaintenanceApi.previewCleanup(task.id);
       follow(task, run, (done) => {
         load();
-        if (done.status === 'failed') notify(done.errorSummary || 'The preview failed.', { title: 'Preview failed', variant: 'info' });
+        if (done.status === 'failed') notify(done.errorSummary || 'The preview failed.', { title: 'Preview failed', variant: 'error' });
         else setPreview({ task, run: done });
       });
     } catch (err) {
       setWorking(({ [task.id]: _x, ...rest }) => rest);
-      notify(readApiError(err).message, { title: 'Couldn’t start the preview', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t start the preview', variant: 'error' });
     }
   };
 
@@ -115,7 +115,7 @@ export default function CleanupTab({ busy, onChanged }: Props) {
       });
     } catch (err) {
       setConfirming(false);
-      notify(readApiError(err).message, { title: 'Couldn’t run the clean-up', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t run the clean-up', variant: 'error' });
     } finally {
       setExecuting(false);
     }

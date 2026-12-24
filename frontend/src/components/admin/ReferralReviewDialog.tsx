@@ -32,7 +32,7 @@ export default function ReferralReviewDialog({ review, onClose, onDone }: Referr
       const { message } = await referralApi.review(review.referral.id, { action: review.action, ...(note.trim() && { note: note.trim() }) });
       notify(message, { title: 'Referral updated', variant: 'success' });
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Couldn’t update the referral', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t update the referral', variant: 'error' });
     } finally {
       setBusy(false);
       onClose();

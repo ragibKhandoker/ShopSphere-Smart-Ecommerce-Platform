@@ -26,7 +26,8 @@ initMonitoring();
 // Offline shell and updates (production builds over HTTPS only).
 registerServiceWorker();
 
-createRoot(document.getElementById('root')).render(
+// Caught errors are logged by the boundary that caught them (monitoring/errorLogger.ts): not a second time, raw, by React.
+createRoot(document.getElementById('root'), { onCaughtError: () => {} }).render(
   <StrictMode>
     <AppErrorBoundary>
       <ConsentProvider>

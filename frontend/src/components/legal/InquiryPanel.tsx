@@ -42,7 +42,7 @@ export default function InquiryPanel({ id, onClose, onChanged }: Props) {
       notify(`Set to “${INQUIRY_STATUS_LABELS[status]}”`, { variant: 'success' });
       onChanged();
     } catch (err) {
-      notify(readApiError(err).message);
+      notify(readApiError(err).message, { variant: 'error' });
     } finally {
       setBusy(null);
     }
@@ -56,7 +56,7 @@ export default function InquiryPanel({ id, onClose, onChanged }: Props) {
       setInquiry((await adminContactApi.addNote(id, note)).inquiry);
       setNote('');
     } catch (err) {
-      notify(readApiError(err).message);
+      notify(readApiError(err).message, { variant: 'error' });
     } finally {
       setBusy(null);
     }

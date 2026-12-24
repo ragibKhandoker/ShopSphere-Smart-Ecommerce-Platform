@@ -88,7 +88,7 @@ export default function AdminHelpArticleFormPage() {
     } catch (err) {
       const { message, fields } = readApiError(err);
       setErrors(fields as Record<string, string>);
-      if (!Object.keys(fields).length) notify(message);
+      if (!Object.keys(fields).length) notify(message, { variant: 'error' });
     } finally {
       setSaving(null);
     }

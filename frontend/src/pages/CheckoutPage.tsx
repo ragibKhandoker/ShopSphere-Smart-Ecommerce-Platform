@@ -17,6 +17,7 @@ import { useShop } from '../context/ShopContext.tsx';
 import { dropSince } from '../hooks/useCartPrices.ts';
 import type { Address, AddressInput } from '../types/account.ts';
 import type { Coupon, CouponQuote } from '../types/coupon.ts';
+import { toast } from '../utils/toast.ts';
 import { readApiError } from '../utils/accountValidation.ts';
 import { checkoutCode, orderNote } from '../utils/checkoutDraft.ts';
 import { formatPrice } from '../utils/format.js';
@@ -213,9 +214,12 @@ export default function CheckoutPage() {
       checkoutCode.save(userId, '');
       clearCart();
       trackStep('order', 'Order placed', { orderId: res.order.id });
+      toast.success(`Order #${res.order.orderNumber}. We’ll email you the details.`, { id: 'checkout', title: 'Order placed' });
       navigate(`/my-orders/${res.order.id}`, { replace: true, state: { justPlaced: true } });
     } catch (err) {
       const { message, fields } = readApiError(err);
+      // The reason stays above the button; the toast is for when that is off the screen.
+      toast.error(message, { id: 'checkout', title: 'Your order wasn’t placed', quiet: true });
       // The coupon was refused after all (used or expired meanwhile): show the price without it.
       if (err instanceof ApiError && err.code?.startsWith('COUPON_')) {
         removeCoupon();

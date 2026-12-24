@@ -105,7 +105,7 @@ export default function AdminQuestionsPage() {
       setPending(null);
       load();
     } catch (err) {
-      notify(readApiError(err).message, { variant: 'info' });
+      notify(readApiError(err).message, { variant: 'error' });
     } finally {
       setBusy(false);
     }

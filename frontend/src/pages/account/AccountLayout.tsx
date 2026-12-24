@@ -64,6 +64,7 @@ import {
 import { Suspense, useEffect, useRef } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import Avatar from '../../components/account/Avatar.tsx';
+import RouteErrorBoundary from '../../components/pwa/RouteErrorBoundary.tsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useOnboarding } from '../../context/OnboardingContext.tsx';
 import UnreadCount from '../../components/notifications/UnreadCount.tsx';
@@ -322,15 +323,18 @@ export default function AccountLayout() {
         </aside>
 
         <div className="acc__main">
-          <Suspense
-            fallback={
-              <div className="acc-panel acc-loading" aria-busy="true">
-                <Loader2 size={20} className="spin" /> Loading…
-              </div>
-            }
-          >
-            <Outlet />
-          </Suspense>
+          {/* A section that breaks leaves the menu, so the other sections stay in reach. */}
+          <RouteErrorBoundary resetKey={pathname} nested>
+            <Suspense
+              fallback={
+                <div className="acc-panel acc-loading" aria-busy="true">
+                  <Loader2 size={20} className="spin" /> Loading…
+                </div>
+              }
+            >
+              <Outlet />
+            </Suspense>
+          </RouteErrorBoundary>
         </div>
       </div>
     </div>

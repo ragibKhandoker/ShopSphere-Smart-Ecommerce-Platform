@@ -235,7 +235,7 @@ export default function CodRiskReview({ assessmentId, onBack, onChanged }: { ass
       notify('The order was scored again with the latest information.', { title: 'Analysed again', variant: 'success' });
       onChanged();
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Couldn’t analyse the order', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t analyse the order', variant: 'error' });
     } finally {
       setBusy(null);
     }
@@ -249,7 +249,7 @@ export default function CodRiskReview({ assessmentId, onBack, onChanged }: { ass
       await load();
       notify('The customer’s history was recounted from their orders.', { title: 'Profile reconciled', variant: 'success' });
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Couldn’t reconcile the profile', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t reconcile the profile', variant: 'error' });
     } finally {
       setBusy(null);
     }

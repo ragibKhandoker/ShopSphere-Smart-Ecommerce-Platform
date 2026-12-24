@@ -42,7 +42,7 @@ export default function FlagAuditLog({ flagId, version = 0 }: { flagId?: string;
     try {
       setCheck(await flaggedChatApi.verifyAuditLog());
     } catch (err) {
-      notify(readApiError(err).message);
+      notify(readApiError(err).message, { variant: 'error' });
     } finally {
       setChecking(false);
     }

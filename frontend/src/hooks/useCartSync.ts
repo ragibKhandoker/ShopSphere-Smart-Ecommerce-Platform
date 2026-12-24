@@ -3,6 +3,8 @@ import { cartApi } from '../api/cartApi.ts';
 import { useAuth } from '../context/AuthContext.jsx';
 import type { CartItem } from '../types/catalog.ts';
 import type { SavedCartItem } from '../types/customerAlert.ts';
+import { ApiError } from '../api/client.ts';
+import { toast } from '../utils/toast.ts';
 
 // Keeps the cart of this browser and the one in the account the same (docs/CUSTOMER_ALERTS.md), so it is there on
 // the customer's other devices and they hear about price drops. Guests only have the one in the browser.
@@ -68,6 +70,8 @@ export default function useCartSync(cart: CartItem[], setCart: Dispatch<SetState
   const loadedFor = useRef('');
   const loading = useRef(false);
   const loadedAt = useRef(0);
+  /** Said once, until saving works again. */
+  const warned = useRef(false);
 
   const push = useCallback(async () => {
     const who = owner.current;
@@ -75,9 +79,15 @@ export default function useCartSync(cart: CartItem[], setCart: Dispatch<SetState
     if (!who || loadedFor.current !== who || readMark()?.saved === saved) return;
     try {
       await cartApi.save(now.current.slice(0, MAX_LINES).map((i) => ({ productId: i.id, quantity: Math.min(MAX_QTY, i.qty) })));
+      warned.current = false;
       if (owner.current === who) writeMark({ owner: who, saved });
-    } catch {
-      // Kept in the browser; sent with the next change, or when the page is opened again.
+    } catch (err) {
+      // Kept in the browser; sent with the next change, or when the page is opened again. Offline and signed out
+      // have messages of their own.
+      if (err instanceof ApiError && (err.status >= 500 || err.status === 429) && !warned.current) {
+        warned.current = true;
+        toast.warning('It’s safe on this device. We’ll try to save it to your account again with your next change.', { id: 'cart-sync', title: 'Couldn’t save your cart' });
+      }
     }
   }, []);
 

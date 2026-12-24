@@ -1,5 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { reportError } from '../../monitoring/sentry.ts';
+import { logError } from '../../monitoring/errorLogger.ts';
 import ErrorFallback from './ErrorFallback.tsx';
 
 export interface FallbackProps {
@@ -8,6 +8,8 @@ export interface FallbackProps {
   reference?: string;
   /** Clears the error and draws the children again. */
   reset: () => void;
+  /** Trying again hasn't helped (MAX_RETRIES times): offer a reload instead. */
+  stuck: boolean;
 }
 
 interface Props {
@@ -23,6 +25,9 @@ interface Props {
   resetKey?: string | number;
 }
 
+/** Tries after which drawing the same thing again is pointless. */
+export const MAX_RETRIES = 2;
+
 interface State {
   error: Error | null;
   reference?: string;
@@ -34,28 +39,34 @@ interface State {
  */
 export default class ErrorBoundary extends Component<Props, State> {
   state: State = { error: null };
+  private retries = 0;
 
   static getDerivedStateFromError(error: Error): State {
     return { error };
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error(`[${this.props.area}]`, error);
-    const reference = reportError(error, { area: this.props.area, componentStack: info.componentStack });
+    const reference = logError(error, { area: this.props.area, componentStack: info.componentStack });
     if (reference) this.setState({ reference });
   }
 
   componentDidUpdate(prev: Props) {
-    if (prev.resetKey !== this.props.resetKey && this.state.error) this.reset();
+    if (prev.resetKey === this.props.resetKey) return;
+    this.retries = 0;
+    if (this.state.error) this.setState({ error: null, reference: undefined });
   }
 
-  reset = () => this.setState({ error: null, reference: undefined });
+  reset = () => {
+    this.retries += 1;
+    this.setState({ error: null, reference: undefined });
+  };
 
   render() {
     const { error, reference } = this.state;
     if (!error) return this.props.children;
     const { fallback } = this.props;
-    if (typeof fallback === 'function') return fallback({ error, reference, reset: this.reset });
+    const stuck = this.retries >= MAX_RETRIES;
+    if (typeof fallback === 'function') return fallback({ error, reference, reset: this.reset, stuck });
     if (fallback !== undefined) return fallback;
     return (
       <ErrorFallback
@@ -63,6 +74,7 @@ export default class ErrorBoundary extends Component<Props, State> {
         message="This part couldn’t be shown. The rest of the page still works."
         reference={reference}
         onRetry={this.reset}
+        stuck={stuck}
       />
     );
   }

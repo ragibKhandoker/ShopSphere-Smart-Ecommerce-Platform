@@ -84,7 +84,7 @@ export default function DataExportPanel() {
     } catch (err) {
       setConfirming(false);
       const code = err instanceof ApiError ? err.code : undefined;
-      notify(readApiError(err).message, { title: code === 'EXPORT_LIMIT' ? 'Daily limit reached' : 'Couldn’t start the download', variant: 'info' });
+      notify(readApiError(err).message, { title: code === 'EXPORT_LIMIT' ? 'Daily limit reached' : 'Couldn’t start the download', variant: 'error' });
       if (code === 'EXPORT_IN_PROGRESS') load();
     } finally {
       busy.current = false;
@@ -100,7 +100,7 @@ export default function DataExportPanel() {
       saveFile(blob, fileName);
       setHistory((h) => h?.map((e) => (e.id === item.id ? { ...e, downloadCount: e.downloadCount + 1 } : e)) ?? h);
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Couldn’t download the file', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t download the file', variant: 'error' });
       if (err instanceof ApiError && (err.status === 410 || err.status === 404)) load();
     } finally {
       setDownloading(null);

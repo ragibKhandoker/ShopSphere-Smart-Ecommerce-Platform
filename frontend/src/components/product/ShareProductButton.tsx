@@ -12,7 +12,7 @@ export default function ShareProductButton({ product }: { product: ShareableProd
   const open = () => {
     const made = productShare(product);
     if (made) setShare(made);
-    else notify('This product can’t be shared right now. Please reload the page and try again.');
+    else notify('This product can’t be shared right now. Please reload the page and try again.', { variant: 'error' });
   };
 
   return (

@@ -84,7 +84,7 @@ export default function AdminCategoriesPage() {
         title: c.isActive ? 'Category deactivated' : 'Category activated',
       });
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Couldn’t change the status', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t change the status', variant: 'error' });
     } finally {
       setToggling('');
     }
@@ -107,7 +107,7 @@ export default function AdminCategoriesPage() {
       setToDelete(null);
       await Promise.all([load(), reloadMenus()]);
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Couldn’t delete the category', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t delete the category', variant: 'error' });
       // Something changed since the list loaded (e.g. a new product): show the current numbers.
       setToDelete(null);
       load();

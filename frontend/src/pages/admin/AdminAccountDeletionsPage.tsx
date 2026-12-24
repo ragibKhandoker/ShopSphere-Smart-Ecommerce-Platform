@@ -111,9 +111,9 @@ export default function AdminAccountDeletionsPage() {
       const res = await accountDeletionAdminApi.retry(confirm.id);
       setDetails((d) => ({ ...d, [confirm.id]: res.request }));
       setOpen(confirm.id);
-      notify(res.message, { title: res.request.status === 'failed' ? 'Retry failed' : 'Deletion retried', variant: res.request.status === 'failed' ? 'info' : 'success' });
+      notify(res.message, { title: res.request.status === 'failed' ? 'Retry failed' : 'Deletion retried', variant: res.request.status === 'failed' ? 'error' : 'success' });
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Couldn’t retry', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t retry', variant: 'error' });
     } finally {
       setRetrying(false);
       setConfirm(null);

@@ -24,7 +24,7 @@ export default function usePromoCodeActions(onChanged: () => void, onDeleted: ()
       notify(`${code.code} was ${what === 'delete' ? 'deleted' : what === 'enable' ? 'switched on' : 'switched off'}.`);
       (what === 'delete' ? onDeleted : onChanged)();
     } catch (err) {
-      notify(readApiError(err).message, { title: `Couldn’t change ${code.code}`, variant: 'info' });
+      notify(readApiError(err).message, { title: `Couldn’t change ${code.code}`, variant: 'error' });
       onChanged(); // it may have been used or deleted meanwhile
     } finally {
       setBusy('');

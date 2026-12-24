@@ -116,7 +116,7 @@ export default function CustomerCancel({ order, startOpen, onSaved, onStale }: C
       const { message, fields } = readApiError(err);
       if (Object.keys(fields).some((f) => f !== 'status')) return setErrors(fields);
       close();
-      notify(message, { title: 'Couldn’t cancel', variant: 'info' });
+      notify(message, { title: 'Couldn’t cancel', variant: 'error' });
       onStale();
     } finally {
       setBusy(false);

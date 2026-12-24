@@ -51,7 +51,7 @@ export default function LegalVersions({ pageId, current, unsaved, onRestored }: 
       setTexts((t) => ({ ...t, [version]: res.version }));
     } catch (err) {
       setOpen(null);
-      notify(readApiError(err).message);
+      notify(readApiError(err).message, { variant: 'error' });
     }
   };
 
@@ -64,7 +64,7 @@ export default function LegalVersions({ pageId, current, unsaved, onRestored }: 
       setRestoring(null);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
-      notify(readApiError(err).message);
+      notify(readApiError(err).message, { variant: 'error' });
     } finally {
       setBusy(false);
     }

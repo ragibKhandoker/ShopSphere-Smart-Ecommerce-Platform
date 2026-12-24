@@ -128,7 +128,7 @@ export default function RuleManager() {
       notify(`${rule.ruleId} is ${enabled ? 'on' : 'off'}.`);
       setToggling(null);
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Couldn’t change the rule', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t change the rule', variant: 'error' });
     } finally {
       setBusy(false);
     }
@@ -149,7 +149,7 @@ export default function RuleManager() {
       setDeleting(null);
       setVersion((v) => v + 1);
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Couldn’t delete the rule', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t delete the rule', variant: 'error' });
     } finally {
       setBusy(false);
     }

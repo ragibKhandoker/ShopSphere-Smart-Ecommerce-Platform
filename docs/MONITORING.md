@@ -96,9 +96,9 @@ Local development needs nothing: leave the DSNs empty. To try it locally, put a 
 | What | Reported as | Where |
 | --- | --- | --- |
 | The whole app crashes (a provider, the header, the router) | `error`, `area: app` | `AppErrorBoundary` in `main.jsx` |
-| A page crashes while drawing | `error`, `area: route`, `route` tag (ids replaced by `:id`) | `RouteErrorBoundary` in `Layout.jsx` |
+| A page crashes while drawing | `error`, `area: route`, `route` tag (ids replaced by `:id`) | `RouteErrorBoundary` in `Layout.jsx`, and in `AccountLayout.tsx` for the account area |
 | A page's code is still missing after one reload (a broken deploy or CDN) | `warning`, `kind: chunk-load` | `RouteErrorBoundary` |
-| An extra part crashes: cart drawer, welcome dialog, site tour, app banners, product Q&A, recommendations | `error`, its own `area` | `ErrorBoundary` around each one. The rest of the page keeps working. |
+| An extra part crashes: cart drawer, footer, toasts, welcome dialog, site tour, app banners, product Q&A, recommendations | `error`, its own `area` | `ErrorBoundary` around each one. The rest of the page keeps working. |
 | API **5xx** answers | `error`, `area: api`, tags `kind: server`, `method`, `route`, `status`, `code`, `backend_reference` | `api/client.ts`, `api/upload.ts` through `monitoring/apiErrors.ts` |
 | An answer that isn't the API's JSON (a host's error page, a wrong `VITE_API_URL`) | `error`, `kind: unexpected-response` | the same |
 | A path the API doesn't have (the app calling something that doesn't exist) | `error`, `kind: missing-route` | the same |
@@ -160,8 +160,8 @@ The cookie and storage list in the privacy panel names Sentry as a third-party s
 | Boundary | Where | What the customer sees |
 | --- | --- | --- |
 | `AppErrorBoundary` | around everything (`main.jsx`) | A full-window card: "Something went wrong", the reference with a **Copy** button, **Try again** and **Go to the homepage**. |
-| `RouteErrorBoundary` | around the pages (`Layout.jsx`) | The same card inside the page. The header and footer stay. It clears itself on navigation. Offline or a missing chunk shows the offline screen or one reload ([docs/PWA.md](PWA.md)). |
-| `ErrorBoundary` (component level) | cart drawer, welcome dialog, site tour, app banners (hidden on error); product recommendations (hidden); product Q&A (a compact "This part couldn't be shown" card with **Try again**) | The rest of the page keeps working. |
+| `RouteErrorBoundary` | around the pages (`Layout.jsx`) and the account area's sections (`AccountLayout.tsx`) | The same card inside the page. The header and footer stay, and so does the account menu. It clears itself on navigation. Offline or a missing chunk shows the offline screen or one reload ([docs/PWA.md](PWA.md)). |
+| `ErrorBoundary` (component level) | cart drawer, footer, toasts, welcome dialog, site tour, app banners (hidden on error); product recommendations (hidden); product Q&A (a compact "This part couldn't be shown" card with **Try again**) | The rest of the page keeps working. |
 
 The reference is the Sentry **event id**, 32 hexadecimal characters:
 - **Crashes:** the browser's event id.
@@ -171,8 +171,9 @@ The reference is the Sentry **event id**, 32 hexadecimal characters:
   links the two.
 - **In messages:** for API failures it is added to the error message ("... Reference: 3f2a...") that the page
   already shows. Every form and toast that shows `readApiError(err).message` gets it for free.
+- **Trying again:** after two tries that didn't help, **Try again** becomes **Reload the page**.
 - **When there is no report** (monitoring off, or an expected failure), no reference is shown and none is put in the
-  API's body. A reference that leads nowhere would only cost the customer and support time.
+  API's body. A reference that leads nowhere would only cost the customer and support time. In development a `local-…` reference is shown: it is in the console.
 
 To use a section boundary somewhere new:
 
@@ -357,6 +358,7 @@ Automated tests:
 **Frontend**
 - `src/monitoring/sentry.ts`: `initMonitoring`, `reportError`, `setMonitoredUser`, `trackStep`, `trackApiFailure`,
   `monitoredRoutes`.
+- `src/monitoring/errorLogger.ts`: `logError`, used by every boundary; `setErrorReporter` for another service.
 - `src/monitoring/scrub.ts`: scrubbing.
 - `src/monitoring/apiErrors.ts`: which API failures are reported, the grouping, and the reference.
 - `src/components/monitoring/ErrorBoundary.tsx`, `AppErrorBoundary.tsx`, `ErrorFallback.tsx`.

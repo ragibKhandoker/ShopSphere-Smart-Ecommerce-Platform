@@ -64,7 +64,7 @@ export default function InviteFriendForm({ dashboard, onSent, onStale }: InviteF
   };
 
   const copy = async () => {
-    if (!(await copyText(link))) return notify('Couldn’t copy automatically. Please select the link and copy it.');
+    if (!(await copyText(link))) return notify('Couldn’t copy automatically. Please select the link and copy it.', { variant: 'warning' });
     notify('Referral link copied');
     setCopied(true);
     clearTimeout(timer.current);

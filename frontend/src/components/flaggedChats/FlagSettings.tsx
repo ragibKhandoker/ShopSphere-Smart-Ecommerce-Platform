@@ -65,7 +65,7 @@ export default function FlagSettings() {
     } catch (err) {
       const problem = readApiError(err);
       setFields(problem.fields as Record<string, string | undefined>);
-      notify(problem.message);
+      notify(problem.message, { variant: 'error' });
     } finally {
       setBusy(false);
     }

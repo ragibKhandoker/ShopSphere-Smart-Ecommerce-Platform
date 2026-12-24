@@ -94,7 +94,7 @@ export default function ContactForm() {
               navigator.clipboard
                 ?.writeText(sent.reference)
                 .then(() => notify('Reference number copied', { variant: 'success' }))
-                .catch(() => notify('Couldn’t copy it. Please write it down.'))
+                .catch(() => notify('Couldn’t copy it. Please write it down.', { variant: 'warning' }))
             }
           >
             <Copy size={14} aria-hidden="true" /> Copy

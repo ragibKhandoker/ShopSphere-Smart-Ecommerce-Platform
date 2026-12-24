@@ -68,7 +68,7 @@ export default function GuidePage({ type }: { type: GuideType }) {
     setRestarting(false);
     setAsking(false);
     if (error) {
-      notify(error, { title: 'Couldn’t restart the guide', variant: 'info' });
+      notify(error, { title: 'Couldn’t restart the guide', variant: 'error' });
       return;
     }
     open(steps[0].id);

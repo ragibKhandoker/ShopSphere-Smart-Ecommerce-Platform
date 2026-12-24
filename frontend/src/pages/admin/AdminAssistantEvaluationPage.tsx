@@ -113,7 +113,7 @@ export default function AdminAssistantEvaluationPage() {
       notify('Dataset created');
       refresh();
     } catch (err) {
-      notify(readApiError(err).message);
+      notify(readApiError(err).message, { variant: 'error' });
     } finally {
       setBusy(false);
     }
@@ -128,7 +128,7 @@ export default function AdminAssistantEvaluationPage() {
       setDatasetId('');
       refresh();
     } catch (err) {
-      notify(readApiError(err).message);
+      notify(readApiError(err).message, { variant: 'error' });
     } finally {
       setBusy(false);
     }
@@ -138,7 +138,7 @@ export default function AdminAssistantEvaluationPage() {
     setStarter(null);
     setTab('runs');
     setOpenRun(run.id);
-    notify('Evaluation queued: it runs in the background');
+    notify('Evaluation queued: it runs in the background', { variant: 'info' });
     refresh();
   };
 

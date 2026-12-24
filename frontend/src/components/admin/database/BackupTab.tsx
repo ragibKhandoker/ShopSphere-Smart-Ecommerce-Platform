@@ -16,6 +16,7 @@ import {
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { saveFile } from '../../../api/accountDataApi.ts';
 import { databaseMaintenanceApi } from '../../../api/databaseMaintenanceApi.ts';
+import { toast } from '../../../utils/toast.ts';
 import { useShop } from '../../../context/ShopContext.tsx';
 import type { Backup, BackupListQuery, BackupStatus, MaintenanceOverview, MaintenanceRun, RetentionReport } from '../../../types/databaseMaintenance.ts';
 import { readApiError } from '../../../utils/accountValidation.ts';
@@ -134,15 +135,16 @@ export default function BackupTab({ overview, onChanged }: Props) {
     once(`verify:${b.id}`, async () => {
       try {
         const { run } = await databaseMaintenanceApi.verifyBackup(b.id);
-        notify('Reading the backup back in full…', { title: 'Verifying', variant: 'info' });
+        // The same toast says how it went.
+        const id = toast.loading('Reading the backup back in full…', { title: 'Verifying' });
         watch(run.id, (latest) => {
           if (latest.status === 'running') return;
           load();
           onChanged();
-          notify(latest.summary, { title: latest.status === 'completed' ? 'Backup verified' : 'Verification failed', variant: latest.status === 'completed' ? 'success' : 'info' });
+          toast.show(latest.status === 'completed' ? 'success' : 'error', latest.summary, { id, title: latest.status === 'completed' ? 'Backup verified' : 'Verification failed' });
         });
       } catch (err) {
-        notify(readApiError(err).message, { title: 'Couldn’t verify', variant: 'info' });
+        notify(readApiError(err).message, { title: 'Couldn’t verify', variant: 'error' });
       }
     });
 
@@ -156,7 +158,7 @@ export default function BackupTab({ overview, onChanged }: Props) {
           variant: 'success',
         });
       } catch (err) {
-        notify(readApiError(err).message, { title: 'Couldn’t download', variant: 'info' });
+        notify(readApiError(err).message, { title: 'Couldn’t download', variant: 'error' });
       }
     });
 
@@ -170,7 +172,7 @@ export default function BackupTab({ overview, onChanged }: Props) {
         });
         load();
       } catch (err) {
-        notify(readApiError(err).message, { title: 'Couldn’t change it', variant: 'info' });
+        notify(readApiError(err).message, { title: 'Couldn’t change it', variant: 'error' });
       }
     });
 
@@ -184,7 +186,7 @@ export default function BackupTab({ overview, onChanged }: Props) {
         load();
         onChanged();
       } catch (err) {
-        notify(readApiError(err).message, { title: 'Couldn’t delete', variant: 'info' });
+        notify(readApiError(err).message, { title: 'Couldn’t delete', variant: 'error' });
       } finally {
         setDeleting(null);
       }
@@ -197,7 +199,7 @@ export default function BackupTab({ overview, onChanged }: Props) {
       setRetention((await databaseMaintenanceApi.retentionPreview()).retention);
     } catch (err) {
       setRetention(null);
-      notify(readApiError(err).message, { title: 'Couldn’t check retention', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t check retention', variant: 'error' });
     }
   };
 
@@ -211,10 +213,10 @@ export default function BackupTab({ overview, onChanged }: Props) {
         if (latest.status === 'running') return;
         load();
         onChanged();
-        notify(latest.summary, { title: latest.status === 'completed' ? 'Retention applied' : 'Retention failed', variant: latest.status === 'completed' ? 'success' : 'info' });
+        notify(latest.summary, { title: latest.status === 'completed' ? 'Retention applied' : 'Retention failed', variant: latest.status === 'completed' ? 'success' : 'error' });
       });
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Couldn’t apply retention', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t apply retention', variant: 'error' });
     } finally {
       setApplyingRetention(false);
     }

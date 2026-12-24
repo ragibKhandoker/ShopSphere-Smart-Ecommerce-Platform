@@ -80,7 +80,7 @@ export default function CaseManager({ datasetId, disabled, onRun, onChanged }: C
       await evaluationApi.updateCase(c.id, { active: !c.active });
       refresh();
     } catch (err) {
-      notify(readApiError(err).message);
+      notify(readApiError(err).message, { variant: 'error' });
     }
   };
 
@@ -93,7 +93,7 @@ export default function CaseManager({ datasetId, disabled, onRun, onChanged }: C
       setDeleting(null);
       refresh();
     } catch (err) {
-      notify(readApiError(err).message);
+      notify(readApiError(err).message, { variant: 'error' });
     } finally {
       setBusy(false);
     }

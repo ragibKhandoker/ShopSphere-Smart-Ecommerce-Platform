@@ -1,11 +1,14 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { reportError } from '../../monitoring/sentry.ts';
+import { logError } from '../../monitoring/errorLogger.ts';
+import { MAX_RETRIES } from '../monitoring/ErrorBoundary.tsx';
 import ErrorFallback from '../monitoring/ErrorFallback.tsx';
 import OfflineScreen from './OfflineScreen.tsx';
 
 interface Props {
   /** A new value (the page's path) clears the error, so moving to another page works again. */
   resetKey: string;
+  /** Inside the account area, whose menu stays: no page margins of its own. */
+  nested?: boolean;
   children: ReactNode;
 }
 
@@ -26,13 +29,16 @@ const isChunkError = (error: Error) =>
 // Anything else is a bug in the page: reported to error monitoring, with the reference shown (docs/MONITORING.md).
 export default class RouteErrorBoundary extends Component<Props, State> {
   state: State = { error: null };
+  private retries = 0;
 
   static getDerivedStateFromError(error: Error): State {
     return { error };
   }
 
   componentDidUpdate(prev: Props) {
-    if (prev.resetKey !== this.props.resetKey && this.state.error) this.setState({ error: null, reference: undefined });
+    if (prev.resetKey === this.props.resetKey) return;
+    this.retries = 0;
+    if (this.state.error) this.setState({ error: null, reference: undefined });
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
@@ -47,26 +53,31 @@ export default class RouteErrorBoundary extends Component<Props, State> {
         return;
       }
       // Still missing after the reload: worth knowing (a broken deploy, or a CDN problem).
-      reportError(error, { area: 'route', level: 'warning', tags: { ...tags, kind: 'chunk-load' } });
+      logError(error, { area: 'route', level: 'warning', tags: { ...tags, kind: 'chunk-load' } });
       return;
     }
-    console.error('[page]', error);
-    const reference = reportError(error, { area: 'route', tags, componentStack: info.componentStack });
+    const reference = logError(error, { area: 'route', tags, componentStack: info.componentStack });
     if (reference) this.setState({ reference });
   }
 
-  retry = () => this.setState({ error: null, reference: undefined });
+  retry = () => {
+    this.retries += 1;
+    this.setState({ error: null, reference: undefined });
+  };
 
   render() {
     const { error } = this.state;
     if (!error) return this.props.children;
     if (isChunkError(error)) return <OfflineScreen onBack={() => window.location.reload()} />;
     return (
-      <div className="container">
+      <div className={this.props.nested ? undefined : 'container'}>
         <ErrorFallback
           message="This page couldn’t be shown. Please try again, or go back to the homepage. If it keeps happening, contact support."
           reference={this.state.reference}
           onRetry={this.retry}
+          stuck={this.retries >= MAX_RETRIES}
+          // Leaving the page clears the error; the homepage itself needs a fresh start.
+          homeInApp={this.props.resetKey !== '/'}
         />
       </div>
     );

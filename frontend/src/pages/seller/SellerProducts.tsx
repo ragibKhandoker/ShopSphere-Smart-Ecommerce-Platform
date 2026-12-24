@@ -91,7 +91,7 @@ export default function SellerProducts() {
       if (data && data.products.length === 1 && page > 1) setPage((p) => p - 1);
       else load();
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Couldn’t delete the product', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t delete the product', variant: 'error' });
     } finally {
       setDeleting(false);
     }

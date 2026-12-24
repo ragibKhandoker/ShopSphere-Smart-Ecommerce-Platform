@@ -206,9 +206,9 @@ export default function RunDetail({ runId, onBack, onChanged }: { runId: string;
     try {
       const { run: r } = await evaluationApi.cancel(runId);
       setRun(r);
-      notify(r.status === 'cancelled' ? 'Run cancelled' : 'Stopping after the current search…');
+      notify(r.status === 'cancelled' ? 'Run cancelled' : 'Stopping after the current search…', { variant: 'info' });
     } catch (err) {
-      notify(readApiError(err).message);
+      notify(readApiError(err).message, { variant: 'error' });
     }
   };
 
@@ -221,7 +221,7 @@ export default function RunDetail({ runId, onBack, onChanged }: { runId: string;
       onChanged();
     } catch (err) {
       if (err instanceof ApiError && err.code === 'BASELINE_WORSE') setBaselineFor({ strategy, message: err.message });
-      else notify(readApiError(err).message);
+      else notify(readApiError(err).message, { variant: 'error' });
     } finally {
       setBusy(false);
     }

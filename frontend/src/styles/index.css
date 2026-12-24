@@ -54,6 +54,7 @@
 @import './security.css';
 @import './pwa.css';
 @import './monitoring.css';
+@import './toast.css';
 @import './database-maintenance.css';
 @import './assistant.css';
 @import './help.css';

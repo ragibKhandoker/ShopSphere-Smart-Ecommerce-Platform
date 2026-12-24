@@ -69,12 +69,12 @@ export default function ShareProductDialog({ product, share, onClose }: SharePro
   const onShare = (e: MouseEvent<HTMLAnchorElement>, { id, name }: (typeof PLATFORMS)[number]) => {
     if (id === 'email') {
       // A page can't know whether the device has an email app.
-      notify('Opening your email app. If nothing opens, copy the link instead.');
+      notify('Opening your email app. If nothing opens, copy the link instead.', { variant: 'info' });
       return;
     }
     if (e.ctrlKey || e.metaKey || e.shiftKey || window.matchMedia('(pointer: coarse)').matches) return;
     if (openPopup(share.links[id])) e.preventDefault();
-    else notify(`Your browser blocked the pop-up, so ${name} opens in a new tab.`);
+    else notify(`Your browser blocked the pop-up, so ${name} opens in a new tab.`, { variant: 'info' });
   };
 
   const onCopy = async () => {

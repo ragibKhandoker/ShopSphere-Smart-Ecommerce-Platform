@@ -203,7 +203,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         keep(next);
         return true;
       } catch (err) {
-        if (owner.current === who) notify(readApiError(err).message, { title: failed, variant: 'info' });
+        if (owner.current === who) notify(readApiError(err).message, { title: failed, variant: 'error' });
         return false;
       } finally {
         changes.current += 1;

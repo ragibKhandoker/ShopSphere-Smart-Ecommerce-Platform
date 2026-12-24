@@ -400,7 +400,7 @@ to add a version: [docs/API_VERSIONING.md](docs/API_VERSIONING.md). Every endpoi
 >
 > Product endpoints in detail: [docs/PRODUCTS.md](docs/PRODUCTS.md). Search: [docs/SEARCH.md](docs/SEARCH.md). Stores: [docs/STORES.md](docs/STORES.md). Categories: [docs/CATEGORIES.md](docs/CATEGORIES.md). Brands: [docs/BRANDS.md](docs/BRANDS.md). Wishlist: [docs/WISHLIST.md](docs/WISHLIST.md).
 > Profile: [docs/PROFILE.md](docs/PROFILE.md). Coupons: [docs/COUPONS.md](docs/COUPONS.md). Referrals: [docs/REFERRALS.md](docs/REFERRALS.md).
-> Guides: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md). Search engines, structured data and the sitemap: [docs/SEO.md](docs/SEO.md). Legal pages, policy acceptance and the contact form: [docs/LEGAL_PAGES.md](docs/LEGAL_PAGES.md). Flagged assistant chats, who may read them and the access log: [docs/FLAGGED_CHATS.md](docs/FLAGGED_CHATS.md).
+> Guides: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md). Search engines, structured data and the sitemap: [docs/SEO.md](docs/SEO.md). Legal pages, policy acceptance and the contact form: [docs/LEGAL_PAGES.md](docs/LEGAL_PAGES.md). Flagged assistant chats, who may read them and the access log: [docs/FLAGGED_CHATS.md](docs/FLAGGED_CHATS.md). Toasts, error screens and back to top: [docs/UX_HELPERS.md](docs/UX_HELPERS.md).
 > The banner / testimonial write endpoints are not protected yet.
 
 ## Scripts

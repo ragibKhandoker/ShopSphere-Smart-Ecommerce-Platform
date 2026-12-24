@@ -190,7 +190,7 @@ export default function ChatWindow({ conversationId, productHint, onProductHintU
       setMessages((list) => mergeMessages(list, page.messages));
       setHasMore(page.hasMore);
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Couldn’t load earlier messages', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t load earlier messages', variant: 'error' });
     } finally {
       setLoadingOlder(false);
     }
@@ -269,7 +269,7 @@ export default function ChatWindow({ conversationId, productHint, onProductHintU
       setConfirmClose(false);
       notify('Nobody can send messages in it now.', { title: 'Conversation closed', variant: 'success' });
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Couldn’t close the conversation', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t close the conversation', variant: 'error' });
     } finally {
       setBusy(false);
     }
@@ -284,7 +284,7 @@ export default function ChatWindow({ conversationId, productHint, onProductHintU
       onChangeRef.current(c);
       setAttempt((a) => a + 1);
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Couldn’t open the conversation', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t open the conversation', variant: 'error' });
     } finally {
       setBusy(false);
     }

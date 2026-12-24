@@ -102,7 +102,7 @@ export default function AdminOrdersPage() {
         return;
       }
       setToShip(null);
-      notify(message, { title: 'Could not update the order', variant: 'info' });
+      notify(message, { title: 'Could not update the order', variant: 'error' });
       load();
     } finally {
       setBusyId('');
@@ -127,7 +127,7 @@ export default function AdminOrdersPage() {
       const { message, fields } = readApiError(err);
       if (Object.keys(fields).some((f) => f !== 'status')) return setCancelErrors(fields);
       setToCancel(null);
-      notify(message, { title: 'Could not cancel', variant: 'info' });
+      notify(message, { title: 'Could not cancel', variant: 'error' });
       load();
     } finally {
       setBusyId('');
@@ -141,7 +141,7 @@ export default function AdminOrdersPage() {
       notify(`#${order.orderNumber} is paid.`, { title: 'Payment confirmed' });
       saved(res.order);
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Could not confirm the payment', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Could not confirm the payment', variant: 'error' });
       load();
     } finally {
       setBusyId('');

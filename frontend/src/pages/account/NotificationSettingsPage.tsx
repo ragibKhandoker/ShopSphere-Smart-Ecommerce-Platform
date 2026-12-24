@@ -59,7 +59,7 @@ export default function NotificationSettingsPage() {
       notify(message);
     } catch (err) {
       setPrefs((p) => p && withChanges(p, before));
-      notify(readApiError(err).message, { title: 'Couldn’t save it', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t save it', variant: 'error' });
     } finally {
       switches.forEach((s) => busy.current.delete(s));
       setSaving([...busy.current]);

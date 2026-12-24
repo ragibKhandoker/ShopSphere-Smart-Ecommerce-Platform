@@ -45,7 +45,7 @@ export default function FlagAccess() {
       notify(change.level ? `${change.admin.name} now has ${LEVEL_LABELS[change.level].toLowerCase()} access` : `${change.admin.name} has no access any more`, { variant: 'success' });
       setChange(null);
     } catch (err) {
-      notify(readApiError(err).message);
+      notify(readApiError(err).message, { variant: 'error' });
       setChange(null);
     } finally {
       setBusy(false);

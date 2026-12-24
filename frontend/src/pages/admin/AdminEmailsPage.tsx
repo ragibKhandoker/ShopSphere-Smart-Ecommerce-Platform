@@ -117,7 +117,7 @@ export default function AdminEmailsPage() {
       setDetails((d) => ({ ...d, [log.id]: res.log }));
       notify(res.message, { title: 'Sending again', variant: 'success' });
     } catch (err) {
-      notify(readApiError(err).message, { title: 'Couldn’t send it again', variant: 'info' });
+      notify(readApiError(err).message, { title: 'Couldn’t send it again', variant: 'error' });
     } finally {
       busy.current = false;
       setRetrying(null);

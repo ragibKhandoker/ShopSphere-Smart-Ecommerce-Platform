@@ -50,7 +50,7 @@ export default function useSellerOrderActions(onSaved: (order: SellerOrderDetail
       // Wrong input stays in the dialog. Anything else is about the order, which may look different now.
       if (Object.keys(fields).some((f) => f !== 'status')) return setErrors(fields);
       close();
-      notify(message, { title: 'Couldn’t update the order', variant: 'info' });
+      notify(message, { title: 'Couldn’t update the order', variant: 'error' });
       onStale();
     } finally {
       setBusy(false);

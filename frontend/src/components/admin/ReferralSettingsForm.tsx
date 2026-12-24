@@ -111,7 +111,7 @@ export default function ReferralSettingsForm() {
     } catch (err) {
       const { message, fields } = readApiError(err);
       setErrors(fields);
-      notify(Object.keys(fields).length ? 'Please check the marked fields.' : message, { title: 'Couldn’t save the settings', variant: 'info' });
+      notify(Object.keys(fields).length ? 'Please check the marked fields.' : message, { title: 'Couldn’t save the settings', variant: 'error' });
     } finally {
       setBusy(false);
     }

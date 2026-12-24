@@ -400,7 +400,7 @@ export default function AdminProductFormPage() {
       // One toast at a time: a storage fallback note goes into the same message.
       notify(res.storage?.warning ? `${done} ${res.storage.warning}` : done, {
         title: editing ? 'Product saved' : 'Product created',
-        ...(res.storage?.warning && { variant: 'info' as const }),
+        ...(res.storage?.warning && { variant: 'warning' as const }),
       });
       navigate('/admin/products');
     } catch (err) {

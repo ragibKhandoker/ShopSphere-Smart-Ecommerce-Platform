@@ -11,12 +11,13 @@ export default function AppErrorBoundary({ children }: { children: ReactNode }) 
   return (
     <ErrorBoundary
       area="app"
-      fallback={({ reference, reset }) => (
+      fallback={({ reference, reset, stuck }) => (
         <div className="error-fallback-app">
           <ErrorFallback
             message="The shop ran into a problem and couldn’t continue. Please try again, or go back to the homepage. If it keeps happening, contact support."
             reference={reference}
             onRetry={reset}
+            stuck={stuck}
           />
         </div>
       )}
