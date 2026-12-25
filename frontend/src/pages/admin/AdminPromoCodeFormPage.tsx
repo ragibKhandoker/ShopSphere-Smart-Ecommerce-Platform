@@ -69,7 +69,7 @@ const toForm = (p: PromoCode): FormState => ({
   perCustomerLimit: text(p.perCustomerLimit),
   newCustomersOnly: p.newCustomersOnly,
   enabled: p.enabled,
-  everything: !p.categories.length && !p.products.length && !p.sellers.length,
+  everything: p.everything,
   categories: p.categories.map((c) => c.id),
   products: p.products,
   sellers: p.sellers,

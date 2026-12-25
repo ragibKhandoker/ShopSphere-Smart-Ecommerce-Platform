@@ -20,9 +20,11 @@ import { validated } from '../middleware/validateMiddleware.ts';
 import Banner from '../models/Banner.js';
 import Category, { MAX_CATEGORY_LEVELS } from '../models/Category.js';
 import Product, { LISTED } from '../models/Product.js';
+import User from '../models/User.js';
 import {
   countListedProducts,
   countProducts,
+  isInsideItself,
   loadCategoryTree,
   subtree,
   subtreeHeight,
@@ -32,6 +34,7 @@ import {
   type CategoryTree,
 } from '../services/categoryTree.ts';
 import { ImageError, cleanupUploadedImages, uploadImage, validateImageFiles, type StoredImage } from '../services/imageStorage.ts';
+import { promoCodesFor } from '../services/promoCodes.ts';
 import { listProductPage, productFacets, productFilter, productOrder } from '../services/productListing.ts';
 import { markEmbeddingsStale } from '../services/semanticSearch/embeddingJobs.ts';
 
@@ -255,6 +258,24 @@ const nameTakenError = (res: Response) =>
   fieldError(res, 409, 'DUPLICATE_NAME', 'name', 'There is already a category with this name in the same place');
 const isDuplicateKey = (err: unknown) => (err as { code?: number })?.code === 11000;
 
+/**
+ * Puts a category below another one. Two admins can each make a move that is fine by itself but together puts two
+ * categories inside each other: whoever is saved last sees that here and takes the move back. False: it was.
+ */
+const moveBelow = async (node: CategoryNode, parentId: string | null) => {
+  await Category.updateOne({ _id: node._id }, { $set: { parentId } });
+  if (!(await isInsideItself(node.id))) return true;
+  await Category.updateOne({ _id: node._id, parentId }, { $set: { parentId: node.parentId } });
+  return false;
+};
+
+/** The slug of a category is also kept by what opens it: banners, and shops as their main category. '' : none. */
+const replaceSlug = (from: string, to: string) =>
+  Promise.all([
+    Banner.updateMany({ category: from }, { $set: { category: to } }),
+    User.updateMany({ 'seller.category': from }, { $set: { 'seller.category': to } }, { timestamps: false }),
+  ]);
+
 /** Checks and stores the uploaded picture, if any. Answers and returns null when that fails. */
 const storePicture = async (req: Request, res: Response): Promise<{ image?: StoredImage; warning?: string } | null> => {
   const cfg = { ...uploadConfig(), maxImages: 1, cloudinaryFolder: 'categories' };
@@ -315,26 +336,35 @@ export const updateCategory = async (req: Request, res: Reply<SaveCategoryRespon
   if (!node) return notFound(res);
 
   const parentId = data.parentId !== undefined ? data.parentId : node.parentId;
-  if (parentId !== node.parentId) {
+  const moves = parentId !== node.parentId || (node.detached && data.parentId !== undefined);
+  if (moves) {
     const badParent = parentError(tree, parentId, node);
     if (badParent) return fieldError(res, 400, 'INVALID_PARENT', 'parentId', badParent);
   }
   const name = data.name ?? node.name;
   if ((name !== node.name || parentId !== node.parentId) && nameTaken(tree, name, parentId, node.id)) return nameTakenError(res);
   // The slug changes only when a new one is typed: renaming a category keeps its links working.
-  const { slug: newSlug, image: link, ...fields } = data;
+  const { slug: newSlug, image: link, parentId: _place, ...fields } = data;
   const slug = newSlug || node.slug;
   if (slug !== node.slug && tree.bySlug.has(slug)) return slugTaken(res);
 
   const stored = await storePicture(req, res);
   if (!stored) return;
 
-  const set: Record<string, unknown> = { ...fields, parentId, slug };
+  const set: Record<string, unknown> = { ...fields, slug };
   const unset: Record<string, 1> = {};
   if (stored.image) Object.assign(set, pictureFields(stored.image));
   else if (link !== undefined && link !== node.image) {
     set.image = link;
     unset.imageFile = 1;
+  }
+
+  const dropPicture = async () => {
+    if (stored.image) await cleanupUploadedImages([stored.image], { checkReferences: false });
+  };
+  if (moves && !(await moveBelow(node, parentId))) {
+    await dropPicture();
+    return fieldError(res, 409, 'INVALID_PARENT', 'parentId', 'The categories were just changed by someone else, so this move isn’t possible any more. Reload the page and try again.');
   }
 
   try {
@@ -344,22 +374,23 @@ export const updateCategory = async (req: Request, res: Reply<SaveCategoryRespon
       { runValidators: true },
     );
     if (!result.matchedCount) {
-      if (stored.image) await cleanupUploadedImages([stored.image], { checkReferences: false });
+      await dropPicture();
       return notFound(res);
     }
   } catch (err) {
-    if (stored.image) await cleanupUploadedImages([stored.image], { checkReferences: false });
+    await dropPicture();
+    if (moves) await Category.updateOne({ _id: node._id, parentId }, { $set: { parentId: node.parentId } });
     if (isDuplicateKey(err)) return slugTaken(res);
     throw err;
   }
 
   // Renamed or moved: its products, and those of its sub-categories, are described by the new path.
   if (name !== node.name || parentId !== node.parentId) reembed({ categoryId: { $in: subtree(node).map((c) => c._id) } });
-  // Products and banners also carry the slug: rename it there too.
+  // Products, banners and shops also carry the slug: rename it there too.
   if (slug !== node.slug) {
     await Promise.all([
       Product.updateMany({ categoryId: node._id }, { $set: { category: slug } }, { timestamps: false }),
-      Banner.updateMany({ category: node.slug }, { $set: { category: slug } }),
+      replaceSlug(node.slug, slug),
     ]);
   }
   // Saved: the old picture is no longer used.
@@ -381,7 +412,7 @@ export const updateCategoryStatus = async (req: Request, res: Reply<SaveCategory
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 // DELETE /api/v1/categories/:id?moveProductsTo=<category id>   (admin)
-// Refused while the category has sub-categories, or products that aren't being moved elsewhere.
+// Refused while the category has sub-categories, products that aren't being moved elsewhere, or a promo code.
 export const deleteCategory = async (req: Request, res: Reply<DeleteCategoryResponse>) => {
   const { params, query } = validated(req, deleteCategoryRequest);
   const tree = await loadCategoryTree();
@@ -395,6 +426,17 @@ export const deleteCategory = async (req: Request, res: Reply<DeleteCategoryResp
       'CATEGORY_HAS_CHILDREN',
       `“${node.name}” has ${plural(node.children.length, 'sub-category', 'sub-categories')} (${node.children.map((c) => c.name).join(', ')}). Delete them or move them to another parent first.`,
       { childCount: node.children.length },
+    );
+  }
+
+  // Nobody but the admin can say what such a code should be for from now on.
+  const codes = await promoCodesFor(node._id);
+  if (codes.length) {
+    return fail(
+      res,
+      409,
+      'CATEGORY_HAS_PROMO_CODES',
+      `“${node.name}” is used by ${codes.length === 1 ? 'the promo code' : 'the promo codes'} ${codes.join(', ')}. Choose something else for ${codes.length === 1 ? 'it, or switch it' : 'them, or switch them'} off, then delete the category.`,
     );
   }
 
@@ -440,8 +482,8 @@ export const deleteCategory = async (req: Request, res: Reply<DeleteCategoryResp
     return fail(res, 409, 'CATEGORY_IN_USE', `“${node.name}” was just given a new product or sub-category, so it wasn’t deleted. Reload the list and try again.`);
   }
 
-  // Banners that opened this category now open the products' new category, or the deals page.
-  await Banner.updateMany({ category: node.slug }, { $set: { category: target?.slug ?? '' } });
+  // Banners that opened this category now open the products' new category, or the deals page; its shops move along.
+  await replaceSlug(node.slug, target?.slug ?? '');
   if (node.imageFile) await cleanupUploadedImages([{ ...node.imageFile, secure_url: node.image }]);
 
   res.json({

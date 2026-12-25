@@ -31,6 +31,8 @@ export interface CategoryNode {
   children: CategoryNode[];
   /** Active, and so is every category above it: customers can see it. */
   visible: boolean;
+  /** Its parent was inside it, so it is shown as a main category until an admin gives it a place again. */
+  detached?: true;
 }
 
 export interface CategoryTree {
@@ -90,7 +92,39 @@ export const loadCategoryTree = async (): Promise<CategoryTree> => {
   };
   for (const root of roots) visit(root);
 
+  // Categories inside each other hang below no main category: without this nobody, admins included, would see them.
+  if (all.length < byId.size) {
+    const placed = new Set(all);
+    for (let node of byId.values()) {
+      if (placed.has(node)) continue;
+      const passed = new Set<CategoryNode>();
+      while (!passed.has(node)) {
+        passed.add(node);
+        node = byId.get(node.parentId!)!;
+      }
+      const parent = byId.get(node.parentId!)!;
+      parent.children = parent.children.filter((c) => c !== node);
+      node.parentId = null;
+      node.detached = true;
+      roots.push(node);
+      visit(node);
+      for (const n of subtree(node)) placed.add(n);
+    }
+  }
+
   return { roots, all, byId, bySlug: new Map(all.map((n) => [n.slug, n])) };
+};
+
+/** Does the way up from this category come back to it? Read from the database, one category at a time. */
+export const isInsideItself = async (id: string) => {
+  const passed = new Set<string>();
+  let at: string | null = id;
+  while (at && !passed.has(at)) {
+    passed.add(at);
+    const above: { parentId?: Id | null } | null = await Category.findById(at).select('parentId').lean();
+    at = above?.parentId ? String(above.parentId) : null;
+  }
+  return at === id;
 };
 
 /** The category and everything below it. */

@@ -36,6 +36,7 @@ const { default: Product } = await import('../src/models/Product.js');
 const { default: Brand } = await import('../src/models/Brand.ts');
 const { default: Category } = await import('../src/models/Category.js');
 const { default: Banner } = await import('../src/models/Banner.js');
+const { default: Coupon } = await import('../src/models/Coupon.ts');
 const { linkProductsToCategories } = await import('../src/services/categoryTree.ts');
 const { default: seedIfEmpty } = await import('../src/seed/seedIfEmpty.js');
 
@@ -104,7 +105,7 @@ after(async () => {
 });
 
 beforeEach(async () => {
-  await Promise.all([Product, User, Category, Banner].map((m) => (m as mongoose.Model<unknown>).deleteMany({})));
+  await Promise.all([Product, User, Category, Banner, Coupon].map((m) => (m as mongoose.Model<unknown>).deleteMany({})));
   fs.rmSync(UPLOAD_DIR, { recursive: true, force: true });
   const base = { password: PASSWORD, isEmailVerified: true };
   await User.create([
@@ -215,6 +216,38 @@ describe('editing categories', () => {
     assert.equal((await call('get', '/api/v1/categories/slug/smartphones')).body.category.seoTitle, 'Buy phones');
   });
 
+  it('shops keep their category when its slug changes, and move along when it is deleted', async () => {
+    const { mobiles, laptops } = await addTree();
+    const shopCategory = async () => (await call('get', '/api/v1/stores/karim')).body.store.category;
+    await User.updateOne({ email: 'seller@example.com' }, { $set: { 'seller.category': 'laptops' } });
+    await call('put', `/api/v1/categories/${laptops.id}`, 'admin').send({ slug: 'notebooks' });
+    assert.deepEqual(await shopCategory(), { slug: 'notebooks', name: 'Laptops' });
+    assert.equal((await call('delete', `/api/v1/categories/${laptops.id}?moveProductsTo=${mobiles.id}`, 'admin')).status, 200);
+    assert.deepEqual(await shopCategory(), { slug: 'mobiles', name: 'Mobiles' });
+  });
+
+  it('two moves at once never put two categories inside each other', async () => {
+    for (let i = 0; i < 5; i += 1) {
+      const [a, b] = [await add(`One ${i}`), await add(`Two ${i}`)];
+      const move = (id: string, parentId: string) => call('put', `/api/v1/categories/${id}`, 'admin').send({ parentId });
+      const statuses = (await Promise.all([move(a.id, b.id), move(b.id, a.id)])).map((r) => r.status);
+      assert.ok(statuses.every((s) => [200, 400, 409].includes(s)) && statuses.some((s) => s !== 200), statuses.join());
+      const docs = await Category.find({ _id: { $in: [a.id, b.id] } }).lean();
+      assert.ok(docs.some((d) => !d.parentId), 'one of them is still a main category');
+    }
+  });
+
+  it('categories already inside each other are shown, and an admin can put them right', async () => {
+    const { electronics, mobiles } = await addTree();
+    await Category.updateOne({ _id: electronics.id }, { $set: { parentId: mobiles.id } });
+    const list = (await call('get', '/api/v1/admin/categories', 'admin')).body.categories as CategoryJson[];
+    assert.equal(list.length, 5);
+    const top = list.find((c) => [electronics.id, mobiles.id].includes(c.id) && c.parentId === null)!;
+    const saved = await call('put', `/api/v1/categories/${top.id}`, 'admin').send({ parentId: null });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    assert.equal((await Category.findById(top.id))?.parentId, null);
+  });
+
   it('a rename without a new slug keeps the link', async () => {
     const { mobiles } = await addTree();
     const res = await call('put', `/api/v1/categories/${mobiles.id}`, 'admin').send({ name: 'Phones & Tablets' });
@@ -270,6 +303,24 @@ describe('deleting categories', () => {
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.equal(res.body.movedProducts, 1);
     assert.deepEqual(titles(await call('get', '/api/v1/categories/slug/mobiles/products')), ['Laptop']);
+  });
+
+  it('is blocked by a promo code that still works for it', async () => {
+    const { fashion } = await addTree();
+    const code = await Coupon.create({ code: 'FASHION50', category: 'promo', type: 'percentage', value: 50, status: 'active', minPurchase: 0, categories: [fashion.id] });
+    const remove = () => call('delete', `/api/v1/categories/${fashion.id}`, 'admin');
+    const blocked = await remove();
+    assert.equal(blocked.status, 409);
+    assert.equal(blocked.body.code, 'CATEGORY_HAS_PROMO_CODES');
+    assert.match(blocked.body.message, /FASHION50/);
+
+    const promo = async () => (await call('get', `/api/v1/admin/promo-codes/${code._id}`, 'admin')).body.promoCode;
+    assert.equal((await promo()).everything, false);
+    await Coupon.updateOne({ _id: code._id }, { $set: { status: 'disabled' } });
+    assert.equal((await remove()).status, 200);
+    // Its only category is gone: that doesn't make it a code for the whole store.
+    const { everything, categories } = await promo();
+    assert.deepEqual([everything, categories], [false, []]);
   });
 
   it('deletes an empty category and its picture', async () => {

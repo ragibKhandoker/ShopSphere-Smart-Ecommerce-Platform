@@ -656,6 +656,7 @@ const promoCode = obj<PromoCode>({
   usedCount: num,
   startsAt: orNull(iso),
   expiresAt: orNull(iso),
+  everything: bool,
   categories: list(obj({ id: str, name: str })),
   products: list(obj({ id: str, title: str, image: str })),
   sellers: list(obj({ id: str, shopName: str })),

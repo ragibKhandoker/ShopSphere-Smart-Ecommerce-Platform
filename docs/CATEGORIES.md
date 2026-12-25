@@ -11,10 +11,13 @@ them from the API.
 - Slugs are unique across the whole store. The page of a category is `/category/<parent>/<slug>`; the last
   part finds the category, and any other address for it redirects to the full one.
 - Changing a slug changes the link of the category and everything below it. Links to the old slug stop working.
+  Products, banners and shops that use the category follow the new slug.
 - An inactive category disappears from the menus together with everything below it, and its page shows
   "Category not found". Its products can still be found in the shop and in search.
 - A category with sub-categories can't be deleted. One with products can only be deleted by moving the
-  products to another category.
+  products to another category. One that a working promo code is for can't be deleted until the code is for something
+  else, or is switched off: otherwise the discount would silently stop.
+- Two moves at the same moment can't put two categories inside each other: the later one is refused (`409 INVALID_PARENT`).
 
 ## Managing them
 
@@ -52,7 +55,7 @@ The product list takes the filters and sort orders in [PRODUCT_FILTERS.md](PRODU
 | POST | `/api/v1/categories` | JSON, or multipart with `data` (JSON) and `images` (one file) |
 | PUT | `/api/v1/categories/:id` | Only the fields sent change; `image: ""` removes the picture |
 | PATCH | `/api/v1/categories/:id/status` | `{ "isActive": false }` |
-| DELETE | `/api/v1/categories/:id?moveProductsTo=<id>` | `409 CATEGORY_HAS_CHILDREN` or `409 CATEGORY_HAS_PRODUCTS` when blocked |
+| DELETE | `/api/v1/categories/:id?moveProductsTo=<id>` | `409 CATEGORY_HAS_CHILDREN`, `409 CATEGORY_HAS_PROMO_CODES` or `409 CATEGORY_HAS_PRODUCTS` when blocked |
 
 Fields: `name`, `slug`, `description`, `parentId`, `displayOrder`, `isActive`, `seoTitle`, `seoDescription`.
 Without a `slug`, a free one is made from the name. Problems with a field come back in `errors`.

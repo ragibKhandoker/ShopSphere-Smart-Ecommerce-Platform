@@ -35,9 +35,12 @@ export interface PromoCode extends PromoCodeTerms {
   startsAt: IsoDate | null;
   /** null: no end. */
   expiresAt: IsoDate | null;
+  /** For every product. When false, the three lists below say for which. */
+  everything: boolean;
   /**
    * It only takes something off what is in one of these categories (with those below them), is one of these products,
-   * or is sold by one of these sellers. All three empty: off everything.
+   * or is sold by one of these sellers. Deleted ones are left out: with all three empty and `everything` false, all it
+   * was for is gone, and it takes nothing off.
    */
   categories: { id: string; name: string }[];
   products: { id: string; title: string; image: string }[];

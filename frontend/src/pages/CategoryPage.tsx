@@ -22,7 +22,7 @@ const isMissing = (err: unknown) => err instanceof ApiError && err.status === 40
 // parts before it are its parents. Filters, sorting and the page number live in the URL.
 export default function CategoryPage() {
   const path = (useParams()['*'] ?? '').replace(/\/+$/, '');
-  const slug = path.split('/').pop() ?? '';
+  const slug = (path.split('/').pop() ?? '').toLowerCase();
   const { search } = useLocation();
   const { categories } = useCategories();
 
@@ -71,7 +71,7 @@ export default function CategoryPage() {
     );
   }
 
-  // /category/mobiles, or a category that has moved: one address per category.
+  // /category/mobiles, capital letters, or a category that has moved: one address per category.
   if (category && category.slug === slug && path !== category.path) {
     return <Navigate to={`${categoryUrl(category)}${search}`} replace />;
   }

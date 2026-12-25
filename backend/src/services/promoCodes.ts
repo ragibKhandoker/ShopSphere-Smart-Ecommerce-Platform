@@ -181,16 +181,29 @@ export const releasePromo = async (orderId: Id | string, session?: mongoose.Clie
 // ---------- Admin ----------
 
 type WithNames = Omit<PromoDoc, 'categories' | 'products' | 'sellers'> & {
-  categories?: { _id: Id; name: string }[];
-  products?: { _id: Id; title: string; image?: string }[];
-  sellers?: { _id: Id; seller?: { shopName?: string } }[];
+  categories?: ({ _id: Id; name: string } | null)[];
+  products?: ({ _id: Id; title: string; image?: string } | null)[];
+  sellers?: ({ _id: Id; seller?: { shopName?: string } } | null)[];
 };
 
+/** The codes that still work, or will, and are for this category by name. */
+export const promoCodesFor = async (categoryId: Id): Promise<string[]> => {
+  const codes = await Coupon.find({ category: 'promo', categories: categoryId, status: 'active', $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }] })
+    .select('code')
+    .sort({ code: 1 })
+    .lean();
+  return codes.map((c) => c.code);
+};
+
+// Deleted ones stay in the lists as null, so a code whose choices are all gone isn't taken for one without any.
+const options = { retainNullValues: true };
 const NAMES = [
-  { path: 'categories', select: 'name', model: Category },
-  { path: 'products', select: 'title image', model: Product },
-  { path: 'sellers', select: 'seller.shopName', model: User },
+  { path: 'categories', select: 'name', model: Category, options },
+  { path: 'products', select: 'title image', model: Product, options },
+  { path: 'sellers', select: 'seller.shopName', model: User, options },
 ];
+
+const present = <T>(list: (T | null)[] = []) => list.filter((x): x is T & {} => x !== null);
 
 const promoView = (c: WithNames, now = new Date()): BeforeJson<PromoCode> => ({
   id: String(c._id),
@@ -208,9 +221,10 @@ const promoView = (c: WithNames, now = new Date()): BeforeJson<PromoCode> => ({
   usedCount: c.usedCount,
   startsAt: c.startsAt ?? null,
   expiresAt: c.expiresAt ?? null,
-  categories: (c.categories ?? []).map(({ _id, name }) => ({ id: String(_id), name })),
-  products: (c.products ?? []).map(({ _id, title, image }) => ({ id: String(_id), title, image: image ?? '' })),
-  sellers: (c.sellers ?? []).map(({ _id, seller }) => ({ id: String(_id), shopName: seller?.shopName ?? '' })),
+  everything: !isSelective(c as unknown as PromoDoc),
+  categories: present(c.categories).map(({ _id, name }) => ({ id: String(_id), name })),
+  products: present(c.products).map(({ _id, title, image }) => ({ id: String(_id), title, image: image ?? '' })),
+  sellers: present(c.sellers).map(({ _id, seller }) => ({ id: String(_id), shopName: seller?.shopName ?? '' })),
   createdAt: c.createdAt,
   updatedAt: c.updatedAt,
 });
