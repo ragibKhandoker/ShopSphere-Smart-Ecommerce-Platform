@@ -54,6 +54,25 @@ export function checkFiles(files: File[], current: GalleryItem[], limits: Upload
   return { accepted, errors };
 }
 
+/**
+ * Splits off the photos the browser can't open, with a message for each. Files `checkFiles` refuses anyway
+ * (other types, too large) stay in `readable`. The server checks again, more strictly.
+ */
+export async function checkReadable(files: File[], limits: UploadLimits) {
+  const readable: File[] = [];
+  const errors: string[] = [];
+  // One at a time: an open photo takes a lot of memory.
+  for (const file of files) {
+    try {
+      if (isImage(file) && file.size > 0 && file.size <= limits.maxBytes) (await createImageBitmap(file)).close();
+      readable.push(file);
+    } catch {
+      errors.push(`“${shortName(file.name)}” is damaged and can’t be opened. Please choose another photo.`);
+    }
+  }
+  return { readable, errors };
+}
+
 let counter = 0;
 export const newItem = (file: File, primary = false): GalleryItem => ({
   key: `new-${++counter}`,

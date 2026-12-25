@@ -281,7 +281,7 @@ export default function AdminProductsPage() {
                       <strong>{formatPrice(p.price)}</strong>
                       {p.discountPrice ? (
                         <small className="admin-products-table__price">
-                          <s>{formatPrice(p.regularPrice)}</s> <em>−{p.discount}%</em>
+                          <s>{formatPrice(p.regularPrice)}</s> {p.discount > 0 && <em>−{p.discount}%</em>}
                         </small>
                       ) : null}
                     </td>

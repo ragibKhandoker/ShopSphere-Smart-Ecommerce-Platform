@@ -4,6 +4,7 @@ import { runsAt } from '../models/Campaign.ts';
 import CampaignProduct from '../models/CampaignProduct.ts';
 import CampaignPurchase from '../models/CampaignPurchase.ts';
 import type { BeforeJson } from '../utils/apiResponse.ts';
+import { percentOff } from '../utils/discount.ts';
 import { productJson } from '../utils/modelJson.ts';
 import { intFromEnv } from '../utils/otp.ts';
 
@@ -27,7 +28,7 @@ export const campaignPriceOf = (sellingPrice: number, type: CampaignDiscountType
 };
 
 /** % off, as shown to customers. */
-export const percentOff = (regular: number, price: number) => (regular > 0 && price < regular ? Math.round(((regular - price) / regular) * 100) : 0);
+export { percentOff };
 
 /** One product of a running or coming campaign, as prices are worked out from it. */
 export interface CampaignEntry {

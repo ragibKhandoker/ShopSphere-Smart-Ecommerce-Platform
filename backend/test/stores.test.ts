@@ -11,11 +11,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
-import zlib from 'node:zlib';
 import type { OrderStatus, PaymentStatus, StoreReview, StoreStats } from '@shopsphere/shared';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import request from 'supertest';
+import { png } from './pictures.ts';
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'shopsphere-stores-'));
 const UPLOAD_DIR = path.join(TMP, 'products');
@@ -109,28 +109,6 @@ const order = (who: Who, lines: Line[], extra: { status?: OrderStatus; paymentSt
 
 const shop = { shopName: 'Gadget House', businessType: 'individual', description: 'All gadgets' };
 
-/** A real PNG of one colour. `pad`: extra bytes after it. */
-const png = (width = 40, pad = 0) => {
-  const chunk = (type: string, data: Buffer) => {
-    const body = Buffer.concat([Buffer.from(type), data]);
-    const size = Buffer.alloc(4);
-    size.writeUInt32BE(data.length);
-    const crc = Buffer.alloc(4);
-    crc.writeUInt32BE(zlib.crc32(body));
-    return Buffer.concat([size, body, crc]);
-  };
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(width, 0);
-  header.writeUInt32BE(30, 4);
-  header.set([8, 2, 0, 0, 0], 8);
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', header),
-    chunk('IDAT', zlib.deflateSync(Buffer.alloc((width * 3 + 1) * 30))),
-    chunk('IEND', Buffer.alloc(0)),
-    Buffer.alloc(pad),
-  ]);
-};
 const uploadPhoto = (photo: string, who: Who, file = png(), filename = 'a.png', contentType = 'image/png') =>
   call('put', `/seller/shop/photos/${photo}`, who).attach('images', file, { filename, contentType });
 
@@ -579,13 +557,13 @@ describe('store settings', () => {
 });
 
 describe('logo and banner', () => {
-  const files = () => (fs.existsSync(UPLOAD_DIR) ? fs.readdirSync(UPLOAD_DIR).filter((f) => f.endsWith('.png')) : []);
+  const files = () => (fs.existsSync(UPLOAD_DIR) ? fs.readdirSync(UPLOAD_DIR).filter((f) => f.endsWith('.webp')) : []);
 
   it('are saved, replaced and removed with their files', async () => {
     const first = await uploadPhoto('logo', 'gadget');
     assert.equal(first.status, 200, JSON.stringify(first.body));
     const { logo } = first.body.seller;
-    assert.match(logo, /^\/api\/uploads\/products\/.+\.png$/);
+    assert.match(logo, /^\/api\/uploads\/products\/.+\.webp$/);
     assert.equal((await request(app).get(logo)).status, 200);
     await uploadPhoto('banner', 'gadget', png(80));
     const second = await uploadPhoto('logo', 'gadget', png(60));
@@ -606,7 +584,7 @@ describe('logo and banner', () => {
   it('must be real pictures, small enough, from the seller', async () => {
     assert.equal((await uploadPhoto('logo', 'gadget', Buffer.from('<script>'))).status, 415);
     assert.equal((await uploadPhoto('logo', 'gadget', png(), 'a.svg', 'image/svg+xml')).status, 415);
-    assert.equal((await uploadPhoto('logo', 'gadget', png(40, 60_000))).status, 413);
+    assert.equal((await uploadPhoto('logo', 'gadget', png(40, 40, 60_000))).status, 413);
     assert.equal((await uploadPhoto('cover', 'gadget')).status, 400);
     assert.equal((await uploadPhoto('logo', 'rahim')).status, 403);
     await refused(400, 'INVALID_UPLOAD', 'put', '/seller/shop/photos/logo', 'gadget', { images: 'https://example.com/a.png' });

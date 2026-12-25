@@ -162,7 +162,9 @@ export default function SellerProductForm() {
     setFormError('');
     try {
       const data = toInput(form, product, priceExplanation);
-      const res = id ? await sellerApi.updateProduct(id, data) : await sellerApi.createProduct(data);
+      // Units may have been sold since the form was opened: the stock is only sent when the seller changed it.
+      const { stock, ...unchangedStock } = data;
+      const res = id ? await sellerApi.updateProduct(id, stock === product?.stock ? unchangedStock : data) : await sellerApi.createProduct(data);
       const moderation = res.moderation;
       // Listings are checked before they go live: say what happened instead of promising "live".
       if (moderation && moderation.status !== 'approved') {
@@ -170,6 +172,7 @@ export default function SellerProductForm() {
         if (id) {
           // Same page: show the new review state right here.
           setProduct({ ...res.product, moderation });
+          setForm((f) => ({ ...f, stock: String(res.product.stock) }));
           setSaving(false);
           window.scrollTo({ top: 0, behavior: 'smooth' });
         } else {
@@ -214,7 +217,7 @@ export default function SellerProductForm() {
 
   const price = Number(form.price) || 0;
   const old = Number(form.oldPrice) || 0;
-  const discount = old > price && price > 0 ? Math.round(((old - price) / old) * 100) : 0;
+  const discount = old > price && price > 0 ? Math.min(99, Math.round(((old - price) / old) * 100)) : 0;
   const busy = saving || loading;
   const categoryName = categories.find((c) => c.slug === form.category)?.name;
 

@@ -95,7 +95,8 @@ const shared = {
   description,
   highlights: z
     .array(z.string('Each highlight must be a text').overwrite((v) => oneLine(withoutTags(v))).max(120, 'Each highlight must be at most 120 characters'), BAD_HIGHLIGHTS)
-    .transform((list) => list.filter(Boolean))
+    // Without repeats, whatever their capitals.
+    .transform((list) => list.filter((h, i) => h && list.findIndex((o) => o.toLowerCase() === h.toLowerCase()) === i))
     .refine((list) => list.length <= MAX_HIGHLIGHTS, `Add at most ${MAX_HIGHLIGHTS} highlights`),
   // A list, or text with commas. Lowercase, without repeats.
   tags: z
@@ -215,6 +216,18 @@ const sellingPrice = (p: Prices): Pick<Prices, 'price' | 'oldPrice'> => {
   return p.discountPrice == null ? { price: p.regularPrice, oldPrice: null } : { price: p.discountPrice, oldPrice: p.regularPrice };
 };
 
+/**
+ * An edit may send only one of the form's prices: the other one stays as it is saved. So removing the discount goes
+ * back to the regular price, and a new regular price keeps the discount.
+ */
+export const editedPrices = (sent: Pick<Prices, 'regularPrice' | 'discountPrice'>, saved: { price: number; oldPrice?: number | null }) => {
+  const discounted = Boolean(saved.oldPrice && saved.oldPrice > saved.price);
+  return sellingPrice({
+    regularPrice: sent.regularPrice ?? (discounted ? saved.oldPrice! : saved.price),
+    discountPrice: sent.discountPrice === undefined && discounted ? saved.price : sent.discountPrice,
+  });
+};
+
 /** The regular (crossed-out) price must be above the selling price. */
 export const priceRuleError = (price?: number, oldPrice?: number | null, formPrices = false) => {
   if (!oldPrice || !price || oldPrice > price) return '';
@@ -226,6 +239,9 @@ const priceRules = (prices: Prices, ctx: z.RefinementCtx, creating: boolean) => 
   if (creating && price === undefined) {
     ctx.addIssue({ code: 'custom', path: [prices.discountPrice === undefined ? 'price' : 'regularPrice'], message: ENTER_PRICE });
   }
+  if (creating && prices.discountPrice != null && prices.regularPrice === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['regularPrice'], message: ENTER_PRICE });
+  }
   const formPrices = usesFormPrices(prices);
   // A price that isn't a number already has its own error.
   const problem = typeof price === 'number' && typeof oldPrice === 'number' && priceRuleError(price, oldPrice, formPrices);
@@ -236,12 +252,13 @@ const priceRules = (prices: Prices, ctx: z.RefinementCtx, creating: boolean) => 
 
 /**
  * The fields to save, named as the database stores them, apart from what only the controller can
- * finish: the photo order, and the price rule of an edit (which needs the saved prices).
+ * finish: the photo order, and the prices of an edit (which need the saved ones: editedPrices). formPrices: the
+ * form's own prices as sent, null when it used `price` and `oldPrice`.
  * In an edit, null (or '' for the SKU) removes a value and a field that isn't there stays as it is.
  */
 const toProduct = <T extends Prices & { imageLayout?: unknown }>({ imageLayout, regularPrice, discountPrice, price, oldPrice, ...rest }: T) => {
   const prices = { regularPrice, discountPrice, price, oldPrice };
-  return { product: onlySent({ ...rest, ...sellingPrice(prices) }), imageLayout, formPrices: usesFormPrices(prices) };
+  return { product: onlySent({ ...rest, ...sellingPrice(prices) }), imageLayout, formPrices: usesFormPrices(prices) ? { regularPrice, discountPrice } : null };
 };
 
 const UNREADABLE = 'The product data could not be read';

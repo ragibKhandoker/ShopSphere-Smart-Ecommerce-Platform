@@ -145,7 +145,7 @@ export const putCampaignBanner = async (req: Request, res: Reply<SaveCampaignRes
   const cfg = { ...uploadConfig(), maxImages: 1, cloudinaryFolder: 'campaigns' };
   let stored;
   try {
-    const [file] = validateImageFiles(uploadedImages(req), cfg);
+    const [file] = await validateImageFiles(uploadedImages(req), cfg);
     if (!file) return fail(res, 400, 'VALIDATION_ERROR', 'Choose a banner picture', { errors: { image: 'Choose a banner picture' } });
     stored = await uploadImage(file, cfg);
   } catch (err) {

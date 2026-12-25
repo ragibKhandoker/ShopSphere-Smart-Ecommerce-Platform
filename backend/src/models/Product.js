@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
+import { percentOff } from '../utils/discount.ts';
 import './Category.js'; // looked up below when a product is saved
 
 export const PRODUCT_STATUSES = ['active', 'draft', 'archived'];
@@ -231,8 +232,7 @@ productSchema.set('toJSON', {
 
 // Discount % is derived from price and oldPrice, so it can never go stale.
 productSchema.virtual('discount').get(function () {
-  if (!this.oldPrice || this.oldPrice <= this.price) return 0;
-  return Math.round(((this.oldPrice - this.price) / this.oldPrice) * 100);
+  return percentOff(this.oldPrice ?? 0, this.price);
 });
 
 // The same prices under the names the admin form uses.

@@ -14,6 +14,7 @@ import { after, before, beforeEach, describe, it } from 'node:test';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import request from 'supertest';
+import { png } from './pictures.ts';
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'shopsphere-categories-'));
 const UPLOAD_DIR = path.join(TMP, 'products');
@@ -84,16 +85,6 @@ const addProduct = (title: string, category: string, extra: Record<string, unkno
 
 const titles = (res: request.Response) => res.body.products.map((p: { title: string }) => p.title);
 
-const png = (pad = 0, width = 40) => {
-  const ihdr = Buffer.alloc(25);
-  ihdr.writeUInt32BE(13, 0);
-  ihdr.write('IHDR', 4, 'ascii');
-  ihdr.writeUInt32BE(width, 8);
-  ihdr.writeUInt32BE(40, 12);
-  ihdr[16] = 8;
-  ihdr[17] = 2;
-  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), ihdr, Buffer.alloc(pad)]);
-};
 const localFiles = () => (fs.existsSync(UPLOAD_DIR) ? fs.readdirSync(UPLOAD_DIR).filter((f) => !f.startsWith('.')) : []);
 
 // ---------- Setup ----------
@@ -306,10 +297,10 @@ describe('category pictures', () => {
     const res = await upload('post', '/api/v1/categories', { name: 'Toys' }, [png()]);
     assert.equal(res.status, 201, JSON.stringify(res.body));
     const { id, image } = res.body.category as CategoryJson;
-    assert.match(image, /^\/api\/uploads\/products\/.+\.png$/);
+    assert.match(image, /^\/api\/uploads\/products\/.+\.webp$/);
     assert.equal((await request(app).get(image)).status, 200);
 
-    const replaced = await upload('put', `/api/v1/categories/${id}`, {}, [png(0, 60)]);
+    const replaced = await upload('put', `/api/v1/categories/${id}`, {}, [png(60)]);
     assert.notEqual(replaced.body.category.image, image);
     assert.equal(localFiles().length, 1, 'the old file is gone');
 
@@ -322,8 +313,8 @@ describe('category pictures', () => {
     const fake = await upload('post', '/api/v1/categories', { name: 'Toys' }, [Buffer.from('<script>')]);
     assert.equal(fake.status, 415);
     assert.equal((await upload('post', '/api/v1/categories', { name: 'Toys' }, [Buffer.from('x')], 'image/svg+xml', 'x.svg')).status, 415);
-    assert.equal((await upload('post', '/api/v1/categories', { name: 'Toys' }, [png(60_000)])).status, 413);
-    assert.equal((await upload('post', '/api/v1/categories', { name: 'Toys' }, [png(), png(1)])).status, 400);
+    assert.equal((await upload('post', '/api/v1/categories', { name: 'Toys' }, [png(40, 40, 60_000)])).status, 413);
+    assert.equal((await upload('post', '/api/v1/categories', { name: 'Toys' }, [png(), png(41)])).status, 400);
     assert.equal(await Category.countDocuments(), 0);
     assert.equal(localFiles().length, 0);
   });

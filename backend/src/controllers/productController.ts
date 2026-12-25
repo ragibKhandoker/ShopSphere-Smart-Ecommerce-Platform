@@ -44,6 +44,7 @@ import { productNotice, type ProductChange } from '../views/notifications/index.
 import {
   createProductRequest,
   listProductsRequest,
+  editedPrices,
   priceRuleError,
   productPageRequest,
   productRequest,
@@ -159,9 +160,9 @@ const imageErrorResponse = (res: Response, err: ImageError) =>
   fail(res, err.status, err.code, err.message, { errors: { images: err.message } });
 
 /** Checks the uploaded files. Responds and returns null when they aren't acceptable. */
-const checkFiles = (req: Request, res: Response): CheckedImage[] | null => {
+const checkFiles = async (req: Request, res: Response): Promise<CheckedImage[] | null> => {
   try {
-    return validateImageFiles(uploadedImages(req));
+    return await validateImageFiles(uploadedImages(req));
   } catch (err) {
     if (err instanceof ImageError) {
       imageErrorResponse(res, err);
@@ -271,7 +272,7 @@ export const createProduct = async (req: Request, res: Reply<SaveProductResponse
   const admin = role === 'admin';
   const { product: data, imageLayout } = validated(req, createProductRequest).body;
 
-  const files = checkFiles(req, res);
+  const files = await checkFiles(req, res);
   if (!files) return;
 
   const errors: ValidationErrors = {};
@@ -377,7 +378,7 @@ export const updateProduct = async (req: Request, res: Reply<SaveProductResponse
   const admin = role === 'admin';
   const { product: data, imageLayout, formPrices } = body;
 
-  const files = checkFiles(req, res);
+  const files = await checkFiles(req, res);
   if (!files) return;
 
   const errors: ValidationErrors = {};
@@ -387,9 +388,10 @@ export const updateProduct = async (req: Request, res: Reply<SaveProductResponse
   // Its own page is what it has anyway.
   if (data.canonicalPath === `/product/${product.slug}`) data.canonicalPath = null;
   if (data.canonicalPath !== product.canonicalPath && (await badCanonical(data.canonicalPath))) errors.canonicalPath = NO_SUCH_PAGE;
+  if (formPrices) Object.assign(data, editedPrices(formPrices, { price: Number(product.price), oldPrice: product.oldPrice as number | undefined }));
   // Again, now with the saved price in place of the one that wasn't sent.
   const regular = data.oldPrice === undefined ? (product.oldPrice as number | undefined) : data.oldPrice;
-  const priceError = priceRuleError(data.price ?? product.price, regular, formPrices);
+  const priceError = priceRuleError(data.price ?? product.price, regular, Boolean(formPrices));
   if (priceError) errors[formPrices ? 'discountPrice' : 'oldPrice'] = priceError;
 
   // The new photo list.

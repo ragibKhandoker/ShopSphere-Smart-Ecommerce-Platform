@@ -135,7 +135,7 @@ export default function FrequentlyBoughtTogether({ data }: { data: Together }) {
                   </label>
                   <Link to={productPath(p)} className="fbt__image" tabIndex={-1} aria-hidden="true">
                     <img {...fluidImg(p.image, [120, 200, 300], '(max-width: 640px) 72px, 160px')} alt="" loading="lazy" decoding="async" />
-                    {onSale && <span className="fbt__off">-{p.discount}%</span>}
+                    {onSale && p.discount > 0 && <span className="fbt__off">-{p.discount}%</span>}
                   </Link>
                   <div className="fbt__info">
                     {r.isCurrent ? <span className="fbt__this">This item</span> : r.reason && (

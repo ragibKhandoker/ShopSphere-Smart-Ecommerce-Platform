@@ -22,12 +22,14 @@ a photo link instead of uploads.
    `IMAGE_STORAGE_PROVIDER=local`, Multer's DiskStorage writes them to a temporary folder under
    random names. They are read back and the temp files are deleted right away.
 3. Every file's **real bytes** are checked: the type comes from the file signature, not the name
-   or Content-Type. Duplicates and oversized dimensions are refused.
+   or Content-Type. Duplicates and oversized dimensions are refused. Each photo is then opened completely: a damaged
+   or half-downloaded one is refused (`400 BROKEN_IMAGE`) before anything is stored.
 4. Photos are uploaded to **Cloudinary** (folder `products/`). Each one is shrunk to at most
    1600 px, converted to WEBP and compressed. The shop then asks Cloudinary for the size it
    needs (`c_limit,w_…,f_auto,q_auto`).
 5. **Fallback:** if Cloudinary fails or isn't configured and `ENABLE_LOCAL_FALLBACK=true`, the
-   photo is saved in `LOCAL_UPLOAD_DIR` under a new random name (`<uuid>.webp|png|jpg`). It is
+   photo is saved in `LOCAL_UPLOAD_DIR` under a new random name (`<uuid>.webp`; older ones may be `.png` or `.jpg`),
+   upright, at most 1600 px, as a new WEBP without the original's EXIF data (GPS position, camera). It is
    served at `/api/uploads/products/<file>`. This is never silent: the server logs a warning,
    the response carries `storage.warning`, and the admin sees it in the success message. Each
    photo records its `provider` (`cloudinary`, `local`, or `external` for photo links).
@@ -113,7 +115,7 @@ the id `legacy`).
 | `visibility` | `public` \| `unlisted` | **New.** Unlisted: reachable by link, not listed or searchable |
 | `createdAt`, `updatedAt` | Date | Unchanged (timestamps) |
 
-Virtuals in every response: `discount` (%), `regularPrice`, `discountPrice` (null when not
+Virtuals in every response: `discount` (%, 0–99: 0 when it is under half a percent), `regularPrice`, `discountPrice` (null when not
 discounted), `stockStatus` (`in_stock` / `low_stock` / `out_of_stock`).
 
 New indexes: `slug` (unique, sparse), `sku` (unique, sparse), `tags`, `{ status, createdAt }`,
@@ -139,7 +141,7 @@ their own products with JSON and a photo link (`image`), as before; admin-only f
 `data` fields: `title`\*, `description`\* (admin), `brandId` (or `null`), `category`\* (slug), `regularPrice`\*,
 `discountPrice` (lower than the regular price, or null), `costPrice`, `stock`\*, `lowStockThreshold`,
 `availability`, `shortDescription`, `sku`, `subcategory`, `tags` (array or comma text),
-`highlights` (array), `isFeatured`, `isFlashSale`, `isBestSeller`, `isNewArrival`, `status`,
+`highlights` (array, repeats are left out), `isFeatured`, `isFlashSale`, `isBestSeller`, `isNewArrival`, `status`,
 `visibility`, `imageLayout` (optional, see below). At least one photo is needed unless
 `status` is `draft`.
 
@@ -230,6 +232,7 @@ product or a past order still shows. Returns `{ "success": true, "message": "Pro
 | 400 | `INVALID_PRODUCT_ID` | Not a valid ObjectId |
 | 400 | `TOO_MANY_IMAGES` | More than `MAX_PRODUCT_IMAGES` |
 | 400 | `DUPLICATE_IMAGE` | The same photo twice in one request |
+| 400 | `BROKEN_IMAGE` | A photo that can't be opened (damaged, cut off, or refused by Cloudinary as not an image) |
 | 400 | `IMAGE_DIMENSIONS` | Wider / taller than 10000 px |
 | 401 | `NO_TOKEN`, `TOKEN_EXPIRED`… | Not signed in (see AUTHENTICATION.md) |
 | 403 | – / `FORBIDDEN` | Not an admin (or approved seller); sellers uploading files |

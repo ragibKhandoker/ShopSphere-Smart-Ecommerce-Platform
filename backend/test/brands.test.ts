@@ -11,11 +11,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
-import zlib from 'node:zlib';
 import type { AdminBrand } from '@shopsphere/shared';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import request from 'supertest';
+import { png } from './pictures.ts';
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'shopsphere-brands-'));
 const UPLOAD_DIR = path.join(TMP, 'products');
@@ -72,24 +72,7 @@ const titles = async (query = '', slug = 'samsung'): Promise<string[]> =>
   (await ok('get', `/brands/${slug}/products${query}`)).products.map((p: { title: string }) => p.title);
 const names = (body: { brands: { name: string }[] }) => body.brands.map((b) => b.name);
 
-/** A real PNG. `width` makes two of them different. */
-const png = (width = 40) => {
-  const chunk = (type: string, data: Buffer) => {
-    const body = Buffer.concat([Buffer.from(type), data]);
-    const size = Buffer.alloc(4);
-    size.writeUInt32BE(data.length);
-    const crc = Buffer.alloc(4);
-    crc.writeUInt32BE(zlib.crc32(body));
-    return Buffer.concat([size, body, crc]);
-  };
-  const head = Buffer.alloc(13);
-  head.writeUInt32BE(width, 0);
-  head.writeUInt32BE(20, 4);
-  head.set([8, 2, 0, 0, 0], 8);
-  const pixels = zlib.deflateSync(Buffer.alloc((width * 3 + 1) * 20, 90));
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', pixels), chunk('IEND', Buffer.alloc(0))]);
-};
-const files = () => (fs.existsSync(UPLOAD_DIR) ? fs.readdirSync(UPLOAD_DIR).filter((f) => f.endsWith('.png')) : []);
+const files = () => (fs.existsSync(UPLOAD_DIR) ? fs.readdirSync(UPLOAD_DIR).filter((f) => f.endsWith('.webp')) : []);
 const fileOf = (url: string) => path.basename(url);
 
 let mongod: MongoMemoryServer;

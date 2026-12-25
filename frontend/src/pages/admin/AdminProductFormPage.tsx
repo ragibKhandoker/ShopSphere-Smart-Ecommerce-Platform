@@ -160,7 +160,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Discount % from the two prices (0 when there is no real discount). */
 const discountPercent = (regular: number, discount: number) =>
-  regular > 0 && discount > 0 && discount < regular ? Math.round(((regular - discount) / regular) * 100) : 0;
+  regular > 0 && discount > 0 && discount < regular ? Math.min(99, Math.round(((regular - discount) / regular) * 100)) : 0;
 
 // The same rules as the server (validators/productValidator.ts), for instant feedback.
 // The server checks everything again.
@@ -381,13 +381,15 @@ export default function AdminProductFormPage() {
     const { layout, files } = toLayout(items);
     const tags = tagDraft.trim() ? [...new Set([...form.tags, ...tagDraft.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean)])] : form.tags;
     const payload = toPayload({ ...form, tags }, status, layout, product);
+    // Units may have been sold since the form was opened: the stock is only sent when it was changed here.
+    const { stock, ...unchangedStock } = payload;
     setSaving(status);
     setFormError('');
     if (files.length) setProgress(0);
     try {
       const onProgress = files.length ? ({ percent: p }: { percent: number }) => setProgress(p) : undefined;
       const res = id
-        ? await productAdminApi.update(id, payload, files, onProgress)
+        ? await productAdminApi.update(id, stock === product?.stock ? unchangedStock : payload, files, onProgress)
         : await productAdminApi.create(payload, files, onProgress);
       setDirty(false);
       const saved = res.data.product;

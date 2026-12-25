@@ -46,6 +46,8 @@ export default function ProductCard({ product, showStock = false, showAvailabili
   const soldOut = product.stock === 0;
   const url = productPath(product);
   const onSale = Boolean(product.oldPrice && product.oldPrice > product.price);
+  // Less than half a percent off shows no badge, instead of "-0%".
+  const showOff = onSale && product.discount > 0;
   const soldPct = Math.min(100, Math.round((product.sold / (product.sold + product.stock || 1)) * 100));
   // One label at most, so the photo stays clean.
   // A running flash sale wins over every other label: its price is on the card.
@@ -62,9 +64,9 @@ export default function ProductCard({ product, showStock = false, showAvailabili
         </Link>
 
         {/* Discount and label sit on the photo, so the text below stays calm. */}
-        {(onSale || label) && (
+        {(showOff || label) && (
           <div className="product-card__tags">
-            {onSale && <span className="product-card__off">-{product.discount}%</span>}
+            {showOff && <span className="product-card__off">-{product.discount}%</span>}
             {label && <span className={`product-card__label ${labelClass}`}>{label}</span>}
           </div>
         )}

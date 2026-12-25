@@ -259,7 +259,7 @@ const isDuplicateKey = (err: unknown) => (err as { code?: number })?.code === 11
 const storePicture = async (req: Request, res: Response): Promise<{ image?: StoredImage; warning?: string } | null> => {
   const cfg = { ...uploadConfig(), maxImages: 1, cloudinaryFolder: 'categories' };
   try {
-    const [file] = validateImageFiles(uploadedImages(req), cfg);
+    const [file] = await validateImageFiles(uploadedImages(req), cfg);
     if (!file) return {};
     const { image, fallbackReason } = await uploadImage(file, cfg);
     return { image, ...(fallbackReason && { warning: 'Cloudinary was unavailable, so the picture was saved on the server instead.' }) };

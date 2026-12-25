@@ -16,6 +16,8 @@ import { after, before, beforeEach, describe, it, mock } from 'node:test';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import request from 'supertest';
+import sharp from 'sharp';
+import { png } from './pictures.ts';
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'shopsphere-uploads-'));
 const UPLOAD_DIR = path.join(TMP, 'products');
@@ -41,6 +43,8 @@ const cloud = {
   configured: true,
   /** Fail every upload. */
   down: false,
+  /** Refuse every photo as broken. */
+  refuses: false,
   /** Fail uploads after this many have succeeded (partial failure). */
   failAfter: Infinity,
   uploads: 0,
@@ -59,6 +63,7 @@ mock.module(new URL('../src/config/cloudinary.ts', import.meta.url).href, {
               upload_stream: (options: { folder: string }, cb: (err?: { message: string }, res?: unknown) => void) => ({
                 end: (buffer: Buffer) =>
                   setImmediate(() => {
+                    if (cloud.refuses) return cb({ message: 'Invalid image file' });
                     if (cloud.down || cloud.uploads >= cloud.failAfter) return cb({ message: 'Service unavailable' });
                     cloud.uploads += 1;
                     const id = `${options.folder}/photo-${++nextId}`;
@@ -94,26 +99,8 @@ const { default: Category } = await import('../src/models/Category.js');
 
 // ---------- Test photos ----------
 
-/** A minimal PNG of the given size: enough for the server to recognise it. `pad` makes it bigger. */
-const png = (width = 100, height = 100, pad = 0) => {
-  const ihdr = Buffer.alloc(25);
-  ihdr.writeUInt32BE(13, 0);
-  ihdr.write('IHDR', 4, 'ascii');
-  ihdr.writeUInt32BE(width, 8);
-  ihdr.writeUInt32BE(height, 12);
-  ihdr[16] = 8; // bit depth
-  ihdr[17] = 2; // colour type
-  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), ihdr, Buffer.alloc(pad)]);
-};
-
-/** A minimal JPEG header (SOI, APP0, SOF0) with the given size. */
 const jpeg = (width = 120, height = 90) =>
-  Buffer.concat([
-    Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]),
-    Buffer.from('JFIF\0\x01\x01\0\0\x01\0\x01\0\0', 'binary'),
-    Buffer.from([0xff, 0xc0, 0x00, 0x11, 0x08, height >> 8, height & 0xff, width >> 8, width & 0xff, 0x03]),
-    Buffer.alloc(12),
-  ]);
+  sharp({ create: { width, height, channels: 3, background: '#cc8844' } }).jpeg().toBuffer();
 
 type Photo = { buffer: Buffer; name: string; type: string };
 const photo = (n: number, name = `photo-${n}.png`): Photo => ({ buffer: png(100 + n, 100 + n), name, type: 'image/png' });
@@ -203,7 +190,7 @@ after(async () => {
 
 beforeEach(async () => {
   resetEnv();
-  Object.assign(cloud, { configured: true, down: false, failAfter: Infinity, uploads: 0, destroyed: [] });
+  Object.assign(cloud, { configured: true, down: false, refuses: false, failAfter: Infinity, uploads: 0, destroyed: [] });
   cloud.stored.clear();
   mock.restoreAll();
   await Promise.all([Product.deleteMany({}), User.deleteMany({}), Category.deleteMany({})]);
@@ -252,7 +239,7 @@ describe('POST /api/v1/products', () => {
   it('2 + 6. creates a product with several photos on Cloudinary, in order, with the chosen primary', async () => {
     const res = await create(
       { ...PRODUCT, sku: 'tee-001', imageLayout: [{ file: 0 }, { file: 1, primary: true }, { file: 2 }] },
-      [photo(1), { buffer: jpeg(), name: 'side.jpg', type: 'image/jpeg' }, photo(3, 'back.png')],
+      [photo(1), { buffer: await jpeg(), name: 'side.jpg', type: 'image/jpeg' }, photo(3, 'back.png')],
     );
     assert.equal(res.status, 201, JSON.stringify(res.body));
     assert.equal(res.body.success, true);
@@ -308,6 +295,53 @@ describe('POST /api/v1/products', () => {
     assert.equal(await Product.countDocuments(), 0);
   });
 
+  it('refuses a damaged photo, wherever photos are stored', async () => {
+    const whole = await jpeg(400, 300);
+    const broken: Photo[] = [
+      // Half-downloaded, and a file with nothing behind the PNG header.
+      { buffer: whole.subarray(0, whole.length / 2), name: 'half.jpg', type: 'image/jpeg' },
+      { buffer: Buffer.concat([png().subarray(0, 33), Buffer.from('<script>alert(1)</script>')]), name: 'header.png', type: 'image/png' },
+    ];
+    for (const provider of ['cloudinary', 'local']) {
+      process.env.IMAGE_STORAGE_PROVIDER = provider;
+      for (const bad of broken) {
+        const res = await create(PRODUCT, [photo(1), bad]);
+        assert.equal(res.status, 400, `${provider} ${bad.name}`);
+        assert.equal(res.body.code, 'BROKEN_IMAGE');
+        assert.ok(res.body.message.includes(bad.name), res.body.message);
+      }
+    }
+    assert.equal(cloud.uploads, 0);
+    assert.equal(localFiles().length, 0);
+    assert.equal(await Product.countDocuments(), 0);
+  });
+
+  it('a photo Cloudinary refuses as broken is not saved on the disk instead', async () => {
+    cloud.refuses = true;
+    const res = await create(PRODUCT, [photo(1)]);
+    assert.equal(res.status, 400);
+    assert.equal(res.body.code, 'BROKEN_IMAGE');
+    assert.equal(localFiles().length, 0);
+    assert.equal(await Product.countDocuments(), 0);
+  });
+
+  it('a photo saved on the server is upright, at most 1600px, and says nothing about where it was taken', async () => {
+    process.env.IMAGE_STORAGE_PROVIDER = 'local';
+    // Taken with the phone on its side (orientation 6), with a GPS position.
+    const phone = await sharp({ create: { width: 2400, height: 1200, channels: 3, background: '#336699' } })
+      .withExif({ IFD0: { Model: 'Phone' }, IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '23/1 48/1 0/1' } })
+      .withMetadata({ orientation: 6 })
+      .jpeg({ quality: 50 })
+      .toBuffer();
+    const sent = await sharp(phone).metadata();
+    assert.ok(sent.exif && sent.orientation === 6);
+    const res = await create(PRODUCT, [{ buffer: phone, name: 'phone.jpg', type: 'image/jpeg' }]);
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    const file = await request(app).get(res.body.data.product.images[0].secure_url);
+    const saved = await sharp(file.body).metadata();
+    assert.deepEqual([saved.format, saved.width, saved.height, saved.exif, saved.orientation], ['webp', 800, 1600, undefined, undefined]);
+  });
+
   it('4. rejects a photo over the size limit', async () => {
     const res = await create(PRODUCT, [{ buffer: png(100, 100, 60 * 1024), name: 'huge.png', type: 'image/png' }]);
     assert.equal(res.status, 413);
@@ -347,12 +381,12 @@ describe('POST /api/v1/products', () => {
     assert.match(res.body.storage.warning, /Cloudinary was unavailable, so 2 photos were saved on the server/);
     assert.equal(localFiles().length, 2);
     // The temporary upload folder is empty (memory storage writes none).
-    assert.match(p.images[0].secure_url, /^\/api\/uploads\/products\/[0-9a-f-]{36}\.png$/);
+    assert.match(p.images[0].secure_url, /^\/api\/uploads\/products\/[0-9a-f-]{36}\.webp$/);
 
     // Served by the API, as an image.
     const file = await request(app).get(p.images[0].secure_url);
     assert.equal(file.status, 200);
-    assert.equal(file.headers['content-type'], 'image/png');
+    assert.equal(file.headers['content-type'], 'image/webp');
     assert.equal(file.headers['x-content-type-options'], 'nosniff');
   });
 
@@ -478,6 +512,38 @@ describe('PUT /api/v1/products/:id', () => {
     assert.equal(q.slug, p.slug);
     assert.equal(cloud.uploads, 2);
     assert.equal(cloud.destroyed.length, 0);
+  });
+
+  it('one of the two prices alone: the other stays as it was', async () => {
+    const pays = async (prices: Record<string, unknown>, change: Record<string, unknown>) => {
+      const p = await productWithPhotos(1, prices);
+      const res = await update(p.id, change);
+      const saved = (await Product.findById(p.id).lean())!;
+      return [res.status, saved.price, saved.oldPrice ?? null];
+    };
+    const sale = { regularPrice: 1000, discountPrice: 800 };
+    assert.deepEqual(await pays(sale, { discountPrice: null }), [200, 1000, null], 'back to the regular price');
+    assert.deepEqual(await pays(sale, { regularPrice: 1200 }), [200, 800, 1200], 'the discount stays');
+    assert.deepEqual(await pays(sale, { discountPrice: 700 }), [200, 700, 1000]);
+    assert.deepEqual(await pays(sale, { regularPrice: 700 }), [400, 800, 1000], 'not below the discount price');
+    assert.deepEqual(await pays({ regularPrice: 1000, discountPrice: null }, { discountPrice: 800 }), [200, 800, 1000], 'the regular price is kept');
+    assert.deepEqual(await pays({ regularPrice: 1000, discountPrice: null }, { regularPrice: 1200 }), [200, 1200, null]);
+    const alone = await create({ ...PRODUCT, regularPrice: undefined, discountPrice: 800 }, [photo(1)]);
+    assert.equal(alone.status, 400);
+    assert.ok(alone.body.errors.regularPrice);
+  });
+
+  it('an edit without the stock keeps what is left after sales meanwhile', async () => {
+    const p = await productWithPhotos(1, { stock: 10 });
+    await Product.updateOne({ _id: p.id }, { $inc: { stock: -3 } });
+    assert.equal((await update(p.id, { title: 'Only a new name' })).status, 200);
+    assert.equal((await Product.findById(p.id))!.stock, 7);
+  });
+
+  it('the discount is never 100% for something with a price, and highlights don’t repeat', async () => {
+    const p = await productWithPhotos(1, { regularPrice: 1000, discountPrice: 1, highlights: ['Soft', 'soft ', 'Warm', 'Soft'] });
+    assert.equal(p.discount, 99);
+    assert.deepEqual(p.highlights, ['Soft', 'Warm']);
   });
 
   it('10. adds new photos after the existing ones', async () => {

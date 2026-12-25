@@ -4,6 +4,7 @@ import { sized } from '../../../utils/image.js';
 import {
   ACCEPT_ATTR,
   checkFiles,
+  checkReadable,
   formatBytes,
   itemSrc,
   newItem,
@@ -53,11 +54,14 @@ export default function ImageManager({ items, onChange, limits, disabled = false
   const uploading = progress !== null;
   const locked = disabled || uploading;
 
-  const add = (files: File[]) => {
+  const add = async (files: File[]) => {
     if (!files.length || locked) return;
-    const { accepted, errors } = checkFiles(files, items, limits);
-    setProblems(errors);
-    if (accepted.length) onChange(withOnePrimary([...items, ...accepted.map((f) => newItem(f))]));
+    const { readable, errors: damaged } = await checkReadable(files, limits);
+    // Against the photos as they are now: others may have been added or removed while these were opened.
+    const now = latest.current;
+    const { accepted, errors } = checkFiles(readable, now, limits);
+    setProblems([...damaged, ...errors]);
+    if (accepted.length) onChange(withOnePrimary([...now, ...accepted.map((f) => newItem(f))]));
   };
 
   const onPick = (e: ChangeEvent<HTMLInputElement>) => {
@@ -87,21 +91,23 @@ export default function ImageManager({ items, onChange, limits, disabled = false
     replaceRef.current?.click();
   };
 
-  const onReplace = (e: ChangeEvent<HTMLInputElement>) => {
+  const onReplace = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     const key = replaceKey.current;
     replaceKey.current = null;
     if (!file || !key) return;
-    const at = items.findIndex((i) => i.key === key);
+    const { readable, errors: damaged } = await checkReadable([file], limits);
+    const now = latest.current;
+    const at = now.findIndex((i) => i.key === key);
     if (at < 0) return;
-    const others = items.filter((i) => i.key !== key);
-    const { accepted, errors } = checkFiles([file], others, limits, 1);
-    setProblems(errors);
+    const others = now.filter((i) => i.key !== key);
+    const { accepted, errors } = checkFiles(readable, others, limits, 1);
+    setProblems([...damaged, ...errors]);
     if (!accepted.length) return;
-    const old = items[at];
+    const old = now[at];
     if (old.kind === 'new') URL.revokeObjectURL(old.preview);
-    const next = [...items];
+    const next = [...now];
     next[at] = newItem(accepted[0], old.primary);
     onChange(next);
   };

@@ -270,7 +270,7 @@ export default function ProductPage() {
           <div className="pdp__about">
             <h2>Highlights</h2>
             <ul className="pdp__highlights">
-              {product.highlights.map((h) => (
+              {[...new Set(product.highlights)].map((h) => (
                 <li key={h}>{h}</li>
               ))}
             </ul>

@@ -21,7 +21,7 @@ export default function ProductCampaignBox({ campaign, onEnd }: ProductCampaignB
         <Link to={`/campaigns/${campaign.slug}`} className="pcamp__name">
           {campaign.name}
         </Link>
-        {!campaign.soldOut && <span className="pcamp__off">{campaign.discount}% OFF</span>}
+        {!campaign.soldOut && campaign.discount > 0 && <span className="pcamp__off">{campaign.discount}% OFF</span>}
       </div>
       <CampaignCountdown target={campaign.endsAt} label="Ends in" onEnd={onEnd} className="cd--compact" />
       <CampaignStockBar allocated={campaign.allocated} remaining={campaign.remaining} soldOut={campaign.soldOut} />

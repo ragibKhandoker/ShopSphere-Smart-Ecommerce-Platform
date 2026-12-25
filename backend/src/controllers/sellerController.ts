@@ -284,7 +284,7 @@ export const saveShopPhoto = async (req: Request, res: Reply<SellerInfoResponse>
   const cfg = { ...uploadConfig(), maxImages: 1, cloudinaryFolder: 'shops' };
   let image: StoredImage;
   try {
-    const [file] = validateImageFiles(uploadedImages(req), cfg);
+    const [file] = await validateImageFiles(uploadedImages(req), cfg);
     if (!file) throw new ImageError(400, 'INVALID_UPLOAD', 'Choose a photo first');
     ({ image } = await uploadImage(file, cfg));
   } catch (err) {

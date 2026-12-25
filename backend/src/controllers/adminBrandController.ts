@@ -21,7 +21,7 @@ import {
   renameOnProducts,
   type BrandDoc,
 } from '../services/brands.ts';
-import { ImageError, cleanupUploadedImages, uploadImage, validateImageFiles, type StoredImage } from '../services/imageStorage.ts';
+import { ImageError, cleanupUploadedImages, uploadImage, validateImageFiles, type CheckedImage, type StoredImage } from '../services/imageStorage.ts';
 import { fail, type Reply } from '../utils/apiResponse.ts';
 import {
   brandRequest,
@@ -96,10 +96,12 @@ const storePictures = async (req: Request, res: Response): Promise<{ stored: Sto
   let current: Picture = 'logo';
   try {
     // Both are checked before either is stored.
-    const checked = PICTURES.flatMap((name) => {
+    const checked: { name: Picture; file: CheckedImage }[] = [];
+    for (const name of PICTURES) {
       current = name;
-      return validateImageFiles(uploadedImages(req).filter((f) => f.field === name), cfg).map((file) => ({ name, file }));
-    });
+      const files = await validateImageFiles(uploadedImages(req).filter((f) => f.field === name), cfg);
+      checked.push(...files.map((file) => ({ name, file })));
+    }
     for (const { name, file } of checked) {
       current = name;
       const { image, fallbackReason } = await uploadImage(file, cfg);

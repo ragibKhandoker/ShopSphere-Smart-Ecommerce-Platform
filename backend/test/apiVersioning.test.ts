@@ -18,6 +18,7 @@ import type { Router } from 'express';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import request from 'supertest';
+import { png } from './pictures.ts';
 
 const UPLOAD_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'shopsphere-versioning-'));
 
@@ -90,17 +91,6 @@ const login = async (email: string, base = API_PREFIX, extra: object = {}) => {
   const res = await request(app).post(`${base}/auth/login`).send({ email, password: PASSWORD, ...extra });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   return { res, token: res.body.data.accessToken as string, refresh: cookieValue(res, 'ss_refresh')!, device: cookieValue(res, 'ss_device') };
-};
-
-const png = () => {
-  const ihdr = Buffer.alloc(25);
-  ihdr.writeUInt32BE(13, 0);
-  ihdr.write('IHDR', 4, 'ascii');
-  ihdr.writeUInt32BE(40, 8);
-  ihdr.writeUInt32BE(40, 12);
-  ihdr[16] = 8;
-  ihdr[17] = 2;
-  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), ihdr]);
 };
 
 // ---------- Version 1 ----------
@@ -269,7 +259,7 @@ describe('uploads', () => {
       .attach('images', png(), { filename: 'pic.png', contentType: 'image/png' });
     assert.equal(res.status, 201, JSON.stringify(res.body));
     const image = res.body.category.image as string;
-    assert.match(image, /^\/api\/uploads\/products\/[0-9a-f-]{36}\.png$/, 'saved URLs have no version');
+    assert.match(image, /^\/api\/uploads\/products\/[0-9a-f-]{36}\.webp$/, 'saved URLs have no version');
 
     const photo = await request(app).put('/api/v1/users/profile/photo').set('Authorization', `Bearer ${token}`).set('Content-Type', 'image/png').send(png());
     assert.equal(photo.status, 200, JSON.stringify(photo.body));
@@ -280,7 +270,7 @@ describe('uploads', () => {
       for (const url of [image, avatar, avatar.replace('/api/', '/api/v1/')]) {
         const file = await request(app).get(url);
         assert.equal(file.status, 200, url);
-        assert.match(String(file.headers['content-type']), /^image\/png/, url);
+        assert.match(String(file.headers['content-type']), /^image\/(webp|png)/, url);
       }
     });
   });

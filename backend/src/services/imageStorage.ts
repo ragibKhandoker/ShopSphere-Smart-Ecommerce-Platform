@@ -2,6 +2,7 @@ import type { ApiErrorCode, ProductImage } from '@shopsphere/shared';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import sharp from 'sharp';
 import { cloudinaryClient, isCloudinaryConfigured } from '../config/cloudinary.ts';
 import { LOCAL_URL_PREFIX, uploadConfig, type UploadConfig } from '../config/uploadConfig.ts';
 import Brand from '../models/Brand.ts';
@@ -27,7 +28,7 @@ export interface IncomingImage {
   field?: string;
 }
 
-/** A file whose bytes were checked to be a real JPG / PNG / WEBP photo. */
+/** A file that was checked to be a JPG / PNG / WEBP photo that opens, down to its last pixel. */
 export interface CheckedImage extends IncomingImage {
   info: ImageInfo;
   /** A safe version of the file name, only for messages. */
@@ -56,16 +57,30 @@ export const safeFileLabel = (name: unknown) =>
 const MAX_SIDE = 10_000;
 const MAX_PIXELS = 50_000_000;
 
+const brokenImage = (label: string) =>
+  new ImageError(400, 'BROKEN_IMAGE', `“${label}” is damaged or incomplete and can’t be opened. Please choose another photo.`);
+
+const open = (buffer: Buffer) => sharp(buffer, { failOn: 'error', limitInputPixels: MAX_PIXELS, animated: false });
+
+/** Reads the whole photo: a file that only starts like one (cut off, or something else behind the header) fails. */
+const checkReadable = async ({ buffer, label }: CheckedImage) => {
+  try {
+    await open(buffer).resize(64, 64, { fit: 'inside' }).raw().toBuffer();
+  } catch {
+    throw brokenImage(label);
+  }
+};
+
 /**
- * Checks the files' count, size, real type (from their bytes) and duplicates.
+ * Checks the files' count, size, real type (from their bytes), duplicates, and that each one opens.
  * Throws an ImageError with a message the admin can act on.
  */
-export const validateImageFiles = (files: IncomingImage[], cfg: UploadConfig = uploadConfig()): CheckedImage[] => {
+export const validateImageFiles = async (files: IncomingImage[], cfg: UploadConfig = uploadConfig()): Promise<CheckedImage[]> => {
   if (files.length > cfg.maxImages) {
     throw new ImageError(400, 'TOO_MANY_IMAGES', `You can upload at most ${cfg.maxImages} ${cfg.maxImages === 1 ? 'photo' : 'photos per product'}`);
   }
   const seen = new Set<string>();
-  return files.map((file) => {
+  const checked = files.map((file) => {
     const label = safeFileLabel(file.originalname);
     if (!file.buffer?.length) throw new ImageError(400, 'EMPTY_IMAGE', `“${label}” is empty`);
     if (file.buffer.length > cfg.maxBytes) {
@@ -81,9 +96,17 @@ export const validateImageFiles = (files: IncomingImage[], cfg: UploadConfig = u
     seen.add(hash);
     return { ...file, size: file.buffer.length, info, label };
   });
+  // One at a time: a big photo takes a lot of memory while it is open.
+  for (const image of checked) await checkReadable(image);
+  return checked;
 };
 
 // ---------- Uploading ----------
+
+/** Cloudinary's answers about the photo itself. Anything else is a problem with Cloudinary, not with the photo. */
+const REFUSED_PHOTO = /invalid image file|image file format|unsupported image/i;
+
+const PHOTO_SIDE = 1600;
 
 /** Uploads one photo to Cloudinary: shrunk to at most 1600px, converted to WEBP, compressed. */
 const uploadToCloudinary = (image: CheckedImage, cfg: UploadConfig) =>
@@ -100,10 +123,11 @@ const uploadToCloudinary = (image: CheckedImage, cfg: UploadConfig) =>
         overwrite: false,
         allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
         format: 'webp',
-        transformation: [{ width: 1600, height: 1600, crop: 'limit', quality: 'auto:good' }],
+        transformation: [{ width: PHOTO_SIDE, height: PHOTO_SIDE, crop: 'limit', quality: 'auto:good' }],
         timeout: 60_000,
       },
       (error, result) => {
+        if (error?.message && REFUSED_PHOTO.test(error.message)) return reject(brokenImage(image.label));
         if (error || !result?.secure_url) return reject(new Error(error?.message || 'Cloudinary returned no result'));
         resolve({
           public_id: result.public_id,
@@ -119,20 +143,29 @@ const uploadToCloudinary = (image: CheckedImage, cfg: UploadConfig) =>
     stream.end(image.buffer);
   });
 
-/** Saves one photo in LOCAL_UPLOAD_DIR under a new random name (never the browser's name). */
+/**
+ * Saves one photo in LOCAL_UPLOAD_DIR under a new random name (never the browser's name). Like Cloudinary does, it
+ * is turned upright, shrunk to at most 1600px and made into a new WEBP: where and with what it was taken (EXIF, GPS)
+ * isn't copied, nor is anything else hidden in the file.
+ */
 export const saveLocalImage = async (image: CheckedImage, cfg: UploadConfig = uploadConfig()): Promise<StoredImage> => {
   await fs.mkdir(cfg.localDir, { recursive: true });
-  const name = `${crypto.randomUUID()}.${image.info.ext}`;
+  const { data, info } = await open(image.buffer)
+    .rotate()
+    .resize(PHOTO_SIDE, PHOTO_SIDE, { fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: 82 })
+    .toBuffer({ resolveWithObject: true });
+  const name = `${crypto.randomUUID()}.webp`;
   // "wx": fail rather than overwrite, should a name ever repeat.
-  await fs.writeFile(path.join(cfg.localDir, name), image.buffer, { flag: 'wx' });
+  await fs.writeFile(path.join(cfg.localDir, name), data, { flag: 'wx' });
   return {
     public_id: name,
     secure_url: `${LOCAL_URL_PREFIX}/${name}`,
     provider: 'local',
-    width: image.info.width,
-    height: image.info.height,
-    format: image.info.format,
-    bytes: image.size,
+    width: info.width,
+    height: info.height,
+    format: 'webp',
+    bytes: data.length,
   };
 };
 
@@ -160,6 +193,8 @@ export const uploadImage = async (image: CheckedImage, cfg: UploadConfig = uploa
     try {
       return { image: await uploadToCloudinary(image, cfg) };
     } catch (err) {
+      // The photo is the problem: saving it somewhere else wouldn't make it open.
+      if (err instanceof ImageError) throw err;
       fallbackReason = 'cloudinary_failed';
       if (!cfg.localFallback) {
         console.error(`[images] Cloudinary upload failed: ${brief(err)}`);
