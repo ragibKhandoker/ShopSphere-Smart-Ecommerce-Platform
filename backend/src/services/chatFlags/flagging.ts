@@ -172,6 +172,7 @@ export const screenMessage = async (m: AnsweredMessage) => {
         refusalCategory: m.refusalCategory,
         systemPrompt: m.systemPrompt,
         repeatedAbuse: settings.repeatedAbuse,
+        flagScore: settings.flagScore,
       },
       settings.disabledRules,
     );

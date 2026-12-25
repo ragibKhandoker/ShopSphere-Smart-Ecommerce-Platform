@@ -23,6 +23,7 @@ import ModerationJob from '../../models/ModerationJob.ts';
 import Product from '../../models/Product.js';
 import User from '../../models/User.js';
 import type { BeforeJson } from '../../utils/apiResponse.ts';
+import { productsChanged } from '../productEvents.ts';
 import { clearRecommendationCache } from '../recommendations.ts';
 import { buildContext } from './context.ts';
 import { syncPriceDecision } from '../priceAnomaly/priceAnomalyRecords.service.ts';
@@ -354,6 +355,8 @@ export const decideListing = async (productId: string, decision: AdminDecision, 
   if (!updated.matchedCount) return { ok: false, why: 'changed' };
   await Product.updateOne({ _id: product._id }, { $set: { 'moderation.status': target, 'moderation.rev': rev, 'moderation.checkedAt': now } });
   if (target === 'approved' || previous === 'approved') clearRecommendationCache();
+  // On sale (again): a price or stock change made while it was held back is told now.
+  if (target === 'approved' && previous !== 'approved') void productsChanged([product._id as mongoose.Types.ObjectId]);
   await writeAudit({
     product: product._id,
     seller: product.seller,

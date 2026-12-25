@@ -65,6 +65,15 @@ const ok = async (method: Method, url: string, body?: object) => {
   return res.body;
 };
 
+/** The audit entry of a request, which is written in the background after the reply. */
+const audited = async (action: string) => {
+  for (let i = 0; i < 100; i += 1) {
+    if (await AuditLog.exists({ action })) return true;
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  return false;
+};
+
 /** Follows a background run until it ends. */
 const waitRun = async (runId: string) => {
   for (let i = 0; i < 200; i += 1) {
@@ -256,7 +265,7 @@ describe('backups', () => {
     const backup = await createBackup();
     const res = await call('get', `/admin/database/backups/${backup.id}/download`, 'admin').buffer(true);
     assert.equal(res.status, 200);
-    assert.match(res.headers['content-disposition'], /attachment; filename="bk_/);
+    assert.match(res.headers['content-disposition'], /attachment; filename="shopsphere-bk_/);
     assert.equal(res.headers['cache-control'], 'no-store');
     assert.ok(await AuditLog.exists({ action: 'database.backup_downloaded', resourceId: backup.id }));
   });
@@ -325,7 +334,7 @@ describe('restore', () => {
     assert.ok(await DatabaseBackup.exists({ trigger: 'pre_restore', status: 'completed', verified: true }), 'a backup of the data before the restore exists');
     assert.equal((await MaintenanceState.findById('mode').lean())?.on ?? false, false, 'maintenance mode is off again');
     assert.equal((await mongoose.connection.db!.listCollections({ name: /^__restore_/ }).toArray()).length, 0, 'no staging collections left');
-    for (const action of ['database.restore_started', 'database.restore_completed']) assert.ok(await AuditLog.exists({ action }), action);
+    for (const action of ['database.restore_started', 'database.restore_completed']) assert.ok(await audited(action), action);
   });
 
   it('is switched off by DATABASE_RESTORE_ENABLED=false', async () => {
@@ -373,7 +382,7 @@ describe('schedules and retention', () => {
     // 02:00 in Dhaka (UTC+6) is 20:00 UTC.
     assert.equal(next.getUTCHours(), 20);
     assert.equal(next.getUTCMinutes(), 0);
-    assert.ok(await AuditLog.exists({ action: 'database.schedule_created' }));
+    assert.ok(await audited('database.schedule_created'));
 
     assert.equal((await call('post', '/admin/database/schedules', 'admin', { ...SCHEDULE, timezone: 'Mars/Olympus' })).status, 400);
     assert.equal((await call('post', '/admin/database/schedules', 'admin', { ...SCHEDULE, frequency: 'weekly' })).status, 400, 'weekly needs a day');
@@ -394,7 +403,8 @@ describe('schedules and retention', () => {
     const made: string[] = [];
     for (let i = 0; i < 4; i += 1) {
       const backup = await createBackup();
-      await DatabaseBackup.updateOne({ backupId: backup.id }, { $set: { trigger: 'scheduled', schedule: schedule.id, createdAt: new Date(Date.now() - (10 - i) * 60_000) } });
+      // Past Mongoose, which ignores changes to the trigger. They are the newest backups, as right after a scheduled run.
+      await DatabaseBackup.collection.updateOne({ backupId: backup.id }, { $set: { trigger: 'scheduled', schedule: new mongoose.Types.ObjectId(String(schedule.id)) } });
       made.push(backup.id);
     }
     await ok('patch', `/admin/database/backups/${made[0]}`, { protected: true });

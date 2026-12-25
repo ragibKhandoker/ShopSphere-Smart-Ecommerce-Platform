@@ -68,6 +68,7 @@ Object.assign(process.env, {
   RATE_LIMIT_MAX_REQUESTS: MANY,
   PRODUCT_WRITE_RATE_LIMIT: MANY,
   ORDER_PLACE_RATE_LIMIT: MANY,
+  IMAGE_HASHING_ENABLED: 'false', // else an edited listing waits for its photos to be compared
 });
 for (const name of ['EMAIL_SECURE', 'JWT_SECRET', 'RATE_LIMIT_STORE', 'EMAIL_WORKER', 'STOCK_ALERT_EMAILS', 'CUSTOMER_ALERT_EMAILS']) delete process.env[name];
 
@@ -280,6 +281,18 @@ describe('price drops', () => {
     await edit(draft._id, { status: 'active' }, 'admin');
     await edit(gone._id, { stock: 30 });
     assert.deepEqual(await drops('rahim'), [[85000, 70000], [85000, 60000]]);
+  });
+
+  it('a drop made while the listing is held back is told as soon as an admin approves it', async () => {
+    const p = await product();
+    await wish('rahim', p._id);
+    await Product.updateOne({ _id: p._id }, { $set: { price: 75000, 'moderation.status': 'pending_review' } });
+    await checkCustomerAlerts([p._id]);
+    await settle();
+    assert.deepEqual(await drops('rahim'), [], 'nobody can buy it yet');
+    await ok('post', `/admin/moderation/listings/${p._id}/approve`, 'admin', {});
+    await settle();
+    assert.deepEqual(await drops('rahim'), [[85000, 75000]]);
   });
 
   it('a deleted product leaves every cart and wishlist, and its alert opens nothing', async () => {

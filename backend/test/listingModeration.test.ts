@@ -23,6 +23,7 @@ process.env.LISTING_MODERATION_WORKER = 'off'; // the tests drive the worker wit
 process.env.LISTING_MODERATION_RATE_LIMIT = '10000';
 process.env.LISTING_MODERATION_SELLER_RATE_LIMIT = '10000';
 process.env.PRODUCT_WRITE_RATE_LIMIT = '10000';
+process.env.IMAGE_HASHING_ENABLED = 'false'; // copied photos have their own tests (copiedPhoto.test.ts)
 
 mock.module(new URL('../src/services/semanticSearch/searchIndexes.ts', import.meta.url).href, {
   namedExports: {

@@ -20,8 +20,9 @@ const inOrder = (q: { from?: string; to?: string }) => !q.from || !q.to || q.fro
 const ORDER = { error: 'from must be on or before to', path: ['to'] };
 
 export const listChatFlagsRequest = {
+  // Strict: a mistyped filter is refused, not ignored, or the admin would take the whole list for the filtered one.
   query: z
-    .object({
+    .strictObject({
       search: optionalInUrl(z.string('search must be a text').transform((v) => v.replace(/[\p{Cc}\s]+/gu, ' ').trim().slice(0, 254)).default('')),
       status: choice('status', ['open', 'overdue', ...all(CHAT_FLAG_STATUSES)] as const, 'all'),
       severity: choice('severity', all(CHAT_FLAG_SEVERITIES), 'all'),

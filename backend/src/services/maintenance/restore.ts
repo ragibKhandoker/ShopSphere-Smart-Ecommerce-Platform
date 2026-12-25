@@ -7,7 +7,8 @@
 //   4. each collection is loaded into a staging collection (__restore_<run>_<name>) with its indexes, and its count
 //      checked against the backup; until here nothing of the live data has changed, and any failure just drops the
 //      staging collections;
-//   5. the staging collections replace the live ones (renameCollection with dropTarget), one by one;
+//   5. the staging collections replace the live ones (renameCollection with dropTarget), one by one; the audit log's
+//      own entries about restores are carried over first, so going back in time can't hide that it was done;
 //   6. maintenance mode ends, and a health check reads every restored collection back.
 //
 // Collections created after the backup are left as they are. Maintenance's own collections (backups, history,
@@ -16,8 +17,9 @@
 import type { MaintenanceTrigger } from '@shopsphere/shared';
 import mongoose from 'mongoose';
 import { encryptionKey, maintenanceConfig, MAINTENANCE_COLLECTIONS } from '../../config/databaseMaintenance.ts';
+import AuditLog from '../../models/AuditLog.ts';
 import DatabaseBackup from '../../models/DatabaseBackup.ts';
-import { audit } from '../auditLog.ts';
+import { audit, recordAudit } from '../auditLog.ts';
 import { parseDocument, readBackupFile, type CollectionHeader } from './backupFormat.ts';
 import { findBackup, notifyAdmins, performBackup, prepareBackup, verifyStored } from './backups.ts';
 import { openFile } from './backupStorage.ts';
@@ -56,6 +58,20 @@ const dropStaging = async (prefix: string) => {
 export const dropAllStaging = async () => {
   if (await currentLock()) return;
   await dropStaging('__restore_');
+};
+
+/**
+ * Copies the audit entries about restores that the backup doesn't have into its staged audit log. Returns how many.
+ * Without this a restore would remove the record of itself being started, and of every restore since the backup.
+ */
+const carryRestoreAudit = async (staging: string) => {
+  const entries = await AuditLog.collection.find({ action: /^database\.restore_/ }).toArray();
+  if (!entries.length) return 0;
+  const target = db().collection(staging);
+  const there = new Set((await target.find({ _id: { $in: entries.map((e) => e._id) } }, { projection: { _id: 1 } }).toArray()).map((e) => String(e._id)));
+  const missing = entries.filter((e) => !there.has(String(e._id)));
+  if (missing.length) await target.insertMany(missing);
+  return missing.length;
 };
 
 /** The work of a restore, inside the run, holding the lock. Never throws. */
@@ -147,6 +163,8 @@ const performRestore = async (runId: string, { backupId, userId, trigger, preRes
 
     // 5. Replace the live collections.
     await step(5, 6, 'Replacing the collections');
+    const auditLog = loaded.find((l) => l.name === AuditLog.collection.name);
+    const carried = auditLog ? await carryRestoreAudit(auditLog.staging) : 0;
     for (const l of loaded) {
       await db().renameCollection(l.staging, l.name, { dropTarget: true });
       swapped.push(l.name);
@@ -161,7 +179,10 @@ const performRestore = async (runId: string, { backupId, userId, trigger, preRes
       const n = await db().collection(l.name).countDocuments();
       // TTL indexes may already have removed expired documents: fewer is fine for those collections.
       const ttl = l.header.indexes.some((i) => typeof i.expireAfterSeconds === 'number');
-      if (n !== l.count && !(ttl && n < l.count)) problems.push(`${l.name}: ${n} of ${l.count}`);
+      const expected = l.count + (l === auditLog ? carried : 0);
+      // Requests write to the audit log all the time, so it may already have newer entries.
+      const fine = n === expected || (l === auditLog && n > expected) || (ttl && n < expected);
+      if (!fine) problems.push(`${l.name}: ${n} of ${expected}`);
     }
     if (problems.length) throw new Error(`Restored, but the check found differences: ${problems.join(', ')}`);
 
@@ -216,7 +237,8 @@ export const startRestore = async (o: RestoreOptions): Promise<{ ok: true; runId
   if (!check.ok) return check;
   const doc = (await findBackup(o.backupId))!;
   const runId = await startRun({ kind: 'restore', name: `Restore ${doc.name}`, trigger: o.trigger, userId: o.userId, backupId: o.backupId });
-  audit(null, {
+  // Saved before the work begins: the restore carries it over into the restored audit log.
+  await recordAudit(null, {
     action: 'database.restore_started',
     category: 'security',
     severity: 'high',

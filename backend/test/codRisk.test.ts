@@ -419,6 +419,9 @@ describe('admin review', () => {
     process.env.COD_RISK_HIGH_THRESHOLD = '30';
     try {
       await badHistory('cara');
+      await new Promise((r) => setTimeout(r, 100));
+      // The holds released while the history was made told Cara too: only this order's counts here.
+      await Notification.deleteMany({ user: ids.cara });
       const first = await placeOrder('cara');
       const a1 = await assessmentOf(first.id);
       assert.equal(a1?.riskLevel, 'CRITICAL');
@@ -431,6 +434,8 @@ describe('admin review', () => {
       assert.equal(await Notification.countDocuments({ user: ids.cara, type: 'cod_order_approved' }), 1);
       // Twice is a conflict, not a second notification.
       assert.equal((await call('patch', `/admin/cod-risk/${a1?._id}/review`, 'admin', { action: 'approve' })).status, 409);
+      await new Promise((r) => setTimeout(r, 100));
+      assert.equal(await Notification.countDocuments({ user: ids.cara, type: 'cod_order_approved' }), 1);
 
       const second = await placeOrder('cara');
       const a2 = await assessmentOf(second.id);

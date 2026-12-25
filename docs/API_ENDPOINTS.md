@@ -754,14 +754,14 @@ in production `<VITE_API_URL>/api/v1`). How versions work, the old unversioned p
 | Method | Path | Access | Params | Query | Body |
 | --- | --- | --- | --- | --- | --- |
 | GET | `/api/v1/banners` | Public | — | `placement?` | — |
-| POST | `/api/v1/banners` | Public | — | — | `placement`, `tag?`, `title`, `subtitle?`, `cta?`, `category?`, `image`, `theme?`, `active?`, `order?` |
+| POST | `/api/v1/banners` | Admin | — | — | `placement`, `tag?`, `title`, `subtitle?`, `cta?`, `category?`, `image`, `theme?`, `active?`, `order?` |
 
 ## testimonials
 
 | Method | Path | Access | Params | Query | Body |
 | --- | --- | --- | --- | --- | --- |
 | GET | `/api/v1/testimonials` | Public | — | — | — |
-| POST | `/api/v1/testimonials` | Public | — | — | `name`, `location?`, `rating?`, `text`, `product?`, `active?` |
+| POST | `/api/v1/testimonials` | Admin | — | — | `name`, `location?`, `rating?`, `text`, `product?`, `active?` |
 
 ## newsletter
 

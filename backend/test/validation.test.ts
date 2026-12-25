@@ -294,6 +294,10 @@ const NO_INPUT = [
   'GET /api/v1/admin/database/collections',
   'GET /api/v1/admin/database/retention/preview',
   'GET /api/v1/admin/database/schedules',
+  // Listing moderation: figures with nothing to choose.
+  'GET /api/v1/admin/moderation/image-hash-stats',
+  'GET /api/v1/admin/moderation/queue/stats',
+  'GET /api/v1/seller/moderation/overview',
 ];
 // They change something, but everything they need is in the URL.
 const NO_BODY = [
@@ -325,6 +329,13 @@ const NO_BODY = [
   'POST /api/v1/admin/database/backups/:id/verify',
   // Starts the guide in the URL over.
   'POST /api/v1/guide/progress/:guideType/reset',
+  // Sends a code to the phone number of the order in the URL; confirms that order (docs/COD_RISK.md).
+  'POST /api/v1/orders/:orderId/verification/send-code',
+  'POST /api/v1/orders/:orderId/verification/confirm',
+  // Stops the evaluation run in the URL.
+  'POST /api/v1/admin/assistant-evaluation/run/:runId/cancel',
+  // Counts the orders of the customer in the URL again.
+  'POST /api/v1/admin/cod-risk/customers/:customerId/reconcile',
 ];
 
 describe('every route', () => {
@@ -731,11 +742,11 @@ describe('shops and home page content', () => {
   });
 
   it('checks banners, testimonials and the newsletter', async () => {
-    refused(await call('post', '/banners').send({ placement: 'top', title: '', image: 'javascript:alert(1)' }), ['placement', 'title', 'image']);
-    refused(await call('post', '/testimonials').send({ name: 'Rahim', text: 'Great shop', rating: 9, _id: NOBODY }), ['rating', '_id']);
+    refused(await call('post', '/banners', 'admin').send({ placement: 'top', title: '', image: 'javascript:alert(1)' }), ['placement', 'title', 'image']);
+    refused(await call('post', '/testimonials', 'admin').send({ name: 'Rahim', text: 'Great shop', rating: 9, _id: NOBODY }), ['rating', '_id']);
     refused(await call('post', '/newsletter').send({ email: 'nope' }), ['email']);
     refused(await call('get', '/banners?placement=top'), ['placement'], 'INVALID_QUERY');
-    const banner = await call('post', '/banners').send({ placement: 'hero', title: 'Big\nSale', image: 'https://example.com/b.jpg' });
+    const banner = await call('post', '/banners', 'admin').send({ placement: 'hero', title: 'Big\nSale', image: 'https://example.com/b.jpg' });
     assert.equal(banner.status, 201, JSON.stringify(banner.body));
     assert.equal((await Banner.findOne({ placement: 'hero' }))!.title, 'Big\nSale');
     assert.equal((await call('post', '/newsletter').send({ email: ' Me@Example.com ' })).status, 201);
@@ -744,6 +755,15 @@ describe('shops and home page content', () => {
 });
 
 describe('permissions come before validation', () => {
+  it('lets only admins add banners and testimonials', async () => {
+    const forms = { '/banners': { placement: 'hero', title: 'Sale', image: 'https://example.com/b.jpg' }, '/testimonials': { name: 'Rahim', text: 'Great shop' } };
+    for (const [url, form] of Object.entries(forms)) {
+      assert.equal((await call('post', url).send(form)).status, 401, url);
+      for (const who of ['customer', 'seller'] as const) assert.equal((await call('post', url, who).send(form)).status, 403, `${who} ${url}`);
+      assert.equal((await call('post', url, 'admin').send(form)).status, 201, url);
+    }
+  });
+
   it('says who you are not, rather than what is wrong with the form', async () => {
     assert.equal((await call('post', '/products').send({})).status, 401);
     assert.equal((await call('post', '/products', 'customer').send({})).status, 403);

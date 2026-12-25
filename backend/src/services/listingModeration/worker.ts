@@ -19,6 +19,7 @@ import { imageHashingConfig } from '../../config/imageHashing.ts';
 import ListingModeration from '../../models/ListingModeration.ts';
 import Product from '../../models/Product.js';
 import { checkListingPhotos, processImageHashQueue } from '../imageHashing/copied-photo-detection.service.ts';
+import { productsChanged } from '../productEvents.ts';
 import { clearRecommendationCache } from '../recommendations.ts';
 import { buildContext, imageHash, textHash } from './context.ts';
 import { AiReviewError, aiReviewProvider, reviewCost } from './aiModeration.service.ts';
@@ -124,7 +125,11 @@ const finish = async (doc: JobDoc, token: string, outcome: Outcome) => {
   );
   if (!saved.modifiedCount) return false;
   await Product.updateOne({ _id: doc.product, 'moderation.rev': doc.rev }, { $set: { 'moderation.status': outcome.status, 'moderation.checkedAt': now } });
-  if (outcome.status === 'approved') clearRecommendationCache();
+  if (outcome.status === 'approved') {
+    clearRecommendationCache();
+    // On sale (again): a price or stock change made while it was being checked is told now.
+    void productsChanged([String(doc.product)]);
+  }
   const product = (await Product.findById(doc.product).select('title').lean()) as unknown as { title: string } | null;
   const aiNote = outcome.aiState === 'failed' || outcome.aiState === 'refused' ? `AI review unavailable: ${outcome.aiError}` : '';
   await writeAudit({

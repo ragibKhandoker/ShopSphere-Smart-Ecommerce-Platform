@@ -391,9 +391,9 @@ to add a version: [docs/API_VERSIONING.md](docs/API_VERSIONING.md). Every endpoi
 | GET    | `/api/v1/onboarding/status` | 🔒 Customer/seller: welcome dialog, tour and setup checklist; `PATCH /tour`, `POST /tour/restart`, `PATCH /tasks`, `PATCH /welcome`, `PATCH /widget` |
 | GET    | `/api/v1/admin/referrals`   | 🔒 Admin: every referral; `/stats`, `GET`, `PUT` `/settings`, `PATCH /:id` |
 | GET    | `/api/v1/banners`           | Query: `placement` (`hero`, `side`, `promo`, `wide`)                  |
-| POST   | `/api/v1/banners`           |                                                                       |
+| POST   | `/api/v1/banners`           | Admin only                                                            |
 | GET    | `/api/v1/testimonials`      |                                                                       |
-| POST   | `/api/v1/testimonials`      |                                                                       |
+| POST   | `/api/v1/testimonials`      | Admin only                                                            |
 | POST   | `/api/v1/newsletter`        | Body: `{ "email": "..." }`                                            |
 
 > 🔒 = access token, 🍪 = refresh cookie. How sign-in sessions work: [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md). Two-step sign-in: [docs/TWO_FACTOR.md](docs/TWO_FACTOR.md).

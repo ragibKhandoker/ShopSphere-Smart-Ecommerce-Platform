@@ -203,7 +203,7 @@ describe('unified risk', () => {
   it('stays within 0-100 and counts the AI concern once, not once per source', () => {
     const cfg = aiModerationConfig();
     assert.equal(unifiedRisk([], null, cfg).score, 0);
-    const aiHit = { source: 'ai_review', field: 'title', score: 0.9, severity: 'critical' } as unknown as ModerationHit;
+    const aiHit = { source: 'ai_review', field: 'title', score: 0.9, confidence: 0.9, severity: 'critical' } as unknown as ModerationHit;
     const both = unifiedRisk([aiHit], COUNTERFEIT, cfg);
     const reviewOnly = unifiedRisk([], COUNTERFEIT, cfg);
     assert.equal(both.breakdown.ai, Math.max(both.breakdown.ai, COUNTERFEIT.riskScore));
@@ -322,7 +322,7 @@ describe('moderation job queue', () => {
   });
 
   it('the same content is reviewed once: a second listing reuses the stored review', async () => {
-    const body = { title: 'Linen shirt, white, size L', description: 'Breathable linen shirt with a regular fit.' };
+    const body = { title: 'Linen shirt, white, size L', description: 'Breathable linen shirt with a regular fit.', price: 900 };
     const first = await createListing(body);
     await runQueue();
     const second = await createListing(body, 'other');
@@ -331,6 +331,24 @@ describe('moderation job queue', () => {
     const [job] = await jobsOf(second);
     assert.equal(job.aiState, 'cached');
     assert.ok(first);
+  });
+
+  it('a price drop is told to who saved the product once the check of the edit has passed', async () => {
+    const id = await createListing({ price: 900 });
+    await runQueue();
+    assert.equal((await call('post', '/wishlist/add', 'customer', { productId: id })).status, 201);
+    const told = () => Notification.countDocuments({ user: userIds.customer, type: 'price_drop' });
+
+    const edited = await call('put', `/products/${id}`, 'seller', { price: 700, description: 'Soft cotton t-shirt, now with a lower price than before.' });
+    assert.equal(edited.status, 200, JSON.stringify(edited.body));
+    await new Promise((r) => setTimeout(r, 150));
+    assert.equal(await statusOf(id), 'checking');
+    assert.equal(await told(), 0, 'nobody can buy it yet');
+
+    await runQueue();
+    assert.equal(await statusOf(id), 'approved');
+    await new Promise((r) => setTimeout(r, 150));
+    assert.equal(await told(), 1);
   });
 
   it('only admins reach the moderation center', async () => {

@@ -17,7 +17,7 @@ process.env.NODE_ENV = 'test';
 process.env.JWT_ACCESS_SECRET = crypto.randomBytes(48).toString('hex');
 process.env.OPENAI_API_KEY = 'sk-test-key';
 process.env.OPENAI_BASE_URL = 'http://openai.test/v1';
-process.env.OPENAI_EMBEDDING_DIMENSIONS = '8';
+process.env.OPENAI_EMBEDDING_DIMENSIONS = '64';
 process.env.SEMANTIC_EMBEDDING_WORKER = 'off';
 process.env.SEMANTIC_RESULT_CACHE_SECONDS = '0';
 process.env.SEMANTIC_SEARCH_RATE_LIMIT = '10000';
@@ -63,7 +63,7 @@ const realFetch = globalThis.fetch;
 let calls = 0;
 let replies: Reply[] = [];
 
-const vectorOf = (text: string) => Array.from(crypto.createHash('sha256').update(text).digest().subarray(0, 8), (b) => b / 255);
+const vectorOf = (text: string) => Array.from(crypto.createHash('sha512').update(text).digest(), (b) => b / 255);
 const ok = (input: string[]): Reply => ({ status: 200, body: { data: input.map((t, index) => ({ index, embedding: vectorOf(t) })) } });
 
 before(() => {
@@ -118,7 +118,7 @@ before(async () => {
   await Promise.all([Product.init(), Category.init(), SemanticSearchEvent.init(), SearchFeedback.init()]);
   await Category.create([{ name: 'Shoes', slug: 'shoes' }, { name: 'Laptops', slug: 'laptops' }]);
   await Product.create([
-    { title: 'Nike Air Max 270', brand: 'Nike', category: 'shoes', price: 12_000, stock: 5, image: 'https://example.com/a.jpg', shortDescription: 'Running shoes' },
+    { title: 'Nike Air Max 270', brand: 'Nike', category: 'shoes', price: 12_000, stock: 5, image: 'https://example.com/a.jpg', shortDescription: 'Running shoes', tags: ['running'] },
     { title: 'ThinkPad E14 Laptop', brand: 'Lenovo', category: 'laptops', price: 75_000, stock: 5, image: 'https://example.com/b.jpg' },
   ]);
   for (const [who, role] of [['admin', 'admin'], ['rahim', 'customer'], ['nadia', 'customer']] as const) {

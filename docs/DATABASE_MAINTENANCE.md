@@ -195,7 +195,8 @@ The server then restores the backup in six steps, holding the maintenance lock t
    `/admin/database` and token refresh. Shoppers can still browse.
 4. **Stage**: each collection is loaded into `__restore_<run>_<name>` with its indexes, and its count is checked.
    Live data hasn't changed yet; any failure drops the staging collections and the restore stops safely.
-5. **Swap**: each staging collection replaces the live one (`renameCollection` with `dropTarget`).
+5. **Swap**: each staging collection replaces the live one (`renameCollection` with `dropTarget`). Audit entries about
+   restores are copied into the restored audit log first, so a restore can't remove its own record.
 6. **Health check**: maintenance mode ends, and every restored collection is read back and counted.
 
 If a step fails, the run records what happened and what to do. For example, after a failure during the swap: restore

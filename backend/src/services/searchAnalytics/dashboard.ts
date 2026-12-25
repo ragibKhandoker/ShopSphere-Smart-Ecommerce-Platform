@@ -50,7 +50,7 @@ export const windowOf = ({ range, from, to }: { range: SearchAnalyticsRange; fro
     return { range, from: span.$gte!, to: new Date(Math.min(span.$lt!.getTime(), now)), unit: 'day' };
   }
   const days = range === '7d' ? 7 : range === '30d' ? 30 : 90;
-  return { range, from: new Date(today() - (days - 1) * DAY_MS), to: new Date(now), unit: 'day' };
+  return { range, from: new Date(today(now) - (days - 1) * DAY_MS), to: new Date(now), unit: 'day' };
 };
 
 export const windowJson = (w: Window): BeforeJson<SearchAnalyticsWindow> => ({ range: w.range, from: w.from, to: w.to, unit: w.unit });

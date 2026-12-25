@@ -18,7 +18,7 @@ process.env.NODE_ENV = 'test';
 process.env.JWT_ACCESS_SECRET = crypto.randomBytes(48).toString('hex');
 process.env.OPENAI_API_KEY = 'sk-test-key';
 process.env.OPENAI_BASE_URL = 'http://openai.test/v1';
-process.env.OPENAI_EMBEDDING_DIMENSIONS = '8';
+process.env.OPENAI_EMBEDDING_DIMENSIONS = '64';
 process.env.OPENAI_EMBEDDING_MAX_RETRIES = '1';
 process.env.SEMANTIC_EMBEDDING_WORKER = 'off';
 process.env.SEMANTIC_RESULT_CACHE_SECONDS = '0';
@@ -44,11 +44,11 @@ let calls: { input: string[]; auth: string | null }[] = [];
 let replies: (Reply | ((input: string[]) => Reply))[] = [];
 
 /** A stable vector per text, so the same text always gets the same embedding. */
-const vectorOf = (text: string, size = 8) => {
-  const hash = crypto.createHash('sha256').update(text).digest();
+const vectorOf = (text: string, size = 64) => {
+  const hash = crypto.createHash('sha512').update(text).digest();
   return Array.from({ length: size }, (_, i) => hash[i] / 255);
 };
-const success = (input: string[], size = 8): Reply => ({
+const success = (input: string[], size = 64): Reply => ({
   status: 200,
   body: { data: input.map((t, index) => ({ index, embedding: vectorOf(t, size) })), model: 'text-embedding-3-small', usage: { prompt_tokens: input.length * 10 } },
 });
@@ -200,7 +200,7 @@ describe('embedding sync', () => {
     const { sync, embedding } = await syncOf(ids['Nike Air Max 270']);
     assert.equal(sync.stale, false);
     assert.equal(sync.model, 'text-embedding-3-small');
-    assert.equal(embedding?.length, 8);
+    assert.equal(embedding?.length, 64);
     assert.equal(sync.lockToken, undefined);
   });
 

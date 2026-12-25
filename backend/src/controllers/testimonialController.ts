@@ -12,7 +12,7 @@ export const getTestimonials = async (_req: Request, res: Reply<TestimonialListR
   res.json(testimonials.map(testimonialJson));
 };
 
-// POST /api/v1/testimonials
+// POST /api/v1/testimonials   (admin)
 export const createTestimonial = async (req: Request, res: Reply<PublicTestimonial>) => {
   const testimonial = await Testimonial.create(validated(req, createTestimonialRequest).body);
   res.status(201).json(testimonialJson(testimonial));

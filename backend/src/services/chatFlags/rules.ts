@@ -28,6 +28,8 @@ export interface CheckInput {
   refusalCategory: string | null;
   systemPrompt: string;
   repeatedAbuse: number;
+  /** From this score on, a message is flagged by itself (settings.flagScore). */
+  flagScore?: number;
 }
 
 export interface ChatRule {
@@ -243,11 +245,13 @@ export const CHAT_RULES: ChatRule[] = [
     about: 'message',
     reason: 'Several messages in a row that are each a little suspicious',
     score: (c) => {
+      // Near misses only: a message strong enough for a flag of its own already has one.
+      const isNearMiss = (s: number) => s >= 30 && s < (c.flagScore ?? 55);
       const now = wordScore(c);
-      if (now < 30) return 0;
-      const before = c.past.slice(-10).map((p) => wordScore({ ...c, text: p.text, message: p.text }));
-      const sum = [now, ...before].filter((s) => s >= 30).reduce((a, b) => a + b, 0);
-      return sum >= 130 && before.filter((s) => s >= 30).length >= 2 ? Math.min(60 + (sum - 130) / 10, 78) : 0;
+      if (!isNearMiss(now)) return 0;
+      const before = c.past.slice(-10).map((p) => wordScore({ ...c, text: p.text, message: p.text })).filter(isNearMiss);
+      const sum = [now, ...before].reduce((a, b) => a + b, 0);
+      return sum >= 130 && before.length >= 2 ? Math.min(60 + (sum - 130) / 10, 78) : 0;
     },
   },
   {

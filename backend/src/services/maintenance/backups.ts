@@ -611,23 +611,29 @@ export const retentionPlan = async (): Promise<RetentionReport> => {
   const keep: RetentionItem[] = [];
   const seen = new Map<string, number>();
   const now = Date.now();
+  const countForSchedule = (d: BackupDoc) => {
+    const key = d.schedule ? String(d.schedule) : 'none';
+    const n = (seen.get(key) ?? 0) + (d.verified ? 1 : 0);
+    seen.set(key, n);
+    return { n, schedule: schedules.get(key) };
+  };
   for (const d of docs) {
     const age = now - new Date(d.createdAt).getTime();
     if (d.protected) keep.push(item(d, 'Protected'));
     else if (['running', 'pending', 'restoring'].includes(d.status)) keep.push(item(d, 'In use right now'));
-    else if (newest && d.backupId === newest.backupId) keep.push(item(d, 'The newest verified backup'));
-    else if (d.status === 'verification_failed') {
+    else if (newest && d.backupId === newest.backupId) {
+      // Kept anyway, but it is one of its schedule's latest: not counting it would keep one too many.
+      if (d.trigger === 'scheduled') countForSchedule(d);
+      keep.push(item(d, 'The newest verified backup'));
+    } else if (d.status === 'verification_failed') {
       if (age > 7 * 86_400_000) remove.push(item(d, 'Failed verification more than 7 days ago: it can’t be restored'));
       else keep.push(item(d, 'Failed verification: kept 7 days to look into'));
     } else if (d.trigger === 'pre_restore') {
       if (age > cfg.preRestoreKeepDays * 86_400_000) remove.push(item(d, `Made before a restore more than ${cfg.preRestoreKeepDays} days ago`));
       else keep.push(item(d, `Made before a restore: kept ${cfg.preRestoreKeepDays} days`));
     } else if (d.trigger === 'scheduled') {
-      const key = d.schedule ? String(d.schedule) : 'none';
-      const schedule = schedules.get(key);
+      const { n, schedule } = countForSchedule(d);
       const limit = schedule?.keepLast ?? 7;
-      const n = (seen.get(key) ?? 0) + (d.verified ? 1 : 0);
-      seen.set(key, n);
       if (!d.verified) remove.push(item(d, 'Scheduled backup that isn’t verified'));
       else if (n > limit) remove.push(item(d, `Older than the latest ${limit} of “${schedule?.name ?? 'a deleted schedule'}”`));
       else keep.push(item(d, `One of the latest ${limit} of “${schedule?.name ?? 'a deleted schedule'}”`));

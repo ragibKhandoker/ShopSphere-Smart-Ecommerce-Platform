@@ -28,6 +28,7 @@ Object.assign(process.env, {
   BRAND_WRITE_RATE_LIMIT: '100000',
   IMAGE_STORAGE_PROVIDER: 'local',
   LOCAL_UPLOAD_DIR: UPLOAD_DIR,
+  IMAGE_HASHING_ENABLED: 'false', // else a new listing waits for its photos to be compared
   MAX_IMAGE_SIZE_MB: '0.05',
 });
 delete process.env.CLIENT_URL;

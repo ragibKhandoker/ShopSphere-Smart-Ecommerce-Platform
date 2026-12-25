@@ -307,6 +307,8 @@ export interface Comparison {
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
+/** 100 is only for the same file: equal hashes of a compressed or converted copy are very sure, not certain. */
+const similarity = (n: number) => Math.min(99.9, round1(n));
 
 /**
  * Compares two photos. null: not similar enough to report.
@@ -317,8 +319,8 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
  *   potential  both hashes within their maximum distance, or only one of them within IMAGE_HASH_SINGLE_SIGNAL_DISTANCE,
  *              or a crop match within IMAGE_HASH_CROP_MAX_DISTANCE. One signal alone never makes more than "potential".
  *
- * Score: 100 for the same file; otherwise 100 × (1 − weighted distance / bits), lowered for single-signal and crop
- * matches. A real measurement, never a fixed number.
+ * Score: 100 for the same file only; otherwise 100 × (1 − weighted distance / bits), at most 99.9, lowered for
+ * single-signal and crop matches. A real measurement, never a fixed number.
  */
 export const comparePhotos = (a: Comparable, b: Comparable, cfg: ImageHashingConfig = imageHashingConfig()): Comparison | null => {
   if (a.sha256 === b.sha256) {
@@ -334,7 +336,7 @@ export const comparePhotos = (a: Comparable, b: Comparable, cfg: ImageHashingCon
 
   if (pOk && dOk) {
     const level: MatchLevel = p <= cfg.highDistance ? 'high' : 'potential';
-    return { level, method: 'phash', matchedBy: ['phash', 'dhash'], score: round1(100 * (1 - (0.6 * p + 0.4 * d) / bits)), phashDistance: p, dhashDistance: d, cropDistance: null };
+    return { level, method: 'phash', matchedBy: ['phash', 'dhash'], score: similarity(100 * (1 - (0.6 * p + 0.4 * d) / bits)), phashDistance: p, dhashDistance: d, cropDistance: null };
   }
   if ((pOk && p <= cfg.singleSignalDistance) || (dOk && d <= cfg.singleSignalDistance)) {
     const method: MatchMethod = pOk ? 'phash' : 'dhash';

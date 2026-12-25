@@ -15,7 +15,7 @@ export const getBanners = async (req: Request, res: Reply<BannerListResponse>) =
   res.json(banners.map(bannerJson));
 };
 
-// POST /api/v1/banners
+// POST /api/v1/banners   (admin)
 export const createBanner = async (req: Request, res: Reply<PublicBanner>) => {
   const banner = await Banner.create(validated(req, createBannerRequest).body);
   res.status(201).json(bannerJson(banner));

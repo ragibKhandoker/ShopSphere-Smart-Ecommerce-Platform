@@ -408,7 +408,7 @@ describe('POST /api/v1/products', () => {
   });
 
   it('removes the new uploads if the product cannot be saved', async () => {
-    mock.method(Product, 'create', async () => {
+    mock.method(Product.prototype, 'save', async () => {
       throw new Error('Database unavailable');
     });
     const res = await create(PRODUCT, [photo(1), photo(2)]);

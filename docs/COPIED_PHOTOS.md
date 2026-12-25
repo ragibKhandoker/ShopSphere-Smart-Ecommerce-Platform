@@ -122,7 +122,7 @@ Unrelated product photos in the calibration set were at least 14 bits apart, wit
 | Case | Result | Score (0–100) |
 | --- | --- | --- |
 | Same SHA-256 | **exact**, method `sha256` | 100 |
-| pHash ≤ `IMAGE_PHASH_MAX_DISTANCE` **and** dHash ≤ `IMAGE_DHASH_MAX_DISTANCE` | **high** if pHash ≤ `IMAGE_HASH_HIGH_DISTANCE` (5), otherwise **potential** | `100 × (1 − (0.6·p + 0.4·d) / 64)` |
+| pHash ≤ `IMAGE_PHASH_MAX_DISTANCE` **and** dHash ≤ `IMAGE_DHASH_MAX_DISTANCE` | **high** if pHash ≤ `IMAGE_HASH_HIGH_DISTANCE` (5), otherwise **potential** | `100 × (1 − (0.6·p + 0.4·d) / 64)`, at most 99.9 |
 | Only one of them is within its limit, but very close (≤ `IMAGE_HASH_SINGLE_SIGNAL_DISTANCE`, 3) | **potential** | `90 × (1 − min / 64)` |
 | A crop region is within `IMAGE_HASH_CROP_MAX_DISTANCE` (6) | **potential**, or **high** if ≤ 3 | `95 × (1 − crop / 64)` |
 | Anything else | no match | — |

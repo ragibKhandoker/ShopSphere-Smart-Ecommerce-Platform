@@ -68,6 +68,8 @@ Object.assign(process.env, {
   RATE_LIMIT_MAX_REQUESTS: MANY,
   PRODUCT_WRITE_RATE_LIMIT: MANY,
   ORDER_PLACE_RATE_LIMIT: MANY,
+  // A seller's new product can be ordered at once: its checks are in listingModeration.test.ts.
+  LISTING_MODERATION_ENABLED: 'false',
   // Small, for the test about it: only `other` sends that many.
   STOCK_THRESHOLD_RATE_LIMIT: '40',
 });

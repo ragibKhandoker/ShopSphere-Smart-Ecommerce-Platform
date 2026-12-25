@@ -17,7 +17,7 @@ process.env.NODE_ENV = 'test';
 process.env.JWT_ACCESS_SECRET = crypto.randomBytes(48).toString('hex');
 process.env.OPENAI_API_KEY = 'sk-test-key';
 process.env.OPENAI_BASE_URL = 'http://openai.test/v1';
-process.env.OPENAI_EMBEDDING_DIMENSIONS = '8';
+process.env.OPENAI_EMBEDDING_DIMENSIONS = '64';
 process.env.SEMANTIC_EMBEDDING_WORKER = 'off';
 process.env.SEMANTIC_RESULT_CACHE_SECONDS = '0';
 process.env.SEARCH_EMBEDDING_TIMEOUT_MS = '300';
@@ -58,7 +58,7 @@ type Metrics = import('@shopsphere/shared').EvaluationMetrics;
 const realFetch = globalThis.fetch;
 let calls = 0;
 let failEmbeddings = false;
-const vectorOf = (text: string) => Array.from(crypto.createHash('sha256').update(text).digest().subarray(0, 8), (b) => b / 255);
+const vectorOf = (text: string) => Array.from(crypto.createHash('sha512').update(text).digest(), (b) => b / 255);
 
 before(() => {
   globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
@@ -100,7 +100,7 @@ before(async () => {
   await Promise.all([Product.init(), Category.init(), EvaluationRun.init(), EvaluationResult.init(), EvaluationBaseline.init()]);
   await Category.create([{ name: 'Shoes', slug: 'shoes' }, { name: 'Laptops', slug: 'laptops' }]);
   const made = await Product.create([
-    { title: 'Nike Air Max 270', brand: 'Nike', category: 'shoes', price: 12_000, stock: 5, image: 'https://example.com/a.jpg', shortDescription: 'Running shoes' },
+    { title: 'Nike Air Max 270', brand: 'Nike', category: 'shoes', price: 12_000, stock: 5, image: 'https://example.com/a.jpg', shortDescription: 'Running shoes', tags: ['running'] },
     { title: 'Adidas Ultraboost Running Shoes', brand: 'Adidas', category: 'shoes', price: 15_000, stock: 5, image: 'https://example.com/b.jpg' },
     { title: 'ThinkPad E14 Laptop', brand: 'Lenovo', category: 'laptops', price: 75_000, stock: 5, image: 'https://example.com/c.jpg' },
     { title: 'MacBook Air Laptop', brand: 'Apple', category: 'laptops', price: 140_000, stock: 5, image: 'https://example.com/d.jpg' },
@@ -299,9 +299,14 @@ describe('Admin API', () => {
 
   it('when turned off, writes are refused', async () => {
     process.env.ASSISTANT_EVALUATION_ENABLED = 'false';
-    const res = await admin(request(app).post(`${BASE}/datasets`)).send({ name: 'Off' });
-    assert.equal(res.status, 503);
-    assert.equal(res.body.code, 'EVALUATION_DISABLED');
+    try {
+      const res = await admin(request(app).post(`${BASE}/datasets`)).send({ name: 'Off' });
+      assert.equal(res.status, 503);
+      assert.equal(res.body.code, 'EVALUATION_DISABLED');
+    } finally {
+      // Not left to beforeEach: the next group's before() runs earlier than that.
+      delete process.env.ASSISTANT_EVALUATION_ENABLED;
+    }
   });
 });
 
@@ -370,6 +375,8 @@ describe('Runner, comparison and baselines', () => {
 
   it('records a failed embedding as a fallback, not as a crash', async () => {
     failEmbeddings = true;
+    // Earlier runs left the query embeddings in MongoDB, and those would be used without asking OpenAI.
+    await mongoose.connection.db!.collection('semanticqueries').deleteMany({});
     const run = await runToEnd({ datasetId, strategies: ['semantic'], selection: { type: 'all' } });
     assert.equal(run.status, 'completed');
     assert.equal(run.metrics.semantic.fallbackRate, 1);

@@ -187,13 +187,13 @@ describe('sensitive operations', () => {
 describe('the shared store (RATE_LIMIT_STORE=mongo)', () => {
   it('counts atomically, starts again after the window, and forgets on reset', async () => {
     const store = new MongoRateLimitStore('TEST_STORE');
-    store.init({ windowMs: 200 } as never);
+    store.init({ windowMs: 1500 } as never);
     const hits = await Promise.all(Array.from({ length: 20 }, () => store.increment('k')));
     assert.deepEqual(hits.map((h) => h.totalHits).sort((a, b) => a - b), Array.from({ length: 20 }, (_, i) => i + 1));
     assert.equal((await store.get('k'))?.totalHits, 20);
     await store.decrement('k');
     assert.equal((await store.get('k'))?.totalHits, 19);
-    await new Promise((r) => setTimeout(r, 250));
+    await new Promise((r) => setTimeout(r, 1600));
     assert.equal(await store.get('k'), undefined);
     assert.equal((await store.increment('k')).totalHits, 1);
     await store.resetKey('k');
