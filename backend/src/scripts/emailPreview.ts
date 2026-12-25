@@ -61,7 +61,7 @@ const samples: Record<string, RenderedEmail> = {
   welcomeSeller: renderEmail('welcome', { name, shopName: 'Rahim Electronics', coupon }),
   sellerWelcome: renderEmail('sellerWelcome', { name, shopName: 'Rahim Electronics' }),
   verificationCode: verificationCodeEmail({ name, otp: '123456', expiresInMinutes: 10, role: 'customer' }),
-  passwordResetCode: passwordResetCodeEmail({ name, otp: '123456', expiresInMinutes: 10 }),
+  passwordResetCode: passwordResetCodeEmail({ name, otp: '123456', expiresInMinutes: 5 }),
   twoStepSignIn: twoStepCodeEmail({ name, otp: '123456', expiresInMinutes: 5, purpose: 'login' }),
   twoStepSetup: twoStepCodeEmail({ name, otp: '123456', expiresInMinutes: 5, purpose: 'enable' }),
   orderConfirmation: renderEmail('orderConfirmation', order),

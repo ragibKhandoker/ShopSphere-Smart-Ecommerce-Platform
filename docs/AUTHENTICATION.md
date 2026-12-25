@@ -143,7 +143,7 @@ device also means that its next sign-in is emailed to the owner.
 `controllers/passwordResetController.ts`, model `models/PasswordReset.ts` (one request per email).
 
 1. `POST /api/v1/auth/forgot-password { email }`: if the email has an active account, a code
-   (`crypto.randomInt`) is emailed; it expires in 10 minutes. The database stores an HMAC-SHA256
+   (`crypto.randomInt`) is emailed; it expires in 5 minutes. The database stores an HMAC-SHA256
    of it bound to the request row, never the code. Asking again is the "resend": a new code
    replaces the old one, after a 60 s cooldown and at most 5 codes per hour per email.
    - **No account discovery:** an unknown (or deactivated) email gets the same reply and a decoy
@@ -273,5 +273,5 @@ Either way: `NODE_ENV=production`, a long random `JWT_ACCESS_SECRET`, and HTTPS.
 | `COOKIE_SECURE` | `true` in production | forced `true` with `SameSite=None` |
 | `LOGIN_RATE_LIMIT` / `REFRESH_RATE_LIMIT` | `5` / `60` | per IP per 15 minutes |
 | `LOGIN_MAX_ATTEMPTS` / `LOGIN_LOCK_MINUTES` / `LOGIN_GUESS_DAILY_LIMIT` | `5` / `15` / `15` | [ACCOUNT_LOCKOUT.md](ACCOUNT_LOCKOUT.md) |
-| `RESET_OTP_EXPIRY_MINUTES` / `RESET_TOKEN_EXPIRY_MINUTES` | `10` / `10` | forgot password |
+| `RESET_OTP_EXPIRY_MINUTES` / `RESET_TOKEN_EXPIRY_MINUTES` | `5` / `10` | forgot password |
 | `FORGOT_PASSWORD_RATE_LIMIT` / `RESET_VERIFY_RATE_LIMIT` / `RESET_PASSWORD_RATE_LIMIT` | `10` / `30` / `10` | per IP per 15 minutes |

@@ -120,20 +120,20 @@ describe('forgot password', () => {
     const res = await forgot(EMAIL);
     assert.equal(res.status, 200);
     assert.deepEqual({ success: res.body.success, message: res.body.message }, { success: true, message: GENERIC });
-    assert.equal(res.body.verification.expiresIn, 600, '10 minutes');
+    assert.equal(res.body.verification.expiresIn, 300, '5 minutes');
     assert.equal(res.body.verification.resendIn, 60);
 
     assert.equal(outbox.length, 1);
     assert.equal(outbox[0].to, EMAIL);
     assert.equal(outbox[0].subject, 'Password Reset Verification Code');
     const code = lastCode();
-    assert.match(outbox[0].text, /expire in 10 minutes/);
+    assert.match(outbox[0].text, /expire in 5 minutes/);
     assert.ok(!JSON.stringify(res.body).includes(code), 'the code is never in the response');
 
     const row = await PasswordReset.findOne({ email: EMAIL }).select('+otpHash').lean();
     assert.ok(row?.otpHash && row.otpHash !== code && row.otpHash.length === 64, 'hash only');
     const ttl = row!.otpExpiresAt.getTime() - Date.now();
-    assert.ok(ttl > 9 * 60_000 && ttl <= 10 * 60_000);
+    assert.ok(ttl > 4 * 60_000 && ttl <= 5 * 60_000);
   });
 
   it('2. answers an unregistered email exactly the same, without sending anything', async () => {

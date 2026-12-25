@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 
 // A password reset request ("forgot password"), one per email address.
 //
-//   1. code sent     otpHash set, otpExpiresAt in 10 minutes, attempts counted
+//   1. code sent     otpHash set, otpExpiresAt in 5 minutes, attempts counted
 //   2. code correct  otpHash removed (single use), verifiedAt set, resetTokenHash issued
 //   3. password set  usedAt set: the reset token can never be used again
 //

@@ -51,10 +51,10 @@ export const safeEqualHex = (a: string, b: string) => {
 export const generateTicket = () => crypto.randomBytes(32).toString('base64url');
 export const hashTicket = (ticket: string) => crypto.createHash('sha256').update(ticket).digest('hex');
 
-/** Password reset (forgot password) codes: same limits as sign-up, longer life. */
+/** Password reset (forgot password) codes: same limits as sign-up, a lifetime of their own. */
 export const passwordResetConfig = () => ({
   ...otpConfig(),
-  expiryMs: intFromEnv('RESET_OTP_EXPIRY_MINUTES', 10, 1, 30) * 60_000,
+  expiryMs: intFromEnv('RESET_OTP_EXPIRY_MINUTES', 5, 1, 30) * 60_000,
   // How long the reset token handed out after a correct code stays usable.
   tokenTtlMs: intFromEnv('RESET_TOKEN_EXPIRY_MINUTES', 10, 1, 60) * 60_000,
   // A reset request is deleted (TTL index) this long after its last code was sent.
