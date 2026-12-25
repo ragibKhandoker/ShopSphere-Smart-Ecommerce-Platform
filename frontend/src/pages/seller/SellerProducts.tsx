@@ -11,8 +11,8 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { sellerApi } from '../../api/sellerApi.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
 import ConfirmDialog from '../../components/common/ConfirmDialog.tsx';
@@ -47,37 +47,67 @@ export default function SellerProducts() {
   const { categories } = useCategories();
   const approved = user?.seller?.status === 'approved';
 
-  const [filter, setFilter] = useState<StockFilter>('all');
-  const [search, setSearch] = useState('');
-  const [query, setQuery] = useState('');
-  const [page, setPage] = useState(1);
+  // In the address, so Back and the edit page return to the same place in the list.
+  const [params, setParams] = useSearchParams();
+  const filter = FILTERS.find((f) => f.value === params.get('stock'))?.value ?? 'all';
+  const query = (params.get('search') ?? '').slice(0, 80);
+  const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1);
+  const show = useCallback(
+    (to: { filter?: StockFilter; query?: string; page?: number }, replace = false) =>
+      setParams(
+        (now) => {
+          const next = new URLSearchParams(now);
+          const put = (name: string, value?: string) => (value ? next.set(name, value) : next.delete(name));
+          if (to.filter !== undefined) put('stock', to.filter === 'all' ? '' : to.filter);
+          if (to.query !== undefined) put('search', to.query);
+          // Another filter or search starts at its first page.
+          put('page', to.page && to.page > 1 ? String(to.page) : '');
+          return next;
+        },
+        { replace },
+      ),
+    [setParams],
+  );
+  const listAddress = params.toString() ? `?${params}` : '';
+
+  const [search, setSearch] = useState(query);
+  useEffect(() => setSearch(query), [query]);
   const [data, setData] = useState<{ products: SellerProduct[]; total: number; pages: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [toDelete, setToDelete] = useState<SellerProduct | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  // Only the answer to the last question counts: a slow one for an earlier filter may arrive after it.
+  const asked = useRef(0);
   const load = useCallback(async () => {
+    const mine = ++asked.current;
     setLoading(true);
     setError('');
     try {
-      setData(await sellerApi.products({ stock: filter, search: query, page, limit: 10 }));
+      const res = await sellerApi.products({ stock: filter, search: query, page, limit: 10 });
+      if (mine !== asked.current) return;
+      // Past the end: the last products of this page were deleted.
+      if (!res.products.length && page > res.pages) return show({ page: res.pages }, true);
+      setData(res);
     } catch (err) {
-      setError(readApiError(err).message);
+      if (mine === asked.current) setError(readApiError(err).message);
     } finally {
-      setLoading(false);
+      if (mine === asked.current) setLoading(false);
     }
-  }, [filter, query, page]);
+  }, [filter, query, page, show]);
 
   useEffect(() => {
     document.title = 'My products | Seller Center';
-    load();
+    void load();
+    return () => {
+      asked.current += 1;
+    };
   }, [load]);
 
   const onSearch = (e: FormEvent) => {
     e.preventDefault();
-    setPage(1);
-    setQuery(search.trim());
+    show({ query: search.trim() });
   };
 
   const onDelete = async () => {
@@ -86,13 +116,13 @@ export default function SellerProducts() {
     try {
       await sellerApi.deleteProduct(toDelete.id);
       notify(`“${toDelete.title}” was removed from your shop.`, { title: 'Product deleted' });
-      setToDelete(null);
-      // Step back a page if this was the last product on it.
-      if (data && data.products.length === 1 && page > 1) setPage((p) => p - 1);
-      else load();
+      void load();
     } catch (err) {
       notify(readApiError(err).message, { title: 'Couldn’t delete the product', variant: 'error' });
+      // It may be gone already (deleted in another tab): show the list as it is now.
+      void load();
     } finally {
+      setToDelete(null);
       setDeleting(false);
     }
   };
@@ -132,8 +162,7 @@ export default function SellerProducts() {
                 aria-label="Clear search"
                 onClick={() => {
                   setSearch('');
-                  setQuery('');
-                  setPage(1);
+                  show({ query: '' });
                 }}
               >
                 <X size={15} />
@@ -148,10 +177,7 @@ export default function SellerProducts() {
                 role="tab"
                 aria-selected={filter === f.value}
                 className={filter === f.value ? 'is-active' : ''}
-                onClick={() => {
-                  setFilter(f.value);
-                  setPage(1);
-                }}
+                onClick={() => show({ filter: f.value })}
               >
                 {f.label}
               </button>
@@ -237,9 +263,13 @@ export default function SellerProducts() {
                       <td data-label="Sold">{p.sold}</td>
                       <td data-label="Status">
                         {p.moderation && p.moderation.status !== 'approved' ? (
-                          <Link to={`/seller/products/${p.id}/edit`} className="mod-seller-chip" title={p.moderation.message}>
+                          <Link to={`/seller/products/${p.id}/edit`} state={{ list: listAddress }} className="mod-seller-chip" title={p.moderation.message}>
                             <ModerationStatusBadge status={p.moderation.status} />
                           </Link>
+                        ) : p.status === 'draft' || p.status === 'archived' ? (
+                          <span className="live-chip live-chip--hidden" title="Taken off sale by ShopSphere. Contact support to put it back.">
+                            <EyeOff size={13} aria-hidden="true" /> {p.status === 'draft' ? 'Draft' : 'Archived'}
+                          </span>
                         ) : p.isActive ? (
                           <Link to={`/product/${p.id}`} className="live-chip">
                             <span aria-hidden="true" /> Live
@@ -253,7 +283,7 @@ export default function SellerProducts() {
                       <td className="admin-table__actions">
                         {approved ? (
                           <>
-                            <Link to={`/seller/products/${p.id}/edit`} className="btn btn--ghost btn--sm">
+                            <Link to={`/seller/products/${p.id}/edit`} state={{ list: listAddress }} className="btn btn--ghost btn--sm" aria-label={`Edit ${p.title}`}>
                               <Pencil size={14} aria-hidden="true" /> Edit
                             </Link>
                             <button
@@ -276,13 +306,13 @@ export default function SellerProducts() {
             </div>
 
             <div className="admin-pager">
-              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setPage((p) => p - 1)} disabled={page <= 1 || loading}>
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => show({ page: page - 1 })} disabled={page <= 1 || loading}>
                 <ChevronLeft size={15} /> Previous
               </button>
               <span>
                 Page {page} of {data.pages} · {data.total} product{data.total === 1 ? '' : 's'}
               </span>
-              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setPage((p) => p + 1)} disabled={page >= data.pages || loading}>
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => show({ page: page + 1 })} disabled={page >= data.pages || loading}>
                 Next <ChevronRight size={15} />
               </button>
             </div>

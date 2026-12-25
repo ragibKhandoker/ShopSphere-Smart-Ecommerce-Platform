@@ -376,6 +376,7 @@ const moderationSummary = obj<SellerModerationSummary>({
 const sellerProduct = obj<SellerProduct>({
   _id: str,
   id: str,
+  status: oneOf('active', 'draft', 'archived'),
   sku: opt(str),
   lowStockThreshold: num,
   title: str,

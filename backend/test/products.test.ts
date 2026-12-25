@@ -670,6 +670,40 @@ describe('PUT /api/v1/products/:id', () => {
     assert.equal((await Product.findById(p.id).lean())?.title, PRODUCT.title);
   });
 
+  it('a seller can restock a product whose photo an admin uploaded to the server', async () => {
+    process.env.IMAGE_STORAGE_PROVIDER = 'local';
+    const [p, other] = [await productWithPhotos(1), (await create({ ...PRODUCT, title: 'Other tee' }, [photo(9)])).body.product as ProductJson];
+    const seller = await User.findOne({ role: 'seller' });
+    await Product.updateOne({ _id: p.id }, { $set: { seller: seller!._id } });
+    const image = p.images[0].secure_url;
+    const save = (data: object) => request(app).put(`/api/v1/products/${p.id}`).set('Authorization', `Bearer ${sellerToken}`).send(data);
+    const res = await save({ image, stock: 77 });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.deepEqual([res.body.product.stock, res.body.product.image, res.body.product.images.length], [77, image, 1]);
+    // Only the one it has: not another product's, nor any other address on this server.
+    for (const bad of [other.images[0].secure_url, '/api/uploads/products/../../users', '/api/users', 'javascript:alert(1)']) {
+      const refused = await save({ image: bad });
+      assert.equal(refused.status, 400, bad);
+      assert.deepEqual(refused.body.errors, { image: 'Enter an image link starting with https://' });
+    }
+    assert.equal(localFiles().length, 2);
+  });
+
+  it('the seller’s Hidden filter lists everything customers can’t open', async () => {
+    const seller = await User.findOne({ role: 'seller' });
+    const add = (title: string, extra: object) =>
+      Product.create({ title, brand: 'X', category: 'audio', price: 100, stock: 9, image: 'https://example.com/p.jpg', seller: seller!._id, ...extra });
+    await add('On sale', {});
+    await add('Draft', { status: 'draft' });
+    await add('Archived', { status: 'archived' });
+    await add('Closed', { isActive: false });
+    await add('Held', { moderation: { status: 'rejected' } });
+    const list = async (query: string) => (await request(app).get(`/api/v1/seller/products${query}`).set('Authorization', `Bearer ${sellerToken}`)).body.products as { title: string; status: string }[];
+    assert.deepEqual((await list('?stock=hidden')).map((p) => p.title).sort(), ['Archived', 'Closed', 'Draft', 'Held']);
+    assert.deepEqual((await list('?stock=hidden&search=arch')).map((p) => [p.title, p.status]), [['Archived', 'archived']]);
+    assert.equal((await list('')).length, 5);
+  });
+
   it('a seller cannot edit an admin’s product', async () => {
     const p = await productWithPhotos(1);
     const res = await request(app).put(`/api/v1/products/${p.id}`).set('Authorization', `Bearer ${sellerToken}`).send({ title: 'Mine now' });

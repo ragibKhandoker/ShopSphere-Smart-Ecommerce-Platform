@@ -11,7 +11,7 @@ import mongoose from 'mongoose';
 import { uploadConfig } from '../config/uploadConfig.ts';
 import { uploadedImages } from '../middleware/uploadMiddleware.ts';
 import { validated } from '../middleware/validateMiddleware.ts';
-import Product from '../models/Product.js';
+import Product, { LIVE } from '../models/Product.js';
 import User from '../models/User.js';
 import { tellAdminsSellerApplied } from '../services/accountNotifications.ts';
 import { audit } from '../services/auditLog.ts';
@@ -114,7 +114,8 @@ export const getMyProducts = async (req: Request, res: Reply<SellerProductListRe
   if (stock === 'in_stock') Object.assign(filter, ABOVE_LIMIT);
   if (stock === 'low_stock') filter.$expr = IS_LOW;
   if (stock === 'out_of_stock') filter.stock = { $lte: 0 };
-  if (stock === 'hidden') filter.isActive = false;
+  // Everything customers can't open: drafts, archived ones and those moderation holds back too.
+  if (stock === 'hidden') filter.$nor = [LIVE];
 
   const [products, total] = await Promise.all([
     Product.find(filter).sort({ createdAt: -1 }).skip(skipFor({ page, limit })).limit(limit),

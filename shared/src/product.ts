@@ -300,6 +300,8 @@ export interface AdminProduct extends ProductSeo {
 export interface SellerProduct {
   _id: string;
   id: string;
+  /** An admin can take it off sale: draft or archived. */
+  status: ProductStatus;
   sku?: string;
   /** The seller is alerted at this many or fewer. */
   lowStockThreshold: number;

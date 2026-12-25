@@ -1,6 +1,7 @@
 import type { AdminProductQuery, CreateProductRequest, ProductAvailability, ProductDeal, ProductSort, ProductStatus, ProductVisibility, SellerProductRequest, StockStatus } from '@shopsphere/shared';
 import type { Request } from 'express';
 import * as z from 'zod';
+import { LOCAL_URL_PREFIX } from '../config/uploadConfig.ts';
 import type { AuthUser } from '../middleware/authMiddleware.ts';
 import { PRODUCT_AVAILABILITIES, PRODUCT_STATUSES, PRODUCT_VISIBILITIES } from '../models/Product.js';
 import { loadCategoryTree } from '../services/categoryTree.ts';
@@ -117,7 +118,10 @@ const shared = {
   oldPrice: noneOr(price(ENTER_REGULAR)),
 };
 
-const photoLink = webLink('Enter an image link starting with https://');
+const PHOTO_LINK = 'Enter an image link starting with https://';
+const photoLink = webLink(PHOTO_LINK);
+/** A photo an admin uploaded to this server. A seller's edit may send it back, not choose one: see updateProduct. */
+const uploadedPhoto = z.string(PHOTO_LINK).max(200, PHOTO_LINK).refine((v) => v.startsWith(`${LOCAL_URL_PREFIX}/`), PHOTO_LINK);
 
 // Odd-price detection (docs/PRICE_ANOMALY.md): why the price is unusual, when the price check asked. Admins read it.
 const priceExplanation = z
@@ -275,7 +279,7 @@ const updateByAdmin = formWithFiles(z.strictObject(adminFields).partial().superR
 const createByAdmin = formWithFiles(z.strictObject({ ...adminFields, ...defaults }).superRefine(onCreate, ALWAYS).transform(toProduct), UNREADABLE);
 const createByAdminForm = formWithFiles(z.strictObject(describedFields).superRefine(onCreate, ALWAYS).transform(toProduct), UNREADABLE);
 // Sellers can't set the admin's fields (featured, status, cost price…): those are refused.
-const updateBySeller = z.strictObject(sellerFields).partial().superRefine(onEdit, ALWAYS).transform(toProduct);
+const updateBySeller = z.strictObject({ ...sellerFields, image: z.union([photoLink, uploadedPhoto], PHOTO_LINK) }).partial().superRefine(onEdit, ALWAYS).transform(toProduct);
 const createBySeller = z.strictObject({ ...sellerFields, ...defaults }).superRefine(onCreate, ALWAYS).transform(toProduct);
 
 /** The product fields of a request, checked and cleaned. */

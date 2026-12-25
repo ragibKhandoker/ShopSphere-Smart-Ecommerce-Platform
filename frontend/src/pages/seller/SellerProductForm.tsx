@@ -1,6 +1,6 @@
 import { AlertCircle, ArrowLeft, ImageOff, Loader2, Plus, Save, Trash2 } from 'lucide-react';
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { searchActiveBrands } from '../../api/brandApi.ts';
 import { sellerApi } from '../../api/sellerApi.ts';
 import AccountPanel, { EmptyState } from '../../components/account/AccountPanel.tsx';
@@ -49,7 +49,8 @@ const EMPTY: FormState = {
 };
 
 // Same rules as the backend (validators/productValidator.ts), checked first for instant feedback.
-const validate = (f: FormState) => {
+// `savedImage`: the photo it already has. It may be one an admin uploaded, which has no https:// link.
+const validate = (f: FormState, savedImage?: string) => {
   const e: FieldErrors = {};
   const title = f.title.trim();
   if (title.length < 3 || title.length > 120) e.title = 'Product name must be 3–120 characters';
@@ -65,7 +66,7 @@ const validate = (f: FormState) => {
   if (f.stock === '' || !Number.isInteger(stock) || stock < 0 || stock > 100_000) e.stock = 'Stock must be a whole number from 0 to 100000';
   const limit = Number(f.lowStockThreshold);
   if (f.lowStockThreshold.trim() === '' || !Number.isInteger(limit) || limit < 0 || limit > 10_000) e.lowStockThreshold = 'Enter a whole number from 0 to 10000';
-  if (!/^https?:\/\/\S+$/i.test(f.image.trim())) e.image = 'Enter an image link starting with https://';
+  if (f.image.trim() !== savedImage && !/^https?:\/\/\S+$/i.test(f.image.trim())) e.image = 'Enter an image link starting with https://';
   if (f.description.length > 3000) e.description = 'Description must be at most 3000 characters';
   if (f.highlights.some((h) => h.trim().length > 120)) e.highlights = 'Each highlight must be at most 120 characters';
   return e;
@@ -90,6 +91,8 @@ export default function SellerProductForm() {
   const { id } = useParams();
   const editing = Boolean(id);
   const navigate = useNavigate();
+  // The page and filters of the list this was opened from.
+  const backTo = `/seller/products${(useLocation().state as { list?: string } | null)?.list ?? ''}`;
   const { user } = useAuth();
   const { notify } = useShop();
   const approved = user?.seller?.status === 'approved';
@@ -126,7 +129,7 @@ export default function SellerProductForm() {
           oldPrice: p.oldPrice ? String(p.oldPrice) : '',
           stock: String(p.stock),
           lowStockThreshold: String(p.lowStockThreshold ?? 5),
-          image: p.image,
+          image: p.image ?? '',
           description: p.description ?? '',
           highlights: p.highlights?.length ? p.highlights : [''],
         });
@@ -152,7 +155,7 @@ export default function SellerProductForm() {
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (saving) return;
-    const found = validate(form);
+    const found = validate(form, product ? (product.image ?? '') : undefined);
     setErrors(found);
     if (Object.keys(found).length) {
       setFormError('Please fix the highlighted fields.');
@@ -163,8 +166,10 @@ export default function SellerProductForm() {
     try {
       const data = toInput(form, product, priceExplanation);
       // Units may have been sold since the form was opened: the stock is only sent when the seller changed it.
-      const { stock, ...unchangedStock } = data;
-      const res = id ? await sellerApi.updateProduct(id, stock === product?.stock ? unchangedStock : data) : await sellerApi.createProduct(data);
+      // The photo likewise: one an admin uploaded stays as it is.
+      const { stock, image, ...rest } = data;
+      const changes = { ...rest, ...(stock !== product?.stock && { stock }), ...(image !== (product?.image ?? '') && { image }) };
+      const res = id ? await sellerApi.updateProduct(id, changes) : await sellerApi.createProduct(data);
       const moderation = res.moderation;
       // Listings are checked before they go live: say what happened instead of promising "live".
       if (moderation && moderation.status !== 'approved') {
@@ -183,7 +188,7 @@ export default function SellerProductForm() {
       notify(editing ? `“${data.title}” was updated.` : `“${data.title}” is now live in your shop.`, {
         title: editing ? 'Product saved' : 'Product added',
       });
-      navigate('/seller/products');
+      navigate(backTo);
     } catch (err) {
       const { message, fields } = readApiError(err);
       setErrors({ ...fields, ...(fields.brandId && { brand: fields.brandId }) });
@@ -230,7 +235,7 @@ export default function SellerProductForm() {
           : 'Listings are checked automatically when you publish; most go live straight away.'
       }
       action={
-        <Link to="/seller/products" className="btn btn--ghost btn--sm">
+        <Link to={backTo} className="btn btn--ghost btn--sm">
           <ArrowLeft size={15} aria-hidden="true" /> My products
         </Link>
       }
@@ -368,7 +373,7 @@ export default function SellerProductForm() {
             </section>
 
             <div className="account-form__actions">
-              <Link to="/seller/products" className="btn btn--ghost">
+              <Link to={backTo} className="btn btn--ghost">
                 Cancel
               </Link>
               <button type="submit" className="btn btn--primary" disabled={busy}>

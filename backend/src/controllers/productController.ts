@@ -1,6 +1,6 @@
 import type { ApiMessage, BrandListResponse, ImageLayoutEntry, ProductListResponse, ProductResponse, SaveProductResponse, SearchSuggestionsResponse, ValidationErrors } from '@shopsphere/shared';
 import type { Request, Response } from 'express';
-import { uploadConfig } from '../config/uploadConfig.ts';
+import { LOCAL_URL_PREFIX, uploadConfig } from '../config/uploadConfig.ts';
 import { uploadedImages } from '../middleware/uploadMiddleware.ts';
 import { validated } from '../middleware/validateMiddleware.ts';
 import mongoose from 'mongoose';
@@ -393,6 +393,8 @@ export const updateProduct = async (req: Request, res: Reply<SaveProductResponse
   const regular = data.oldPrice === undefined ? (product.oldPrice as number | undefined) : data.oldPrice;
   const priceError = priceRuleError(data.price ?? product.price, regular, Boolean(formPrices));
   if (priceError) errors[formPrices ? 'discountPrice' : 'oldPrice'] = priceError;
+  // The photo an admin uploaded for it may stay; another product's can't be taken over.
+  if (data.image?.startsWith(LOCAL_URL_PREFIX) && data.image !== product.image) errors.image = 'Enter an image link starting with https://';
 
   // The new photo list.
   const existing = existingImages(product);
