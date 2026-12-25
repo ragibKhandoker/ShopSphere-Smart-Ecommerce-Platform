@@ -1,13 +1,14 @@
 import type { CurrentPrice } from '@shopsphere/shared';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { homepageApi } from '../api/homepageApi.ts';
 import useCartSync from '../hooks/useCartSync.ts';
 import type { CartItem, Product } from '../types/catalog.ts';
+import { cartFrom, limitReason, mostOf } from '../utils/cart.ts';
 import { trackStep } from '../monitoring/sentry.ts';
 import { toast, type ToastOptions, type ToastType } from '../utils/toast.ts';
 
-type CartProduct = Pick<Product, 'id' | 'title' | 'brand' | 'price' | 'image'>;
+type CartProduct = Pick<Product, 'id' | 'title' | 'brand' | 'price' | 'image'> & { stock?: number };
 
 /** For notify(): a toast (utils/toast.ts) with its type as an option. Default: success. */
 export interface NotifyOptions extends ToastOptions {
@@ -25,18 +26,23 @@ export interface ShopContextValue {
   subtotal: number;
   cartOpen: boolean;
   setCartOpen: Dispatch<SetStateAction<boolean>>;
-  addToCart: (product: CartProduct, qty?: number) => void;
+  /**
+   * Never more than there is, or than one order can have. Says what happened, unless `quiet`. Returns how many
+   * went in: 0 when the cart had the most already.
+   */
+  addToCart: (product: CartProduct, qty?: number, options?: { quiet?: boolean }) => number;
   /**
    * Several products at once (Frequently Bought Together), one of each. Products already in the cart are
    * left as they are, not added twice. Says what happened in one notice and returns the counts.
    */
   addItemsToCart: (products: CartProduct[]) => { added: number; already: number };
+  /** Kept within the stock. 0 takes it out. */
   updateQty: (id: string, qty: number) => void;
   removeFromCart: (id: string) => void;
   /** Empties the cart, e.g. after an order is placed. */
   clearCart: () => void;
-  /** Prices changed since the products were added. `prices` is what the server says now. */
-  updatePrices: (prices: CurrentPrice[]) => void;
+  /** What the server says now: the prices, and the stock where it says that too. */
+  updatePrices: (prices: (CurrentPrice & { stock?: number })[]) => void;
   notify: (message: string, options?: NotifyOptions) => void;
 }
 
@@ -61,11 +67,16 @@ const save = (key: string, value: unknown) => {
 };
 
 const CART = 'ss_cart';
-/** Lines from before `addedAt` was kept count from now. */
-const loadCart = () => load<CartItem[]>(CART, []).map((i) => (i.addedAt ? i : { ...i, addedAt: new Date().toISOString() }));
+const loadCart = () => cartFrom(load<unknown>(CART, []));
 
 export function ShopProvider({ children }: { children: ReactNode }) {
-  const [cart, setCart] = useState<CartItem[]>(loadCart);
+  const [cart, show] = useState<CartItem[]>(loadCart);
+  // The cart after every change so far, also those not drawn yet: two quick presses count from each other.
+  const latest = useRef(cart);
+  const setCart = useCallback((next: SetStateAction<CartItem[]>) => {
+    latest.current = typeof next === 'function' ? next(latest.current) : next;
+    show(latest.current);
+  }, []);
   const [cartOpen, setCartOpen] = useState(false);
 
   useEffect(() => {
@@ -73,40 +84,48 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }, [cart]);
   // Changed in another tab: without this, the next change here would undo it.
   useEffect(() => {
-    const onStorage = (e: StorageEvent) => e.key === CART && setCart(loadCart());
+    const onStorage = (e: StorageEvent) => (e.key === CART || e.key === null) && setCart(loadCart());
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, []);
+  }, [setCart]);
   useCartSync(cart, setCart);
 
   const addToCart = useCallback(
-    (product: CartProduct, qty = 1) => {
-      setCart((items) => {
-        const existing = items.find((i) => i.id === product.id);
-        if (existing) {
-          return items.map((i) => (i.id === product.id ? { ...i, qty: i.qty + qty } : i));
-        }
-        const { id, title, brand, price, image } = product;
-        return [...items, { id, title, brand, price, image, qty, addedAt: new Date().toISOString() }];
-      });
+    (product: CartProduct, qty = 1, { quiet = false } = {}) => {
+      const { id, title, brand, price, image } = product;
+      const existing = latest.current.find((i) => i.id === id);
+      const stock = product.stock ?? existing?.stock;
+      const had = existing?.qty ?? 0;
+      const added = Math.min(qty, Math.max(0, mostOf(stock) - had));
+      const toCart = { label: 'View cart', onClick: () => setCartOpen(true) };
+      if (!added) {
+        if (!quiet) toast.warning(`${title}. ${limitReason(stock)}`, { id: `cart:${id}`, title: had ? `You already have ${had} in your cart` : 'Not added to the cart', action: toCart });
+        return 0;
+      }
+      setCart((items) =>
+        existing ? items.map((i) => (i.id === id ? { ...i, qty: had + added, stock } : i)) : [...items, { id, title, brand, price, image, qty: added, stock, addedAt: new Date().toISOString() }],
+      );
       // For Trending and For You, with analytics consent only. The price in the cart is only a snapshot:
       // checkout prices every line from the server.
-      homepageApi.track(product.id, 'cart');
-      trackStep('cart', 'Added to cart', { productId: product.id, qty });
-      toast.success(product.title, { id: `cart:${product.id}`, title: 'Added to cart', action: { label: 'View cart', onClick: () => setCartOpen(true) } });
+      homepageApi.track(id, 'cart');
+      trackStep('cart', 'Added to cart', { productId: id, qty: added });
+      if (quiet) return added;
+      if (added < qty) toast.warning(`${title}. ${limitReason(stock)}`, { id: `cart:${id}`, title: `Added ${added}, not ${qty}`, action: toCart });
+      else toast.success(title, { id: `cart:${id}`, title: 'Added to cart', action: toCart });
+      return added;
     },
-    [],
+    [setCart],
   );
 
   const addItemsToCart = useCallback(
     (products: CartProduct[]) => {
-      const inCart = new Set(cart.map((i) => i.id));
+      const inCart = new Set(latest.current.map((i) => i.id));
       const fresh = products.filter((p, i) => !inCart.has(p.id) && products.findIndex((q) => q.id === p.id) === i);
       const already = products.length - fresh.length;
       if (fresh.length) {
         setCart((items) => [
           ...items,
-          ...fresh.filter((p) => !items.some((i) => i.id === p.id)).map(({ id, title, brand, price, image }) => ({ id, title, brand, price, image, qty: 1, addedAt: new Date().toISOString() })),
+          ...fresh.filter((p) => !items.some((i) => i.id === p.id)).map(({ id, title, brand, price, image, stock }) => ({ id, title, brand, price, image, stock, qty: 1, addedAt: new Date().toISOString() })),
         ]);
         for (const p of fresh) homepageApi.track(p.id, 'cart');
         trackStep('cart', 'Added several items to cart', { count: fresh.length });
@@ -120,40 +139,46 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       );
       return { added: fresh.length, already };
     },
-    [cart],
+    [setCart],
   );
 
   const removeFromCart = useCallback(
     (id: string) => {
-      const at = cart.findIndex((i) => i.id === id);
-      const line = cart[at];
+      const at = latest.current.findIndex((i) => i.id === id);
+      const line = latest.current[at];
       if (!line) return;
       setCart((items) => items.filter((i) => i.id !== id));
       const undo = () => setCart((items) => (items.some((i) => i.id === id) ? items : [...items.slice(0, at), line, ...items.slice(at)]));
       toast.info(line.title, { id: `cart:${id}`, title: 'Removed from cart', action: { label: 'Undo', onClick: undo } });
     },
-    [cart],
+    [setCart],
   );
 
   const updateQty = useCallback(
-    (id: string, qty: number) => {
-      if (qty <= 0) return removeFromCart(id);
-      const line = cart.find((i) => i.id === id);
+    (id: string, asked: number) => {
+      if (asked <= 0) return removeFromCart(id);
+      const line = latest.current.find((i) => i.id === id);
+      // Nothing left at all: the cart says so, and the number is the customer's.
+      const qty = Math.min(asked, mostOf(line?.stock) || asked);
       if (!line || line.qty === qty) return;
       setCart((items) => items.map((i) => (i.id === id ? { ...i, qty } : i)));
       // One toast for a row of presses.
       toast.success(`${line.title}: ${qty}`, { id: `cart:${id}`, title: 'Quantity updated', duration: 2000 });
     },
-    [cart, removeFromCart],
+    [setCart, removeFromCart],
   );
 
-  const clearCart = useCallback(() => setCart([]), []);
-  const updatePrices = useCallback((prices: CurrentPrice[]) => {
-    const now = new Map(prices.map((p) => [p.productId, p.price]));
-    const priceOf = (i: CartItem) => now.get(i.id) ?? i.price;
-    // The same list when nothing changed, so that nothing is drawn again.
-    setCart((items) => (items.every((i) => priceOf(i) === i.price) ? items : items.map((i) => ({ ...i, price: priceOf(i) }))));
-  }, []);
+  const clearCart = useCallback(() => setCart([]), [setCart]);
+  const updatePrices = useCallback<ShopContextValue['updatePrices']>(
+    (prices) => {
+      const now = new Map(prices.map((p) => [p.productId, p]));
+      const priceOf = (i: CartItem) => now.get(i.id)?.price ?? i.price;
+      const stockOf = (i: CartItem) => now.get(i.id)?.stock ?? i.stock;
+      // The same list when nothing changed, so that nothing is drawn again.
+      setCart((items) => (items.every((i) => priceOf(i) === i.price && stockOf(i) === i.stock) ? items : items.map((i) => ({ ...i, price: priceOf(i), stock: stockOf(i) }))));
+    },
+    [setCart],
+  );
 
   const value = useMemo<ShopContextValue>(() => {
     const cartCount = cart.reduce((n, i) => n + i.qty, 0);

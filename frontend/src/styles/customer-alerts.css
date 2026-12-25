@@ -71,9 +71,35 @@
   color: var(--danger-ink);
 }
 
-.cart-item .qty button:disabled {
+.cart-item__problem button {
+  font-weight: 700;
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.cart-item__limit {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.cart-drawer__note.is-problem {
+  font-weight: 600;
+  color: var(--danger-ink);
+}
+
+.cart-item .qty button[aria-disabled='true'] {
+  color: inherit;
   opacity: 0.35;
   cursor: not-allowed;
+}
+
+/* Easy to hit with a thumb. */
+@media (pointer: coarse) {
+  .cart-item .qty button {
+    width: 38px;
+    height: 38px;
+  }
 }
 
 .cart-item__title a:hover {

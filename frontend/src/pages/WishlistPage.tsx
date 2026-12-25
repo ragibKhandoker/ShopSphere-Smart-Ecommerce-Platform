@@ -100,10 +100,7 @@ export default function WishlistPage() {
       if (product.availability && product.availability !== 'available') sorry(`“${title}”: ${STATUS_LABELS[product.availability].toLowerCase()}.`);
       else if (product.stock <= 0) sorry(`“${title}” is out of stock right now.`);
       else if (inCart(id) >= product.stock) sorry(`Your cart already has all ${product.stock} of “${title}” we have in stock.`);
-      else {
-        addToCart(product);
-        notify(`“${title}” is in your cart. It stays in your wishlist too.`, { title: 'Added to cart' });
-      }
+      else addToCart(product); // says so itself
     } catch (err) {
       sorry(err instanceof ApiError && err.status === 404 ? `“${title}” is no longer available.` : readApiError(err).message);
     } finally {
@@ -132,10 +129,8 @@ export default function WishlistPage() {
         const { id, title } = item.product;
         if (item.status !== 'available') out.push({ id, title, reason: STATUS_LABELS[item.status] });
         else if (inCart(id)) out.push({ id, title, reason: 'Already in your cart' });
-        else {
-          addToCart(item.product);
-          added += 1;
-        }
+        // One notice for all of them, below.
+        else if (addToCart(item.product, 1, { quiet: true })) added += 1;
       }
       setLeftOut(out);
       if (added) {

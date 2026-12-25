@@ -531,6 +531,12 @@
 .cart-drawer.is-open {
   transform: none;
   visibility: visible;
+  /* At once, so it can take the focus. */
+  transition: transform 0.35s var(--ease), visibility 0s;
+}
+
+.cart-drawer:focus {
+  outline: none;
 }
 
 .mobile-menu__head {

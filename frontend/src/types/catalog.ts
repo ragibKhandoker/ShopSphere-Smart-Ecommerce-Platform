@@ -11,4 +11,6 @@ export interface CartItem {
   qty: number;
   /** When it went in the cart: only later price drops are shown. */
   addedAt?: string;
+  /** How many the shop had when it was last asked. Not there before that. */
+  stock?: number;
 }

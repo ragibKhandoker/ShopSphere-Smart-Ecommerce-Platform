@@ -74,6 +74,11 @@ well (`models/Cart.ts`): products and quantities, never prices. That also makes 
 
 Guests see the tags, but get no alerts: there is nobody to tell.
 
+A line never goes over the stock, or over 10, the most of one product in an order (`utils/cart.ts`). That holds for every
+"Add to cart" as well as for the cart's own − and +. While the cart is open it asks for the stock again every minute and on
+coming back to the tab. When the stock fell below what is in the cart, the line says so with a button that lowers it, and
+checkout waits until no line has a problem. The server checks the stock again when the order is placed.
+
 What customers pay never comes from a cart. The cart and checkout ask for the prices (`POST /api/v1/cart/prices`), and
 placing the order reads the products again ([CAMPAIGNS.md](CAMPAIGNS.md)).
 

@@ -19,6 +19,7 @@ import type { Address, AddressInput } from '../types/account.ts';
 import type { Coupon, CouponQuote } from '../types/coupon.ts';
 import { toast } from '../utils/toast.ts';
 import { readApiError } from '../utils/accountValidation.ts';
+import { MAX_ITEM_QTY } from '../utils/cart.ts';
 import { checkoutCode, orderNote } from '../utils/checkoutDraft.ts';
 import { formatPrice } from '../utils/format.js';
 import { fixedImg } from '../utils/image.js';
@@ -27,7 +28,6 @@ import { trackStep } from '../monitoring/sentry.ts';
 // Same rules as the backend (models/Order.ts); the server recalculates everything anyway.
 const FREE_SHIPPING_MIN = 999;
 const SHIPPING_FEE = 60;
-const MAX_ITEM_QTY = 10;
 
 /** Random id for one order attempt. (crypto.randomUUID only exists on https and localhost.) */
 const newRequestId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -162,7 +162,7 @@ export default function CheckoutPage() {
         });
         setPriceNotes(notes);
         setLinePrices(byId);
-        updatePrices(res.prices.map(({ productId, price }) => ({ productId, price })));
+        updatePrices(res.prices.map(({ productId, price, stock }) => ({ productId, price, stock })));
       })
       .catch(() => {});
     return () => {

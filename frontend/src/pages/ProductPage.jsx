@@ -20,6 +20,7 @@ import useApi from '../hooks/useApi.js';
 import useSeo from '../hooks/useSeo.ts';
 import { notOrderable } from '../utils/availability.ts';
 import { brandUrl } from '../utils/brands.ts';
+import { mostOf } from '../utils/cart.ts';
 import { categoryUrl } from '../utils/categories.ts';
 import { formatPrice } from '../utils/format.js';
 import { productPath, shorten } from '../utils/productShare.ts';
@@ -29,7 +30,6 @@ import ChatWithSellerButton from '../components/chat/ChatWithSellerButton.tsx';
 import ErrorBoundary from '../components/monitoring/ErrorBoundary.tsx';
 import { trackStep } from '../monitoring/sentry.ts';
 
-const MAX_QTY = 10;
 
 // One product: photo, price, add to cart, description and highlights, then related items.
 // Data comes from GET /api/v1/products/:id. The address has the product's id or, in shared links, its slug.
@@ -102,7 +102,7 @@ export default function ProductPage() {
   const inStock = product.stock > 0 && !blocked;
   const lowStock = inStock && product.stock <= 10;
   const saving = product.oldPrice > product.price ? product.oldPrice - product.price : 0;
-  const maxQty = Math.min(MAX_QTY, product.stock || 1);
+  const maxQty = mostOf(product.stock) || 1;
 
   const onAdd = () => {
     addToCart(product, qty);

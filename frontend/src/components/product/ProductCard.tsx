@@ -37,7 +37,7 @@ export default function ProductCard({ product, showStock = false, showAvailabili
 
   // Add to cart, and show a short "Added" tick on the buttons.
   const onAdd = () => {
-    addToCart(product);
+    if (!addToCart(product)) return;
     setAdded(true);
     clearTimeout(addedTimer.current);
     addedTimer.current = setTimeout(() => setAdded(false), 1600);

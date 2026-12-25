@@ -32,7 +32,7 @@ export default function CampaignProductCard({ item, upcoming }: CampaignProductC
   const url = productPath(product);
 
   const onAdd = () => {
-    addToCart(product);
+    if (!addToCart(product)) return;
     setAdded(true);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setAdded(false), 1600);

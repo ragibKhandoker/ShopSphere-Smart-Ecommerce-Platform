@@ -97,10 +97,12 @@ export default function useCartSync(cart: CartItem[], setCart: Dispatch<SetState
     loading.current = true;
     loadedAt.current = Date.now();
     try {
-      const saved = (await cartApi.get()).items.map(toCartItem);
+      const answer = (await cartApi.get()).items;
       if (owner.current !== who) return;
       const mark = readMark();
       const here = now.current;
+      // The account's cart doesn't say how many are left: what this browser knows about that stays.
+      const saved = answer.map((i) => ({ ...toCartItem(i), stock: here.find((h) => h.id === i.productId)?.stock }));
       const untouched = mark !== null && contents(here) === mark.saved;
       const next = untouched ? saved : mark?.owner === who ? here : together(saved, here);
       loadedFor.current = who;
