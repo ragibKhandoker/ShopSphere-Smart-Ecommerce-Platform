@@ -48,8 +48,9 @@ const COPY = {
   },
 };
 
-const validate = ({ email, password }) => {
+const validate = ({ email, password }, chosen) => {
   const errors = {};
+  if (!chosen) errors.accountType = 'Choose Buyer, Seller or Admin to continue';
   if (!email.trim()) errors.email = 'Email is required';
   else if (!EMAIL_RE.test(email.trim())) errors.email = 'Please enter a valid email address';
   if (!password) errors.password = 'Password is required';
@@ -64,6 +65,8 @@ const AdminPerks = () => (
   </ul>
 );
 
+// /login: nothing chosen yet, the visitor picks Buyer, Seller or Admin. /login?type=buyer, seller or admin opens with
+// that one chosen; clicking it again takes the choice back.
 export default function LoginPage() {
   const { login, loginWithGoogle, sessionNotice } = useAuth();
   const { notify } = useShop();
@@ -71,13 +74,16 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   // Sets the page's wording, and which accounts may sign in: the server refuses any other kind.
-  const type = ['seller', 'admin'].includes(params.get('type')) ? params.get('type') : 'buyer';
+  const chosen = ['buyer', 'seller', 'admin'].includes(params.get('type')) ? params.get('type') : null;
+  // Until one is chosen the page looks like the buyer's.
+  const type = chosen ?? 'buyer';
   const isSeller = type === 'seller';
   const isAdmin = type === 'admin';
   const copy = COPY[type];
   const setType = (next) => {
     setFormError('');
-    setParams(next === 'buyer' ? {} : { type: next }, { replace: true, state: location.state });
+    setErrors((er) => ({ ...er, accountType: '' }));
+    setParams(next ? { type: next } : {}, { replace: true, state: location.state });
   };
 
   // Coming back from "forgot password": the email is filled in.
@@ -123,8 +129,9 @@ export default function LoginPage() {
     e.preventDefault();
     if (busy || paused) return;
 
-    const found = validate(form);
+    const found = validate(form, chosen);
     setErrors(found);
+    if (found.accountType) document.querySelector('.type-switch__option')?.focus();
     if (Object.keys(found).length) return;
 
     setSubmitting(true);
@@ -219,7 +226,7 @@ export default function LoginPage() {
         )}
       </div>
 
-      <SignInTypeSwitch value={type} onChange={setType} disabled={busy} label="Sign in as" />
+      <SignInTypeSwitch value={chosen} onChange={setType} onClear={() => setType(null)} error={errors.accountType} disabled={busy} label="Sign in as" />
 
       {paused ? (
         <SignInPausedNotice key={pause.until} until={pause.until} onEnd={endPause}>
@@ -264,7 +271,7 @@ export default function LoginPage() {
           onChange={update('email')}
           error={errors.email}
           disabled={busy}
-          autoFocus
+          autoFocus={chosen !== null}
         />
         <FormField
           label="Password"
@@ -302,8 +309,8 @@ export default function LoginPage() {
         </button>
       </form>
 
-      {/* Admins sign in with their password only. */}
-      {!isAdmin && (
+      {/* Google needs to know which kind of account, so only once one is chosen. Admins sign in with their password only. */}
+      {chosen && !isAdmin && (
         <div className="auth__alt">
           <div className="auth__divider" role="separator">
             <span>or</span>

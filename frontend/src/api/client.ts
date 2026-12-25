@@ -35,6 +35,7 @@ import type {
 import { accessToken, sessionHint } from '../utils/accessToken.ts';
 import { hasConsent } from '../utils/consent.ts';
 import { observeApiFailure } from '../monitoring/apiErrors.ts';
+import { ownSignIn } from '../utils/ownActions.ts';
 import { reportReachable, reportUnreachable } from '../pwa/network.ts';
 import { API_BASE_URL } from '../config/api.ts';
 import { CSRF_HEADER, endSession, refreshAccessToken, sessionEndReason } from './session.ts';
@@ -217,8 +218,8 @@ export const api = {
     register: (data: RegisterRequest) => post<RegisterResponse>('/auth/register', data),
     verifyOtp: (data: VerifyEmailRequest) => post<VerifyEmailResponse>('/auth/verify-otp', data),
     resendOtp: (data: ResendCodeRequest) => post<RegisterResponse>('/auth/resend-otp', data),
-    login: (data: LoginRequest) => post<LoginResponse>('/auth/login', data),
-    google: (data: GoogleLoginRequest) => post<GoogleLoginResponse>('/auth/google', data),
+    login: (data: LoginRequest) => ownSignIn(() => post<LoginResponse>('/auth/login', data)),
+    google: (data: GoogleLoginRequest) => ownSignIn(() => post<GoogleLoginResponse>('/auth/google', data)),
     me: () => request<CurrentUserResponse>('/auth/me'),
     logout: () => post<ApiMessage>('/auth/logout'),
     logoutAll: () => post<LogoutAllResponse>('/auth/logout-all'),

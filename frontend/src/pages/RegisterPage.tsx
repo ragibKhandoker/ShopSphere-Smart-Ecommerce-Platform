@@ -283,7 +283,7 @@ export default function RegisterPage() {
         <h1>{isSeller ? 'Open your seller account' : 'Create your account'}</h1>
         <p>
           Already have an account?{' '}
-          <Link to={isSeller ? '/login?type=seller' : '/login'} state={location.state}>
+          <Link to={chosen ? `/login?type=${chosen}` : '/login'} state={location.state}>
             Sign in
           </Link>
         </p>

@@ -22,4 +22,10 @@ export const ownAction = async <T,>(titles: string[], work: () => Promise<T>): P
   }
 };
 
+/**
+ * A sign-in from this tab, which the page greets itself: no second message here about the "new device" it was made
+ * on. The account's other tabs and devices still announce it, and it stays under the bell (and in the email).
+ */
+export const ownSignIn = <T,>(work: () => Promise<T>) => ownAction(['New device signed in'], work);
+
 export const isOwnNotice = ({ title }: { title: string }) => (quiet.get(title) ?? 0) > Date.now();

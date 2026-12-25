@@ -27,7 +27,7 @@ export default function TwoFactorPage() {
 
   const backToLogin = () => {
     pendingTwoFactor.clear();
-    navigate(signInType === 'buyer' ? '/login' : `/login?type=${signInType}`, { replace: true, state: location.state });
+    navigate(`/login?type=${signInType}`, { replace: true, state: location.state });
   };
 
   const submit = async (code: string) => {

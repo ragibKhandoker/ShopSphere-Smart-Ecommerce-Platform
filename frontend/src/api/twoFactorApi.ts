@@ -8,12 +8,12 @@ import type {
   TwoFactorPasswordRequest,
   VerifyTwoFactorRequest,
 } from '@shopsphere/shared';
-import { ownAction } from '../utils/ownActions.ts';
+import { ownAction, ownSignIn } from '../utils/ownActions.ts';
 import { send } from './client.ts';
 
 export const twoFactorApi = {
   /** The right code opens the session, like a sign-in without two steps. */
-  verify: (data: VerifyTwoFactorRequest) => send<SignedInResponse>('POST', '/auth/two-factor/verify', data),
+  verify: (data: VerifyTwoFactorRequest) => ownSignIn(() => send<SignedInResponse>('POST', '/auth/two-factor/verify', data)),
   /** Emails another code for the same challenge; the old one stops working. */
   resend: (challengeToken: string) =>
     send<TwoFactorCodeResponse>('POST', '/auth/two-factor/resend', { challengeToken } satisfies ResendTwoFactorRequest),
